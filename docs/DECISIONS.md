@@ -1761,3 +1761,19 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   the Summer one, and the search a winter badge and winter-only hits. Winter is one session, so its view has no
   session filter or column and says "Winter session". A winter that has ended isn't in the term row; course pages say
   it ran until the next one is listed. No new header tab (D73).
+
+## The degree checklist in three steps (2026-11-28, #243)
+
+- **D77.1 Three numbered steps.** 1 Your program, 2 What you've taken, 3 What's left, each an `h2` (`Step` in
+  `web/components/DegreeChecklist.tsx`). The program's own headings moved down a level under them.
+- **D77.2 One box, three tabs.** "Add what you've taken" replaces four blocks: Type a course, Paste your transcript,
+  Exam scores (the AP, IB, ACT and SAT form with the score paste under it). The tabs follow the tablist pattern
+  (arrow keys, Home and End), and only the open tab is on the page.
+- **D77.3 Level and class standing live in step 1.** They were only in the schedule builder's About you. Both pages
+  now use `AboutYouFields` and the same saved value (`illini-scheduler:about-you:v1`), so nothing saved is lost and
+  setting it on either page sets it on both.
+- **D77.4 What's left first.** In each catalog section, open requirements come first in catalog order and finished
+  ones follow, one line each with their courses behind the expander.
+- **D77.5 "Plan by term" after the requirements.** The four-year plan is closed until it has a course, so a new visitor
+  sees the three steps first; a plan from a share link or saved earlier opens as before.
+

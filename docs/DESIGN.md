@@ -226,8 +226,8 @@ presets and "Customize", and each course row shows "Locked: …" and a "Pick sec
 
 Pages grew one feature at a time, and each feature brought its own panel, banner, badge or box without anything being
 taken away (#236). From here on every page has **one main job**, its first view shows what that job needs, and the
-rest sits behind one "More" control per area or goes. The Simplify issues (#238 to #244) bring each page to the first
-view below; until a page's issue is done, it may still show more than this.
+rest sits behind one "More" control per area or goes. The Simplify issues (#238 to #244, done 2026-11-28) brought each
+page to the first view below.
 
 ### Each page's job and first view
 
