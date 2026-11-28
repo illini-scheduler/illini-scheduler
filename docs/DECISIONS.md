@@ -1743,6 +1743,16 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   winters (the same threshold as ", plus summers"), and the `o` code gains `w`. Winter stays out of the schedule
   builder (D28.4) and the four-year plan.
 
+## Teaching awards after Teachers Ranked as Excellent (2026-11-27, #267)
+
+- **D75.1 One list, both awards.** CITL's Teachers Ranked as Excellent ended with Summer 2025, when the FLEX survey
+  replaced ICES; the Illinois Student Government FLEX Award took its place. Wade publishes both in
+  `highly-ranked-instructors.csv`, and `uiuc-tre-dataset.csv` stays at Summer 2025, so the pipeline reads the combined
+  file. Its TRE rows match the old file exactly (127,880 rows, 0 differences, checked 2026-11-27).
+- **D75.2 Each badge names its award.** `tre` keeps one label per term, now with `ISG FLEX Award` as a ranking. The
+  badge says "Teaching award ×N" and lists each term's award, because the two awards are given on different surveys
+  and shouldn't read as one.
+
 ## Winter session (2026-11-27, #269)
 
 - **D76.1 Winter has an open source after all.** D28.4 left winter out for lack of one, but the Course Explorer API
