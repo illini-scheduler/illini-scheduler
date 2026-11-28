@@ -24,6 +24,8 @@ history).
 
 ### Changed
 
+- Professors' award badges include the ISG FLEX Award, which replaced Teachers Ranked as Excellent in Fall 2025, so
+  Fall 2025 to Summer 2026 awards show. The badge says "Teaching award" (#267).
 - The degree checklist is three steps (#243): 1 Your program (major, minors, and your level and class standing, which
   the schedule builder now reads from here too), 2 What you've taken (one box with tabs for typing a course, pasting a
   transcript and exam scores, instead of four separate blocks), 3 What's left (open requirements first, finished ones
