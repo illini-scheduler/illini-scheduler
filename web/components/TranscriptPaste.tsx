@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { STATUS_LABEL, type MyCourse, type MyState } from "@/lib/mycourses";
 import { diffImport, parseTranscript, type ImportDiff, type TranscriptImport } from "@/lib/transcript";
-import Expandable from "./ui/Expandable";
 
 type Preview = TranscriptImport & { diff: ImportDiff; replaces: string[] };
 const key = (c: { s: string; n: string }) => `${c.s} ${c.n}`;
@@ -59,8 +58,8 @@ export default function TranscriptPaste({ st, update, estimated }: { st: MyState
     </label>
   );
   return (
-    <Expandable summary="Paste your transcript or DARS audit" buttonClassName="font-semibold text-action" className="text-sm" defaultOpen={false}>
-      <div className="mt-2 space-y-2" data-testid="transcript-paste">
+    <div className="text-sm">
+      <div className="space-y-2" data-testid="transcript-paste">
         <p className="text-muted">
           In Self-Service, open <strong>Academic History</strong> (the unofficial transcript) or run a <strong>DARS audit</strong>, select everything,
           copy it and paste it here. It&apos;s read in this browser and never sent anywhere or saved; only the courses you apply are kept, in My courses.
@@ -163,6 +162,6 @@ export default function TranscriptPaste({ st, update, estimated }: { st: MyState
           </div>
         )}
       </div>
-    </Expandable>
+    </div>
   );
 }

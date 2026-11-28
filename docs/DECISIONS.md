@@ -1727,6 +1727,22 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   searches each part (three letters or more) when the whole name finds no match, and the usual given-name and
   department or review checks decide.
 
+## Winter courses (2026-11-28)
+
+- **D74.1 Winter comes from Wade's dataset, like summer.** LIMITATIONS said there was no open source for winter, but
+  Wade's course catalog has `2024-wi` to `2026-wi` (57 to 66 sections each, nearly all online). `HISTORY_TERMS` now
+  loads the last three winters, and `pipeline/winter.py` writes `winter.json` from the newest one. Replaced by D76.1:
+  `pipeline/summer.py` builds `winter.json` and `pipeline/winter.py` is gone.
+- **D74.2 The next winter is listed before it's published.** Winter 2027 sorts before Spring 2027, so the term watch,
+  which looks past `NEXT_TERM`, never flags it. `2027-wi` is in `HISTORY_TERMS` and `NOT_YET_PUBLISHED_OK`: while
+  Wade's file is a 404 the fetch and the build skip it, and the first nightly build after it appears loads it. Replaced by D76.2: the
+  coming winter is read from the Course Explorer API, so `NOT_YET_PUBLISHED_OK` is gone.
+- **D74.3 A winter tab only for courses that run in winter.** About 60 courses run in a winter, so a tab on all 7,100
+  pages would almost always say "Not offered". Only a course in `winter.json` gets the tab and the Winter line.
+- **D74.4 "Plus winter" by the summer rule.** A course gets ", plus winter" when it ran in at least 2 of the last 3
+  winters (the same threshold as ", plus summers"), and the `o` code gains `w`. Winter stays out of the schedule
+  builder (D28.4) and the four-year plan.
+
 ## Teaching awards after Teachers Ranked as Excellent (2026-11-27, #267)
 
 - **D75.1 One list, both awards.** CITL's Teachers Ranked as Excellent ended with Summer 2025, when the FLEX survey
@@ -1736,3 +1752,38 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D75.2 Each badge names its award.** `tre` keeps one label per term, now with `ISG FLEX Award` as a ranking. The
   badge says "Teaching award ×N" and lists each term's award, because the two awards are given on different surveys
   and shouldn't read as one.
+
+## Winter session (2026-11-27, #269)
+
+- **D76.1 Winter has an open source after all.** D28.4 left winter out for lack of one, but the Course Explorer API
+  lists Winter 2027 (Dec 18, 2026 to Jan 15, 2027: 62 sections, 59 classes, all online) and Wade's mirror has every past
+  winter. `pipeline/fetch.py` adds `2024-wi` to `2027-wi` to `HISTORY_TERMS`, and `winter.json` is built by the same
+  code as `summer.json` (`pipeline/summer.py`, `season="wi"`).
+- **D76.2 The coming winter from the API, slowly.** Wade mirrors a winter only after it's over, so `WINTER_TERM` is
+  read from the API even though the nightly build uses the mirror (`SOURCE=csv`, D11.3): one request at a time and not
+  from the crawl cache, about 90 pages (5 s on 2026-11-27). A failure leaves winter out of that build; it never stops
+  it.
+- **D76.3 "Winter only".** Offering patterns still count fall and spring. Winter adds ", plus winter" by D74.4, and a
+  course with no fall or spring offering is "Winter only" (HIST 262, JS 262, IS 199) or "Summer and winter only"
+  (`o` = `w` or `u,w`). The four-year plan says "Usually runs in winter only".
+- **D76.4 Winter on the site the way summer is** (#270). The gen-ed finder's term row gets the coming winter between
+  fall and spring (`?term=winter`, the same `SummerFinder` with `season="winter"`), course pages a Winter line next to
+  the Summer one, and the search a winter badge and winter-only hits. Winter is one session, so its view has no
+  session filter or column and says "Winter session". A winter that has ended isn't in the term row; course pages say
+  it ran until the next one is listed. No new header tab (D73).
+
+## The degree checklist in three steps (2026-11-28, #243)
+
+- **D77.1 Three numbered steps.** 1 Your program, 2 What you've taken, 3 What's left, each an `h2` (`Step` in
+  `web/components/DegreeChecklist.tsx`). The program's own headings moved down a level under them.
+- **D77.2 One box, three tabs.** "Add what you've taken" replaces four blocks: Type a course, Paste your transcript,
+  Exam scores (the AP, IB, ACT and SAT form with the score paste under it). The tabs follow the tablist pattern
+  (arrow keys, Home and End), and only the open tab is on the page.
+- **D77.3 Level and class standing live in step 1.** They were only in the schedule builder's About you. Both pages
+  now use `AboutYouFields` and the same saved value (`illini-scheduler:about-you:v1`), so nothing saved is lost and
+  setting it on either page sets it on both.
+- **D77.4 What's left first.** In each catalog section, open requirements come first in catalog order and finished
+  ones follow, one line each with their courses behind the expander.
+- **D77.5 "Plan by term" after the requirements.** The four-year plan is closed until it has a course, so a new visitor
+  sees the three steps first; a plan from a share link or saved earlier opens as before.
+

@@ -12,6 +12,13 @@ history).
 
 ### Added
 
+- Winter session classes are in the data (`winter.json`, for scripts and AI tools): Winter 2027's 59 classes, all
+  online, with how many of the last three winters each ran in. A course that runs only in winter is "Winter only"
+  instead of "Not offered recently", and "When it's offered" says "plus winter" for a class that runs most winters
+  (#269).
+- Winter session classes on the site (#270): a **Winter** view in the gen-ed finder's term row (Winter 2027, before
+  Spring 2027), a Winter line and tab on the course pages of courses that run in it, and a winter badge in the
+  search. Winter classes with no course page here open Course Explorer.
 - The degree checklist says when the next AP, IB, ACT and SAT credit tables are due: CITL usually publishes the
   2027-2028 tables around the end of April 2027 (#109).
 
@@ -19,6 +26,10 @@ history).
 
 - Professors' award badges include the ISG FLEX Award, which replaced Teachers Ranked as Excellent in Fall 2025, so
   Fall 2025 to Summer 2026 awards show. The badge says "Teaching award" (#267).
+- The degree checklist is three steps (#243): 1 Your program (major, minors, and your level and class standing, which
+  the schedule builder now reads from here too), 2 What you've taken (one box with tabs for typing a course, pasting a
+  transcript and exam scores, instead of four separate blocks), 3 What's left (open requirements first, finished ones
+  one line each). The four-year plan is "Plan by term" after the requirements, closed until you start a plan.
 - The header has a **Gen-ed finder** tab again, next to Course search, and the home page's "Popular gen-eds" row is
   gone.
 - Links to other sites (Rate My Professors, Course Explorer, Self-Service, GitHub...) open in a new tab.

@@ -226,8 +226,8 @@ presets and "Customize", and each course row shows "Locked: …" and a "Pick sec
 
 Pages grew one feature at a time, and each feature brought its own panel, banner, badge or box without anything being
 taken away (#236). From here on every page has **one main job**, its first view shows what that job needs, and the
-rest sits behind one "More" control per area or goes. The Simplify issues (#238 to #244) bring each page to the first
-view below; until a page's issue is done, it may still show more than this.
+rest sits behind one "More" control per area or goes. The Simplify issues (#238 to #244, done 2026-11-28) brought each
+page to the first view below.
 
 ### Each page's job and first view
 
@@ -238,7 +238,7 @@ picked).
 | --- | --- | --- | --- |
 | Course search (`/`) | Find a course, a professor or a CRN | The title, the search box, often-searched courses, and Just opened's newest openings beside them | The title, the search box and often-searched courses; Just opened's box comes next |
 | Course page | Decide whether to take the course, and with whom | Code, title, Add to schedule (then "Open schedule builder"), recent GPA, next-term lectures open, the best pick, and "Before you register" | Code, title, Add to schedule and the three numbers, stacked |
-| Gen-ed finder | Find courses that fill a gen-ed, best first | The term row (terms in order with years, across the page, greyed out without data), the category grid, Double-dips only, sort, then results; the other filters under "More filters" with how many are on | Term, a Filters button with how many are on, then results |
+| Gen-ed finder | Find courses that fill a gen-ed, best first | The term row (terms in order with years, across the page, greyed out without data; the coming winter sits between fall and spring), the category grid, Double-dips only, sort, then results; the other filters under "More filters" with how many are on | Term, a Filters button with how many are on, then results |
 | Degree checklist | See what's left of my program and what to take next | Three steps: 1 Your program (major, minors, level and standing), 2 What you've taken (one "Add what you've taken" box), 3 What's left (open requirements first; finished ones one line each) | The same three steps, stacked; the four-year plan closed as "Plan by term" |
 | Just opened | See which sections just opened, and act before they fill | One "Show" control (All, My schedule, Watched), Closings too, the search box, then the newest changes | The same controls on one or two rows, then the changes |
 | Schedule builder | Turn my courses into a schedule I can register | Left: Your courses, three must-haves in view (No classes before, Done by, Days off) with "More options", and the priority presets. Right: the summary numbers, the Week / Finals week / Getting there tabs, the calendar and its section rows | Your courses, the must-haves in one line, then the schedule |
