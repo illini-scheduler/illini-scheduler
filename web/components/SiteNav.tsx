@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import CartCount from "./CartCount";
 import Logo from "./Logo";
 import SearchBox from "./SearchBox";
@@ -20,7 +20,9 @@ type Panel = "menu" | "search" | null;
 const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (el as HTMLElement).isContentEditable);
 
 /**
- * The site header: logo, the three main pages, and a search that works from every page (the header critique, Nov 2026).
+ * The site header: logo, the main pages, and a search that works from every page (the header critique, Nov 2026).
+ * Off the home page the Course search tab is the search: a click opens the search panel, a double click (or the logo)
+ * goes to the home page, and a modified click (new tab) still follows the link.
  * It stays reachable on long pages: it slides away while you scroll down and comes back as soon as you scroll up, and
  * it publishes its visible height as `--site-header` so sticky bars below it (the course page's "On this page") sit
  * underneath instead of being covered. Escape or a tap outside closes the menu or the search and returns focus to the
@@ -28,13 +30,13 @@ const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test
  */
 export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string; winter?: boolean }) {
   const path = usePathname() ?? "/";
+  const router = useRouter();
   const home = path === "/";
   const [panel, setPanel] = useState<Panel>(null);
   const [hidden, setHidden] = useState(false);
   const header = useRef<HTMLElement>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
-  const searchBtn = useRef<HTMLButtonElement>(null);
-  const deskSearchBtn = useRef<HTMLButtonElement>(null);
+  const deskSearchTab = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => setPanel(null), [path]);
 
@@ -42,8 +44,9 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
     const was = panel;
     setPanel(null);
     if (!refocus) return;
-    const desk = deskSearchBtn.current?.offsetParent ? deskSearchBtn.current : null;
-    (was === "menu" ? menuBtn.current : (desk ?? searchBtn.current))?.focus();
+    // phones: the Course search row sits in the menu, which is closed now, so focus goes back to Menu
+    const desk = deskSearchTab.current?.offsetParent ? deskSearchTab.current : null;
+    (was === "search" && desk ? desk : menuBtn.current)?.focus();
   };
 
   // Escape, a tap outside, and the "/" shortcut
@@ -97,18 +100,32 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
   }, [away, panel]);
 
   const item = (n: (typeof NAV)[number], mobile: boolean) => {
-    const cur = isCurrent(path, n.href);
+    const searchTab = n.href === "/" && !home;
+    const open = searchTab && panel === "search";
+    const cur = isCurrent(path, n.href) || open;
     return (
       <Link
         href={n.href}
-        aria-current={cur ? "page" : undefined}
+        ref={searchTab && !mobile ? deskSearchTab : undefined}
+        aria-current={isCurrent(path, n.href) ? "page" : undefined}
+        {...(searchTab && {
+          "aria-expanded": open,
+          "aria-controls": "site-search",
+          "aria-keyshortcuts": "/",
+          onClick: (e: MouseEvent) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            if (e.detail < 2) toggle("search");
+          },
+          onDoubleClick: () => router.push("/"),
+        })}
         className={
           mobile
             ? `flex min-h-12 items-center gap-3 px-4 py-3 ${cur ? "bg-white/10 font-semibold shadow-[inset_4px_0_0_var(--color-orange)]" : "hover:bg-white/5"}`
             : `flex h-full items-center gap-2 px-3 whitespace-nowrap xl:px-4 ${cur ? "bg-white/10 font-semibold shadow-[inset_0_-4px_0_var(--color-orange)]" : "hover:bg-white/5 hover:underline"}`
         }
       >
-        <Icon name={n.icon} className={cur ? "text-white" : "text-white/70"} />
+        <Icon name={open ? "x" : n.icon} className={cur ? "text-white" : "text-white/70"} />
         {n.label}
         {n.href === "/schedule/" && <CartCount />}
       </Link>
@@ -136,36 +153,8 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
               ))}
             </ul>
           </nav>
-          {/* a cell at the end of the tab strip, not a boxed button beside it; "/" still opens it, without a hint (D66) */}
-          {!home && (
-            <button
-              ref={deskSearchBtn}
-              type="button"
-              className={`flex h-full items-center gap-2 border-r border-white/25 px-3 whitespace-nowrap xl:px-4 ${panel === "search" ? "bg-white/10 font-semibold shadow-[inset_0_-4px_0_var(--color-orange)]" : "hover:bg-white/5 hover:underline"}`}
-              aria-expanded={panel === "search"}
-              aria-controls="site-search"
-              aria-keyshortcuts="/"
-              onClick={() => toggle("search")}
-            >
-              <Icon name={panel === "search" ? "x" : "search"} className={panel === "search" ? "text-white" : "text-white/70"} />
-              <span className="sr-only xl:not-sr-only">Search</span>
-            </button>
-          )}
         </div>
         <div className="flex items-center gap-2 lg:hidden">
-          {!home && (
-            <button
-              ref={searchBtn}
-              type="button"
-              className={`${btn} min-w-11 justify-center px-0`}
-              aria-expanded={panel === "search"}
-              aria-controls="site-search"
-              onClick={() => toggle("search")}
-            >
-              <Icon name={panel === "search" ? "x" : "search"} />
-              <span className="sr-only">Search</span>
-            </button>
-          )}
           <button ref={menuBtn} type="button" className={btn} aria-expanded={panel === "menu"} aria-controls="mobile-nav" onClick={() => toggle("menu")}>
             <Icon name={panel === "menu" ? "x" : "rows"} />
             Menu
