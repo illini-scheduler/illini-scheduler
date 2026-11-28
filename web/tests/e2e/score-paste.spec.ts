@@ -17,6 +17,7 @@ async function paste(page: Page, text: string) {
 
 test("pasted AP scores preview, apply, and match typing the same exams", async ({ page }) => {
   await page.goto("./degree/?p=finance-data-science");
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   await expect(page.getByRole("combobox", { name: "AP exam", exact: true })).toBeEnabled();
   const sent = await paste(page, fixture("ap-college-board.txt"));
   const preview = page.getByTestId("score-preview");
@@ -29,6 +30,8 @@ test("pasted AP scores preview, apply, and match typing the same exams", async (
   const pasted = await panel(page).innerText();
 
   await page.goto("./degree/?p=finance-data-science&a=CALCBC-5-5,CHEM-4,ENGLANG-4,PHYSCM-3,BIO-3,USHIST-5,CSP-4");
+
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   await expect(panel(page).locator('[data-exam="CALCBC"]')).toContainText("MATH 231");
   expect(await panel(page).innerText()).toBe(pasted);
   expect(sent.some((s) => s.includes("Underwater") || s.includes("Calculus AB Subscore"))).toBe(false);
@@ -36,6 +39,7 @@ test("pasted AP scores preview, apply, and match typing the same exams", async (
 
 test("pasted IB results skip the diploma core and match typing them", async ({ page }) => {
   await page.goto("./degree/?p=finance-data-science");
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   await expect(page.getByRole("combobox", { name: "AP exam", exact: true })).toBeEnabled();
   const sent = await paste(page, fixture("ib-results.txt"));
   const preview = page.getByTestId("score-preview");

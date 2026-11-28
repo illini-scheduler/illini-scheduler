@@ -13,6 +13,7 @@ async function addTo(page: Page, name: string, code: string) {
 
 test("plan the terms to graduation: hours per term, when each requirement is finished, and the share link", async ({ page, browser, baseURL }) => {
   await page.goto("./degree/?p=finance-data-science&m=MATH220~c");
+  await page.getByRole("button", { name: "Plan by term" }).click(); // closed until there's a plan (#243)
   const plan = page.getByTestId("plan");
   await expect(plan.getByTestId("plan-term")).toHaveCount(0); // nothing until a graduation term is chosen
   await plan.getByLabel("Expected graduation").selectOption({ label: "Spring 2029" });

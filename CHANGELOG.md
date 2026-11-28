@@ -24,6 +24,10 @@ history).
 
 ### Changed
 
+- The degree checklist is three steps (#243): 1 Your program (major, minors, and your level and class standing, which
+  the schedule builder now reads from here too), 2 What you've taken (one box with tabs for typing a course, pasting a
+  transcript and exam scores, instead of four separate blocks), 3 What's left (open requirements first, finished ones
+  one line each). The four-year plan is "Plan by term" after the requirements, closed until you start a plan.
 - The header has a **Gen-ed finder** tab again, next to Course search, and the home page's "Popular gen-eds" row is
   gone.
 - Links to other sites (Rate My Professors, Course Explorer, Self-Service, GitHub...) open in a new tab.
