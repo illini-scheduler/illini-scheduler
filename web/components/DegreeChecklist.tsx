@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { allCredits, apCredit, creditCourses, IB_LEVEL, ibCredit, isElective, isGrainger, nextTable, pickIbYear, pickYear, subOptions, testCredit, testScores, type ApSummary, type ApTable, type ApYear, type IbLevel } from "@/lib/apcredit";
 import { alsoCounts, evaluate, hoursSoFar, hydrate, needText, listedByHand, notOpenRules, options, overlapChecks, parseHours, programCourses, rankCourse, rankTeachers, trackSlug, withTrack, type Degree, type DegreeCourse, type DegreeIndex, type Evaluation, type GroupResult, type GroupStatus, type HoursSoFar, type OverlapCheck, type Ranked } from "@/lib/degree";
 import { courseHref, dataUrl, fmtDate, fmtGpa, fmtInt, GENED_NAMES, termLabel } from "@/lib/format";
-import { EMPTY, MAX_MINORS, minorTick, onMineChange, pickedTrack, readMine, sameState, setTrack, STATUS_LABEL, stateFromParams, stateToParams, ticksOf, writeMine, type CourseStatus, type MyState } from "@/lib/mycourses";
+import { EMPTY, MAX_MINORS, minorTick, onMineChange, pickedTrack, readMine, sameState, setTrack, STATUS_LABEL, stateFromParams, stateToParams, ticksOf, writeMine, type CourseStatus, type MyCourse, type MyState } from "@/lib/mycourses";
 import { COURSE_DRAG, finishTerms, isEmptyPlan, planTerms, type FinishAt } from "@/lib/plan";
 import type { ScorePriors } from "@/lib/score";
 import type { SearchIndex } from "@/lib/types";
+import { useAboutYou } from "@/lib/useAboutYou";
 import { useWeights } from "@/lib/weights";
+import AboutYouFields from "./AboutYouFields";
 import AddToCart from "./AddToCart";
 import CopyButton from "./CopyButton";
 import FourYearPlan from "./FourYearPlan";
@@ -107,6 +109,7 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
   const [testTable, setTestTable] = useState<ApTable | null>(null);
   const [testError, setTestError] = useState(false);
   const weights = useWeights();
+  const { about, setAbout } = useAboutYou(); // level and standing, shared with the schedule builder (#243)
 
   // Start from the link if it carries a list; never overwrite a saved list without asking.
   useEffect(() => {
@@ -253,9 +256,9 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
         </div>
       )}
 
-      {/* grid-cols-1 (minmax(0, 1fr)) so a long <select> option can't widen the column past a phone screen */}
-      <section className="grid grid-cols-1 gap-x-8 gap-y-6 rounded bg-panel p-4 sm:p-5 lg:grid-cols-[19rem_minmax(0,1fr)]" aria-label="Your program and courses">
-        <div className="space-y-5">
+      <Step n={1} title="Your program">
+        {/* grid-cols-1 (minmax(0, 1fr)) so a long <select> option can't widen the column past a phone screen */}
+        <div className="grid max-w-4xl grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
           <ProgramPicker
             programs={majors}
             value={st.program}
@@ -295,32 +298,36 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
                 clearable
               />
             ))}
-          <AddCourse st={st} update={update} deg={deg} index={index} />
-          <ApForm st={st} update={update} table={apTable} ibTable={ibTable} testTable={testTable} error={apError || ibError || testError} />
-          <ScorePaste st={st} update={update} table={apTable} ibTable={ibTable} />
-          <TranscriptPaste st={st} update={update} estimated={estimated} />
+          <div role="group" aria-label="Level and class standing" data-testid="degree-about-you">
+            <AboutYouFields about={about} setAbout={setAbout} term={meta.next_term} />
+          </div>
         </div>
-        <MyCourseList
-          st={st}
-          update={update}
-          deg={deg}
-          index={index}
-          exams={apReady && apYear ? { year: apYear, sum: apSum, ibYear, ibSum, ibLoaded: !!ibTable, testYear, testSum } : null}
-        />
-      </section>
+      </Step>
 
-      <FourYearPlan
-        st={st}
-        update={update}
-        nextTerm={meta.next_term}
-        mine={allCourses}
-        lookup={lookup}
-        titleOf={(code) => titleIn(deg, index, code)}
-        patternOf={(code) => patterns.get(code)}
-        preOf={(code) => deg?.courses[code]?.pre}
-        totalHours={deg?.total_hours ?? null}
-      />
+      <Step n={2} title="What you've taken">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-[26rem_minmax(0,1fr)]">
+          <AddTaken
+            st={st}
+            update={update}
+            deg={deg}
+            index={index}
+            apTable={apTable}
+            ibTable={ibTable}
+            testTable={testTable}
+            tableError={apError || ibError || testError}
+            estimated={estimated}
+          />
+          <MyCourseList
+            st={st}
+            update={update}
+            deg={deg}
+            index={index}
+            exams={apReady && apYear ? { year: apYear, sum: apSum, ibYear, ibSum, ibLoaded: !!ibTable, testYear, testSum } : null}
+          />
+        </div>
+      </Step>
 
+      <Step n={3} title="What's left">
       <section aria-label="Requirements" className="min-w-0">
           {!st.program && <p className="text-muted">Choose a major{minors.length ? " (and your minors, if you have any)" : ""} to see its requirements.</p>}
           {error && (
@@ -414,11 +421,111 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
           </section>
         );
       })}
+      </Step>
+
+      <section aria-label="Plan by term" className="rounded border border-line p-4 sm:p-5" data-testid="plan-box">
+        {/* closed until there's a plan, so the first view is the three steps (#243) */}
+        <Expandable summary={<span className="font-display text-xl font-bold text-heading">Plan by term</span>} defaultOpen={planning} buttonClassName="text-left">
+            <FourYearPlan
+              st={st}
+              update={update}
+              nextTerm={meta.next_term}
+              mine={allCourses}
+              lookup={lookup}
+              titleOf={(code) => titleIn(deg, index, code)}
+              patternOf={(code) => patterns.get(code)}
+              preOf={(code) => deg?.courses[code]?.pre}
+              totalHours={deg?.total_hours ?? null}
+            />
+        </Expandable>
+      </section>
     </div>
   );
 }
 
 const MINOR_LABELS = ["Minor", "Second minor", "Third minor"];
+
+/** One of the page's three steps (#243): a numbered heading over its content. */
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="min-w-0" data-testid={`step-${n}`}>
+      <h2 id={id} className="mb-3 flex items-center gap-2 font-display text-2xl font-bold text-heading">
+        <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-heading text-base text-white">
+          {n}
+        </span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+const TAKEN_TABS = [
+  ["course", "Type a course"],
+  ["transcript", "Paste your transcript"],
+  ["exams", "Exam scores"],
+] as const;
+type TakenTab = (typeof TAKEN_TABS)[number][0];
+
+/** "Add what you've taken" (#243): typing a course, pasting a transcript and exam scores, as tabs in one box. */
+function AddTaken({
+  apTable,
+  ibTable,
+  testTable,
+  tableError,
+  estimated,
+  ...mine
+}: MineProps & { apTable: ApTable | null; ibTable: ApTable | null; testTable: ApTable | null; tableError: boolean; estimated: MyCourse[] }) {
+  const [tab, setTab] = useState<TakenTab>("course");
+  const id = useId();
+  const { st, update } = mine;
+  // arrow keys, Home and End move between the tabs (the tablist pattern), selecting as they go
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const i = TAKEN_TABS.findIndex(([k]) => k === tab);
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TAKEN_TABS.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = TAKEN_TABS[(to + TAKEN_TABS.length) % TAKEN_TABS.length][0];
+    setTab(next);
+    e.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
+  };
+  return (
+    <div className="min-w-0 rounded bg-panel p-4" role="group" aria-labelledby={`${id}-h`} data-testid="add-taken">
+      <h3 id={`${id}-h`} className="font-semibold text-heading">
+        Add what you&apos;ve taken
+      </h3>
+      <div role="tablist" aria-label="How to add courses" className="mt-2 flex gap-1 overflow-x-auto border-b border-line" onKeyDown={onKey}>
+        {TAKEN_TABS.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            id={`${id}-${k}`}
+            data-tab={k}
+            aria-selected={tab === k}
+            aria-controls={`${id}-panel`}
+            tabIndex={tab === k ? 0 : -1}
+            onClick={() => setTab(k)}
+            className={`-mb-px shrink-0 border-b-2 px-2 py-1.5 text-sm font-semibold whitespace-nowrap ${tab === k ? "border-heading text-heading" : "border-transparent text-action hover:border-line"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`} className="pt-3">
+        {tab === "course" && <AddCourse {...mine} />}
+        {tab === "transcript" && <TranscriptPaste st={st} update={update} estimated={estimated} />}
+        {tab === "exams" && (
+          <div className="space-y-4">
+            <ApForm st={st} update={update} table={apTable} ibTable={ibTable} testTable={testTable} error={tableError} />
+            <ScorePaste st={st} update={update} table={apTable} ibTable={ibTable} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const listOf = (codes: string[]) => (codes.length > 1 ? `${codes.slice(0, -1).join(", ")} and ${codes[codes.length - 1]}` : (codes[0] ?? ""));
 
@@ -500,9 +607,9 @@ function AddCourse({ st, update, deg, index }: MineProps) {
         add();
       }}
     >
-      <h2 id="add-h" className="font-semibold text-heading">
+      <h4 id="add-h" className="sr-only">
         Add a course you&apos;ve taken
-      </h2>
+      </h4>
       <input
         className="w-full rounded border border-line bg-white px-3 py-2 placeholder:text-muted"
         placeholder="Course code, e.g. STAT 107"
@@ -543,9 +650,9 @@ type ExamSums = { year: ApYear; sum: ApSummary | null; ibYear: ApYear | null; ib
 function MyCourseList({ st, update, deg, index, exams }: MineProps & { exams: ExamSums | null }) {
   return (
     <div aria-labelledby="mine-h" role="group">
-      <h2 id="mine-h" className="font-display text-xl font-bold text-heading">
+      <h3 id="mine-h" className="font-display text-xl font-bold text-heading">
         My courses
-      </h2>
+      </h3>
       {!st.courses.length && !st.ap.length && !st.ib.length && !st.tests.length ? (
         <p className="mt-2 text-muted">None yet. Add what you&apos;ve finished, your AP, IB, ACT and SAT scores, transfer credit, and what you&apos;re taking now.</p>
       ) : (
@@ -654,14 +761,14 @@ function ApForm({
         reset();
       }}
     >
-      <h2 id="ap-h" className="inline-flex items-center font-semibold text-heading">
+      <h4 id="ap-h" className="inline-flex items-center font-semibold text-heading">
         Add an AP, IB, ACT or SAT score
         <Info label="About AP and IB credit">
           Illinois gives course credit for AP and IB scores from tables CITL (the Center for Innovation in Teaching &amp; Learning) publishes for each starting
           year. Add your exams and scores to see the courses they&apos;re expected to give. It&apos;s an estimate until the credit shows on your DARS report.
           Your scores stay in this browser and in the share link.
         </Info>
-      </h2>
+      </h4>
       {error && (
         <p className="text-sm" role="alert">
           Couldn&apos;t load a credit table. Reload to try again.
@@ -1003,10 +1110,10 @@ function Checklist({
             </span>
           )}
         </p>
-        <h2 className="mt-2 font-display text-xl font-bold text-heading">
+        <h3 className="mt-2 font-display text-xl font-bold text-heading">
           {minor && <span className="mr-2 align-middle text-sm font-semibold tracking-wide text-muted uppercase">{kind} </span>}
           {deg.program}
-        </h2>
+        </h3>
         {deg.tracks?.length ? (
           <label className="mt-3 block max-w-md" data-testid="track-picker">
             <span className="font-semibold text-heading">Track</span>
@@ -1049,12 +1156,14 @@ function Checklist({
 
       {sections.map((sec) => (
         <section key={sec} className="mt-8" aria-labelledby={`sec-${deg.id}-${sec}`}>
-          <h3 id={`sec-${deg.id}-${sec}`} className="font-display text-lg font-bold text-heading">
+          <h4 id={`sec-${deg.id}-${sec}`} className="font-display text-lg font-bold text-heading">
             {sec}
-          </h3>
+          </h4>
           <ul className="mt-2" data-testid="requirements">
             {results
               .filter((r) => (r.group.section || "Requirements") === sec)
+              // what's left first, in catalog order; finished requirements follow as one line each (#243)
+              .sort((a, b) => Number(isFinished(a)) - Number(isFinished(b)))
               .map((r) => (
                 <Requirement key={r.group.id} r={r} results={results} deg={deg} st={st} update={update} taken={taken} meta={meta} weights={weights} tickPrefix={tickPrefix} finishAt={finish?.get(r.group.id)} />
               ))}
@@ -1064,6 +1173,8 @@ function Checklist({
     </div>
   );
 }
+
+const isFinished = (r: GroupResult) => r.status === "done" || r.status === "in_progress";
 
 function Requirement({
   r,
@@ -1092,7 +1203,7 @@ function Requirement({
   // course options can be dragged into the four-year plan once it has terms (#115)
   const plannable = planTerms(st.plan, meta.next_term).length > 0;
   const tick = tickPrefix + g.id;
-  const finished = r.status === "done" || r.status === "in_progress";
+  const finished = isFinished(r);
   const [showAll, setShowAll] = useState(false);
   const ranked = useMemo(() => {
     if (finished || g.rule === "manual") return [];
@@ -1123,7 +1234,7 @@ function Requirement({
     </div>
   );
   return (
-    <li className="border-b border-line py-4" data-status={r.status} data-group={g.id}>
+    <li className={`border-b border-line ${finished ? "py-2" : "py-4"}`} data-status={r.status} data-group={g.id}>
       {finished ? (
         <Expandable summary={<span className="sr-only">Show what counts for {g.name}</span>} buttonClassName="float-right" className="">
           <UsedList r={r} />

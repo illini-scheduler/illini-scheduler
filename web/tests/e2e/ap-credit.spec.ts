@@ -9,6 +9,7 @@ const panel = (page: Page) => page.getByTestId("ap-credit");
 
 test("AP scores fill requirements, show CITL's placement message, and can be switched off", async ({ page }) => {
   await page.goto("./degree/?p=finance-data-science");
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   await expect(page.getByTestId("degree-progress")).toBeVisible();
   await expect(exam(page)).toBeEnabled(); // the AP table has loaded
 
@@ -43,6 +44,7 @@ test("AP scores fill requirements, show CITL's placement message, and can be swi
 
 test("a Calculus BC 3 asks for the AB subscore before it can be added", async ({ page }) => {
   await page.goto("./degree/?p=finance-data-science");
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   await expect(exam(page)).toBeEnabled();
   await exam(page).selectOption({ label: "Calculus BC" });
   await score(page).selectOption("3");
@@ -62,6 +64,7 @@ test("a Calculus BC 3 asks for the AB subscore before it can be added", async ({
 
 test("a shared link: Grainger programs get Grainger's Calculus rows, and the starting year picks the table", async ({ page }) => {
   await page.goto("./degree/?p=computer-science-bs&a=CALCBC-4,PHYSCM-5,FR-3");
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   const calc = panel(page).locator('[data-exam="CALCBC"]');
   await expect(calc).toContainText("Grainger Engineering recommends taking MATH 231");
   const math = req(page, "foundational-math-science");
@@ -85,6 +88,7 @@ test("a shared link: Grainger programs get Grainger's Calculus rows, and the sta
 test("375px: the AP panel doesn't make the page scroll sideways", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("./degree/?p=computer-science-bs&a=CALCBC-5,CHEM-5,MUSTH-5-5,ENGLIT-4,ENGLANG-5&m=CS124");
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   await expect(panel(page).locator('[data-exam="MUSTH"]')).toContainText("MUS 107");
   await expect(page.getByTestId("degree-progress")).toBeVisible();
   const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
@@ -93,13 +97,14 @@ test("375px: the AP panel doesn't make the page scroll sideways", async ({ page 
 
 test("IB scores: the level picks the row, the credit counts like AP credit, and older starting years have no IB table", async ({ page }) => {
   await page.goto("./degree/?p=finance-data-science");
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   await expect(exam(page)).toBeEnabled();
   await page.getByRole("group", { name: "Exam type" }).getByRole("button", { name: "IB" }).click();
   const ib = page.getByRole("combobox", { name: "IB exam", exact: true });
   await ib.selectOption({ label: "Mathematics: Analysis and Approaches" });
   await score(page).selectOption("6");
   await expect(addExam(page)).toBeDisabled(); // needs a level
-  await page.getByRole("combobox", { name: "Level" }).selectOption("HL");
+  await page.getByRole("combobox", { name: "Level", exact: true }).selectOption("HL"); // step 1 has a "Student level" too (#243)
   await addExam(page).click();
   const math = panel(page).locator('[data-kind="IB"][data-exam="MATHAA"]');
   await expect(math).toContainText("IB Mathematics: Analysis and Approaches HL, 6");
@@ -111,12 +116,14 @@ test("IB scores: the level picks the row, the credit counts like AP credit, and 
 
   // a shared link keeps the IB score; a student who started in 2025 gets no IB table yet
   await page.goto("./degree/?p=finance-data-science&i=MATHAA-HL-6&y=2025");
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   await expect(panel(page).locator('[data-kind="IB"][data-exam="MATHAA"]')).toContainText("No IB table here for students starting in Summer 2025");
   await expect(req(page, "calculus")).toHaveAttribute("data-status", "open");
 });
 
 test("an ACT English 35 meets Composition I, and the share link keeps it (#106)", async ({ page }) => {
   await page.goto("./degree/?p=finance-data-science");
+  await page.getByRole("tab", { name: "Exam scores" }).click(); // the exam form is one of "Add what you've taken"'s tabs (#243)
   await expect(exam(page)).toBeEnabled();
   await page.getByRole("button", { name: "ACT/SAT" }).click();
   await expect(page.getByTestId("test-hint")).toContainText("Only official scores sent with your application count");
