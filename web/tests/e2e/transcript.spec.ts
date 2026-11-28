@@ -14,7 +14,7 @@ test("paste a transcript, preview it, apply it, and the checklist updates", asyn
   await expect(progress).toBeVisible();
   const before = await progress.innerText();
 
-  await page.getByRole("button", { name: "Paste your transcript or DARS audit" }).click();
+  await page.getByRole("tab", { name: "Paste your transcript" }).click();
   await page.getByRole("textbox", { name: "Pasted transcript or DARS audit" }).fill(fixture("self-service.txt"));
   await page.getByRole("button", { name: "Read courses" }).click();
   const preview = page.getByTestId("transcript-preview");
@@ -46,7 +46,7 @@ test("paste a transcript, preview it, apply it, and the checklist updates", asyn
 test("a DARS audit reads the same courses", async ({ page }) => {
   await page.goto("./degree/?p=computer-science-bs");
   await expect(page.getByTestId("degree-progress")).toBeVisible();
-  await page.getByRole("button", { name: "Paste your transcript or DARS audit" }).click();
+  await page.getByRole("tab", { name: "Paste your transcript" }).click();
   await page.getByRole("textbox", { name: "Pasted transcript or DARS audit" }).fill(fixture("dars.txt"));
   await page.getByRole("button", { name: "Read courses" }).click();
   await expect(page.getByTestId("transcript-summary")).toHaveText("Adds 10, updates 0 (2 in progress).");

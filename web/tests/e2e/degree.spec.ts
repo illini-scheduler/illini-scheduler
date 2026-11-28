@@ -304,3 +304,40 @@ test("a program with tracks shows only the one you pick, and the link keeps it",
   await page.reload();
   await expect(picker.getByRole("combobox")).toHaveValue("astrophysics-track");
 });
+
+test("three steps: program, what you've taken in one tabbed box, what's left; the plan folded until there is one (#243)", async ({ page }) => {
+  await page.goto("./degree/?p=finance-data-science&m=MATH220~c");
+  for (const name of ["Your program", "What you've taken", "What's left"]) await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+  const box = page.getByTestId("add-taken");
+  await expect(box.getByRole("tab", { name: "Type a course" })).toHaveAttribute("aria-selected", "true");
+  await expect(box.getByLabel("Course code")).toBeVisible();
+  await box.getByRole("tab", { name: "Type a course" }).press("ArrowRight"); // the tablist pattern: arrows move and select
+  await expect(box.getByRole("tab", { name: "Paste your transcript" })).toHaveAttribute("aria-selected", "true");
+  await expect(box.getByRole("textbox", { name: "Pasted transcript or DARS audit" })).toBeVisible();
+  await box.getByRole("tab", { name: "Exam scores" }).click();
+  await expect(box.getByRole("combobox", { name: "AP exam", exact: true })).toBeVisible();
+  await expect(box.getByLabel("Course code")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Plan by term" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("plan")).toHaveCount(0);
+
+  // a finished requirement is one line, after the open ones in its section, with no course options
+  const calc = page.locator('[data-group="calculus"]').first();
+  await expect(calc).toHaveAttribute("data-status", "done");
+  await expect(calc.locator("[data-code]")).toHaveCount(0);
+  const statuses = await calc.locator("xpath=..").locator(":scope > li").evaluateAll((lis) => lis.map((li) => li.getAttribute("data-status")));
+  const firstDone = statuses.findIndex((s) => s === "done" || s === "in_progress");
+  expect(statuses.slice(firstDone).every((s) => s === "done" || s === "in_progress")).toBe(true);
+});
+
+test("level and class standing set in step 1 are the schedule builder's About you (#243)", async ({ page }) => {
+  await page.goto("./degree/?p=finance-bs");
+  const about = page.getByTestId("degree-about-you");
+  await about.getByLabel("Student level").selectOption("undergrad");
+  await about.getByLabel("Class standing").selectOption("junior");
+  await page.goto("./schedule/?c=CS124&t=2027-sp");
+  await page.getByTestId("more-options-toggle").click(); // About you is under More options (#238)
+  const builder = page.getByTestId("about-you");
+  await expect(builder.getByLabel("Student level")).toHaveValue("undergrad");
+  await expect(builder.getByLabel("Class standing")).toHaveValue("junior");
+  await expect(builder.getByTestId("about-major")).toContainText("Finance, BS");
+});

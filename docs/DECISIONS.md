@@ -1727,29 +1727,79 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   searches each part (three letters or more) when the whole name finds no match, and the usual given-name and
   department or review checks decide.
 
+## Winter courses (2026-11-28)
+
+- **D74.1 Winter comes from Wade's dataset, like summer.** LIMITATIONS said there was no open source for winter, but
+  Wade's course catalog has `2024-wi` to `2026-wi` (57 to 66 sections each, nearly all online). `HISTORY_TERMS` now
+  loads the last three winters, and `pipeline/winter.py` writes `winter.json` from the newest one. Replaced by D76.1:
+  `pipeline/summer.py` builds `winter.json` and `pipeline/winter.py` is gone.
+- **D74.2 The next winter is listed before it's published.** Winter 2027 sorts before Spring 2027, so the term watch,
+  which looks past `NEXT_TERM`, never flags it. `2027-wi` is in `HISTORY_TERMS` and `NOT_YET_PUBLISHED_OK`: while
+  Wade's file is a 404 the fetch and the build skip it, and the first nightly build after it appears loads it. Replaced by D76.2: the
+  coming winter is read from the Course Explorer API, so `NOT_YET_PUBLISHED_OK` is gone.
+- **D74.3 A winter tab only for courses that run in winter.** About 60 courses run in a winter, so a tab on all 7,100
+  pages would almost always say "Not offered". Only a course in `winter.json` gets the tab and the Winter line.
+- **D74.4 "Plus winter" by the summer rule.** A course gets ", plus winter" when it ran in at least 2 of the last 3
+  winters (the same threshold as ", plus summers"), and the `o` code gains `w`. Winter stays out of the schedule
+  builder (D28.4) and the four-year plan.
+
+## Winter session (2026-11-27, #269)
+
+- **D76.1 Winter has an open source after all.** D28.4 left winter out for lack of one, but the Course Explorer API
+  lists Winter 2027 (Dec 18, 2026 to Jan 15, 2027: 62 sections, 59 classes, all online) and Wade's mirror has every past
+  winter. `pipeline/fetch.py` adds `2024-wi` to `2027-wi` to `HISTORY_TERMS`, and `winter.json` is built by the same
+  code as `summer.json` (`pipeline/summer.py`, `season="wi"`).
+- **D76.2 The coming winter from the API, slowly.** Wade mirrors a winter only after it's over, so `WINTER_TERM` is
+  read from the API even though the nightly build uses the mirror (`SOURCE=csv`, D11.3): one request at a time and not
+  from the crawl cache, about 90 pages (5 s on 2026-11-27). A failure leaves winter out of that build; it never stops
+  it.
+- **D76.3 "Winter only".** Offering patterns still count fall and spring. Winter adds ", plus winter" by D74.4, and a
+  course with no fall or spring offering is "Winter only" (HIST 262, JS 262, IS 199) or "Summer and winter only"
+  (`o` = `w` or `u,w`). The four-year plan says "Usually runs in winter only".
+- **D76.4 Winter on the site the way summer is** (#270). The gen-ed finder's term row gets the coming winter between
+  fall and spring (`?term=winter`, the same `SummerFinder` with `season="winter"`), course pages a Winter line next to
+  the Summer one, and the search a winter badge and winter-only hits. Winter is one session, so its view has no
+  session filter or column and says "Winter session". A winter that has ended isn't in the term row; course pages say
+  it ran until the next one is listed. No new header tab (D73).
+
+## The degree checklist in three steps (2026-11-28, #243)
+
+- **D77.1 Three numbered steps.** 1 Your program, 2 What you've taken, 3 What's left, each an `h2` (`Step` in
+  `web/components/DegreeChecklist.tsx`). The program's own headings moved down a level under them.
+- **D77.2 One box, three tabs.** "Add what you've taken" replaces four blocks: Type a course, Paste your transcript,
+  Exam scores (the AP, IB, ACT and SAT form with the score paste under it). The tabs follow the tablist pattern
+  (arrow keys, Home and End), and only the open tab is on the page.
+- **D77.3 Level and class standing live in step 1.** They were only in the schedule builder's About you. Both pages
+  now use `AboutYouFields` and the same saved value (`illini-scheduler:about-you:v1`), so nothing saved is lost and
+  setting it on either page sets it on both.
+- **D77.4 What's left first.** In each catalog section, open requirements come first in catalog order and finished
+  ones follow, one line each with their courses behind the expander.
+- **D77.5 "Plan by term" after the requirements.** The four-year plan is closed until it has a course, so a new visitor
+  sees the three steps first; a plan from a share link or saved earlier opens as before.
+
 ## What to buy, from text the University publishes (2026-11-27, #61)
 
-- **D74.1 Two sources, rules only.** `pipeline/materials_text.py` reads Course Explorer section text and section
+- **D78.1 Two sources, rules only.** `pipeline/materials_text.py` reads Course Explorer section text and section
   information, and the official course pages in `data/course-pages.csv` (`*.illinois.edu` only, where `robots.txt`
   allows, cached 7 days, one request a second). Keyword rules like `exam_format.py`, no AI: every item keeps the
   sentence it came from (at most 160 characters), and nothing is added from a course title or a guess.
-- **D74.2 `need` only when the text says it.** From the sentence ("required", "must", "need to", "recommended",
+- **D78.2 `need` only when the text says it.** From the sentence ("required", "must", "need to", "recommended",
   "optional"), else from the page heading above it ("Required Materials", "Optional Materials"). A bare mention, such
   as "WebAssign homework is due every Friday", has no `need`. Day1Access has none either: the charge is printed, but
   students can opt out (go.illinois.edu/Day1Access).
-- **D74.3 iClicker: one answer per page.** Remote only when the same line rules the app out ("not the phone app",
+- **D78.3 iClicker: one answer per page.** Remote only when the same line rules the app out ("not the phone app",
   "the app is not compatible"), app only when it rules remotes out, both as `choose-one` when it offers either, and
   `iclicker` (option not stated) otherwise; a specific answer from another page of the course replaces the unstated
   one. "Either the older iClicker+ or the newer iClicker 2" is two remotes, not a choice of option.
-- **D74.4 Placement tests and other fees aren't purchases.** "An adequate ALEKS score" and math.illinois.edu/ALEKS are
+- **D78.4 Placement tests and other fees aren't purchases.** "An adequate ALEKS score" and math.illinois.edu/ALEKS are
   the placement exam. Lab fees and class materials fees charged to the tuition bill count; field trip, program,
   internship and ID verification fees don't.
-- **D74.5 Free platforms are listed as free.** PrairieLearn, PrairieTest and Canvas get `price: "free"` when the text
+- **D78.5 Free platforms are listed as free.** PrairieLearn, PrairieTest and Canvas get `price: "free"` when the text
   names them, as #61 asks, so a student can tell them apart from paid ones.
-- **D74.6 The campus iClicker rules are quoted, not paraphrased.** `meta.json`'s `iclicker_notes` are five sentences
+- **D78.6 The campus iClicker rules are quoted, not paraphrased.** `meta.json`'s `iclicker_notes` are five sentences
   from the campus guide (answers.illinois.edu/120820). The guide says the app is required in attendance-only courses,
   so we don't say such courses need nothing (#61's wording).
-- **D74.7 Hand check.** 30 large courses (PHYS 100-214, CHEM 102-105, MATH 220-241, ECON 102 and 103, STAT 100 and
+- **D78.7 Hand check.** 30 large courses (PHYS 100-214, CHEM 102-105, MATH 220-241, ECON 102 and 103, STAT 100 and
   107, PSYC 100, CS 107, 124, 128 and 173, RHET 105, ACCY 201 and 202, MCB 150, IB 150), Fall 2026 and Spring 2027: 55
   items, 54 right against their source. The one doubtful item is PHYS 100's "recommended" textbook: the page says
   there's no physical textbook and any introductory one is a good reference.

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { hourWarnings, totalHours } from "@/lib/credits";
 import { courseHref, termLabel } from "@/lib/format";
 import type { MyCourse, MyState } from "@/lib/mycourses";
@@ -43,7 +43,6 @@ export default function FourYearPlan({ st, update, nextTerm, mine, lookup, title
   const done = termHours([...own.keys()], hoursOf);
   const prereqNote = (code: string, term: string) => prereqWarning(preOf(code), term, plan, [...own.keys()], termLabel(term));
   const planned = termHours(Object.values(plan.terms).flat(), hoursOf);
-  const id = useId();
   const [said, say] = useState("");
 
   /**
@@ -61,11 +60,8 @@ export default function FourYearPlan({ st, update, nextTerm, mine, lookup, title
   };
 
   return (
-    <section aria-labelledby={`${id}-h`} className="rounded border border-line p-4 sm:p-5" data-testid="plan">
-      <h2 id={`${id}-h`} className="font-display text-xl font-bold text-heading">
-        Four-year plan
-      </h2>
-      <p className="mt-1 max-w-3xl">
+    <div data-testid="plan">
+      <p className="max-w-3xl">
         Put the courses you still need into the terms ahead: type a code, drag a course from the requirements below, or use a course&apos;s Move to menu. Each
         requirement then says the term it&apos;s finished in. Courses in My courses count as already done.
       </p>
@@ -121,7 +117,7 @@ export default function FourYearPlan({ st, update, nextTerm, mine, lookup, title
       <p className="sr-only" aria-live="polite" data-testid="plan-said">
         {said}
       </p>
-    </section>
+    </div>
   );
 }
 
