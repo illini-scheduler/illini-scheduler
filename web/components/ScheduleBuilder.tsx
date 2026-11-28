@@ -7,7 +7,7 @@ import { fmtCredits, hourWarnings, totalHours } from "@/lib/credits";
 import { examConflicts, examDay, examTime, finalsByDay, finalsOf, finalsPending, finalsSummary, STUDENT_CODE_EXAMS } from "@/lib/finals";
 import { backupsFor, type Backup, type SectionBackups } from "@/lib/backups";
 import { buildIcs } from "@/lib/ics";
-import { eligibility, type AboutYou, type Eligibility, type Level, type Standing } from "@/lib/restrictions";
+import { eligibility, type AboutYou, type Eligibility } from "@/lib/restrictions";
 import { useAboutYou } from "@/lib/useAboutYou";
 import { currentStatus, fmtSince, useNow, useSeatFeed } from "@/lib/live";
 import { courseInput, profScoresFor, type InputContext } from "@/lib/inputs";
@@ -51,6 +51,7 @@ import { useWeights } from "@/lib/weights";
 import { scheduleSummary } from "@/lib/askai";
 import { setBuildings } from "@/lib/walk";
 import type { Course, Section } from "@/lib/types";
+import AboutYouFields from "./AboutYouFields";
 import AskAi from "./AskAi";
 import CopyButton from "./CopyButton";
 import GettingThere from "./GettingThere";
@@ -965,28 +966,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                     in this browser only, and not put in share links.
                   </Info>
                 </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="block">
-                      <span className="text-sm font-semibold text-heading">You are</span>
-                      <select className="mt-1 block w-full rounded border border-line bg-white px-2 py-1.5" value={about.level} onChange={(e) => setAboutField("level", e.target.value as Level | "")} aria-label="Student level">
-                        <option value="">Not set</option>
-                        <option value="undergrad">An undergraduate</option>
-                        <option value="graduate">A graduate student</option>
-                        <option value="professional">In a professional program</option>
-                      </select>
-                    </label>
-                    <label className="block">
-                      <span className="text-sm font-semibold text-heading">Class standing in {termLabel(term)}</span>
-                      <select className="mt-1 block w-full rounded border border-line bg-white px-2 py-1.5" value={about.standing} onChange={(e) => setAboutField("standing", e.target.value as Standing | "")} aria-label="Class standing">
-                        <option value="">Not set</option>
-                        <option value="freshman">Freshman</option>
-                        <option value="sophomore">Sophomore</option>
-                        <option value="junior">Junior</option>
-                        <option value="senior">Senior</option>
-                        <option value="graduate">Graduate</option>
-                      </select>
-                    </label>
-                  </div>
+                  <AboutYouFields about={about} setAbout={setAboutField} term={term} />
                   <p className="text-sm" data-testid="about-major">
                     <span className="font-semibold text-heading">Major:</span> {me.program ? `${me.program.name} (${me.program.college})` : "not picked"}
                     {me.minors.length > 0 && (
