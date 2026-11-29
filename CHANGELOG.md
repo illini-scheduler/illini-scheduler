@@ -27,6 +27,8 @@ history).
 
 ### Changed
 
+- The privacy page says that what the site saves in your browser shares its storage with any other GitHub Pages site
+  under kamransingri.github.io, and that nothing else is published there until the site has its own address (#276).
 - The degree checklist's three steps open and close from their headings, and step 1's heading names your program
   ("Major - Finance + Data Science, Minor - Statistics"). The college dropdown under the program boxes is gone (type
   or browse instead), and class standing is asked only of undergraduates. What's left shows each requirement's options

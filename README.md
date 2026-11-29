@@ -191,6 +191,10 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 | `fetch-data.yml` | Manual | Refreshes `fixtures/` from the live sources |
 | `dependabot.yml` | Mondays | Dependabot opens update pull requests for `web/`, `mcp/`, `api/`, the Python packages and the workflows' actions: minor and patch updates grouped, each major update on its own (none for `@types/node` or TypeScript, DECISIONS D80) |
 
+Don't turn on GitHub Pages for any other repository under the `kamransingri` account, and don't add a
+`kamransingri.github.io` site: they would share this site's origin, and so its students' saved data, until it has a
+domain of its own (#276, docs/DECISIONS.md D82).
+
 ## Contributing
 
 Work happens on `type/short-name` branches (`feature/`, `fix/`, `docs/`, `chore/`, `data/`, `hotfix/`, `release/`)
