@@ -4,7 +4,9 @@
 --
 -- The rows live in the schema `private`, which the REST API doesn't serve and the public key can't use. The public
 -- reads two views in `public`: approved reviews without who wrote them or when, and per-course numbers, each only for
--- a course with at least 5 approved reviews, so nobody in a small class can be picked out (#131).
+-- a course with at least 5 approved reviews, so nobody in a small class can be picked out (#131). A review's term is
+-- shown only when that term of the course has 5 approved reviews too, and its id is a random one, so neither the term
+-- nor the order reviews were posted in points to a student.
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -29,6 +31,8 @@ $$;
 
 create table private.reviews (
   id bigint generated always as identity primary key,
+  -- the id the public sees: random, so it says nothing about when a review was posted
+  public_id uuid not null unique default gen_random_uuid(),
   subject text not null check (subject ~ '^[A-Z]{2,5}$'),
   number text not null check (number ~ '^[0-9]{3}$'),
   -- the term the student took it, "2026-fa"
@@ -77,20 +81,36 @@ grant execute on function private.review_tags_ok(text[]) to service_role;
 create view public.course_reviews
 with (security_invoker = false, security_barrier = true)
 as
-with shown as (
-  select subject, number
-  from private.reviews
-  where status = 'approved'
-  group by subject, number
-  having count(*) >= 5
+with approved as (
+  select * from private.reviews where status = 'approved'
+),
+course_shown as (
+  select subject, number from approved group by subject, number having count(*) >= 5
+),
+term_shown as (
+  select subject, number, term from approved group by subject, number, term having count(*) >= 5
 )
-select r.id, r.subject, r.number, r.term, r.hours, r.major, r.attendance, r.difficulty, r.again, r.tags, r.comment
-from private.reviews r
-join shown using (subject, number)
-where r.status = 'approved';
+select
+  a.public_id as id,
+  a.subject,
+  a.number,
+  -- null when fewer than 5 approved reviews are from that term of the course
+  t.term,
+  a.hours,
+  a.major,
+  a.attendance,
+  a.difficulty,
+  a.again,
+  a.tags,
+  a.comment
+from approved a
+join course_shown c on c.subject = a.subject and c.number = a.number
+left join term_shown t on t.subject = a.subject and t.number = a.number and t.term = a.term
+-- by the random id, so the rows' order doesn't follow the order they were posted in
+order by a.subject, a.number, a.public_id;
 
 comment on view public.course_reviews is
-  'Approved anonymous course reviews, only for courses with at least 5 approved reviews (#318).';
+  'Approved anonymous course reviews, only for courses with at least 5 approved reviews; term only for a term with 5 (#318).';
 
 create view public.course_review_summaries
 with (security_invoker = false, security_barrier = true)

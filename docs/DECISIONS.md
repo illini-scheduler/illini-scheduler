@@ -1880,6 +1880,11 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D86.3 The form's limits in the database.** Hours 0 to 40, difficulty 1 to 5, attendance, up to 5 of the 14 tags,
   each once, and a comment of up to 1,000 characters are check constraints, so a bug in the API can't store what the
   form wouldn't accept. When #131 changes the questions or tags, a migration changes them here too.
-- **D86.4 Posted reviews show no time.** The views give the term but not `created_at`, so a review can't be matched to
-  when someone was seen writing it.
+- **D86.4 Posted reviews show no time.** The views give no `created_at`, and a review's `id` there is a random
+  `public_id`, not the table's counter, which would give away the order reviews were posted in. Rows are sorted by
+  that random id.
+- **D86.5 Five a term, not only five a course.** A course with 5 approved reviews could still have just one from a
+  small summer class, and showing its term would point to the student. `course_reviews` gives a review's term only
+  when that term of the course has 5 approved reviews; otherwise `term` is null. A reader can still tell that the
+  null ones aren't from the terms shown.
 

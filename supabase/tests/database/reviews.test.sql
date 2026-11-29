@@ -1,7 +1,7 @@
 -- pgTAP tests for the review tables (supabase/migrations/20261130000000_reviews.sql, #318).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(30);
 
 -- Who can reach what
 select ok(not has_schema_privilege('anon', 'private', 'usage'), 'the public key cannot use the private schema');
@@ -17,6 +17,7 @@ select ok(
 select hasnt_column('public', 'course_reviews', 'reviewer', 'course_reviews has no reviewer column');
 select hasnt_column('public', 'course_reviews', 'created_at', 'course_reviews has no posting time');
 select hasnt_column('public', 'course_reviews', 'status', 'course_reviews has no status');
+select col_type_is('public', 'course_reviews', 'id', 'uuid', 'course_reviews shows a random id, not the posting order');
 
 -- Rows: CS 124 has 4 approved, 1 pending and 1 hidden; MATH 231 has 5 approved
 create function pg_temp.review(subject text, number text, who int, status text, again boolean default true)
@@ -64,6 +65,24 @@ set local role anon;
 select is(
   (select count(*)::int from public.course_reviews where subject = 'CS'), 5,
   'the fifth approved review shows the course, without the pending and hidden ones'
+);
+reset role;
+
+-- A sixth MATH 231 review, the only one from Spring 2026: shown, but not with its term
+insert into private.reviews (subject, number, term, hours, major, attendance, difficulty, again, reviewer, status)
+values ('MATH', '231', '2026-sp', 8, true, 'required', 3, true, encode(sha256('6'::bytea), 'hex'), 'approved');
+set local role anon;
+select is(
+  (select count(*)::int from public.course_reviews where subject = 'MATH' and term is null), 1,
+  'a review from a term with fewer than 5 reviews has no term'
+);
+select is(
+  (select count(*)::int from public.course_reviews where subject = 'MATH' and term = '2026-fa'), 5,
+  'reviews from a term with 5 keep their term'
+);
+select is(
+  (select count(*)::int from public.course_reviews where term = '2026-sp'), 0,
+  'the lone Spring 2026 review cannot be found by its term'
 );
 reset role;
 

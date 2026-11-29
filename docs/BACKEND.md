@@ -116,7 +116,8 @@ dashboard (#149, #311). Nothing a student writes is stored yet; the review table
   it.
 - `public.course_reviews` and `public.course_review_summaries`: what anyone can read, at
   `https://ttmnndoukapuazzqyxhi.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
-  without the reviewer, the status or when it was posted, and only for a course with at least 5 approved reviews.
+  without the reviewer, the status or when it was posted, and only for a course with at least 5 approved reviews. A
+  review's term is shown only when that term of the course has 5 approved reviews too, and its `id` is random.
 
 `.github/workflows/database.yml` applies every migration to a fresh local database and runs the pgTAP tests in
 `supabase/tests/database/` on each pull request that touches them. On `main` it runs `supabase db push` to the project,
