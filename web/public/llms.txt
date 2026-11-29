@@ -26,6 +26,7 @@ How to use the data:
 - [Data API](https://raw.githubusercontent.com/kamransingri/illini-scheduler/main/docs/API.md): every file and field, units, and refresh times
 - [Limitations](https://raw.githubusercontent.com/kamransingri/illini-scheduler/main/docs/LIMITATIONS.md): what the data gets wrong or leaves out
 - [MCP server](https://github.com/kamransingri/illini-scheduler/blob/main/mcp/README.md): tools for AI apps to search courses, read sections, find gen-eds and build schedules from this data
+- [HTTP API](https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/v1/openapi.json): the same answers over HTTP, described in OpenAPI 3.1; the MCP server over HTTP is at https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/mcp
 
 ## Data
 
