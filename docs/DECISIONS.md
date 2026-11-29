@@ -1884,7 +1884,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   `public_id`, not the table's counter, which would give away the order reviews were posted in. Rows are sorted by
   that random id.
 - **D86.5 Five a term, not only five a course.** A course with 5 approved reviews could still have just one from a
-  small summer class, and showing its term would point to the student. `course_reviews` gives a review's term only
-  when that term of the course has 5 approved reviews; otherwise `term` is null. A reader can still tell that the
-  null ones aren't from the terms shown.
+  small summer class, and showing its term would point to the student. `course_reviews` gives a course's terms only
+  when every term its reviews are from has 5 approved reviews; otherwise `term` is null on all of them. Hiding only the
+  small term's would still point to it, since every other review would show its term.
 

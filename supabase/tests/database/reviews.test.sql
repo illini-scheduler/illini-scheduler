@@ -68,17 +68,17 @@ select is(
 );
 reset role;
 
--- A sixth MATH 231 review, the only one from Spring 2026: shown, but not with its term
+-- A sixth MATH 231 review, the only one from Spring 2026: then no MATH 231 review shows its term
 insert into private.reviews (subject, number, term, hours, major, attendance, difficulty, again, reviewer, status)
 values ('MATH', '231', '2026-sp', 8, true, 'required', 3, true, encode(sha256('6'::bytea), 'hex'), 'approved');
 set local role anon;
 select is(
-  (select count(*)::int from public.course_reviews where subject = 'MATH' and term is null), 1,
-  'a review from a term with fewer than 5 reviews has no term'
+  (select count(*)::int from public.course_reviews where subject = 'MATH' and term is null), 6,
+  'a course with a term of fewer than 5 reviews shows no review''s term'
 );
 select is(
-  (select count(*)::int from public.course_reviews where subject = 'MATH' and term = '2026-fa'), 5,
-  'reviews from a term with 5 keep their term'
+  (select count(*)::int from public.course_reviews where subject = 'CS' and term = '2026-fa'), 5,
+  'a course whose every term has 5 reviews shows the terms'
 );
 select is(
   (select count(*)::int from public.course_reviews where term = '2026-sp'), 0,

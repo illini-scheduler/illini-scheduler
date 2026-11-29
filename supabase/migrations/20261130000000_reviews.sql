@@ -4,9 +4,9 @@
 --
 -- The rows live in the schema `private`, which the REST API doesn't serve and the public key can't use. The public
 -- reads two views in `public`: approved reviews without who wrote them or when, and per-course numbers, each only for
--- a course with at least 5 approved reviews, so nobody in a small class can be picked out (#131). A review's term is
--- shown only when that term of the course has 5 approved reviews too, and its id is a random one, so neither the term
--- nor the order reviews were posted in points to a student.
+-- a course with at least 5 approved reviews, so nobody in a small class can be picked out (#131). A course's reviews
+-- show their terms only when every term they're from has 5 approved reviews; otherwise none of them do, so a lone
+-- review from a small term can't be told apart. Ids are random, so they don't give away the order of posting.
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -84,18 +84,21 @@ as
 with approved as (
   select * from private.reviews where status = 'approved'
 ),
-course_shown as (
-  select subject, number from approved group by subject, number having count(*) >= 5
+terms as (
+  select subject, number, term, count(*) as n from approved group by subject, number, term
 ),
-term_shown as (
-  select subject, number, term from approved group by subject, number, term having count(*) >= 5
+course_shown as (
+  select subject, number, bool_and(n >= 5) as terms_shown
+  from terms
+  group by subject, number
+  having sum(n) >= 5
 )
 select
   a.public_id as id,
   a.subject,
   a.number,
-  -- null when fewer than 5 approved reviews are from that term of the course
-  t.term,
+  -- null for every review of a course that has a term with fewer than 5 approved reviews
+  case when c.terms_shown then a.term end as term,
   a.hours,
   a.major,
   a.attendance,
@@ -105,12 +108,11 @@ select
   a.comment
 from approved a
 join course_shown c on c.subject = a.subject and c.number = a.number
-left join term_shown t on t.subject = a.subject and t.number = a.number and t.term = a.term
 -- by the random id, so the rows' order doesn't follow the order they were posted in
 order by a.subject, a.number, a.public_id;
 
 comment on view public.course_reviews is
-  'Approved anonymous course reviews, only for courses with at least 5 approved reviews; term only for a term with 5 (#318).';
+  'Approved anonymous course reviews, only for courses with at least 5 approved reviews; terms only when each has 5 (#318).';
 
 create view public.course_review_summaries
 with (security_invoker = false, security_barrier = true)
