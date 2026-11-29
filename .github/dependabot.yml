@@ -1,0 +1,23 @@
+# Weekly update pull requests (#279). Minor and patch updates come as one pull request per folder; a major update
+# (such as Next 16) comes on its own, so it can be reviewed and tested by itself. Branches start with dependabot/,
+# which CI's branch name check accepts.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ["/web", "/mcp", "/api"]
+    schedule: { interval: weekly, day: monday }
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: pip
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions:
+        patterns: ["*"]
