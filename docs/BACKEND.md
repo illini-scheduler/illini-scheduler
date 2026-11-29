@@ -82,7 +82,7 @@ One free-plan project holds the API and, later, the database and sign-in (#149, 
 | API | https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api, for example `.../functions/v1/api/v1/terms` |
 | Dashboard | https://supabase.com/dashboard/project/ttmnndoukapuazzqyxhi |
 
-Who owns it and where each key lives is in DECISIONS.md (D84). The project URL and the publishable key are public by
+Who owns it and where each key lives is in DECISIONS.md (D85). The project URL and the publishable key are public by
 design; the service-role key, the database password and access tokens never go in the repository.
 
 To work with it from a clone (the CLI keeps its state in `supabase/.temp/`, which git ignores):
