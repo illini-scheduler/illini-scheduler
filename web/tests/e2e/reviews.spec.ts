@@ -19,10 +19,17 @@ test("write a review of a course and keep it as a draft that survives a reload",
   const box = form.getByRole("combobox", { name: "Course" });
   await box.fill("cs");
   const options = page.getByTestId("course-options").getByRole("option");
-  await expect(options.first()).toContainText("CS 124 Introduction to Computer Science I");
+  await expect(options.first()).toHaveText(/^CS \d{3} /); // CS 100 first with the full data, CS 124 with the fixtures
+  // the arrow keys and Enter pick an option, and the list closes
+  await box.fill("cs 12");
   await box.press("ArrowDown");
   await box.press("ArrowUp");
   await box.press("Enter");
+  await expect(box).toHaveValue(/^CS 12\d$/);
+  await expect(page.getByTestId("course-options")).toHaveCount(0);
+  // a click picks one too
+  await box.fill("cs 12");
+  await options.filter({ hasText: "CS 124 Introduction to Computer Science I" }).click();
   await expect(box).toHaveValue("CS 124");
   await expect(page.getByTestId("course-options")).toHaveCount(0);
   await expect(page.getByTestId("review-course")).toContainText("Introduction to Computer Science I");
