@@ -101,6 +101,9 @@ fi
 if grep -qE '^(api/|supabase/|mcp/src/|web/lib/)|^mcp/package\.json$|^\.github/workflows/api\.yml$' <<<"$files"; then # api.yml's paths
   run gh workflow run api.yml -R "$repo" --ref main
 fi
+if grep -qE '^supabase/(migrations|tests)/|^supabase/config\.toml$|^\.github/workflows/database\.yml$' <<<"$files"; then # database.yml's paths
+  run gh workflow run database.yml -R "$repo" --ref main
+fi
 # branch-cleanup.yml doesn't run for a merge made by a workflow either
 case "$branch" in
   main | live-seats | availability) ;;

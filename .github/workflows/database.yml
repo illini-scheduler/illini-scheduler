@@ -1,0 +1,54 @@
+# The Supabase database's schema (docs/BACKEND.md, #311): every migration in supabase/migrations is applied to a fresh
+# local database and the pgTAP tests in supabase/tests run on every change; on main the migrations are pushed to the
+# project once the repository has the SUPABASE_PROJECT_REF variable and the SUPABASE_ACCESS_TOKEN secret.
+name: Database
+
+on:
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/**", "supabase/config.toml", ".github/workflows/database.yml"]
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/**", "supabase/config.toml", ".github/workflows/database.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  migrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with: { version: latest }
+      - name: Apply every migration to a fresh local database
+        run: supabase db start
+      - name: pgTAP tests
+        run: supabase test db
+
+  push:
+    needs: migrations
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SUPABASE_PROJECT_REF != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Never two pushes at once, and never cancel one halfway
+    concurrency:
+      group: database-push
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with: { version: latest }
+      - run: supabase link --project-ref "$REF"
+      - name: Migrations not yet on the project
+        run: supabase db push --remote --dry-run
+      - run: supabase db push --remote --yes
