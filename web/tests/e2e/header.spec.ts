@@ -2,16 +2,16 @@ import { expect, test } from "@playwright/test";
 
 // The header after its critique (redesign): five tabs, search from every page, keyboard and phone fixes.
 
-test("search from any page: the Search button and the / key open it, Escape closes it", async ({ page }) => {
+test("search from any page: the Course search tab and the / key open it, Escape closes it", async ({ page }) => {
   await page.goto("./course/CS/124/");
-  const search = page.getByRole("button", { name: "Search", exact: true });
+  const search = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Course search" });
   await expect(search).toHaveAttribute("aria-expanded", "false");
   await search.click();
   const box = page.getByRole("search", { name: "Search the site" }).getByRole("combobox");
   await expect(box).toBeFocused();
   await box.fill("math 2");
   await expect(page.locator("#site-search-q-results").getByRole("option").first()).toBeVisible();
-  // Escape closes it and gives focus back to the button
+  // Escape closes it and gives focus back to the tab
   await page.keyboard.press("Escape");
   await expect(page.locator("#site-search")).toBeHidden();
   await expect(search).toBeFocused();
@@ -25,9 +25,15 @@ test("search from any page: the Search button and the / key open it, Escape clos
   await expect(page.locator("#site-search")).toBeHidden(); // a new page closes it
 });
 
+test("a double click on Course search goes to the home page", async ({ page }) => {
+  await page.goto("./geneds/");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Course search" }).dblclick();
+  await expect(page.locator("#q")).toBeVisible();
+});
+
 test("the home page keeps its own search: no header search, and / focuses the page's box", async ({ page }) => {
   await page.goto("./");
-  await expect(page.getByRole("button", { name: "Search", exact: true })).toHaveCount(0);
+  await expect(page.locator("#site-search")).toHaveCount(0);
   await page.locator("h1").click();
   await page.keyboard.press("/");
   await expect(page.locator("#q")).toBeFocused();
@@ -40,12 +46,12 @@ test("Just opened isn't a tab, but the page is still there and in the footer", a
   await expect(page.locator("h1")).toBeVisible();
 });
 
-test("375px: Search and Menu are 44px tall, Escape closes the menu, and the cart count is read out", async ({ page }) => {
+test("375px: Menu is 44px tall, Escape closes the menu, and the cart count is read out", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("./course/CS/124/");
   await page.getByRole("button", { name: "Add to schedule" }).click();
   const menu = page.getByRole("button", { name: /^Menu\b.*1 course in your schedule$/ });
-  for (const b of [menu, page.getByRole("button", { name: "Search", exact: true })]) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await menu.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await menu.click();
   const nav = page.locator("#mobile-nav");
   await expect(nav.getByRole("link", { name: "Schedule builder" })).toBeVisible();
