@@ -189,7 +189,7 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 | `branch-cleanup.yml` | A pull request merged, manual | Deletes the merged branch; a manual run deletes older merged branches |
 | `commands.yml` | A `/no-checks-main` or `/no-checks-pr` comment on a pull request, from one of the five contributors in the locked `.github/pr-command-users.txt` | Merges and deploys without waiting for checks, or skips `test` and `e2e` on the pull request (CONTRIBUTING.md) |
 | `fetch-data.yml` | Manual | Refreshes `fixtures/` from the live sources |
-| `dependabot.yml` | Mondays | Dependabot opens update pull requests for `web/`, `mcp/`, `api/`, the Python packages and the workflows' actions: minor and patch updates grouped, each major update on its own |
+| `dependabot.yml` | Mondays | Dependabot opens update pull requests for `web/`, `mcp/`, `api/`, the Python packages and the workflows' actions: minor and patch updates grouped, each major update on its own (none for `@types/node` or TypeScript, DECISIONS D80) |
 
 ## Contributing
 
