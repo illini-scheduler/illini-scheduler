@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DegreeIndex } from "@/lib/degree";
-import { byCollege, searchPrograms, shortCollege, type Program } from "@/lib/programs";
+import { byCollege, searchPrograms, type Program } from "@/lib/programs";
 import Icon from "./ui/Icon";
 
 /**
- * Pick one program (a major or a minor) by typing part of its name ("finance", "cs", "mcb", "gies"), or narrow the
- * list to one college and browse it. A combobox: the box starts empty so typing searches straight away, arrow keys
+ * Pick one program (a major or a minor) by typing part of its name ("finance", "cs", "mcb", "gies"), or browse the
+ * list, grouped by college. A combobox: the box starts empty so typing searches straight away, arrow keys
  * move, Enter picks, Escape puts the current program back. `clearable` adds a button that picks nothing (minors).
  */
 export default function ProgramPicker({
@@ -34,15 +34,12 @@ export default function ProgramPicker({
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [college, setCollege] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const optId = (p: Program) => `${idPrefix}-opt-${p.id}`;
 
-  const allGroups = useMemo(() => byCollege(programs), [programs]);
-  const pool = useMemo(() => (college ? programs.filter((p) => p.college === college) : programs), [programs, college]);
+  const groups = useMemo(() => byCollege(programs), [programs]);
   const searching = q.trim() !== "";
-  const hits = useMemo(() => (searching ? searchPrograms(pool, q) : []), [pool, q, searching]);
-  const groups = useMemo(() => (college ? allGroups.filter((g) => g.college === college) : allGroups), [allGroups, college]);
+  const hits = useMemo(() => (searching ? searchPrograms(programs, q) : []), [programs, q, searching]);
   const shown = searching ? hits : groups.flatMap((g) => g.programs);
   const current = open ? shown[Math.min(active, shown.length - 1)] : undefined;
 
@@ -57,9 +54,9 @@ export default function ProgramPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current]);
 
-  const openList = (inCollege = college) => {
+  const openList = () => {
     setQ("");
-    const browse = (inCollege ? allGroups.filter((g) => g.college === inCollege) : allGroups).flatMap((g) => g.programs);
+    const browse = groups.flatMap((g) => g.programs);
     setActive(Math.max(0, browse.findIndex((p) => p.id === value)));
     centre.current = true;
     setOpen(true);
@@ -98,7 +95,6 @@ export default function ProgramPicker({
     );
   };
 
-  const inCollege = college ? ` in ${shortCollege(college)}` : "";
   return (
     <div className="relative">
       <label htmlFor={`${idPrefix}-search`} className="font-semibold text-heading">
@@ -162,15 +158,13 @@ export default function ProgramPicker({
             <p className="border-b border-line px-3 py-1.5 text-sm text-muted">
               {searching
                 ? hits.length
-                  ? `${hits.length} of ${pool.length} ${noun[1]}${inCollege}`
-                  : `No ${noun[0]} matches “${q.trim()}”${inCollege}. Try one word of its name, like “economics”${college ? ", or All colleges" : ", or its college"}.`
-                : college
-                  ? `${pool.length} ${noun[1]} in ${shortCollege(college)}. Type to search them.`
-                  : `All ${programs.length} ${noun[1]} by college. Type to search by name, acronym (CS, MCB) or college.`}
+                  ? `${hits.length} of ${programs.length} ${noun[1]}`
+                  : `No ${noun[0]} matches “${q.trim()}”. Try one word of its name, like “economics”, or its college.`
+                : `All ${programs.length} ${noun[1]} by college. Type to search by name, acronym (CS, MCB) or college.`}
             </p>
             <div ref={list} id={`${idPrefix}-list`} role="listbox" aria-label={noun[1][0].toUpperCase() + noun[1].slice(1)} className="relative max-h-80 overflow-y-auto py-1" data-testid={`${idPrefix}-list`}>
               {searching
-                ? hits.map((p) => option(p, !college))
+                ? hits.map((p) => option(p, true))
                 : groups.map((g, i) => (
                     <div key={g.college} role="group" aria-labelledby={`${idPrefix}-college-${i}`}>
                       <div id={`${idPrefix}-college-${i}`} role="presentation" className="sticky top-0 bg-panel px-3 py-1 text-sm font-semibold text-heading">
@@ -188,28 +182,8 @@ export default function ProgramPicker({
           {selected.college}, {selected.catalog_year} catalog
         </p>
       )}
-      <label className="mt-1.5 flex items-center gap-2 text-sm text-muted">
-        <span className="shrink-0">College</span>
-        <select
-          className="min-w-0 flex-1 rounded border border-line bg-white px-1.5 py-1 text-ink"
-          value={college}
-          aria-label={`Show ${noun[1]} from one college`}
-          onChange={(e) => {
-            setCollege(e.target.value);
-            input.current?.focus();
-            openList(e.target.value);
-          }}
-        >
-          <option value="">All colleges ({programs.length})</option>
-          {allGroups.map((g) => (
-            <option key={g.college} value={g.college}>
-              {shortCollege(g.college)} ({g.programs.length})
-            </option>
-          ))}
-        </select>
-      </label>
       <p className="sr-only" aria-live="polite">
-        {open && searching ? `${hits.length} ${hits.length === 1 ? noun[0] : noun[1]} found${inCollege}` : ""}
+        {open && searching ? `${hits.length} ${hits.length === 1 ? noun[0] : noun[1]} found` : ""}
       </p>
     </div>
   );

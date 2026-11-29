@@ -27,6 +27,10 @@ history).
 
 ### Changed
 
+- The degree checklist's three steps open and close from their headings, and step 1's heading names your program
+  ("Major - Finance + Data Science, Minor - Statistics"). The college dropdown under the program boxes is gone (type
+  or browse instead), and class standing is asked only of undergraduates. What's left shows each requirement's options
+  as a table with column headers. Exam cards show the credit and placement, with CITL's notes behind an (i).
 - The header has no separate Search button any more. Off the home page, the **Course search** tab opens the search
   instead; double-click it (or click the logo) to go to the home page.
 - Professors' award badges include the ISG FLEX Award, which replaced Teachers Ranked as Excellent in Fall 2025, so

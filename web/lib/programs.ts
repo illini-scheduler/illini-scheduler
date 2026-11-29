@@ -120,3 +120,11 @@ const SHORT: Record<string, string> = {
 export function shortCollege(college: string): string {
   return SHORT[college] ?? college.replace(/^The\s+/, "").replace(/^(College|School) of (the\s+)?/, "");
 }
+
+/**
+ * A program's name without its degree or its kind, for short summaries: "Finance + Data Science, BS" -> "Finance + Data
+ * Science", "Business Minor" -> "Business", "Biology of Global Change Certificate" -> "Biology of Global Change".
+ */
+export function shortProgramName(name: string): string {
+  return name.replace(/,\s*B[A-Z]+$/, "").replace(/\s+(Minor|Certificate)$/, "");
+}

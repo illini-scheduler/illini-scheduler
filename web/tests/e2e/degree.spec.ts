@@ -176,23 +176,35 @@ test("finished courses link to their professors, so students can rate them", asy
   await expect(page.getByTestId("rate-hint")).toBeVisible();
 });
 
-test("the college filter narrows the major list without scrolling", async ({ page }) => {
-  await page.goto("./degree/");
-  const major = page.getByRole("combobox", { name: "Major", exact: true });
-  const list = page.getByTestId("program-list");
-  await page.getByLabel("Show majors from one college").selectOption("Gies College of Business");
-  await expect(list).toBeVisible(); // choosing a college opens its list
-  await expect(list.getByRole("group")).toHaveCount(1);
-  await expect(list.getByRole("option").first()).toBeVisible();
-  for (const name of await list.getByRole("option").allTextContents()) expect(name).not.toMatch(/Computer Science, BS/);
-  // typing searches within that college only
-  await major.fill("data");
-  await expect(page.getByText(/^\d+ of \d+ majors in Gies Business$/)).toBeVisible();
-  await expect(list.getByRole("option", { name: /Finance \+ Data Science/ })).toBeVisible();
-  await expect(list.getByRole("option", { name: /Statistics & Computer Science/ })).toHaveCount(0); // an LAS major
-  await list.getByRole("option").first().click();
-  await expect(page).toHaveURL(/p=/);
+test("step 1 names the program in its heading, and each step opens and closes", async ({ page }) => {
+  await page.goto("./degree/?p=finance-data-science&mn=statistics-minor");
   await expect(page.getByTestId("degree-progress")).toBeVisible();
+  await expect(page.getByLabel(/from one college/)).toHaveCount(0); // no college dropdown: people know their program
+  await expect(page.getByTestId("step-1-summary")).toHaveText("Major - Finance + Data Science, Minor - Statistics");
+  const step3 = page.getByTestId("step-3");
+  const toggle = step3.getByRole("button", { name: /What's left/ });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("degree-progress")).toBeHidden();
+  await toggle.click();
+  await expect(page.getByTestId("degree-progress")).toBeVisible();
+  // the options are tables, with column headers
+  const table = page.getByTestId("options-table").first();
+  await expect(table.getByRole("columnheader", { name: "Course", exact: true })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Professor", exact: true })).toBeVisible();
+  await expect(table.getByRole("row").nth(1)).toBeVisible();
+});
+
+test("class standing is only asked of undergraduates", async ({ page }) => {
+  await page.goto("./degree/");
+  const about = page.getByTestId("degree-about-you");
+  await about.getByLabel("Student level").selectOption("undergrad");
+  await expect(about.getByLabel("Class standing")).toBeVisible();
+  await about.getByLabel("Student level").selectOption("graduate");
+  await expect(about.getByLabel("Class standing")).toHaveCount(0);
+  await about.getByLabel("Student level").selectOption("professional");
+  await expect(about.getByLabel("Class standing")).toHaveCount(0);
 });
 
 test("a minor gets its own checklist from the same course list, and can be removed", async ({ page }) => {

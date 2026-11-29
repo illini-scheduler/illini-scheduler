@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DegreeIndex } from "@/lib/degree";
-import { byCollege, searchPrograms, shortCollege, words } from "@/lib/programs";
+import { byCollege, searchPrograms, shortCollege, shortProgramName, words } from "@/lib/programs";
 
 const LAS = "College of Liberal Arts and Sciences";
 const ENG = "The Grainger College of Engineering";
@@ -102,5 +102,16 @@ describe("minors and colleges", () => {
     expect(shortCollege("College of Applied Health Sciences")).toBe("Applied Health Sciences");
     expect(shortCollege("School of Information Sciences")).toBe("Information Sciences");
     expect(shortCollege("Office of the Provost")).toBe("Office of the Provost");
+  });
+});
+
+describe("shortProgramName (the degree checklist's step 1 summary)", () => {
+  it("drops the degree and the kind of program, and nothing else", () => {
+    expect(shortProgramName("Finance + Data Science, BS")).toBe("Finance + Data Science");
+    expect(shortProgramName("Global Studies, BALAS")).toBe("Global Studies");
+    expect(shortProgramName("Business Minor")).toBe("Business");
+    expect(shortProgramName("Biology of Global Change Certificate")).toBe("Biology of Global Change");
+    expect(shortProgramName("Slavic Language, Literature, & Culture Minor")).toBe("Slavic Language, Literature, & Culture");
+    expect(shortProgramName("Data Science")).toBe("Data Science");
   });
 });

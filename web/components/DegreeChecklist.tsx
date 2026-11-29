@@ -6,6 +6,7 @@ import { alsoCounts, evaluate, hoursSoFar, hydrate, needText, listedByHand, notO
 import { courseHref, dataUrl, fmtDate, fmtGpa, fmtInt, GENED_NAMES, termLabel } from "@/lib/format";
 import { EMPTY, MAX_MINORS, minorTick, onMineChange, pickedTrack, readMine, sameState, setTrack, STATUS_LABEL, stateFromParams, stateToParams, ticksOf, writeMine, type CourseStatus, type MyCourse, type MyState } from "@/lib/mycourses";
 import { COURSE_DRAG, finishTerms, isEmptyPlan, planTerms, type FinishAt } from "@/lib/plan";
+import { shortProgramName } from "@/lib/programs";
 import type { ScorePriors } from "@/lib/score";
 import type { SearchIndex } from "@/lib/types";
 import { useAboutYou } from "@/lib/useAboutYou";
@@ -256,7 +257,7 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
         </div>
       )}
 
-      <Step n={1} title="Your program">
+      <Step n={1} title="Your program" summary={programSummary(selectedMajor, st.minors.flatMap((id) => minors.filter((p) => p.id === id)))}>
         {/* grid-cols-1 (minmax(0, 1fr)) so a long <select> option can't widen the column past a phone screen */}
         <div className="grid max-w-4xl grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
           <ProgramPicker
@@ -445,20 +446,42 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
 
 const MINOR_LABELS = ["Minor", "Second minor", "Third minor"];
 
-/** One of the page's three steps (#243): a numbered heading over its content. */
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+/**
+ * One of the page's three steps (#243): a numbered heading that opens and closes its content, open to start with.
+ * `summary` sits after the title, so a closed step still says what's in it (step 1: the program).
+ */
+function Step({ n, title, summary, children }: { n: number; title: string; summary?: string; children: React.ReactNode }) {
   const id = useId();
+  const [open, setOpen] = useState(true);
   return (
-    <section aria-labelledby={id} className="min-w-0" data-testid={`step-${n}`}>
-      <h2 id={id} className="mb-3 flex items-center gap-2 font-display text-2xl font-bold text-heading">
-        <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-heading text-base text-white">
-          {n}
-        </span>
-        {title}
+    <section aria-labelledby={`${id}-h`} className="min-w-0" data-testid={`step-${n}`}>
+      <h2 id={`${id}-h`} className="mb-3 font-display text-2xl font-bold text-heading">
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="group flex w-full items-center gap-2 text-left">
+          <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-heading text-base text-white">
+            {n}
+          </span>
+          <span className="min-w-0 group-hover:underline">
+            {title}
+            {summary && (
+              <span className="ml-2 text-lg font-normal text-ink" data-testid={`step-${n}-summary`}>
+                {summary}
+              </span>
+            )}
+          </span>
+          <Icon name="chevronDown" className={`ml-auto shrink-0 text-action transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+        </button>
       </h2>
-      {children}
+      <div id={id} hidden={!open}>
+        {children}
+      </div>
     </section>
   );
+}
+
+/** Step 1's summary: "Major - Finance + Data Science, Minor - Business", or nothing before a major or minor is picked. */
+function programSummary(major: { program: string } | undefined, minors: { program: string; type?: string }[]): string {
+  const parts = [...(major ? [`Major - ${shortProgramName(major.program)}`] : []), ...minors.map((m) => `${m.type === "certificate" ? "Certificate" : "Minor"} - ${shortProgramName(m.program)}`)];
+  return parts.join(", ");
 }
 
 const TAKEN_TABS = [
@@ -763,10 +786,16 @@ function ApForm({
     >
       <h4 id="ap-h" className="inline-flex items-center font-semibold text-heading">
         Add an AP, IB, ACT or SAT score
-        <Info label="About AP and IB credit">
-          Illinois gives course credit for AP and IB scores from tables CITL (the Center for Innovation in Teaching &amp; Learning) publishes for each starting
-          year. Add your exams and scores to see the courses they&apos;re expected to give. It&apos;s an estimate until the credit shows on your DARS report.
-          Your scores stay in this browser and in the share link.
+        <Info label="About exam credit">
+          <span className="block">
+            Credit comes from CITL&apos;s tables for your starting year. It&apos;s an estimate until it shows on your DARS report. Scores stay in this browser and the
+            share link.
+          </span>
+          {next && (
+            <span className="mt-1 block" data-testid="next-credit-table">
+              These are CITL&apos;s newest tables. The {next.label} tables usually come out around {next.expected}; we add them then.
+            </span>
+          )}
         </Info>
       </h4>
       {error && (
@@ -790,11 +819,6 @@ function ApForm({
           ))}
         </select>
       </label>
-      {next && (
-        <p className="text-sm text-muted" data-testid="next-credit-table">
-          These are the newest tables CITL has published. The {next.label} tables usually come out around {next.expected}; we add them then.
-        </p>
-      )}
       <div className="flex gap-1.5" role="group" aria-label="Exam type">
         {(["AP", "IB", "ACT/SAT"] as const).map((k) => (
           <button
@@ -931,7 +955,20 @@ function ApCredits({ st, update, exams }: { st: MyState; update: (s: MyState) =>
         {cards.map(({ r, kind, table, remove }) => (
           <li key={`${kind}-${r.score.exam}`} className="rounded border border-line bg-white p-3" data-exam={r.score.exam} data-kind={kind}>
             <div className="flex items-start justify-between gap-2">
-              <span className="font-semibold">{r.label}</span>
+              <span className="font-semibold">
+                {r.label}
+                {/* CITL's notes on the exam and where our copy differs: behind an (i), so the card is the credit and placement */}
+                {(r.exam?.notes.length || r.row?.fix) && (
+                  <Info label={`Notes on ${r.label}`} className="ml-0.5">
+                    {r.exam?.notes.map((n) => (
+                      <span key={n} className="mb-1 block" data-testid="exam-note">
+                        {n}
+                      </span>
+                    ))}
+                    {r.row?.fix && <span className="block" data-testid="exam-fix">Where our copy differs from CITL&apos;s table: {r.row.fix}</span>}
+                  </Info>
+                )}
+              </span>
               <button
                 type="button"
                 className="-mt-1 -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
@@ -974,12 +1011,6 @@ function ApCredits({ st, update, exams }: { st: MyState; update: (s: MyState) =>
                 <span className="font-semibold">Placement:</span> {r.row.message}
               </p>
             )}
-            {r.exam?.notes.map((n) => (
-              <p key={n} className="mt-1 text-sm text-muted">
-                {n}
-              </p>
-            ))}
-            {r.row?.fix && <p className="mt-1 text-sm text-muted">Where our copy differs from CITL&apos;s table: {r.row.fix}</p>}
           </li>
         ))}
         {orphans.map((a) => (
@@ -1282,38 +1313,41 @@ function Requirement({
         <div className="mt-3">
           {ranked.length ? (
             <>
-              <CourseRowHeader
-                cols={COLS}
-                labels={{
-                  score: (
-                    <span className="inline-flex items-center justify-end">
-                      Score
-                      <Info label="About the score">
-                        Best pick score of the course with the {termLabel(meta.next_term)} professor shown (the best one first; the arrows go through the
-                        others): course GPA, that professor&apos;s GPA difference, RMP and open seats, small samples pulled toward an average. Open a
-                        score&apos;s (i) for its parts.
-                      </Info>
-                    </span>
-                  ),
-                  gpa: (
-                    <span className="inline-flex items-center justify-end">
-                      GPA
-                      <Info label="About the GPA">
-                        The professor shown: their average GPA in this course over the recent terms. When they have no grade history, the course&apos;s recent
-                        average.
-                      </Info>
-                    </span>
-                  ),
-                  best: "Professor",
-                  rmp: "RMP",
-                  next: "Open lectures",
-                }}
-              />
-              <ul>
-                {shown.map((x) => (
-                  <OptionRow key={x.code} x={x} r={r} results={results} deg={deg} taken={taken} nextTerm={meta.next_term} plannable={plannable} priors={meta.score_priors} weights={weights} />
-                ))}
-              </ul>
+              <div className="rounded border border-line" role="table" aria-label={`Courses for ${g.name}`} data-testid="options-table">
+                <CourseRowHeader
+                  cols={COLS}
+                  table
+                  labels={{
+                    score: (
+                      <span className="inline-flex items-center justify-end">
+                        Score
+                        <Info label="About the score">
+                          Best pick score of the course with the {termLabel(meta.next_term)} professor shown (the best one first; the arrows go through the
+                          others): course GPA, that professor&apos;s GPA difference, RMP and open seats, small samples pulled toward an average. Open a
+                          score&apos;s (i) for its parts.
+                        </Info>
+                      </span>
+                    ),
+                    gpa: (
+                      <span className="inline-flex items-center justify-end">
+                        GPA
+                        <Info label="About the GPA">
+                          The professor shown: their average GPA in this course over the recent terms. When they have no grade history, the course&apos;s recent
+                          average.
+                        </Info>
+                      </span>
+                    ),
+                    best: "Professor",
+                    rmp: "RMP",
+                    next: "Open lectures",
+                  }}
+                />
+                <ul role="rowgroup">
+                  {shown.map((x) => (
+                    <OptionRow key={x.code} x={x} r={r} results={results} deg={deg} taken={taken} nextTerm={meta.next_term} plannable={plannable} priors={meta.score_priors} weights={weights} />
+                  ))}
+                </ul>
+              </div>
               {ranked.length > SHOW && (
                 <button type="button" className="mt-2 font-semibold text-action hover:underline" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
                   {showAll ? "Show fewer" : `Show all ${ranked.length} options`}
@@ -1387,6 +1421,7 @@ function OptionRow({
       number={n}
       title={c.t}
       cols={COLS}
+      table
       data-code={x.code}
       {...(plannable && {
         draggable: true,
