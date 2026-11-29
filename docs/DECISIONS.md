@@ -1846,6 +1846,15 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D81.3 Bodies are capped by the bytes read.** The `Content-Length` check stays as a quick answer, but the body is
   read through a reader that stops at 20,000 bytes, because a chunked request has no `Content-Length`.
 
+## The shared github.io origin (2026-11-29, #276)
+
+- **D82.1 Disclose now, a domain later.** The site's `localStorage` (My courses, About you, where a student lives,
+  plans, watches) belongs to the origin `https://kamransingri.github.io`, which every Pages site of that account
+  shares, and a user site at the account's root could also register a service worker for the whole origin. A custom
+  domain fixes it but costs money each year and needs the owner to buy it and set DNS, so for now the privacy page says
+  so, LIMITATIONS lists it, and README asks that no other Pages site is published from the account. #276 stays open
+  for the domain.
+
 ## The alert server's subscription checks (2026-11-29, #277)
 
 - **D83.1 Only browsers' push services.** The alert server POSTs to each subscription's `endpoint`, so
