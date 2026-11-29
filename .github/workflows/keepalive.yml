@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      # Public by design (DECISIONS D84.2): the publishable key can do only what row-level security allows
+      # Public by design (DECISIONS D85.2): the publishable key can do only what row-level security allows
       URL: https://ttmnndoukapuazzqyxhi.supabase.co
       KEY: sb_publishable_yROORISZqQYW7wr0uXugJg_KsdQu20q
     steps:
