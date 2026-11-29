@@ -122,6 +122,18 @@ npx supabase test db                        # the pgTAP tests
 npx supabase db stop
 ```
 
+## Pausing
+
+Supabase pauses a free project after 7 days with too little database activity; "a few user requests to the database
+each day" keeps it awake ([Project pausing](https://supabase.com/docs/guides/platform/free-project-pausing), read
+2026-11-29). The API reads GitHub Pages, not the database, so its calls may not count. `.github/workflows/keepalive.yml`
+calls `keepalive()` through the REST API with the publishable key at 05:41 and 17:41 UTC, and fails if the project
+doesn't answer (GitHub emails a failed scheduled run to whoever last changed the workflow's schedule).
+
+If it's paused anyway, the API and the database stop answering until someone in its Supabase organization opens the
+dashboard, picks the project and clicks **Resume project**. Supabase emails the owner a week before it pauses a project,
+and a paused project can be resumed for a year with its data.
+
 ## Adding to it
 
 - Put a new endpoint's arguments in `mcp/src/schemas.ts` and its answer in `mcp/src/answers.ts` when the MCP server
