@@ -1,4 +1,4 @@
-# Supabase CLI settings (docs/BACKEND.md). Only the HTTP API's Edge Function is deployed from this repository so far.
+# Supabase CLI settings (docs/BACKEND.md): the HTTP API's Edge Function, and the database's migrations and tests.
 project_id = "illini-scheduler"
 
 [functions.api]
