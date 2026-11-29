@@ -76,7 +76,7 @@ describe("serving /mcp", () => {
     expect(pre.headers.get("Access-Control-Allow-Headers")).toContain("Mcp-Protocol-Version");
     const init = {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "X-Forwarded-For": "203.0.113.9" },
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "CF-Connecting-IP": "203.0.113.9" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } } }),
     };
     const res = await api.fetch(new Request("https://api.test/mcp", init));
@@ -85,6 +85,12 @@ describe("serving /mcp", () => {
     expect((await res.json()).result.serverInfo.name).toBe("illini-scheduler");
     const limited = createApi(() => dataSource(DATA), { limit: () => false });
     expect((await limited.fetch(new Request("https://api.test/mcp", init))).status).toBe(429);
+  });
+
+  it("answers a body that isn't JSON with MCP's own parse error, after reading it once (#275)", async () => {
+    const res = await api.fetch(new Request("https://api.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: "{not json" }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe(-32700);
   });
 
   it("works under Supabase's /api prefix", async () => {

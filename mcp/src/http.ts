@@ -5,12 +5,8 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { createServer } from "./server";
 import type { DataSource } from "./source";
 
-/** The tools a JSON-RPC body calls, by name only (never their arguments), for counting use. */
-export async function toolsCalled(request: Request): Promise<string[]> {
-  const body: unknown = await request
-    .clone()
-    .json()
-    .catch(() => null);
+/** The tools a parsed JSON-RPC body calls, by name only (never their arguments), for counting use. */
+export function toolsCalled(body: unknown): string[] {
   const messages = Array.isArray(body) ? body : [body];
   return messages.flatMap((m) => {
     const msg = m as { method?: unknown; params?: { name?: unknown } } | null;
@@ -18,13 +14,16 @@ export async function toolsCalled(request: Request): Promise<string[]> {
   });
 }
 
-/** Answers one MCP request (a POST of JSON-RPC messages) with the same tools as the local server. */
-export async function handleMcp(request: Request, src: DataSource, version: string): Promise<Response> {
+/**
+ * Answers one MCP request (a POST of JSON-RPC messages) with the same tools as the local server. `parsedBody`: the body,
+ * already read and parsed by the caller (the API reads it under its own size cap), so the request isn't read again.
+ */
+export async function handleMcp(request: Request, src: DataSource, version: string, parsedBody?: unknown): Promise<Response> {
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   const server = createServer(src, version);
   await server.connect(transport);
   try {
-    return await transport.handleRequest(request);
+    return await transport.handleRequest(request, parsedBody === undefined ? undefined : { parsedBody });
   } finally {
     // the JSON answer is complete once handleRequest returns, so the per-request server can go
     await server.close();
