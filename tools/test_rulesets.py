@@ -40,7 +40,7 @@ def test_codeowners_paths_exist_and_name_people():
 
 # Everyone who could use /no-checks-main and /no-checks-pr when the list was locked (2026-11-27, DECISIONS D72).
 # Nobody new gets the commands: adding a name to .github/pr-command-users.txt fails this test.
-COMMAND_USERS = {"kamransingri", "ishaanman7898", "smyans", "nityagehlot", "mc-git-lab"}
+COMMAND_USERS = {"kamransingri", "ishaanmanoor", "smyans", "nityagehlot", "mc-git-lab"}
 
 
 def test_the_skip_checks_list_is_locked_to_the_contributors_and_the_owners_review_it():
@@ -50,7 +50,7 @@ def test_the_skip_checks_list_is_locked_to_the_contributors_and_the_owners_revie
     assert users == COMMAND_USERS  # locked: no one added, no one renamed
     owners = [line.split() for line in (ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8").splitlines()
               if line.strip() and not line.startswith("#")]
-    assert ["/.github/", "@kamransingri", "@ishaanman7898"] in owners  # a change to the list needs their review
+    assert ["/.github/", "@kamransingri", "@ishaanmanoor"] in owners  # a change to the list needs their review
     script = (ROOT / "tools" / "pr-command.sh").read_text(encoding="utf-8")
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "pr-command-users.txt" in script and "pr-command-users.txt" in ci

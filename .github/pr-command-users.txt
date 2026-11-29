@@ -5,7 +5,7 @@
 # commands without changing that test too, and both files are under /.github/ and tools/ review (CODEOWNERS).
 # The commands read this file from main, so a pull request can't add its author.
 kamransingri
-ishaanman7898
+ishaanmanoor
 smyans
 NityaGehlot
 MC-git-lab

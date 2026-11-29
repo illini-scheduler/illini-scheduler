@@ -1,16 +1,16 @@
 # Who GitHub asks to review a pull request, by path (CONTRIBUTING.md, Pull requests). The last matching line wins.
 # Any one approval from someone other than the author lets a pull request merge; these are the people asked first.
 
-*               @kamransingri @ishaanman7898
+*               @kamransingri @ishaanmanoor
 
 # The data pipeline and the hand-kept data (degree files, notes, renamed courses, the watch list)
-/pipeline/      @kamransingri @ishaanman7898 @smyans
-/data/          @kamransingri @ishaanman7898 @smyans
-/fixtures/      @kamransingri @ishaanman7898 @smyans
+/pipeline/      @kamransingri @ishaanmanoor @smyans
+/data/          @kamransingri @ishaanmanoor @smyans
+/fixtures/      @kamransingri @ishaanmanoor @smyans
 
 # The site and the MCP server
-/web/           @kamransingri @ishaanman7898
-/mcp/           @kamransingri @ishaanman7898
+/web/           @kamransingri @ishaanmanoor
+/mcp/           @kamransingri @ishaanmanoor
 
 # Workflows, rulesets and this file: changes here can change what CI and the bots are allowed to do
-/.github/       @kamransingri @ishaanman7898
+/.github/       @kamransingri @ishaanmanoor

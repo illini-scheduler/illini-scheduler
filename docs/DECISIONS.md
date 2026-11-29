@@ -1813,3 +1813,9 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   107, PSYC 100, CS 107, 124, 128 and 173, RHET 105, ACCY 201 and 202, MCB 150, IB 150), Fall 2026 and Spring 2027: 55
   items, 54 right against their source. The one doubtful item is PHYS 100's "recommended" textbook: the page says
   there's no physical textbook and any introductory one is a good reference.
+
+## A contributor's new login keeps their place on the locked list (2026-11-28)
+
+- **D79.1 Same person, new account.** ishaanman7898 now works as ishaanmanoor. The login is swapped in
+  `.github/pr-command-users.txt`, `tools/test_rulesets.py` and CODEOWNERS. Nobody is added: the list still holds the
+  five contributors of D72.1, and the 48 issues assigned to the old login are assigned to the new one.
