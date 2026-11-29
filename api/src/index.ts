@@ -24,6 +24,46 @@ export type ApiOptions = {
 const SEARCH = "GET /v1/courses?q=";
 const DOCS = "https://github.com/kamransingri/illini-scheduler/blob/main/docs/API.md#http-api";
 const MAX_BODY = 20_000;
+
+/**
+ * A POST body's text, read up to MAX_BODY bytes whether or not the request says its length: a chunked body has no
+ * Content-Length, and reading it whole would let one request use any amount of memory.
+ */
+async function readBody(request: Request): Promise<{ ok: true; text: string } | { ok: false; res: Response }> {
+  const tooBig = { ok: false as const, res: error(413, `The request body is over ${MAX_BODY} bytes.`) };
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) return tooBig;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (request.body) {
+    const reader = request.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) {
+        await reader.cancel();
+        return tooBig;
+      }
+      chunks.push(value);
+    }
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    bytes.set(c, at);
+    at += c.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(bytes) };
+}
+
+/** JSON.parse, or `undefined` for text that isn't JSON. */
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "Retry-After, Mcp-Session-Id" };
 // Answers only change when the site rebuilds (nightly), so a client may reuse one for 10 minutes.
 const CACHE = { "Cache-Control": "public, max-age=600" };
@@ -99,14 +139,11 @@ const ROUTES: Route[] = [
     path: /^\/v1\/schedules$/,
     limited: true,
     run: async ({ request, asker }) => {
-      if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) return error(413, `The request body is over ${MAX_BODY} bytes.`);
-      let body: unknown;
-      try {
-        body = await request.json();
-      } catch {
-        return error(400, `The body must be JSON, like {"courses": ["CS 124", "MATH 231"], "no_classes_before": "9am"}. ${DOCS}`);
-      }
-      return checked(BUILD_ARGS, body, (args) => answers.schedules(asker, args));
+      const body = await readBody(request);
+      if (!body.ok) return body.res;
+      const value = parse(body.text);
+      if (value === undefined) return error(400, `The body must be JSON, like {"courses": ["CS 124", "MATH 231"], "no_classes_before": "9am"}. ${DOCS}`);
+      return checked(BUILD_ARGS, value, (args) => answers.schedules(asker, args));
     },
   },
   {
@@ -114,9 +151,15 @@ const ROUTES: Route[] = [
     path: /^\/mcp$/,
     limited: true,
     run: async ({ request, asker, log }) => {
-      if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) return error(413, `The request body is over ${MAX_BODY} bytes.`);
-      for (const tool of await toolsCalled(request)) log({ mcp_tool: tool });
-      const res = await handleMcp(request, asker.src, version);
+      const body = await readBody(request);
+      if (!body.ok) return body.res;
+      const value = parse(body.text);
+      for (const tool of toolsCalled(value)) log({ mcp_tool: tool });
+      // the body has been read: the transport gets it parsed, or as text again so it answers bad JSON its own way
+      const res =
+        value === undefined
+          ? await handleMcp(new Request(request.url, { method: request.method, headers: request.headers, body: body.text }), asker.src, version)
+          : await handleMcp(request, asker.src, version, value);
       const headers = new Headers(res.headers);
       for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
       return new Response(res.body, { status: res.status, headers });
@@ -124,9 +167,12 @@ const ROUTES: Route[] = [
   },
 ];
 
-/** The address a request comes from, for the rate limit: the first hop of X-Forwarded-For. */
+/**
+ * The address a request comes from, for the rate limit. Supabase sets CF-Connecting-IP on every request (and X-Real-IP)
+ * from the connection itself; X-Forwarded-For isn't used, because its first entry is whatever the caller sent.
+ */
 function caller(request: Request): string {
-  return request.headers.get("X-Forwarded-For")?.split(",")[0].trim() || request.headers.get("X-Real-IP") || "unknown";
+  return request.headers.get("CF-Connecting-IP")?.trim() || request.headers.get("X-Real-IP")?.trim() || "unknown";
 }
 
 /** The API's fetch handler over `sourceFor()`'s data (tests pass the MCP fixtures). */
