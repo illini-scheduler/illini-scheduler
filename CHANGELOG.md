@@ -10,6 +10,8 @@ history).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-29
+
 ### Added
 
 - Winter session classes are in the data (`winter.json`, for scripts and AI tools): Winter 2027's 59 classes, all
@@ -608,7 +610,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/kamransingri/illini-scheduler/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/kamransingri/illini-scheduler/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.14.1...v0.15.0
