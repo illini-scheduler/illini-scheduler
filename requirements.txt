@@ -8,4 +8,4 @@ hypothesis>=6
 ruff>=0.5
 mypy>=1.10
 types-PyYAML
-icalendar>=6
+icalendar>=7.3.2
