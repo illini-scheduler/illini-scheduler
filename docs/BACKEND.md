@@ -39,6 +39,8 @@ later: accounts (#151), push subscriptions (#91) and reviews (#128).
   use; the arguments, which are the questions people ask, are never logged.
 - `api/src/limit.ts`: 60 requests a minute per address, counted in each running instance's memory. Instances count
   separately, so it stops a script in a loop, not a determined caller.
+- `api/src/subscriptions.ts`: what the alert server (#91) will accept at `POST /subscriptions`: an endpoint on a
+  browser's push service, the subscription's keys and at most 40 sections (docs/PUSH.md, #277). Nothing serves it yet.
 - `npm run bundle` builds all of it, zod and `web/lib` included, into one file with no imports,
   `supabase/functions/api/bundle.js` (git ignores it). `supabase/functions/api/index.ts` serves that file, and
   `supabase/config.toml` makes the function public (`verify_jwt = false`).
