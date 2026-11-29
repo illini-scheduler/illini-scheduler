@@ -15,26 +15,26 @@
     "cf:deploy": "wrangler deploy"
   },
   "dependencies": {
-    "maplibre-gl": "6.16.0",
+    "maplibre-gl": "6.19.0",
     "next": "15.5.29",
-    "react": "19.1.1",
-    "react-dom": "19.1.1"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.7",
-    "@playwright/test": "1.63.0",
-    "@tailwindcss/postcss": "4.1.13",
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/postcss": "4.3.5",
     "@types/node": "22.18.0",
-    "@types/react": "19.1.12",
-    "@types/react-dom": "19.1.9",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "eslint": "9.35.0",
     "eslint-config-next": "15.5.29",
     "ical.js": "2.2.1",
-    "postcss": "8.5.32",
-    "serve": "14.2.5",
-    "tailwindcss": "4.1.13",
+    "postcss": "8.5.33",
+    "serve": "14.2.8",
+    "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vitest": "3.2.4",
-    "wrangler": "4.158.0"
+    "wrangler": "4.168.0"
   }
 }
