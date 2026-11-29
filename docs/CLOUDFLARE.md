@@ -9,7 +9,7 @@ site's pages, on the free Workers plan, with static assets only and no Worker sc
 
 | | GitHub Pages | Cloudflare |
 | --- | --- | --- |
-| URL | `https://kamransingri.github.io/illini-scheduler/` | `https://illini-scheduler.kamransingri.workers.dev/` |
+| URL | `https://illini-scheduler.github.io/illini-scheduler/` | `https://illini-scheduler.kamransingri.workers.dev/` |
 | Pages, scripts, `llms.txt`, `push.json` | Yes | Yes, at the root (no `/illini-scheduler` prefix) |
 | `data/` (course JSON, degrees, search, feeds…) | Yes | No: pages fetch it from GitHub Pages, and `/data/*` redirects there |
 

@@ -16,7 +16,7 @@ test("the footer links to the privacy page, which lists what's stored and delete
   const table = page.getByTestId("stored-keys");
   await expect(table.locator("tbody tr")).toHaveCount(9);
   await expect(table).toContainText("illini-scheduler:mycourses:v1");
-  await expect(page.getByTestId("shared-origin")).toContainText("kamransingri.github.io"); // #276
+  await expect(page.getByTestId("shared-origin")).toContainText("illini-scheduler.github.io"); // #276
 
   await page.getByRole("button", { name: "Delete everything this site saved in this browser" }).click();
   await page.getByRole("button", { name: "Keep it" }).click(); // one press isn't enough

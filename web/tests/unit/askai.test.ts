@@ -26,7 +26,7 @@ describe("Ask your AI summaries", () => {
       "Prerequisite: None.",
       "Spring 2027 lectures:",
       "- AL1 (CRN 12345): MWF 9:00am-9:50am, Geoffrey Challen, Rate My Professors 4.4/5 from 210 ratings, Open",
-      "From Illini Scheduler (https://kamransingri.github.io/illini-scheduler/course/CS/124/); check Course Explorer before registering.",
+      "From Illini Scheduler (https://illini-scheduler.github.io/illini-scheduler/course/CS/124/); check Course Explorer before registering.",
       "",
       "Question: Is CS 124 a good fit for me, and which section would you pick? Ask me what you need to know about my goals and schedule.",
     ]);

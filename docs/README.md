@@ -1,7 +1,7 @@
 # Docs
 
 Start with **LIMITATIONS** (what to keep in mind when using the site). Planned work and open checks are
-[GitHub issues](https://github.com/kamransingri/illini-scheduler/issues), labelled by area. The rest is reference for
+[GitHub issues](https://github.com/illini-scheduler/illini-scheduler/issues), labelled by area. The rest is reference for
 whoever works on the code. Setup and commands are in the [README](../README.md).
 
 ## Using the site and its data

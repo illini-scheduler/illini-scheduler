@@ -52,7 +52,7 @@ describe("the same answers as the MCP tools", () => {
     const body = await res.json();
     expect(body).toEqual(await tool("build_schedules", args));
     expect(body.schedules.length).toBeGreaterThan(0);
-    expect(body.schedules[0].open_on_site).toMatch(/^https:\/\/kamransingri\.github\.io\/illini-scheduler\/schedule\//);
+    expect(body.schedules[0].open_on_site).toMatch(/^https:\/\/illini-scheduler\.github\.io\/illini-scheduler\/schedule\//);
   });
 });
 
