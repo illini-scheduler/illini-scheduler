@@ -1875,8 +1875,18 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   the browser without one. "Save draft" keeps the review in `illini-scheduler:reviews:v1` (`web/lib/reviews.ts`, listed
   on the privacy page), one per course and term, the same limit posted reviews will have. Up to 50 drafts.
 - **D84.3 Provisional questions.** The form asks the course, the term (the current term and the eight before it),
-  hours a week outside class (0 to 40), difficulty (1 to 5), whether you'd take it again, and an optional comment of up
-  to 1,000 characters, from #131's list. #131 decides the final questions before posting opens; drafts in the old
-  shape are dropped then.
+  hours a week spent on the class with lectures (0 to 40), whether it's for your major, whether attendance is
+  required, difficulty (1 to 5), whether you'd take it again, and an optional comment of up to 1,000 characters,
+  mostly from #131's list. #131 decides the final questions before posting opens; drafts in the old shape are dropped
+  then.
+- **D84.5 Tags for the professor.** Up to 5 of 14 fixed tags (`TAGS` in `web/lib/reviews.ts`), 7 good in green and 7
+  bad in red, all about the teaching, never the person. Picked tags move to the top of the review box, and a saved
+  review shows them first, good before bad, so a reader gets the gist without reading the comment. Fixed tags, not
+  free text, so nothing personal gets in through them.
+- **D84.6 The course box is a dropdown.** It uses the site's search (`courseOptions`, which calls `search()` in
+  `web/lib/search.ts`): a subject ("CS") lists all its courses by number, "CS 1" narrows to 100-level, and words find
+  courses by title. Up to 400 options, in a list that scrolls inside the box.
+- **D84.7 One screen at 1280px.** The form is two columns (questions left, tags and comment right) and fits a
+  1280 by 800 window down to Save draft; `reviews.spec.ts` checks it. Drafts sit below.
 - **D84.4 The course code is checked against search.json**, as the degree checklist's "Add a course" does, so a review
   is always for a course this site has. `/reviews/?course=CS124` starts the form on a course.

@@ -1,6 +1,8 @@
 // Course reviews (#128), first step: the Reviews page's form. There's no backend for reviews yet (#89, #132), so a
 // review is a draft kept in this browser (localStorage) and nothing is sent anywhere. The questions are provisional
 // until Reviews 3 (#131) settles them (DECISIONS D84).
+import { search } from "./search";
+import type { SearchCourse, SearchIndex } from "./types";
 
 export type ReviewDraft = {
   /** subject and number, "CS" and "124" */
@@ -8,8 +10,13 @@ export type ReviewDraft = {
   n: string;
   /** the term the student took it, "2026-fa" */
   term: string;
-  /** hours a week outside class, 0 to 40 */
+  /** hours a week spent on the class, lectures included, 0 to 40 */
   hours: number | null;
+  /** taken for the student's major (or a minor in it) */
+  major: boolean | null;
+  attendance: Attendance | null;
+  /** short descriptions of the professor's teaching, from TAGS */
+  tags: string[];
   /** 1 (easy) to 5 (hard) */
   difficulty: number | null;
   again: boolean | null;
@@ -17,6 +24,35 @@ export type ReviewDraft = {
   /** when it was last saved, an ISO date */
   saved: string;
 };
+
+export type Attendance = "required" | "optional";
+export const ATTENDANCE: [Attendance, string][] = [
+  ["required", "Required"],
+  ["optional", "Not required"],
+];
+
+/**
+ * One-tap descriptions of the professor's teaching, so a reader gets the gist without the comment. About the teaching,
+ * never the person (#131's posting policy). Shown first on a review, good ones before bad.
+ */
+export const TAGS: { good: readonly string[]; bad: readonly string[] } = {
+  good: ["Clear lectures", "Helpful office hours", "Fair grading", "Good feedback", "Engaging", "Organized", "Responds quickly"],
+  bad: ["Unclear lectures", "Tough grader", "Hard exams", "Little feedback", "Disorganized", "Heavy workload", "Slow to respond"],
+};
+export const MAX_TAGS = 5;
+const TAG_SET = new Set([...TAGS.good, ...TAGS.bad]);
+/** Good tags first, then bad, each in TAGS order. */
+export const sortTags = (tags: string[]) => [...TAGS.good, ...TAGS.bad].filter((t) => tags.includes(t));
+export const isGoodTag = (t: string) => TAGS.good.includes(t);
+
+/**
+ * The course dropdown: every course for a subject ("CS" lists CS 100 up), courses whose number starts with what's
+ * typed ("CS 1"), or courses by title ("calculus"), ranked by the site's search (lib/search.ts).
+ */
+export function courseOptions(index: SearchIndex, text: string, limit = 400): SearchCourse[] {
+  if (!text.trim()) return [];
+  return search(index, text, limit).flatMap((h) => (h.kind === "course" ? [h.course] : []));
+}
 
 const KEY = "illini-scheduler:reviews:v1";
 export const MAX_COMMENT = 1000;
@@ -51,13 +87,16 @@ export function recentTerms(current: string, count: number): string[] {
 }
 
 /** What's missing before a draft can be saved, in the order the form asks; [] when it's complete. */
-export function missing(d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "difficulty" | "again" | "comment">): string[] {
+export function missing(d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "major" | "attendance" | "difficulty" | "again" | "tags" | "comment">): string[] {
   const out: string[] = [];
   if (!d.s || !d.n) out.push("the course");
   if (!d.term) out.push("the term you took it");
   if (d.hours === null || !Number.isInteger(d.hours) || d.hours < 0 || d.hours > MAX_HOURS) out.push(`hours a week (0 to ${MAX_HOURS})`);
+  if (d.major === null) out.push("whether it's for your major");
+  if (d.attendance === null || !ATTENDANCE.some(([a]) => a === d.attendance)) out.push("attendance");
   if (d.difficulty === null || d.difficulty < 1 || d.difficulty > 5) out.push("difficulty");
   if (d.again === null) out.push("whether you'd take it again");
+  if (!Array.isArray(d.tags) || d.tags.length > MAX_TAGS || d.tags.some((t) => !TAG_SET.has(t))) out.push(`at most ${MAX_TAGS} of the listed tags`);
   if (d.comment.length > MAX_COMMENT) out.push(`a comment under ${MAX_COMMENT} characters`);
   return out;
 }
@@ -74,6 +113,9 @@ const valid = (d: unknown): d is ReviewDraft => {
     (r.hours === null || typeof r.hours === "number") &&
     (r.difficulty === null || typeof r.difficulty === "number") &&
     (r.again === null || typeof r.again === "boolean") &&
+    (r.major === null || typeof r.major === "boolean") &&
+    (r.attendance === null || typeof r.attendance === "string") &&
+    Array.isArray(r.tags) &&
     missing(r as ReviewDraft).length === 0
   );
 };

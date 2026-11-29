@@ -1,21 +1,176 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { loadIndex } from "./SearchBox";
 import Icon from "./ui/Icon";
 import Info from "./ui/Info";
 import { courseHref, fmtDate, termLabel } from "@/lib/format";
-import { deleteDraft, draftKey, MAX_COMMENT, MAX_HOURS, missing, parseCode, readDrafts, recentTerms, saveDraft, type ReviewDraft } from "@/lib/reviews";
-import type { SearchIndex } from "@/lib/types";
+import {
+  ATTENDANCE,
+  courseOptions,
+  deleteDraft,
+  draftKey,
+  isGoodTag,
+  MAX_COMMENT,
+  MAX_HOURS,
+  MAX_TAGS,
+  missing,
+  parseCode,
+  readDrafts,
+  recentTerms,
+  saveDraft,
+  sortTags,
+  TAGS,
+  type Attendance,
+  type ReviewDraft,
+} from "@/lib/reviews";
+import type { SearchCourse, SearchIndex } from "@/lib/types";
 
 const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
 
-type Form = { code: string; term: string; hours: string; difficulty: number | null; again: boolean | null; comment: string };
-const EMPTY: Form = { code: "", term: "", hours: "", difficulty: null, again: null, comment: "" };
+type Form = {
+  code: string;
+  term: string;
+  hours: string;
+  major: boolean | null;
+  attendance: Attendance | null;
+  difficulty: number | null;
+  again: boolean | null;
+  tags: string[];
+  comment: string;
+};
+const EMPTY: Form = { code: "", term: "", hours: "", major: null, attendance: null, difficulty: null, again: null, tags: [], comment: "" };
+
+const good = "border-up/40 bg-up/10 text-up hover:border-up";
+const bad = "border-down/40 bg-down/10 text-down hover:border-down";
+const tagClass = (t: string) => `inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-sm font-semibold ${isGoodTag(t) ? good : bad}`;
+const choice =
+  "inline-flex min-h-9 cursor-pointer items-center justify-center rounded border border-line bg-white px-3 text-sm font-semibold text-action has-[:checked]:border-action has-[:checked]:bg-action-tint has-[:checked]:text-heading has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action";
+
+/** A few one-tap answers (radio buttons styled as buttons), in one row. */
+function Choices<T>({ legend, name, options, value, onChange, className = "" }: { legend: React.ReactNode; name: string; options: [T, string, string?][]; value: T | null; onChange: (v: T) => void; className?: string }) {
+  return (
+    <fieldset className={className}>
+      <legend className="text-sm font-semibold">{legend}</legend>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {options.map(([v, label, aria]) => (
+          <label key={label} className={choice}>
+            <input type="radio" name={name} className="sr-only" checked={value === v} onChange={() => onChange(v)} aria-label={aria} />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** The course box: type a subject ("CS") for all its courses, a code ("CS 124") or words from a title, then pick one. */
+function CoursePicker({ id, index, value, onChange }: { id: string; index: SearchIndex | null; value: string; onChange: (code: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const list = useRef<HTMLUListElement>(null);
+  const options = useMemo(() => (index ? courseOptions(index, value) : []), [index, value]);
+  const code = parseCode(value);
+  const exact = code && index ? index.courses.find((c) => c.s === code[0] && c.n === code[1]) : null;
+  // the list closes once the box holds exactly the one course it offers
+  const shown = open && options.length > 0 && !(exact && options.length === 1);
+  const pick = (c: SearchCourse) => {
+    onChange(`${c.s} ${c.n}`);
+    setOpen(false);
+  };
+  useEffect(() => {
+    list.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
+  return (
+    <div className="relative">
+      <label htmlFor={`${id}-code`} className="block text-sm font-semibold">
+        Course
+      </label>
+      <input
+        id={`${id}-code`}
+        type="text"
+        role="combobox"
+        aria-expanded={shown}
+        aria-controls={`${id}-courses`}
+        aria-autocomplete="list"
+        aria-activedescendant={shown ? `${id}-opt-${active}` : undefined}
+        aria-describedby={`${id}-course`}
+        autoComplete="off"
+        spellCheck={false}
+        className="mt-1 w-full rounded border border-line bg-white px-3 py-1.5 placeholder:text-muted focus:border-action focus:outline-none"
+        placeholder="Type a subject or code: CS, CS 124"
+        value={value}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            setOpen(true);
+            setActive((a) => (e.key === "ArrowDown" ? Math.min(a + 1, options.length - 1) : Math.max(a - 1, 0)));
+          } else if (e.key === "Enter" && shown && options[active]) {
+            e.preventDefault();
+            pick(options[active]);
+          } else if (e.key === "Escape" && shown) {
+            e.preventDefault();
+            setOpen(false);
+          }
+        }}
+      />
+      {shown && (
+        <ul
+          ref={list}
+          id={`${id}-courses`}
+          role="listbox"
+          aria-label="Courses"
+          className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto overscroll-contain rounded border border-line bg-white py-1 shadow-lg"
+          data-testid="course-options"
+        >
+          {options.map((c, i) => (
+            <li
+              key={`${c.s}${c.n}`}
+              id={`${id}-opt-${i}`}
+              data-i={i}
+              role="option"
+              aria-selected={i === active}
+              className={`cursor-pointer px-3 py-1 ${i === active ? "bg-action-tint" : "hover:bg-panel"}`}
+              onMouseDown={(e) => e.preventDefault()} // keep focus in the box
+              onMouseMove={() => setActive(i)}
+              onClick={() => pick(c)}
+            >
+              <span className="font-semibold">
+                {c.s} {c.n}
+              </span>{" "}
+              {c.t}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p id={`${id}-course`} className="mt-0.5 min-h-5 truncate text-sm text-muted" data-testid="review-course">
+        {exact ? (
+          <>
+            <Link href={courseHref(exact.s, exact.n)} className="font-semibold text-action underline">
+              {exact.s} {exact.n}
+            </Link>{" "}
+            {exact.t}
+          </>
+        ) : code && index && !options.length ? (
+          "Not in the course data this site has."
+        ) : null}
+      </p>
+    </div>
+  );
+}
 
 /**
- * The Reviews page's form (#128): a course code, the term it was taken, a few questions and a comment. Posting needs the
- * review backend (#89, #132), so for now a review is saved as a draft in this browser and nothing is sent anywhere.
+ * The Reviews page (#128): a course, the term it was taken, a few one-tap questions, tags for the professor's teaching
+ * and a comment, laid out to fit one screen at 1280px. Posting needs the review backend (#89, #132), so for now a review
+ * is saved as a draft in this browser and nothing is sent anywhere.
  */
 export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
   const id = useId();
@@ -34,24 +189,26 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
     if (c) setForm((f) => ({ ...f, code: `${c[0]} ${c[1]}` }));
   }, []);
 
-  const code = parseCode(form.code);
-  const course = code && index ? index.courses.find((c) => c.s === code[0] && c.n === code[1]) : null;
   const set = (p: Partial<Form>) => {
     setForm((f) => ({ ...f, ...p }));
     setSaved(null);
   };
+  const toggleTag = (t: string) => set({ tags: form.tags.includes(t) ? form.tags.filter((x) => x !== t) : form.tags.length < MAX_TAGS ? [...form.tags, t] : form.tags });
 
   const submit = () => {
-    if (!code) return setMsg("Type a course code like CS 124.");
-    if (index && !course) return setMsg(`${code[0]} ${code[1]} isn't in the course data this site has. Check the code.`);
-    const hours = form.hours.trim() === "" ? null : Number(form.hours);
+    const code = parseCode(form.code);
+    if (!code) return setMsg("Type a course code like CS 124, or pick one from the list.");
+    if (index && !index.courses.some((c) => c.s === code[0] && c.n === code[1])) return setMsg(`${code[0]} ${code[1]} isn't in the course data this site has. Check the code.`);
     const d: ReviewDraft = {
       s: code[0],
       n: code[1],
       term: form.term,
-      hours,
+      hours: form.hours.trim() === "" ? null : Number(form.hours),
+      major: form.major,
+      attendance: form.attendance,
       difficulty: form.difficulty,
       again: form.again,
+      tags: sortTags(form.tags),
       comment: form.comment.trim(),
       saved: new Date().toISOString().slice(0, 10),
     };
@@ -64,18 +221,18 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
   };
 
   const edit = (d: ReviewDraft) => {
-    setForm({ code: `${d.s} ${d.n}`, term: d.term, hours: d.hours === null ? "" : String(d.hours), difficulty: d.difficulty, again: d.again, comment: d.comment });
+    setForm({ code: `${d.s} ${d.n}`, term: d.term, hours: d.hours === null ? "" : String(d.hours), major: d.major, attendance: d.attendance, difficulty: d.difficulty, again: d.again, tags: d.tags, comment: d.comment });
     setMsg(null);
     setSaved(null);
-    document.getElementById(`${id}-code`)?.focus();
+    window.scrollTo({ top: 0 });
   };
 
-  const radio = "inline-flex min-h-10 cursor-pointer items-center rounded border px-3 text-sm font-semibold has-[:checked]:border-action has-[:checked]:bg-action-tint has-[:checked]:text-heading has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action";
+  const unpicked = (list: readonly string[]) => list.filter((t) => !form.tags.includes(t));
 
   return (
-    <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
+    <div className="space-y-6">
       <form
-        className="space-y-4 rounded bg-panel p-4 sm:p-5"
+        className="grid grid-cols-1 gap-x-8 gap-y-3 rounded bg-panel p-4 lg:grid-cols-2"
         aria-labelledby={`${id}-h`}
         noValidate
         onSubmit={(e) => {
@@ -83,7 +240,7 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
           submit();
         }}
       >
-        <h2 id={`${id}-h`} className="inline-flex items-center font-display text-xl font-bold text-heading">
+        <h2 id={`${id}-h`} className="inline-flex items-center font-display text-xl font-bold text-heading lg:col-span-2">
           Write a review
           <Info label="About reviews">
             Reviews can&apos;t be posted yet: posting needs the review server, which isn&apos;t built. Until then, what you write is saved as a draft in
@@ -91,122 +248,138 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
           </Info>
         </h2>
 
-        <div>
-          <label htmlFor={`${id}-code`} className="block text-sm font-semibold">
-            Course
-          </label>
-          <input
-            id={`${id}-code`}
-            className="mt-1 w-full rounded border border-line bg-white px-3 py-2 placeholder:text-muted"
-            placeholder="Course code, e.g. CS 124"
-            value={form.code}
-            onChange={(e) => set({ code: e.target.value })}
-            autoComplete="off"
-            aria-describedby={`${id}-course`}
-          />
-          <p id={`${id}-course`} className="mt-1 min-h-5 text-sm text-muted" data-testid="review-course">
-            {course ? (
-              <>
-                <Link href={courseHref(course.s, course.n)} className="font-semibold text-action underline">
-                  {course.s} {course.n}
-                </Link>{" "}
-                {course.t}
-              </>
-            ) : code && index ? (
-              "Not in the course data this site has."
-            ) : null}
-          </p>
-        </div>
-
-        <div>
-          <label htmlFor={`${id}-term`} className="block text-sm font-semibold">
-            When you took it
-          </label>
-          <select id={`${id}-term`} className="mt-1 w-full rounded border border-line bg-white px-2 py-2" value={form.term} onChange={(e) => set({ term: e.target.value })}>
-            <option value="">Choose a term</option>
-            {terms.map((t) => (
-              <option key={t} value={t}>
-                {termLabel(t)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor={`${id}-hours`} className="block text-sm font-semibold">
-            Hours a week outside class
-          </label>
-          <input
-            id={`${id}-hours`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={MAX_HOURS}
-            step={1}
-            className="mt-1 w-28 rounded border border-line bg-white px-3 py-2"
-            value={form.hours}
-            onChange={(e) => set({ hours: e.target.value })}
-          />
-        </div>
-
-        <fieldset>
-          <legend className="text-sm font-semibold">Difficulty</legend>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {DIFFICULTY.map((label, i) => (
-              <label key={label} className={`${radio} border-line bg-white text-action`}>
-                <input type="radio" name={`${id}-difficulty`} className="sr-only" checked={form.difficulty === i + 1} onChange={() => set({ difficulty: i + 1 })} />
-                {i + 1} {label}
+        <div className="space-y-3">
+          <CoursePicker id={id} index={index} value={form.code} onChange={(code) => set({ code })} />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={`${id}-term`} className="block text-sm font-semibold">
+                When you took it
               </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend className="text-sm font-semibold">Would you take it again?</legend>
-          <div className="mt-1 flex gap-1.5">
-            {([true, false] as const).map((v) => (
-              <label key={String(v)} className={`${radio} border-line bg-white text-action`}>
-                <input type="radio" name={`${id}-again`} className="sr-only" checked={form.again === v} onChange={() => set({ again: v })} />
-                {v ? "Yes" : "No"}
+              <select id={`${id}-term`} className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5" value={form.term} onChange={(e) => set({ term: e.target.value })}>
+                <option value="">Choose a term</option>
+                {terms.map((t) => (
+                  <option key={t} value={t}>
+                    {termLabel(t)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={`${id}-hours`} className="block text-sm font-semibold">
+                Hours a week on this class
               </label>
-            ))}
+              <input
+                id={`${id}-hours`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={MAX_HOURS}
+                step={1}
+                placeholder="With class time"
+                aria-describedby={`${id}-hours-hint`}
+                className="mt-1 w-full rounded border border-line bg-white px-3 py-1.5 placeholder:text-muted"
+                value={form.hours}
+                onChange={(e) => set({ hours: e.target.value })}
+              />
+              <span id={`${id}-hours-hint`} className="sr-only">
+                Every hour you spent on this class in a week: lectures, homework, projects and studying.
+              </span>
+            </div>
           </div>
-        </fieldset>
-
-        <div>
-          <label htmlFor={`${id}-comment`} className="block text-sm font-semibold">
-            Your review <span className="font-normal text-muted">(optional)</span>
-          </label>
-          <textarea
-            id={`${id}-comment`}
-            rows={6}
-            maxLength={MAX_COMMENT}
-            className="mt-1 w-full rounded border border-line bg-white px-3 py-2 placeholder:text-muted"
-            placeholder="How the course is run, the workload, the exams, what you wish you'd known. About the course and the teaching, nothing personal."
-            value={form.comment}
-            onChange={(e) => set({ comment: e.target.value })}
-            aria-describedby={`${id}-count`}
+          <div className="grid grid-cols-2 gap-3">
+            <Choices
+              legend="For your major?"
+              name={`${id}-major`}
+              options={[
+                [true, "Major"],
+                [false, "Non-major"],
+              ]}
+              value={form.major}
+              onChange={(major) => set({ major })}
+            />
+            <Choices legend="Attendance" name={`${id}-attendance`} options={ATTENDANCE} value={form.attendance} onChange={(attendance) => set({ attendance })} />
+          </div>
+          <Choices
+            legend={<>Difficulty{form.difficulty ? `: ${DIFFICULTY[form.difficulty - 1]}` : " (1 very easy, 5 very hard)"}</>}
+            name={`${id}-difficulty`}
+            options={DIFFICULTY.map((label, i) => [i + 1, String(i + 1), `${i + 1}, ${label.toLowerCase()}`])}
+            value={form.difficulty}
+            onChange={(difficulty) => set({ difficulty })}
           />
-          <p id={`${id}-count`} className="text-right text-sm text-muted">
-            {form.comment.length} / {MAX_COMMENT}
-          </p>
+          <Choices
+            legend="Would you take it again?"
+            name={`${id}-again`}
+            options={[
+              [true, "Yes"],
+              [false, "No"],
+            ]}
+            value={form.again}
+            onChange={(again) => set({ again })}
+          />
         </div>
 
-        <button type="submit" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-action px-4 font-semibold text-white hover:bg-action-dark">
-          <Icon name="check" />
-          Save draft
-        </button>
-        <p className="text-sm text-muted">Posting opens once the review server is ready. Drafts stay in this browser only.</p>
-        {msg && (
-          <p className="text-sm" role="alert">
-            {msg}
-          </p>
-        )}
-        {saved && (
-          <p className="text-sm" role="status">
-            Saved your draft for {saved}.
-          </p>
-        )}
+        <div className="flex min-w-0 flex-col gap-3">
+          <fieldset>
+            <legend className="text-sm font-semibold">
+              The professor <span className="font-normal text-muted">(up to {MAX_TAGS}, optional)</span>
+            </legend>
+            <div className="mt-1 flex flex-wrap gap-1.5" data-testid="tag-options">
+              {[...unpicked(TAGS.good), ...unpicked(TAGS.bad)].map((t) => (
+                <button key={t} type="button" className={`${tagClass(t)} disabled:opacity-40`} disabled={form.tags.length >= MAX_TAGS} onClick={() => toggleTag(t)} aria-label={`Add ${t}`}>
+                  <Icon name="plus" />
+                  {t}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <div className="flex flex-1 flex-col">
+            <label htmlFor={`${id}-comment`} className="block text-sm font-semibold">
+              Your review <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <div className="mt-1 flex flex-1 flex-col rounded border border-line bg-white focus-within:border-action">
+              {form.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 border-b border-line p-2" data-testid="picked-tags">
+                  {sortTags(form.tags).map((t) => (
+                    <button key={t} type="button" className={tagClass(t)} onClick={() => toggleTag(t)} aria-label={`Remove ${t}`}>
+                      {t}
+                      <Icon name="x" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <textarea
+                id={`${id}-comment`}
+                rows={4}
+                maxLength={MAX_COMMENT}
+                className="min-h-24 w-full flex-1 resize-y rounded bg-white px-3 py-2 placeholder:text-muted focus:outline-none"
+                placeholder="How the course is run, the exams, what you wish you'd known. About the course and the teaching, nothing personal."
+                value={form.comment}
+                onChange={(e) => set({ comment: e.target.value })}
+                aria-describedby={`${id}-count`}
+              />
+            </div>
+            <p id={`${id}-count`} className="text-right text-sm text-muted">
+              {form.comment.length} / {MAX_COMMENT}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button type="submit" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-action px-4 font-semibold text-white hover:bg-action-dark">
+              <Icon name="check" />
+              Save draft
+            </button>
+            <p className="text-sm text-muted">Posting opens once the review server is ready. Drafts stay in this browser.</p>
+          </div>
+          {msg && (
+            <p className="text-sm" role="alert">
+              {msg}
+            </p>
+          )}
+          {saved && (
+            <p className="text-sm" role="status">
+              Saved your draft for {saved}.
+            </p>
+          )}
+        </div>
       </form>
 
       <section aria-labelledby={`${id}-drafts`} data-testid="review-drafts">
@@ -216,7 +389,7 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
         {!drafts.length ? (
           <p className="mt-2 text-muted">None yet. A review you save shows here.</p>
         ) : (
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
             {drafts.map((d) => (
               <li key={draftKey(d)} className="rounded border border-line bg-white p-3">
                 <div className="flex items-start justify-between gap-2">
@@ -237,8 +410,18 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
                     </button>
                   </span>
                 </div>
-                <p className="text-sm">
-                  {d.hours} hours a week, difficulty {d.difficulty} of 5, {d.again ? "would take it again" : "wouldn't take it again"}
+                {d.tags.length > 0 && (
+                  <ul className="mt-1 flex flex-wrap gap-1" aria-label="The professor" data-testid="draft-tags">
+                    {d.tags.map((t) => (
+                      <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
+                        {t}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="mt-1 text-sm">
+                  {d.hours} hours a week, difficulty {d.difficulty} of 5, {d.again ? "would take it again" : "wouldn't take it again"}. {d.major ? "For their major" : "Not for their major"}, attendance{" "}
+                  {d.attendance === "required" ? "required" : "not required"}.
                 </p>
                 {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
                 <p className="mt-1 text-sm text-muted">Saved {fmtDate(d.saved)}</p>

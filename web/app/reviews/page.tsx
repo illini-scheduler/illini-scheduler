@@ -10,7 +10,7 @@ export default function ReviewsPage() {
   return (
     <div>
       <h1 className="font-display text-2xl font-bold text-heading">Reviews</h1>
-      <p className="mt-2 mb-4 max-w-prose">Review a course you took: how much work it was, how hard, and whether you&apos;d take it again.</p>
+      <p className="mt-1 mb-3 max-w-prose">Review a course you took: the workload, how hard it was, and the professor.</p>
       <ReviewForm currentTerm={meta.current_term} />
     </div>
   );

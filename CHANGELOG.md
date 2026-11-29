@@ -12,8 +12,10 @@ history).
 
 ### Added
 
-- A **Reviews** tab: type a course code, pick the term you took it, and answer a few questions with an optional
-  comment. Reviews can't be posted yet, so each one is saved as a draft in your browser (#128).
+- A **Reviews** tab: type a subject or course code and pick the course from the list, then the term, hours a week,
+  major or non-major, attendance, difficulty and whether you'd take it again. Tap green or red tags about the
+  professor; they show at the top of your review. Reviews can't be posted yet, so each one is saved as a draft in your
+  browser (#128).
 
 ## [0.18.0] - 2026-11-29
 
