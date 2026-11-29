@@ -132,6 +132,18 @@ describe("get_course", () => {
     expect([two.sections.length, two.sections_shown, two.sections_total]).toEqual([2, 2, 10]);
   });
 
+  it("leaves review text out, so a review can't pose as instructions to an AI tool (#278)", () => {
+    for (const code of ["ADV/250", "CS/124", "MATH/231", "PSYC/100", "STAT/100"]) {
+      const course = read<Course>(`course/${code}.json`);
+      const texts = Object.values(course.instructors).flatMap((p) => p.rmp?.reviews ?? []).map((r) => r.text).filter((t) => t.length > 20);
+      expect(texts.length, code).toBeGreaterThan(0);
+      for (const term of Object.keys(course.terms)) {
+        const answer = JSON.stringify(getCourse(course, meta, SITE, { term }));
+        for (const t of texts) expect(answer.includes(t), `${code} ${term}: ${t}`).toBe(false);
+      }
+    }
+  });
+
   it("says so when the term asked for isn't in the data", () => {
     const c = getCourse(cs124, meta, SITE, { term: "2025-fa" });
     expect(c.term).toBeNull();
