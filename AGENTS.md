@@ -28,14 +28,15 @@ unpushed, `git reset --hard origin/main` fixes `main`.
 An unofficial course planner for UIUC students, live at https://kamransingri.github.io/illini-scheduler/. A Python
 pipeline reads public sources into SQLite and exports JSON; a Next.js static export turns that JSON into about 7,100
 course pages plus the gen-ed finder, degree checklist, schedule builder and Just opened. The same JSON feeds an MCP
-server and an HTTP API. There are no accounts and no server-side student data.
+server and an HTTP API. There are no accounts, and the only student data on a server is a review a student chooses
+to post (#318).
 
 | Path | What's there |
 | --- | --- |
 | `pipeline/` | Python 3.11+: ingest (`course_explorer.py`, `gpa.py`, `rmp.py`, `availability.py`, `live_seats.py`...), instructor matching (`names.py`), degree and credit data (`degrees.py`, `catalog_import.py`, `ap_credit.py`), `export.py`, and `run.py` which runs it all. Tests in `pipeline/tests/` |
 | `web/` | Next.js 15 App Router, TypeScript, Tailwind 4. Pages in `web/app/`, components in `web/components/`, the logic (search, ranking, schedule generator, degree checks) in `web/lib/`. Vitest tests in `web/tests/unit/`, Playwright in `web/tests/e2e/` |
 | `mcp/` | The MCP server. `src/schemas.ts` (arguments) and `src/answers.ts` (answers) are shared with `api/`; search and ranking are imported from `web/lib` |
-| `api/`, `supabase/` | The HTTP API at `/v1/` and the hosted MCP server at `/mcp`, as one Supabase Edge Function with no database ([docs/BACKEND.md](docs/BACKEND.md)) |
+| `api/`, `supabase/` | The HTTP API at `/v1/` and the hosted MCP server at `/mcp`, as one Supabase Edge Function that reads no database; the database's migrations and pgTAP tests in `supabase/migrations/` and `supabase/tests/` ([docs/BACKEND.md](docs/BACKEND.md)) |
 | `data/` | Hand-kept data, committed: `degrees/*.yaml`, `ap-credit/`, `ib-credit/`, `test-credit/`, `notes/`, `buildings.csv`, `name_overrides.csv`, `renumbered.csv`, `watch.txt`. Generated, never committed: `illini.db`, `raw/`, `availability/` |
 | `fixtures/` | Real data saved from each source for offline tests. Never written by hand ([fixtures/README.md](fixtures/README.md)) |
 | `tools/` | Repo tooling: `release.py` (versions), `quick_test.py`, `api_docs.py` (checks docs/API.md covers every exported field) |
@@ -98,7 +99,9 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
 **Students' data and AI**
 
 - Everything a student enters stays in their browser and their share link. No page sends it to a server or calls an
-  AI API.
+  AI API. The one exception is a review the student posts (#132): it goes to `private.reviews` in Supabase with a
+  keyed hash of their address, never the address, and anyone sees it only through the `course_reviews` views, from 5
+  approved reviews a course (docs/BACKEND.md, DECISIONS D86).
 - The MCP server and the API keep nothing between requests and never log the arguments of a call.
 
 **Code**

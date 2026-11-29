@@ -1866,3 +1866,20 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D83.3 Written before the server.** The server (#91) isn't built; the checks are a tested module it imports, and
   docs/PUSH.md lists what it must also do (the API's rate limit, no redirects when sending).
 
+## Where posted reviews are kept (2026-11-30, #318)
+
+- **D86.1 A private schema, read through views.** Reviews are in `private.reviews`, which the REST API doesn't serve and
+  the public key has no access to, not in `public` with row-level security policies. A policy that let the public
+  read approved rows would let anyone count a course's reviews below the 5-review threshold (#131) or ask for the
+  `reviewer` column; the views `course_reviews` and `course_review_summaries` show only courses with 5 or more approved
+  reviews and only the review's answers. They run with their owner's rights on purpose, so Supabase's advisor flags
+  them as security definer views.
+- **D86.2 A keyed hash, not the address.** `reviewer` is HMAC-SHA256 of the address with a key kept as a function
+  secret. It's enough for one review per student, course and term; without the key, a list of `@illinois.edu`
+  addresses can't be hashed to find who wrote what. How the address is checked without storing it is #131's call.
+- **D86.3 The form's limits in the database.** Hours 0 to 40, difficulty 1 to 5, attendance, up to 5 of the 14 tags,
+  each once, and a comment of up to 1,000 characters are check constraints, so a bug in the API can't store what the
+  form wouldn't accept. When #131 changes the questions or tags, a migration changes them here too.
+- **D86.4 Posted reviews show no time.** The views give the term but not `created_at`, so a review can't be matched to
+  when someone was seen writing it.
+

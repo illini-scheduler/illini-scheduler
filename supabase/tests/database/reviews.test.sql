@@ -1,0 +1,110 @@
+-- pgTAP tests for the review tables (supabase/migrations/20261130000000_reviews.sql, #318).
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(26);
+
+-- Who can reach what
+select ok(not has_schema_privilege('anon', 'private', 'usage'), 'the public key cannot use the private schema');
+select ok(not has_schema_privilege('authenticated', 'private', 'usage'), 'a signed-in user cannot use the private schema');
+select ok(
+  (select relrowsecurity from pg_class where oid = 'private.reviews'::regclass),
+  'private.reviews has row-level security on'
+);
+select ok(
+  (select relrowsecurity from pg_class where oid = 'private.review_reports'::regclass),
+  'private.review_reports has row-level security on'
+);
+select hasnt_column('public', 'course_reviews', 'reviewer', 'course_reviews has no reviewer column');
+select hasnt_column('public', 'course_reviews', 'created_at', 'course_reviews has no posting time');
+select hasnt_column('public', 'course_reviews', 'status', 'course_reviews has no status');
+
+-- Rows: CS 124 has 4 approved, 1 pending and 1 hidden; MATH 231 has 5 approved
+create function pg_temp.review(subject text, number text, who int, status text, again boolean default true)
+returns void language sql as $$
+  insert into private.reviews (subject, number, term, hours, major, attendance, difficulty, again, tags, comment,
+                               reviewer, status)
+  values (subject, number, '2026-fa', 8, true, 'required', 3, again, array['Clear lectures'], 'A fair course.',
+          encode(sha256(who::text::bytea), 'hex'), status)
+$$;
+do $$
+begin
+  perform pg_temp.review('CS', '124', i, 'approved') from generate_series(1, 4) i;
+  perform pg_temp.review('CS', '124', 5, 'pending');
+  perform pg_temp.review('CS', '124', 6, 'hidden');
+  perform pg_temp.review('MATH', '231', i, 'approved', i <= 4) from generate_series(1, 5) i;
+end $$;
+
+set local role anon;
+select throws_ok($$ select * from private.reviews $$, '42501', null, 'the public key cannot read private.reviews');
+select throws_ok(
+  $$ insert into private.review_reports (review_id, reason) values (1, 'x') $$, '42501', null,
+  'the public key cannot report through the table'
+);
+select is(
+  (select count(*)::int from public.course_reviews where subject = 'CS'), 0,
+  'a course with 4 approved reviews shows none'
+);
+select is(
+  (select count(*)::int from public.course_reviews where subject = 'MATH'), 5,
+  'a course with 5 approved reviews shows all 5'
+);
+select is((select count(*)::int from public.course_review_summaries), 1, 'only the course with 5 has a summary');
+select is(
+  (select again_percent from public.course_review_summaries where subject = 'MATH'), 80,
+  'the summary counts who would take it again'
+);
+select throws_ok(
+  $$ insert into public.course_reviews (subject, number) values ('CS', '124') $$, '42501', null,
+  'the public key cannot write through the view'
+);
+reset role;
+
+do $$ begin perform pg_temp.review('CS', '124', 7, 'approved'); end $$;
+set local role anon;
+select is(
+  (select count(*)::int from public.course_reviews where subject = 'CS'), 5,
+  'the fifth approved review shows the course, without the pending and hidden ones'
+);
+reset role;
+
+-- One review per student, course and term
+select throws_ok($$ select pg_temp.review('CS', '124', 1, 'pending') $$, '23505', null,
+  'a second review of the same course and term by the same student fails');
+select lives_ok(
+  $$ insert into private.reviews (subject, number, term, hours, major, attendance, difficulty, again, reviewer)
+     values ('CS', '124', '2026-sp', 8, true, 'optional', 3, true, encode(sha256('1'::bytea), 'hex')) $$,
+  'the same student can review the same course for another term'
+);
+
+-- The form's limits hold in the database too
+create function pg_temp.bad(col text, val text)
+returns text language plpgsql as $$
+declare row jsonb := jsonb_build_object(
+  'subject', 'CS', 'number', '125', 'term', '2026-fa', 'hours', 8, 'major', true, 'attendance', 'required',
+  'difficulty', 3, 'again', true, 'tags', '{}', 'comment', '', 'reviewer', encode(sha256('9'::bytea), 'hex'));
+begin
+  row := row || jsonb_build_object(col, val::jsonb);
+  insert into private.reviews (subject, number, term, hours, major, attendance, difficulty, again, tags, comment, reviewer)
+  select * from jsonb_to_record(row) as x(subject text, number text, term text, hours smallint, major boolean,
+    attendance text, difficulty smallint, again boolean, tags text[], comment text, reviewer text);
+  return 'inserted';
+end $$;
+select throws_ok($$ select pg_temp.bad('hours', '41') $$, '23514', null, 'more than 40 hours a week fails');
+select throws_ok($$ select pg_temp.bad('difficulty', '0') $$, '23514', null, 'difficulty 0 fails');
+select throws_ok($$ select pg_temp.bad('attendance', '"sometimes"') $$, '23514', null, 'an unknown attendance fails');
+select throws_ok($$ select pg_temp.bad('term', '"fall 2026"') $$, '23514', null, 'a term not like 2026-fa fails');
+select throws_ok($$ select pg_temp.bad('tags', '"{Mean}"') $$, '23514', null, 'a tag that is not on the list fails');
+select throws_ok(
+  $$ select pg_temp.bad('tags', '"{Engaging,Organized,Fair grading,Good feedback,Clear lectures,Hard exams}"') $$,
+  '23514', null, 'six tags fail'
+);
+select throws_ok($$ select pg_temp.bad('tags', '"{Engaging,Engaging}"') $$, '23514', null, 'a tag twice fails');
+select throws_ok(
+  format($$ select pg_temp.bad('comment', %L) $$, to_jsonb(repeat('a', 1001))::text), '23514', null,
+  'a comment over 1,000 characters fails'
+);
+select throws_ok($$ select pg_temp.bad('reviewer', '"someone@illinois.edu"') $$, '23514', null,
+  'an email address cannot be stored as the reviewer');
+
+select * from finish();
+rollback;
