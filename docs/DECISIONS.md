@@ -1819,3 +1819,18 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D79.1 Same person, new account.** ishaanman7898 now works as ishaanmanoor. The login is swapped in
   `.github/pr-command-users.txt`, `tools/test_rulesets.py` and CODEOWNERS. Nobody is added: the list still holds the
   five contributors of D72.1, and the 48 issues assigned to the old login are assigned to the new one.
+
+## The first Dependabot updates (2026-11-28, #279)
+
+- **D80.1 PostCSS through an override, not Next 16.** Next 15.5.29, the newest Next 15, bundles PostCSS 8.4.31, which
+  has four advisories (GHSA-qx2v-qp2m-jg93, GHSA-6g55-p6wh-862q, GHSA-fxqj-rqcc-2cmp, GHSA-r28c-9q8g-f849). npm's fix
+  is Next 16, a major update. `web/package.json`'s `overrides` makes Next use our own PostCSS (8.5.33) instead:
+  `npm audit` finds nothing, and the build, unit tests and lint pass. Remove the override once Next ships a fixed
+  PostCSS.
+- **D80.2 `@types/node` stays on 22.x.** Dependabot proposed 26, but CI, the Pages build and the API run Node 22, and
+  types for a newer Node let code use what Node 22 doesn't have. It's 22.20.7, and Dependabot skips its majors.
+- **D80.3 TypeScript stays on 5.9.3.** TypeScript 7 doesn't work with typescript-eslint 8.74 (through
+  `eslint-config-next`), which needs below 6.1. `web/`, `mcp/` and `api/` share `web/lib`, so all three stay on the same
+  version. Dependabot skips TypeScript majors until the linter supports them.
+- **D80.4 Vitest 5 uses Oxc for JSX.** Vite 8 no longer reads `esbuild` options, so `web/vitest.config.ts` sets
+  `oxc.jsx.runtime: "automatic"` (`tsconfig.json` keeps `jsx: "preserve"` for Next).

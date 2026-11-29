@@ -58,7 +58,7 @@ jobs:
             api/package-lock.json
       - run: cd mcp && npm ci --prefer-offline
       - run: cd api && npm ci --prefer-offline && npm run bundle
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with: { version: latest }
       - name: Deploy the api function, public so callers need no Supabase key
         run: supabase functions deploy api --project-ref "$REF" --no-verify-jwt
