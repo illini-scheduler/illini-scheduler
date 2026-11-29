@@ -1866,3 +1866,17 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D83.3 Written before the server.** The server (#91) isn't built; the checks are a tested module it imports, and
   docs/PUSH.md lists what it must also do (the API's rate limit, no redirects when sending).
 
+## A Reviews tab, with drafts until reviews can be posted (2026-11-29, #128)
+
+- **D84.1 A fifth header tab.** DESIGN Part 5 rule 6 held the header to four tabs and sent new pages to the footer.
+  Reviews is a tab instead, `/reviews/` (`web/lib/nav.ts`), so students find where to write one; the rule now says five.
+  Five tabs fit the strip from 1024px, with 17px to spare (checked on the fixtures build).
+- **D84.2 Drafts only, in the browser.** There's no review server yet (#89, #132), and nothing a student types may leave
+  the browser without one. "Save draft" keeps the review in `illini-scheduler:reviews:v1` (`web/lib/reviews.ts`, listed
+  on the privacy page), one per course and term, the same limit posted reviews will have. Up to 50 drafts.
+- **D84.3 Provisional questions.** The form asks the course, the term (the current term and the eight before it),
+  hours a week outside class (0 to 40), difficulty (1 to 5), whether you'd take it again, and an optional comment of up
+  to 1,000 characters, from #131's list. #131 decides the final questions before posting opens; drafts in the old
+  shape are dropped then.
+- **D84.4 The course code is checked against search.json**, as the degree checklist's "Add a course" does, so a review
+  is always for a course this site has. `/reviews/?course=CS124` starts the form on a course.

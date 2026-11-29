@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- A **Reviews** tab: type a course code, pick the term you took it, and answer a few questions with an optional
+  comment. Reviews can't be posted yet, so each one is saved as a draft in your browser (#128).
+
 ## [0.18.0] - 2026-11-29
 
 ### Added
