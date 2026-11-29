@@ -38,7 +38,13 @@ later: accounts (#151), push subscriptions (#91) and reviews (#128).
   its own server, so nothing is kept between requests. Each tool call is logged as `{"mcp_tool": "<name>"}` to count
   use; the arguments, which are the questions people ask, are never logged.
 - `api/src/limit.ts`: 60 requests a minute per address, counted in each running instance's memory. Instances count
-  separately, so it stops a script in a loop, not a determined caller.
+  separately, so it stops a script in a loop, not a determined caller. The address is `CF-Connecting-IP`, which the
+  Supabase platform sets on every request ([Supabase docs](https://supabase.com/docs/guides/api/query-plans), read
+  2026-11-29), else `X-Real-IP`. `X-Forwarded-For` isn't used: its first entry is whatever the caller sent (#275).
+  When 10,000 addresses are counted, expired ones go first, then the half with the fewest requests, so a flood of new
+  addresses can't reset the count of one that's calling a lot.
+- POST bodies (`/v1/schedules`, `/mcp`) are read up to 20,000 bytes and answered 413 past that, whether or not the
+  request says its length (#275). The MCP transport gets the body already parsed, so it's read once.
 - `npm run bundle` builds all of it, zod and `web/lib` included, into one file with no imports,
   `supabase/functions/api/bundle.js` (git ignores it). `supabase/functions/api/index.ts` serves that file, and
   `supabase/config.toml` makes the function public (`verify_jwt = false`).

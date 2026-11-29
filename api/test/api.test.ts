@@ -113,12 +113,34 @@ describe("serving", () => {
   it("limits each address and says when to retry", async () => {
     const limit = vi.fn((key: string) => key !== "203.0.113.9");
     const limited = createApi(() => dataSource(DATA), { limit });
-    const from = (ip: string) => limited.fetch(new Request("https://api.test/v1/terms", { headers: { "X-Forwarded-For": `${ip}, 10.0.0.1` } }));
+    const from = (ip: string) => limited.fetch(new Request("https://api.test/v1/terms", { headers: { "CF-Connecting-IP": ip } }));
     expect((await from("198.51.100.1")).status).toBe(200);
     const res = await from("203.0.113.9");
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("60");
     expect(limit).toHaveBeenLastCalledWith("203.0.113.9");
+  });
+
+  it("keys the limit on the connection's address, not on an X-Forwarded-For the caller made up (#275)", async () => {
+    const limited = createApi(() => dataSource(DATA), { limit: memoryLimiter(60) });
+    const statuses: number[] = [];
+    for (let i = 0; i < 61; i++) {
+      const headers = { "CF-Connecting-IP": "203.0.113.9", "X-Forwarded-For": `198.51.100.${i}` };
+      statuses.push((await limited.fetch(new Request("https://api.test/v1/terms", { headers }))).status);
+    }
+    expect(statuses.filter((s) => s === 200)).toHaveLength(60);
+    expect(statuses.at(-1)).toBe(429);
+  });
+
+  it("caps a POST body by the bytes read, with or without Content-Length (#275)", async () => {
+    const big = JSON.stringify({ courses: ["CS 124"], pad: "x".repeat(30_000) });
+    // a stream has no Content-Length, as a chunked request doesn't
+    const chunked = () => new ReadableStream({ start: (c) => (c.enqueue(new TextEncoder().encode(big)), c.close()) });
+    for (const p of ["/v1/schedules", "/mcp"]) {
+      const res = await get(p, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: chunked(), duplex: "half" } as RequestInit);
+      expect(res.status, p).toBe(413);
+    }
+    expect((await post("/v1/schedules", { courses: ["CS 124"] })).status).toBe(200);
   });
 
   it("counts 60 a minute per address in memory", () => {
@@ -132,6 +154,14 @@ describe("serving", () => {
     ok("c");
     ok("d"); // a fourth address: the expired ones go first
     expect(ok("d")).toBe(true);
+  });
+
+  it("a flood of new addresses doesn't reset a busy address's count (#275)", () => {
+    const ok = memoryLimiter(60, 60_000, () => 0, 10_000);
+    for (let i = 0; i < 60; i++) ok("busy");
+    expect(ok("busy")).toBe(false);
+    for (let i = 0; i < 10_001; i++) ok(`198.51.${i >> 8}.${i & 255}`);
+    expect(ok("busy")).toBe(false); // still over its 60, so not dropped
   });
 
   it("lets any site call it (CORS) and caches answers for 10 minutes", async () => {

@@ -1834,3 +1834,15 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   version. Dependabot skips TypeScript majors until the linter supports them.
 - **D80.4 Vitest 5 uses Oxc for JSX.** Vite 8 no longer reads `esbuild` options, so `web/vitest.config.ts` sets
   `oxc.jsx.runtime: "automatic"` (`tsconfig.json` keeps `jsx: "preserve"` for Next).
+
+## API limits a caller can't sidestep (2026-11-29, #275)
+
+- **D79.1 The limit is keyed on the connection.** `caller()` in `api/src/index.ts` reads `CF-Connecting-IP`, which
+  Supabase sets on every request, then `X-Real-IP`. The first `X-Forwarded-For` entry is whatever the caller sent, so a
+  script could send a new one each time and never be limited.
+- **D79.2 A full limiter drops its quietest addresses.** At 10,000 addresses `memoryLimiter` drops expired entries, then
+  the half with the fewest requests in one sorted pass. It used to clear everything, so 10,000 made-up addresses reset
+  every real caller's count.
+- **D79.3 Bodies are capped by the bytes read.** The `Content-Length` check stays as a quick answer, but the body is
+  read through a reader that stops at 20,000 bytes, because a chunked request has no `Content-Length`.
+
