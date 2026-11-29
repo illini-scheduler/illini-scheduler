@@ -1846,3 +1846,14 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D81.3 Bodies are capped by the bytes read.** The `Content-Length` check stays as a quick answer, but the body is
   read through a reader that stops at 20,000 bytes, because a chunked request has no `Content-Length`.
 
+## The alert server's subscription checks (2026-11-29, #277)
+
+- **D83.1 Only browsers' push services.** The alert server POSTs to each subscription's `endpoint`, so
+  `checkSubscription` (`api/src/subscriptions.ts`) accepts only `https` URLs on `fcm.googleapis.com`,
+  `updates.push.services.mozilla.com`, `*.push.apple.com` and `*.notify.windows.com`, each taken from its maker's
+  documentation. A browser that adds a new push service will be refused until it's added here.
+- **D83.2 40 sections a subscription.** The same number as `MAX_WATCH` in `web/lib/watch.ts`, since alerts are only
+  for watched sections. CRNs are five digits, as every CRN in the data is (24,373 in Fall 2026 and Spring 2027).
+- **D83.3 Written before the server.** The server (#91) isn't built; the checks are a tested module it imports, and
+  docs/PUSH.md lists what it must also do (the API's rate limit, no redirects when sending).
+

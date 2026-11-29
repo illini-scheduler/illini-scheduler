@@ -45,6 +45,8 @@ later: accounts (#151), push subscriptions (#91) and reviews (#128).
   addresses can't reset the count of one that's calling a lot.
 - POST bodies (`/v1/schedules`, `/mcp`) are read up to 20,000 bytes and answered 413 past that, whether or not the
   request says its length (#275). The MCP transport gets the body already parsed, so it's read once.
+- `api/src/subscriptions.ts`: what the alert server (#91) will accept at `POST /subscriptions`: an endpoint on a
+  browser's push service, the subscription's keys and at most 40 sections (docs/PUSH.md, #277). Nothing serves it yet.
 - `npm run bundle` builds all of it, zod and `web/lib` included, into one file with no imports,
   `supabase/functions/api/bundle.js` (git ignores it). `supabase/functions/api/index.ts` serves that file, and
   `supabase/config.toml` makes the function public (`verify_jwt = false`).

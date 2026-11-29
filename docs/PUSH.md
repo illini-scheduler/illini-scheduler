@@ -44,6 +44,24 @@ Content-Type: application/json
 - Answer 2xx with CORS for the site's origin (`POST`, `content-type`). Anything else shows the student "The alert
   server didn't accept that".
 
+### What the server accepts (#277)
+
+The server later sends to `endpoint`, so a request it can't trust mustn't get that far. `checkSubscription` in
+`api/src/subscriptions.ts` (tested in `api/test/subscriptions.test.ts`) answers 400 unless:
+
+- `endpoint` is `https`, with no port or credentials, at most 2,048 characters, on a browser's push service:
+  `fcm.googleapis.com` (Chrome and other Chromium browsers), `updates.push.services.mozilla.com` (Firefox),
+  `*.push.apple.com` (Safari) or `*.notify.windows.com` (Edge), each from its own documentation, read 2026-11-29
+  (the sources are in the file). Any other URL would let a caller make the server send requests where they choose.
+- `keys.p256dh` is 65 bytes and `keys.auth` 16 bytes, base64url (RFC 8291).
+- `sections` is a list of at most 40 `term.CRN` (the site's own limit on watched sections, `MAX_WATCH`); duplicates
+  are kept once.
+
+The server also has to:
+
+- Limit requests per address with `memoryLimiter` (`api/src/limit.ts`), keyed the same way as the API (#275).
+- Send pushes with `redirect: "error"`, so a push service URL can't redirect the server somewhere else.
+
 That is all the server ever gets: no name, email, account or other courses. The site says so next to the alerts
 ("What alerts send"), so keep it true: don't log IP addresses with subscriptions, and delete a subscription when its
 push service answers 404 or 410.
