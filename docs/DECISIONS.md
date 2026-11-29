@@ -1866,3 +1866,12 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D83.3 Written before the server.** The server (#91) isn't built; the checks are a tested module it imports, and
   docs/PUSH.md lists what it must also do (the API's rate limit, no redirects when sending).
 
+## The Supabase project and its keys (2026-11-29, #310)
+
+- **D84.1 One project, owned by a maintainer.** The project is `ttmnndoukapuazzqyxhi` on Supabase's free plan, created
+  and owned by the maintainer ishaanmanoor. It holds the API (#247) and, later, the database and sign-in (#149). Another
+  maintainer gets access as a member of its Supabase organization, not by sharing a login.
+- **D84.2 Public keys in the repository, the rest never.** The project URL and the publishable (anon) key only allow
+  what row-level security allows, so they can be committed, as the push public key is (#91). The service-role key, the
+  database password and personal access tokens live only in Supabase and in Actions secrets, which only a repository
+  admin can add.
