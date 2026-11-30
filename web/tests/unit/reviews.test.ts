@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { courseOptions, courseProfs, deleteDraft, draftKey, MAX_COMMENT, missing, parseCode, readDrafts, recentTerms, rmpReviewsFor, saveDraft, sortTags, TAGS, type ReviewDraft } from "@/lib/reviews";
+import { courseOptions, courseProfs, matchProfs, deleteDraft, draftKey, MAX_COMMENT, missing, parseCode, readDrafts, recentSince, recentTerms, rmpReviewsFor, saveDraft, sortTags, TAGS, type ReviewDraft } from "@/lib/reviews";
 import type { Course, Instructor, Rmp, SearchCourse, SearchIndex } from "@/lib/types";
 
 const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, tags: [], comment: "", saved: "2026-11-29", ...p });
@@ -102,8 +102,39 @@ describe("courseProfs", () => {
       "now|d": ins("Dee Now", ["2026-fa", "2027-sp"], null),
       "same|e": ins("Ada Same", [], "2026-sp"),
     });
-    expect(courseProfs(c).map((p) => p.name)).toEqual(["Cal Next", "Dee Now", "Ada Same", "Bea New", "Ann Old"]);
-    expect(courseProfs(c)[1].teaching).toEqual(["2026-fa", "2027-sp"]);
+    expect(courseProfs(c, "2026-fa").map((p) => p.name)).toEqual(["Cal Next", "Dee Now", "Ada Same", "Bea New"]);
+    expect(courseProfs(c, "2026-fa")[1].teaching).toEqual(["2026-fa", "2027-sp"]);
+  });
+  it("leaves out those who last taught it more than 3 years ago and aren't teaching it now (D96)", () => {
+    const c = course({
+      "edge|a": ins("Ann Edge", [], "2023-fa"),
+      "gone|b": ins("Bo Gone", [], "2023-su"),
+      "back|c": ins("Cy Back", ["2027-sp"], "2015-fa"),
+      "none|d": ins("Di None", [], null),
+    });
+    expect(recentSince("2026-fa")).toBe("2023-fa");
+    expect(courseProfs(c, "2026-fa").map((p) => p.name)).toEqual(["Cy Back", "Ann Edge"]);
+    // a spring current term reaches back to the spring three years before
+    expect(courseProfs(c, "2026-sp").map((p) => p.name)).toEqual(["Cy Back", "Ann Edge", "Bo Gone"]);
+  });
+  it("keeps the professor a link or a draft names, and lists everyone when the current term can't be read", () => {
+    const c = course({ "gone|b": ins("Bo Gone", [], "2019-fa"), "now|d": ins("Dee Now", ["2026-fa"], null) });
+    expect(courseProfs(c, "2026-fa", "gone|b").map((p) => p.name)).toEqual(["Dee Now", "Bo Gone"]);
+    expect(courseProfs(c, "").map((p) => p.name)).toEqual(["Dee Now", "Bo Gone"]);
+  });
+});
+
+describe("matchProfs", () => {
+  const profs = [{ name: "A. D'Arienzo" }, { name: "Zoë Müller" }, { name: "Colleen Lewis" }, { name: "J. Kim" }];
+  it("keeps names containing what was typed, ignoring case, accents and punctuation (#360)", () => {
+    expect(matchProfs(profs, "darienzo").map((p) => p.name)).toEqual(["A. D'Arienzo"]);
+    expect(matchProfs(profs, "  ZOE muller ").map((p) => p.name)).toEqual(["Zoë Müller"]);
+    expect(matchProfs(profs, "j. kim").map((p) => p.name)).toEqual(["J. Kim"]);
+    expect(matchProfs(profs, "le").map((p) => p.name)).toEqual(["Zoë Müller", "Colleen Lewis"]);
+  });
+  it("keeps everyone for an empty query and no one for a name that isn't there", () => {
+    expect(matchProfs(profs, " ")).toHaveLength(4);
+    expect(matchProfs(profs, "smith")).toEqual([]);
   });
 });
 
