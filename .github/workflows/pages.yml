@@ -159,9 +159,12 @@ jobs:
         if: steps.mode.outputs.refresh == 'true' && !inputs.skip_checks
         run: |
           curl -s -o /dev/null http://127.0.0.1:4173/ || ((cd web && npx serve ../site -l 4173 --no-clipboard &) && sleep 3)
+          # The runner's own Chrome stopped starting for Lighthouse on 2026-11-29 ("waiting for dynamic debugging port"),
+          # so use the Chromium Playwright installed above
+          export CHROME_PATH=$(cd web && node -p "require('@playwright/test').chromium.executablePath()")
           for i in 1 2 3; do
             npx -y lighthouse@12.8.2 "http://127.0.0.1:4173/${{ github.event.repository.name }}/course/CS/124/" \
-              --chrome-flags="--headless=new --no-sandbox" --only-categories=performance,accessibility,best-practices \
+              --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage" --only-categories=performance,accessibility,best-practices \
               --output=json --output-path=lh-$i.json --quiet
           done
           python3 - <<'PY'
