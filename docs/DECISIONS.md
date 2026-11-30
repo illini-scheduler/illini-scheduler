@@ -2055,3 +2055,18 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D94.3 Keys.** The project URL and publishable key are public, as before (D85.2), and are in `keepalive.yml`. The
   access token, database password and any function secrets live only in Supabase and in Actions secrets, set by an
   admin with `gh secret set`.
+
+## The source workflows move to the data repository (2026-11-30, #338)
+
+- **D95.1 Every workflow that reads a source runs there.** `availability.yml`, `live-seats.yml`, `term-watch.yml`,
+  `citl-watch.yml`, `data-check.yml`, `reddit.yml` and `fetch-data.yml` moved to illini-scheduler/data, with their
+  schedules, next to `nightly.yml`. The `availability` and `live-seats` branches were copied there first. This
+  repository runs no job that reads a data source.
+- **D95.2 Issues open in the data repository.** The term, CITL and quarterly checks open their issues there, with the
+  same labels: a workflow's own token can't open issues in another repository, and the work they ask for (a rollover,
+  a CITL table, a source check) is data work now.
+- **D95.3 `live.json` moves with `meta.json`.** The site reads the live feed's address from `meta.json` `live_url`,
+  which the data repository's export now sets to its own `live-seats` branch, so the site follows at the next nightly
+  run with no code change. This repository's old `live-seats` and `availability` branches stay, unwritten, until #339.
+- **D95.4 Fixture refreshes become pull requests.** `fetch-data.yml` pushes to `data/refresh-fixtures` instead of
+  committing to `main`, which only takes pull requests (D91).

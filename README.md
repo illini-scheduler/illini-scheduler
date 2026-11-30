@@ -177,23 +177,20 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Automation
 
+The workflows that read data sources (`nightly.yml`, `availability.yml`, `live-seats.yml`, the term, CITL and quarterly
+checks, Reddit and the fixture refresh) run in [illini-scheduler/data](https://github.com/illini-scheduler/data), with the
+one-commit `site-data`, `availability` and `live-seats` branches (#338). This repository's workflows:
+
 | Workflow | When | What |
 | --- | --- | --- |
 | `pages.yml` | Every push to `main` that changes more than Markdown, nightly 10:00 UTC, manual | Downloads the data from illini-scheduler/data's `site-data` branch (`tools/site-data.sh`), which that repository's nightly run (09:00 UTC) replaces only after its checks pass; builds and tests the site and deploys `web/out` to GitHub Pages in a few minutes (#337) |
 | `ci.yml` | Every push and pull request | Lint and unit tests (`test`); version files, changelog and branch name (`versions`); on pull requests that touch a page, Playwright against this branch's build with the `site-data` export (`e2e`) |
-| `availability.yml` | Daily 04:17 UTC | Reads every course page of the next and current term (~1 request per second, oldest first) for seat status, section rows and final exams; force-pushes `data/availability/*.json` to the one-commit `availability` branch |
-| `live-seats.yml` | Every 10 minutes (every 30 overnight) | Re-reads the busiest next-term courses and those on `data/watch.txt` and force-pushes `live.json` to the one-commit `live-seats` branch; Just opened and the home page poll it |
 | `api.yml` | Pull requests and pushes to `main` that touch `api/`, `supabase/`, `mcp/src/` or `web/lib/`, manual | Tests and bundles the HTTP API; on `main`, deploys it to Supabase once the repository has the Supabase settings (docs/BACKEND.md) |
 | `database.yml` | Pull requests and pushes to `main` that touch `supabase/migrations/`, `supabase/tests/` or `supabase/config.toml`, manual | Applies every migration to a fresh database and runs the pgTAP tests; on `main`, pushes the migrations to Supabase once the project is set up ([docs/BACKEND.md](docs/BACKEND.md#the-database)) |
 | `keepalive.yml` | 05:41 and 17:41 UTC, manual | Calls the Supabase database once so the free project doesn't pause after a week without requests ([docs/BACKEND.md](docs/BACKEND.md#pausing)) |
 | `release.yml` | A new version reaching `main` | Tags that commit `vX.Y.Z`, publishes the GitHub release from CHANGELOG.md, attaches the MCP server package and publishes it to GitHub Packages as `@illini-scheduler/illini-scheduler-mcp` |
-| `term-watch.yml` | Mondays | Checks whether Course Explorer has published a term after `NEXT_TERM` and opens one issue with the rollover checklist (#33) |
-| `citl-watch.yml` | Mondays | Compares CITL's AP, IB, SAT and ACT tables with the saved snapshots and opens an issue with the diff when a row changes |
-| `data-check.yml` | The 10th of January, April, July and October, manual | How old each data source is on the live site; opens one "Data check" issue with what needs a look (#71) |
-| `reddit.yml` | Sundays, manual | The r/UIUC signal; collects nothing until the Reddit secrets are set ([docs/REDDIT.md](docs/REDDIT.md)) |
 | `branch-cleanup.yml` | A pull request merged, manual | Deletes the merged branch; a manual run deletes older merged branches |
 | `commands.yml` | A `/no-checks-pr` comment on a pull request, from one of the five contributors in the locked `.github/pr-command-users.txt` | Skips `test` and `e2e` on the pull request (CONTRIBUTING.md) |
-| `fetch-data.yml` | Manual | Refreshes `fixtures/` from the live sources |
 | `dependabot.yml` | Mondays | Dependabot opens update pull requests for `web/`, `mcp/`, `api/`, the Python packages and the workflows' actions: minor and patch updates grouped, each major update on its own (none for `@types/node` or TypeScript, DECISIONS D80) |
 
 Don't turn on GitHub Pages for any other repository in the `illini-scheduler` organization, and don't add a
