@@ -18,6 +18,22 @@ history).
   attendance, difficulty and whether you'd take it again. Tap green or red tags about the
   professor; they show at the top of your review. Reviews can't be posted yet, so each one is saved as a draft in your
   browser (#128).
+- The HTTP API is live at https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api, for scripts and AI tools: course search, one course's sections, the
+  gen-ed finder and the schedule builder, with no key. AI apps that add a connector by URL can use the MCP server at
+  `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/mcp` (#247).
+
+### Changed
+
+- The project moved into the **illini-scheduler** GitHub organization. The site is now at
+  https://illini-scheduler.github.io/illini-scheduler/ (the old kamransingri.github.io address no longer works), its
+  data, API, feeds and the AI-app package read from there, and the repository is github.com/illini-scheduler/illini-scheduler
+  (old repository links redirect). Saved schedules and courses on the old address stay in that browser; open a share
+  link to bring them over.
+
+### Removed
+
+- The second copy of the site on Cloudflare (`illini-scheduler.kamransingri.workers.dev`): GitHub Pages is the one
+  site (#245).
 
 ## [0.18.0] - 2026-11-29
 
@@ -619,25 +635,25 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/kamransingri/illini-scheduler/compare/v0.18.0...HEAD
-[0.18.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.17.0...v0.18.0
-[0.17.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.16.0...v0.17.0
-[0.16.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.15.0...v0.16.0
-[0.15.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.14.1...v0.15.0
-[0.14.1]: https://github.com/kamransingri/illini-scheduler/compare/v0.14.0...v0.14.1
-[0.14.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.13.1...v0.14.0
-[0.13.1]: https://github.com/kamransingri/illini-scheduler/compare/v0.13.0...v0.13.1
-[0.13.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.12.1...v0.13.0
-[0.12.1]: https://github.com/kamransingri/illini-scheduler/compare/v0.12.0...v0.12.1
-[0.12.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/kamransingri/illini-scheduler/compare/v0.2.0-beta.1...v0.2.0
-[0.2.0-beta.1]: https://github.com/kamransingri/illini-scheduler/releases/tag/v0.2.0-beta.1
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.17.0...v0.18.0
+[0.17.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.15.0...v0.16.0
+[0.15.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.14.1...v0.15.0
+[0.14.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.14.0...v0.14.1
+[0.14.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.13.1...v0.14.0
+[0.13.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.13.0...v0.13.1
+[0.13.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.12.1...v0.13.0
+[0.12.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.12.0...v0.12.1
+[0.12.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.2.0-beta.1...v0.2.0
+[0.2.0-beta.1]: https://github.com/illini-scheduler/illini-scheduler/releases/tag/v0.2.0-beta.1

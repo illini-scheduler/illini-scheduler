@@ -1,7 +1,7 @@
 // Reading Illini Scheduler's public JSON (docs/API.md) with a small in-memory cache. Nothing here imports Node, so the
 // HTTP API (api/) reads the data the same way the MCP server does. data.ts adds reading a local folder.
 
-export const SITE_URL = "https://kamransingri.github.io/illini-scheduler";
+export const SITE_URL = "https://illini-scheduler.github.io/illini-scheduler";
 export const TTL_MS = 30 * 60 * 1000;
 
 export class NotFound extends Error {}
@@ -33,7 +33,7 @@ export function cachedSource(root: string, site: string, load: (file: string) =>
   };
 }
 
-/** The data under a URL such as `https://kamransingri.github.io/illini-scheduler/data`. */
+/** The data under a URL such as `https://illini-scheduler.github.io/illini-scheduler/data`. */
 export function remoteSource(
   root: string,
   { fetchFn = fetch, userAgent = "illini-scheduler-mcp", ...cache }: CacheOptions & { fetchFn?: typeof fetch; userAgent?: string } = {},

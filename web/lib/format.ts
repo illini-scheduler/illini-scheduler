@@ -118,9 +118,9 @@ export function basePath(): string {
   return process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 }
 
-/** A data file's URL. The Cloudflare build sets NEXT_PUBLIC_DATA_URL so data comes from GitHub Pages (docs/CLOUDFLARE.md). */
+/** A data file's URL, under this site's own /data. */
 export function dataUrl(path: string): string {
-  return `${process.env.NEXT_PUBLIC_DATA_URL ?? `${basePath()}/data`}/${path}`;
+  return `${basePath()}/data/${path}`;
 }
 
 export function courseHref(subject: string, number: string): string {

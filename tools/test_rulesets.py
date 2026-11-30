@@ -38,13 +38,13 @@ def test_codeowners_paths_exist_and_name_people():
         assert path == "*" or (ROOT / path.strip("/")).exists(), path
 
 
-# Everyone who could use /no-checks-main and /no-checks-pr when the list was locked (2026-11-27, DECISIONS D72).
+# Everyone who could use /no-checks-pr when the list was locked (2026-11-27, DECISIONS D72).
 # Nobody new gets the commands: adding a name to .github/pr-command-users.txt fails this test.
 COMMAND_USERS = {"kamransingri", "ishaanmanoor", "smyans", "nityagehlot", "mc-git-lab"}
 
 
 def test_the_skip_checks_list_is_locked_to_the_contributors_and_the_owners_review_it():
-    """/no-checks-main and /no-checks-pr (tools/pr-command.sh) read .github/pr-command-users.txt from main."""
+    """/no-checks-pr (tools/pr-command.sh) read .github/pr-command-users.txt from main."""
     lines = (ROOT / ".github" / "pr-command-users.txt").read_text(encoding="utf-8").splitlines()
     users = {line.split("#")[0].strip().lower() for line in lines} - {""}
     assert users == COMMAND_USERS  # locked: no one added, no one renamed

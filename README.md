@@ -5,7 +5,7 @@ check before registering on one page (professors side by side by GPA and ratings
 checks your degree progress, and builds a conflict-free week from your courses with the CRNs ready to paste into
 Self-Service.
 
-**Live site:** https://kamransingri.github.io/illini-scheduler/
+**Live site:** https://illini-scheduler.github.io/illini-scheduler/
 
 Rebuilt every night at 09:00 UTC. Seats in the busiest courses are re-checked about every 10 minutes. What changed in
 each version: [CHANGELOG.md](CHANGELOG.md), or "What's new" at the bottom of every page.
@@ -54,9 +54,9 @@ The data behind the site is public and free to reuse with credit to its sources
 
 | Way in | What it is | Docs |
 | --- | --- | --- |
-| JSON files | Every file the site loads, at `https://kamransingri.github.io/illini-scheduler/data/`: search index, one file per course, gen-eds, degrees, credit tables, buildings, bus times, seat events | [docs/API.md](docs/API.md) |
+| JSON files | Every file the site loads, at `https://illini-scheduler.github.io/illini-scheduler/data/`: search index, one file per course, gen-eds, degrees, credit tables, buildings, bus times, seat events | [docs/API.md](docs/API.md) |
 | MCP server | Five tools (`term_info`, `search_courses`, `get_course`, `find_geneds`, `build_schedules`) for Claude Desktop, Claude Code and other MCP apps, started with `npx` from each release | [mcp/README.md](mcp/README.md) |
-| HTTP API | The same answers at `/v1/` with an OpenAPI description and no key, plus the MCP server over HTTP at `/mcp`. Built and tested; live once the Supabase project is set up (#247) | [docs/API.md](docs/API.md#http-api), [docs/BACKEND.md](docs/BACKEND.md) |
+| HTTP API | The same answers at `/v1/` with an OpenAPI description and no key, plus the MCP server over HTTP at `/mcp`. Live at `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api` | [docs/API.md](docs/API.md#http-api), [docs/BACKEND.md](docs/BACKEND.md) |
 | `llms.txt` | Points AI tools to the docs and the data | [web/public/llms.txt](web/public/llms.txt) |
 
 ## Run it locally
@@ -65,7 +65,7 @@ You need Python 3.11 or newer, Node.js 20 or newer (CI uses 22), `make` and git.
 Git Bash or WSL.
 
 ```bash
-git clone https://github.com/kamransingri/illini-scheduler
+git clone https://github.com/illini-scheduler/illini-scheduler
 cd illini-scheduler
 pip install -r requirements.txt && (cd web && npm ci) && (cd mcp && npm ci)
 make data      # ~25 s: download sources, build data/illini.db, export web/public/data
@@ -182,19 +182,21 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 | `ci.yml` | Every push and pull request | Lint and unit tests (`test`); version files, changelog and branch name (`versions`); on pull requests that touch a page, Playwright against this branch's build (`e2e`) |
 | `availability.yml` | Daily 04:17 UTC | Reads every course page of the next and current term (~1 request per second, oldest first) for seat status, section rows and final exams; force-pushes `data/availability/*.json` to the one-commit `availability` branch |
 | `live-seats.yml` | Every 10 minutes (every 30 overnight) | Re-reads the busiest next-term courses and those on `data/watch.txt` and force-pushes `live.json` to the one-commit `live-seats` branch; Just opened and the home page poll it |
-| `api.yml` | Pull requests and pushes to `main` that touch `api/`, `supabase/`, `mcp/src/` or `web/lib/`, manual | Tests and bundles the HTTP API; on `main`, deploys it to Supabase once the project is set up |
+| `api.yml` | Pull requests and pushes to `main` that touch `api/`, `supabase/`, `mcp/src/` or `web/lib/`, manual | Tests and bundles the HTTP API; on `main`, deploys it to Supabase once the repository has the Supabase settings (docs/BACKEND.md) |
+| `database.yml` | Pull requests and pushes to `main` that touch `supabase/migrations/`, `supabase/tests/` or `supabase/config.toml`, manual | Applies every migration to a fresh database and runs the pgTAP tests; on `main`, pushes the migrations to Supabase once the project is set up ([docs/BACKEND.md](docs/BACKEND.md#the-database)) |
+| `keepalive.yml` | 05:41 and 17:41 UTC, manual | Calls the Supabase database once so the free project doesn't pause after a week without requests ([docs/BACKEND.md](docs/BACKEND.md#pausing)) |
 | `release.yml` | A new version reaching `main` | Tags that commit `vX.Y.Z`, publishes the GitHub release from CHANGELOG.md and attaches the MCP server package |
 | `term-watch.yml` | Mondays | Checks whether Course Explorer has published a term after `NEXT_TERM` and opens one issue with the rollover checklist (#33) |
 | `citl-watch.yml` | Mondays | Compares CITL's AP, IB, SAT and ACT tables with the saved snapshots and opens an issue with the diff when a row changes |
 | `data-check.yml` | The 10th of January, April, July and October, manual | How old each data source is on the live site; opens one "Data check" issue with what needs a look (#71) |
 | `reddit.yml` | Sundays, manual | The r/UIUC signal; collects nothing until the Reddit secrets are set ([docs/REDDIT.md](docs/REDDIT.md)) |
 | `branch-cleanup.yml` | A pull request merged, manual | Deletes the merged branch; a manual run deletes older merged branches |
-| `commands.yml` | A `/no-checks-main` or `/no-checks-pr` comment on a pull request, from one of the five contributors in the locked `.github/pr-command-users.txt` | Merges and deploys without waiting for checks, or skips `test` and `e2e` on the pull request (CONTRIBUTING.md) |
+| `commands.yml` | A `/no-checks-pr` comment on a pull request, from one of the five contributors in the locked `.github/pr-command-users.txt` | Skips `test` and `e2e` on the pull request (CONTRIBUTING.md) |
 | `fetch-data.yml` | Manual | Refreshes `fixtures/` from the live sources |
 | `dependabot.yml` | Mondays | Dependabot opens update pull requests for `web/`, `mcp/`, `api/`, the Python packages and the workflows' actions: minor and patch updates grouped, each major update on its own (none for `@types/node` or TypeScript, DECISIONS D80) |
 
-Don't turn on GitHub Pages for any other repository under the `kamransingri` account, and don't add a
-`kamransingri.github.io` site: they would share this site's origin, and so its students' saved data, until it has a
+Don't turn on GitHub Pages for any other repository in the `illini-scheduler` organization, and don't add a
+`illini-scheduler.github.io` site: they would share this site's origin, and so its students' saved data, until it has a
 domain of its own (#276, docs/DECISIONS.md D82).
 
 ## Contributing
@@ -208,7 +210,7 @@ release notes from [CHANGELOG.md](CHANGELOG.md).
 - [docs/ISSUES-AND-PRS.md](docs/ISSUES-AND-PRS.md): how to write an issue or a pull request.
 - [docs/AI-USE.md](docs/AI-USE.md) and [AGENTS.md](AGENTS.md): AI coding tools are welcome; these are the rules they
   and their users follow.
-- [GitHub issues](https://github.com/kamransingri/illini-scheduler/issues): what we'd like to build next (student
+- [GitHub issues](https://github.com/illini-scheduler/illini-scheduler/issues): what we'd like to build next (student
   reviews, Reddit feedback, seat alerts with the site closed, accounts), labelled by area. `good first issue` is a
   good place to start.
 

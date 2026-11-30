@@ -29,10 +29,9 @@ only checked once the student opens the link.
 
 ## Set it up
 
-**Coming soon, with nothing to install:** the same server is built to run at
-`https://<ref>.supabase.co/functions/v1/api/mcp` (#102, [docs/BACKEND.md](../docs/BACKEND.md)). Once it's live
-(#247), AI apps that add connectors by URL can use that address, and this section will have the real one. Until then,
-run it yourself as below. The site's [Use it from your AI app](https://kamransingri.github.io/illini-scheduler/ai/)
+**With nothing to install:** the same server runs at `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/mcp` ([docs/BACKEND.md](../docs/BACKEND.md)). AI
+apps that add connectors by URL can use that address; it needs no key. Apps that start a local server take the steps
+below. The site's [Use it from your AI app](https://illini-scheduler.github.io/illini-scheduler/ai/)
 page has the same steps with copy buttons.
 
 You need [Node.js](https://nodejs.org) 20 or newer. Every release of the site comes with the server as a package, and
@@ -40,13 +39,13 @@ You need [Node.js](https://nodejs.org) 20 or newer. Every release of the site co
 the newest release:
 
 ```text
-https://github.com/kamransingri/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz
+https://github.com/illini-scheduler/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz
 ```
 
 **Claude Code**
 
 ```sh
-claude mcp add illini-scheduler -- npx -y https://github.com/kamransingri/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz
+claude mcp add illini-scheduler -- npx -y https://github.com/illini-scheduler/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz
 claude mcp get illini-scheduler     # should say "Connected"
 ```
 
@@ -61,16 +60,16 @@ current folder.
   "mcpServers": {
     "illini-scheduler": {
       "command": "npx",
-      "args": ["-y", "https://github.com/kamransingri/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz"]
+      "args": ["-y", "https://github.com/illini-scheduler/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz"]
     }
   }
 }
 ```
 
 **Other apps** (Cursor, VS Code, ...) take the same command, `npx -y` and the link, in their MCP settings. Apps that
-only accept a URL need the hosted server, which comes later (#247).
+only accept a URL use `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/mcp`.
 
-**A fixed version.** Each release on the [releases page](https://github.com/kamransingri/illini-scheduler/releases)
+**A fixed version.** Each release on the [releases page](https://github.com/illini-scheduler/illini-scheduler/releases)
 also has `illini-scheduler-mcp-X.Y.Z.tgz`; use its link instead to stay on that version. npx keeps the copy it
 downloaded, so if the server misbehaves after the site changes, delete npx's folder (`~/.npm/_npx`, or
 `%LocalAppData%\npm-cache\_npx` on Windows) and restart your app to get the newest one.
@@ -78,7 +77,7 @@ downloaded, so if the server misbehaves after the site changes, delete npx's fol
 **From a copy of the repository**, to try changes before they're released:
 
 ```sh
-git clone https://github.com/kamransingri/illini-scheduler
+git clone https://github.com/illini-scheduler/illini-scheduler
 cd illini-scheduler/mcp
 npm ci
 npm run build        # writes dist/index.js
@@ -92,7 +91,7 @@ or doubled backslashes.
 
 | Environment variable | Default | What it does |
 | --- | --- | --- |
-| `ILLINI_SCHEDULER_DATA` | `https://kamransingri.github.io/illini-scheduler/data` | Where to read the data: another URL, or a local folder such as `../web/public/data` after `make data` |
+| `ILLINI_SCHEDULER_DATA` | `https://illini-scheduler.github.io/illini-scheduler/data` | Where to read the data: another URL, or a local folder such as `../web/public/data` after `make data` |
 
 Files are cached in memory for 30 minutes. The site rebuilds once a night.
 

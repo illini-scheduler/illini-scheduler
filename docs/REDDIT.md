@@ -19,7 +19,7 @@ showing.
 1. **Apply for Data API access** from Reddit's developer support form, as the person responsible for the app (Reddit
    asks for contact details). A description that covers the whole use:
 
-   > Illini Scheduler (github.com/kamransingri/illini-scheduler) is a free, non-commercial, open-source course
+   > Illini Scheduler (github.com/illini-scheduler/illini-scheduler) is a free, non-commercial, open-source course
    > planner for University of Illinois students, published as a static site. Once a week it would search r/UIUC for
    > course codes (such as "CS 225") and the surnames of the courses' instructors, read the matching public threads
    > through the Data API with an app-only OAuth token, and keep them in a private cache that is never published. A

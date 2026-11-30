@@ -1,5 +1,5 @@
 name: Pull request commands
-# /no-checks-main and /no-checks-pr in a pull request comment, from someone with write access (CONTRIBUTING.md).
+# /no-checks-pr (and the removed /no-checks-main, which only gets an answer) in a pull request comment, from someone with write access (CONTRIBUTING.md).
 # tools/pr-command.sh does the work. A comment workflow always runs this file as it is on main, so a pull request
 # can't change what a command does.
 on:

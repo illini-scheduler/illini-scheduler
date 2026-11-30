@@ -1,7 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Request } from "@playwright/test";
 
 // The Reviews page (#128, D84): find reviews (class, then professor, then their reviews) or write one. Posting needs the
 // review server (#89, #132), so a review is saved as a draft in this browser and nothing is sent anywhere.
+
+/** A request that could carry what the student typed: one with a body (not GET or HEAD; Next.js prefetches links with
+ * HEAD), or any request to another site. */
+const sends = (r: Request, base: string | undefined) => !["GET", "HEAD"].includes(r.method()) || new URL(r.url()).host !== new URL(base!).host;
 
 // No professor in the fixtures has a Rate My Professors profile, so this one gets one
 const RMP = {
@@ -67,10 +71,10 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
 });
 
-test("write a review of a professor from their reviews, and find it there as a draft", async ({ page }) => {
+test("write a review of a professor from their reviews, and find it there as a draft", async ({ page, baseURL }) => {
   const sent: string[] = [];
   page.on("request", (r) => {
-    if (r.method() !== "GET") sent.push(r.url());
+    if (sends(r, baseURL)) sent.push(`${r.method()} ${r.url()}`);
   });
   await page.goto("./reviews/?course=CS124&prof=challen%7Cgeoffrey");
   await page.getByRole("button", { name: "Review Geoffrey Challen" }).click();
@@ -95,10 +99,10 @@ test("write a review of a professor from their reviews, and find it there as a d
   expect(sent).toEqual([]);
 });
 
-test("write a review of a course and keep it as a draft that survives a reload", async ({ page }) => {
+test("write a review of a course and keep it as a draft that survives a reload", async ({ page, baseURL }) => {
   const sent: string[] = [];
   page.on("request", (r) => {
-    if (r.method() !== "GET") sent.push(r.url());
+    if (sends(r, baseURL)) sent.push(`${r.method()} ${r.url()}`);
   });
   await page.goto("./reviews/");
   await page.getByRole("button", { name: "Write a review" }).click();

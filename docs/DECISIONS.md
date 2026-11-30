@@ -169,7 +169,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   focus (and as `title`).
 - **D6.6 RMP link-out** uses RMP's generic search (`/search/professors?q=<name> University of Illinois`), so no
   school id is guessed or hard-coded.
-- **D6.7 "Suggest a note"** opens a prefilled issue at `https://github.com/kamransingri/illini-scheduler/issues/new`
+- **D6.7 "Suggest a note"** opens a prefilled issue at `https://github.com/illini-scheduler/illini-scheduler/issues/new`
   (label `student-note`). It works once the repo exists (Needs a human #1).
 
 ## Phase 7 — Gen-ed finder
@@ -496,7 +496,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   section, so the earlier detection wins and open → closed → open stays three events. Each row says when the change was
   found and the section's latest known status ("Still open (4 min ago)", "Now closed"). If `live.json` is missing or
   older than 45 minutes, the page says "Daily" and explains, rather than calling stale data live. "New" marks and the
-  optional browser notification only cover changes that arrive while the page is open (no push backend; [#16](https://github.com/kamransingri/illini-scheduler/issues/16)).
+  optional browser notification only cover changes that arrive while the page is open (no push backend; [#16](https://github.com/illini-scheduler/illini-scheduler/issues/16)).
 - **D14.5 Gen-ed finder keeps to picking courses.** The time filters (no 8am, no Friday, online only) are gone: times
   and days belong to the schedule builder, which applies them to whole weeks. "Only courses with an open section" is on
   by default (`?nx=0` turns it off); old links with `e`, `nf` or `on` still open, without those filters. The pipeline
@@ -1849,7 +1849,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 ## The shared github.io origin (2026-11-29, #276)
 
 - **D82.1 Disclose now, a domain later.** The site's `localStorage` (My courses, About you, where a student lives,
-  plans, watches) belongs to the origin `https://kamransingri.github.io`, which every Pages site of that account
+  plans, watches) belongs to the origin `https://illini-scheduler.github.io`, which every Pages site of that account
   shares, and a user site at the account's root could also register a service worker for the whole origin. A custom
   domain fixes it but costs money each year and needs the owner to buy it and set DNS, so for now the privacy page says
   so, LIMITATIONS lists it, and README asks that no other Pages site is published from the account. #276 stays open
@@ -1902,3 +1902,73 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   pages use it).
 - **D84.11 Drafts name the professor.** The form's Professor is optional ("Not saying") and lists the class's
   professors. A draft keeps the key and the name (`prof`, `profName`); drafts saved before this read as no professor.
+
+## The Supabase project and its keys (2026-11-29, #310)
+
+- **D85.1 One project, owned by a maintainer.** The project is `ttmnndoukapuazzqyxhi` on Supabase's free plan, created
+  and owned by the maintainer ishaanmanoor. It holds the API (#247) and, later, the database and sign-in (#149). Another
+  maintainer gets access as a member of its Supabase organization, not by sharing a login.
+- **D85.2 Public keys in the repository, the rest never.** The project URL and the publishable (anon) key only allow
+  what row-level security allows, so they can be committed, as the push public key is (#91). The service-role key, the
+  database password and personal access tokens live only in Supabase and in Actions secrets, which only a repository
+  admin can add.
+
+## Where posted reviews are kept (2026-11-30, #318)
+
+- **D86.1 A private schema, read through views.** Reviews are in `private.reviews`, which the REST API doesn't serve and
+  the public key has no access to, not in `public` with row-level security policies. A policy that let the public
+  read approved rows would let anyone count a course's reviews below the 5-review threshold (#131) or ask for the
+  `reviewer` column; the views `course_reviews` and `course_review_summaries` show only courses with 5 or more approved
+  reviews and only the review's answers. They run with their owner's rights on purpose, so Supabase's advisor flags
+  them as security definer views.
+- **D86.2 A keyed hash, not the address.** `reviewer` is HMAC-SHA256 of the address with a key kept as a function
+  secret. It's enough for one review per student, course and term; without the key, a list of `@illinois.edu`
+  addresses can't be hashed to find who wrote what. How the address is checked without storing it is #131's call.
+- **D86.3 The form's limits in the database.** Hours 0 to 40, difficulty 1 to 5, attendance, up to 5 of the 14 tags,
+  each once, and a comment of up to 1,000 characters are check constraints, so a bug in the API can't store what the
+  form wouldn't accept. When #131 changes the questions or tags, a migration changes them here too.
+- **D86.4 Posted reviews show no time.** The views give no `created_at`, and a review's `id` there is a random
+  `public_id`, not the table's counter, which would give away the order reviews were posted in. Rows are sorted by
+  that random id.
+- **D86.5 Five a term, not only five a course.** A course with 5 approved reviews could still have just one from a
+  small summer class, and showing its term would point to the student. `course_reviews` gives a course's terms only
+  when every term its reviews are from has 5 approved reviews; otherwise `term` is null on all of them. Hiding only the
+  small term's would still point to it, since every other review would show its term.
+
+## The repository moves into an organization (2026-11-29)
+
+- **D87.1 Why.** The owner moved the repository from the `kamransingri` account into a new, free GitHub organization,
+  `illini-scheduler`, and made the five collaborators admins of the repository (members of the organization, not its
+  owners). An organization also lets repository rules give the GitHub Actions app a bypass, which a personal account
+  can't (#146), so `main` can be protected without stopping the nightly data commit and release tags.
+- **D87.2 New addresses.** The site is `https://illini-scheduler.github.io/illini-scheduler/` and the repository is
+  `github.com/illini-scheduler/illini-scheduler`. GitHub redirects the old repository links, but not the old Pages
+  address, so every place that names it (the Cloudflare build's `DATA_URL`, the MCP package's `SITE_URL`, the API, the
+  pipeline's links and feeds, the docs and tests) was changed in the same pull request. The Cloudflare copy
+  (`illini-scheduler.kamransingri.workers.dev`) keeps its address: it belongs to the Cloudflare account, not GitHub.
+- **D87.3 Saved data doesn't follow.** What the site saves lives in the browser per origin, so schedules, plans and My
+  courses saved on `kamransingri.github.io` don't appear on `illini-scheduler.github.io`. A share link carries them
+  over. The shared-origin rule (D82) now applies to the organization: no other GitHub Pages site in it, and no
+  `illini-scheduler.github.io` repository.
+
+## No Cloudflare (2026-11-30, #245, #333)
+
+- **D88.1 GitHub Pages is the one site.** A second copy ran on Cloudflare's free plan
+  (`illini-scheduler.kamransingri.workers.dev`) to compare its speed with GitHub Pages (#184, #189). The difference
+  wasn't big enough to matter, and two hosts meant a second build, a second deploy job and a second set of docs on
+  every change. The `cloudflare` job in `pages.yml`, `web/wrangler.jsonc`, `web/scripts/cloudflare-build.mjs`, the
+  `wrangler` dependency, `NEXT_PUBLIC_DATA_URL` and docs/CLOUDFLARE.md are gone, and so are the `CLOUDFLARE_*` secrets.
+- **D88.2 What fitting its limits left behind stays.** Cloudflare takes at most 20,000 files a deploy and the build
+  was about 21,900, so the daily seat files moved to their own branch (#180), committed screenshots went (#181), unused
+  files were cleaned out (#182) and history was rewritten once (#183): a fresh clone went from about 44 MB to under 9 MB.
+- **D88.3 The backend isn't on Cloudflare either.** The API, the database and the jobs planned for Workers run on
+  Supabase (docs/BACKEND.md, D85).
+
+## No more /no-checks-main (2026-11-30, #146)
+
+- **D89.1 Removed.** `/no-checks-main` (D71.1, D72.2) merged a pull request through the API with the workflow's token,
+  which the `main` ruleset let past as its bypass actor. In the organization, GitHub refuses the GitHub Actions app as
+  a bypass actor, so with the rulesets on (#146) it couldn't merge anyway, and keeping it would have meant a GitHub App
+  just for it. Pull requests merge once `test`, `versions` and `e2e` pass and someone approves. `/no-checks-pr` stays:
+  it only labels the pull request and re-runs its CI. Commenting `/no-checks-main` now gets an answer saying so.
+
