@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const DATA_URL = process.env.DATA_URL ?? "https://kamransingri.github.io/illini-scheduler/data";
+const DATA_URL = process.env.DATA_URL ?? "https://illini-scheduler.github.io/illini-scheduler/data";
 // Cloudflare's free plan allows 20,000 files per deploy; stop short of it so a growing catalog fails here, not there
 const MAX_FILES = Number(process.env.CF_MAX_FILES ?? 19000);
 const OUT = path.join(process.cwd(), "out");

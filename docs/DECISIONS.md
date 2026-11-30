@@ -169,7 +169,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   focus (and as `title`).
 - **D6.6 RMP link-out** uses RMP's generic search (`/search/professors?q=<name> University of Illinois`), so no
   school id is guessed or hard-coded.
-- **D6.7 "Suggest a note"** opens a prefilled issue at `https://github.com/kamransingri/illini-scheduler/issues/new`
+- **D6.7 "Suggest a note"** opens a prefilled issue at `https://github.com/illini-scheduler/illini-scheduler/issues/new`
   (label `student-note`). It works once the repo exists (Needs a human #1).
 
 ## Phase 7 — Gen-ed finder
@@ -496,7 +496,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   section, so the earlier detection wins and open → closed → open stays three events. Each row says when the change was
   found and the section's latest known status ("Still open (4 min ago)", "Now closed"). If `live.json` is missing or
   older than 45 minutes, the page says "Daily" and explains, rather than calling stale data live. "New" marks and the
-  optional browser notification only cover changes that arrive while the page is open (no push backend; [#16](https://github.com/kamransingri/illini-scheduler/issues/16)).
+  optional browser notification only cover changes that arrive while the page is open (no push backend; [#16](https://github.com/illini-scheduler/illini-scheduler/issues/16)).
 - **D14.5 Gen-ed finder keeps to picking courses.** The time filters (no 8am, no Friday, online only) are gone: times
   and days belong to the schedule builder, which applies them to whole weeks. "Only courses with an open section" is on
   by default (`?nx=0` turns it off); old links with `e`, `nf` or `on` still open, without those filters. The pipeline
@@ -1849,7 +1849,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 ## The shared github.io origin (2026-11-29, #276)
 
 - **D82.1 Disclose now, a domain later.** The site's `localStorage` (My courses, About you, where a student lives,
-  plans, watches) belongs to the origin `https://kamransingri.github.io`, which every Pages site of that account
+  plans, watches) belongs to the origin `https://illini-scheduler.github.io`, which every Pages site of that account
   shares, and a user site at the account's root could also register a service worker for the whole origin. A custom
   domain fixes it but costs money each year and needs the owner to buy it and set DNS, so for now the privacy page says
   so, LIMITATIONS lists it, and README asks that no other Pages site is published from the account. #276 stays open
@@ -1898,3 +1898,18 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   when every term its reviews are from has 5 approved reviews; otherwise `term` is null on all of them. Hiding only the
   small term's would still point to it, since every other review would show its term.
 
+## The repository moves into an organization (2026-11-29)
+
+- **D87.1 Why.** The owner moved the repository from the `kamransingri` account into a new, free GitHub organization,
+  `illini-scheduler`, and made the five collaborators admins of the repository (members of the organization, not its
+  owners). An organization also lets repository rules give the GitHub Actions app a bypass, which a personal account
+  can't (#146), so `main` can be protected without stopping the nightly data commit and release tags.
+- **D87.2 New addresses.** The site is `https://illini-scheduler.github.io/illini-scheduler/` and the repository is
+  `github.com/illini-scheduler/illini-scheduler`. GitHub redirects the old repository links, but not the old Pages
+  address, so every place that names it (the Cloudflare build's `DATA_URL`, the MCP package's `SITE_URL`, the API, the
+  pipeline's links and feeds, the docs and tests) was changed in the same pull request. The Cloudflare copy
+  (`illini-scheduler.kamransingri.workers.dev`) keeps its address: it belongs to the Cloudflare account, not GitHub.
+- **D87.3 Saved data doesn't follow.** What the site saves lives in the browser per origin, so schedules, plans and My
+  courses saved on `kamransingri.github.io` don't appear on `illini-scheduler.github.io`. A share link carries them
+  over. The shared-origin rule (D82) now applies to the organization: no other GitHub Pages site in it, and no
+  `illini-scheduler.github.io` repository.

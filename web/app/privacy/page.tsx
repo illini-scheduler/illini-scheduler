@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 /** Change this date in the same pull request as any change the page describes (#141). */
 const UPDATED = "2026-11-29";
 const LINK = "text-action underline hover:text-action-dark";
-const REPO = "https://github.com/kamransingri/illini-scheduler";
+const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 
 export default function PrivacyPage() {
   const repo = getMeta()?.repo_url ?? REPO;
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
           do), it all lasts only until you close the tab.
         </p>
         <p className="mt-3" data-testid="shared-origin">
-          Browsers keep this storage per web address, and every GitHub Pages site under kamransingri.github.io shares that address, so a page
+          Browsers keep this storage per web address, and every GitHub Pages site under illini-scheduler.github.io shares that address, so a page
           published there by another project could read it. The project&apos;s rule is that nothing else is published at that address, and the
           site will move to one of its own (
           <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/issues/276`}>

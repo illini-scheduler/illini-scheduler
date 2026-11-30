@@ -27,7 +27,7 @@ import httpx
 from .config import ROOT, USER_AGENT
 from .course_explorer import term_label
 
-LIVE_SITE = "https://kamransingri.github.io/illini-scheduler/"
+LIVE_SITE = "https://illini-scheduler.github.io/illini-scheduler/"
 WADE_REPO = "wadefagen/datasets"
 WADE_FILES = {
     "gpa": "gpa/uiuc-gpa-dataset.csv",

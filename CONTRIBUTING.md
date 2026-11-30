@@ -181,7 +181,7 @@ These need admin rights on the repository, so they're kept as files to apply rat
 
 - **Rulesets.** Settings, then Rules, Rulesets, New ruleset, Import a ruleset, once for each file in
   `.github/rulesets/`. From a terminal:
-  `gh api -X POST repos/kamransingri/illini-scheduler/rulesets --input .github/rulesets/main.json`.
+  `gh api -X POST repos/illini-scheduler/illini-scheduler/rulesets --input .github/rulesets/main.json`.
   - `main.json`: `main` can't be deleted or force-pushed. Changes arrive through pull requests with `test`,
     `versions` and `e2e` passing and one approving review, dismissed by a later push. (`e2e` passes when it has
     nothing to test, so a docs change isn't held up.)
@@ -189,8 +189,8 @@ These need admin rights on the repository, so they're kept as files to apply rat
   - Both let GitHub Actions (app id 15368) through, so the data jobs keep committing to `main` and the release workflow
     can tag. After importing, check that the next nightly `data: nightly refresh` commit still lands.
   - The files are the source of truth: change a rule here first, then apply it. To update a ruleset that's already
-    on: `gh api repos/kamransingri/illini-scheduler/rulesets` lists them with their ids, then
-    `gh api -X PUT repos/kamransingri/illini-scheduler/rulesets/<id> --input .github/rulesets/main.json`.
+    on: `gh api repos/illini-scheduler/illini-scheduler/rulesets` lists them with their ids, then
+    `gh api -X PUT repos/illini-scheduler/illini-scheduler/rulesets/<id> --input .github/rulesets/main.json`.
   - Until the owner imports them (#146), these rules are only written down: GitHub doesn't enforce them yet.
 - **Settings, General, Pull Requests:** keep "Allow merge commits" on and tick "Automatically delete head branches". The
   cleanup workflow then finds the branch already gone, which is fine.
