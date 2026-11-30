@@ -3,6 +3,7 @@
 // The cache and the remote reader are in source.ts, which the HTTP API (api/) shares; this file adds local folders.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { trimTrailingSlashes } from "../../web/lib/format";
 import { cachedSource, NotFound, remoteSource, SITE_URL, TTL_MS, type DataSource } from "./source";
 
 export { NotFound, SITE_URL, type DataSource } from "./source";
@@ -13,7 +14,7 @@ export function dataSource(
   { ttlMs = TTL_MS, fetchFn = fetch, now = Date.now }: { ttlMs?: number; fetchFn?: typeof fetch; now?: () => number } = {},
 ): DataSource {
   if (/^https?:\/\//.test(root)) return remoteSource(root, { ttlMs, fetchFn, now });
-  const base = root.replace(/\/+$/, "");
+  const base = trimTrailingSlashes(root);
   return cachedSource(
     base,
     SITE_URL,

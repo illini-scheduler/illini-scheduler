@@ -1,5 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
-import { cisUrl, dataUrl, daysStr, fmtDate, fmtDelta, fmtGpa, fmtTime, gpaRelease, rmpRateUrl, termLabel, termOrder, treLabel } from "@/lib/format";
+import { cisUrl, dataUrl, daysStr, fmtDate, fmtDelta, fmtGpa, fmtTime, gpaRelease, rmpRateUrl, termLabel, termOrder, treLabel, trimTrailingSlashes } from "@/lib/format";
+
+describe("trimTrailingSlashes", () => {
+  it("drops the slashes at the end, keeping as many characters as asked", () => {
+    expect(trimTrailingSlashes("https://x.dev/data///")).toBe("https://x.dev/data");
+    expect(trimTrailingSlashes("/v1/courses/")).toBe("/v1/courses");
+    expect(trimTrailingSlashes("/", 1)).toBe("/");
+    expect(trimTrailingSlashes("///", 1)).toBe("/");
+    expect(trimTrailingSlashes("///")).toBe("");
+    expect(trimTrailingSlashes("/a/b")).toBe("/a/b");
+  });
+
+  it("stays fast on a path of many slashes followed by something else (CodeQL js/polynomial-redos)", () => {
+    const path = `/${"/".repeat(200_000)}x`;
+    const t = performance.now();
+    expect(trimTrailingSlashes(path, 1)).toBe(path);
+    expect(performance.now() - t).toBeLessThan(50);
+  });
+});
 import { decodeCart, encodeCart } from "@/lib/cart";
 
 describe("format", () => {
