@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { OLD_SITE_KEYS } from "@/lib/oldsite";
 import { STORED } from "@/lib/privacy";
 
 // The privacy page (#142) lists every browser storage key the site writes. This reads the code: each
@@ -18,12 +19,15 @@ function sources(dir: string): string[] {
 }
 
 const files = DIRS.flatMap((d) => sources(path.join(ROOT, d))).map((p) => ({ p, text: readFileSync(p, "utf8") }));
+// lib/oldsite.ts writes what a link to the old address carries (#334): a key from OLD_SITE_KEYS, checked below.
+const COPIES_SAVED = path.join("lib", "oldsite.ts");
 const constant = (name: string, text: string) => new RegExp(`(?:export )?const ${name} = "([^"]+)"`).exec(text)?.[1];
 
 function writtenKeys(): Map<string, string> {
   const out = new Map<string, string>(); // key -> file that writes it
   for (const { p, text } of files) {
     for (const m of text.matchAll(/\.setItem\(\s*("([^"]+)"|[A-Za-z_][A-Za-z0-9_]*)/g)) {
+      if (path.relative(ROOT, p) === COPIES_SAVED && m[1] === "key") continue;
       const key = m[2] ?? constant(m[1], text) ?? files.map((f) => constant(m[1], f.text)).find(Boolean);
       expect(key, `${path.relative(ROOT, p)} writes ${m[1]}, which isn't a string this test can read`).toBeTruthy();
       out.set(key!, path.relative(ROOT, p));
@@ -39,6 +43,12 @@ describe("the privacy page's list of what's stored", () => {
     for (const [key, file] of written) expect(listed.has(key), `${file} writes "${key}": add it to STORED in lib/privacy.ts`).toBe(true);
     for (const key of listed) expect(written.has(key), `"${key}" is on the privacy page, but nothing writes it`).toBe(true);
     expect(written.size).toBe(STORED.length);
+  });
+
+  it("brings over from the old address only keys it lists, and not seat alerts", () => {
+    const listed = new Set(STORED.map((s) => s.key));
+    for (const key of OLD_SITE_KEYS) expect(listed.has(key), key).toBe(true);
+    expect(OLD_SITE_KEYS).not.toContain("illini-scheduler:alerts:v1");
   });
 
   it("never uses sessionStorage or IndexedDB, which the page doesn't mention", () => {
