@@ -247,7 +247,7 @@ export default function GenedFinder({
                         className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 leading-8 whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-action ${f.online ? "border-action bg-action-tint font-semibold text-heading" : "border-line hover:border-action"}`}
                         data-testid="gened-online"
                       >
-                        <input type="checkbox" className="sr-only" checked={f.online} onChange={() => set("online", !f.online)} aria-label={`Online: has an online section in ${termLabel(nextTerm)}`} />
+                        <input type="checkbox" className="sr-only" checked={f.online} onChange={() => set("online", !f.online)} aria-label="Online: has an online section next term" />
                         {f.online && <Icon name="check" className="text-action" />}
                         Online
                       </label>
