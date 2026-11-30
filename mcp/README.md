@@ -87,6 +87,18 @@ Then use `node /full/path/to/illini-scheduler/mcp/dist/index.js` as the command 
 On Windows, write the path in Claude Desktop's config with forward slashes (`C:/Users/you/illini-scheduler/mcp/dist/index.js`)
 or doubled backslashes.
 
+**From GitHub Packages.** Each release is also published as `@illini-scheduler/illini-scheduler-mcp` on GitHub's npm
+registry. GitHub asks for a token to install from it, even though the package is public, so the link above is
+simpler. To use it, make a [personal access token (classic)](https://github.com/settings/tokens) with only
+`read:packages`, and add these two lines to `~/.npmrc`:
+
+```text
+@illini-scheduler:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=YOUR_TOKEN
+```
+
+Then the command is `npx -y @illini-scheduler/illini-scheduler-mcp`.
+
 ## Options
 
 | Environment variable | Default | What it does |
@@ -112,4 +124,5 @@ Files are cached in memory for 30 minutes. The site rebuilds once a night.
   `npx` against the saved data and calls every tool once. CI runs it.
 - Releases: the package has the site's version (`tools.release` moves `package.json` with the rest) and is one file,
   `dist/index.js`, with no dependencies to install. The Release workflow builds it from the tagged commit and attaches
-  it to the GitHub release; it also publishes it to npm once the repository has an `NPM_TOKEN` secret.
+  it to the GitHub release, publishes it to GitHub Packages as `@illini-scheduler/illini-scheduler-mcp` with the
+  workflow's own token, and publishes it to npm once the repository has an `NPM_TOKEN` secret.
