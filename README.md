@@ -7,7 +7,7 @@ Self-Service.
 
 **Live site:** https://illini-scheduler.github.io/illini-scheduler/
 
-Rebuilt every night at 09:00 UTC. Seats in the busiest courses are re-checked about every 10 minutes. What changed in
+Data refreshed every night at 09:00 UTC (in illini-scheduler/data) and deployed at 10:00 UTC. Seats in the busiest courses are re-checked about every 10 minutes. What changed in
 each version: [CHANGELOG.md](CHANGELOG.md), or "What's new" at the bottom of every page.
 
 > **Disclaimer.** Unofficial and not affiliated with the University of Illinois. Data comes from public sources and
@@ -147,6 +147,7 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 | Command | What it does |
 | --- | --- |
+| `make site-data` | Download the nightly export from illini-scheduler/data's `site-data` branch into `web/public/data` (what the deploy uses; no Python) |
 | `make data` | Full pipeline (all subjects, 18 terms) |
 | `make data-quick` | Only CS, MATH, STAT, RHET |
 | `make export` | Export `web/public/data` again from `data/illini.db`, without fetching |
@@ -178,8 +179,8 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `pages.yml` | Every push to `main` that changes more than Markdown, nightly 09:00 UTC, manual | Builds and tests the site and deploys `web/out` to GitHub Pages. The nightly run (or `[refresh data]` in a commit message or pull request title) refreshes every source first and commits the refreshed data summaries if everything passed; a plain push reuses the last refresh's database and goes live in a few minutes |
-| `ci.yml` | Every push and pull request | Lint and unit tests (`test`); version files, changelog and branch name (`versions`); on pull requests that touch a page, Playwright against this branch's build (`e2e`) |
+| `pages.yml` | Every push to `main` that changes more than Markdown, nightly 10:00 UTC, manual | Downloads the data from illini-scheduler/data's `site-data` branch (`tools/site-data.sh`), which that repository's nightly run (09:00 UTC) replaces only after its checks pass; builds and tests the site and deploys `web/out` to GitHub Pages in a few minutes (#337) |
+| `ci.yml` | Every push and pull request | Lint and unit tests (`test`); version files, changelog and branch name (`versions`); on pull requests that touch a page, Playwright against this branch's build with the `site-data` export (`e2e`) |
 | `availability.yml` | Daily 04:17 UTC | Reads every course page of the next and current term (~1 request per second, oldest first) for seat status, section rows and final exams; force-pushes `data/availability/*.json` to the one-commit `availability` branch |
 | `live-seats.yml` | Every 10 minutes (every 30 overnight) | Re-reads the busiest next-term courses and those on `data/watch.txt` and force-pushes `live.json` to the one-commit `live-seats` branch; Just opened and the home page poll it |
 | `api.yml` | Pull requests and pushes to `main` that touch `api/`, `supabase/`, `mcp/src/` or `web/lib/`, manual | Tests and bundles the HTTP API; on `main`, deploys it to Supabase once the repository has the Supabase settings (docs/BACKEND.md) |

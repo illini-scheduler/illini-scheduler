@@ -58,7 +58,7 @@ the next pull request, as usual.
 
 | Branch | What it is | Who writes to it |
 | --- | --- | --- |
-| `main` | What's live. Every push rebuilds and deploys the site (`pages.yml`) from the last nightly refresh's data in a few minutes; put `[refresh data]` in the commit message or pull request title to refresh all sources first (about 20 minutes). | Merged pull requests, plus the nightly data job's own commits (`data: nightly refresh …`) and the release workflow's tags |
+| `main` | What's live. Every push rebuilds and deploys the site (`pages.yml`) in a few minutes, with the data from illini-scheduler/data's `site-data` branch (#337). | Merged pull requests, and the release workflow's tags |
 | `live-seats` | One commit holding `live.json`, replaced every ~10 minutes by `live-seats.yml`. No code. | Only that workflow. Never branch from it or merge it |
 | `availability` | One commit holding `data/availability/*.json` (about 8.5 MB per term), replaced daily by `availability.yml`, so the files stay out of `main`'s history (#180). `make data` and the workflows fetch it with `tools/availability-files.sh fetch`. No code | Only that workflow. Never branch from it or merge it |
 | `type/short-name` | One piece of work, branched from the latest `main` | You |

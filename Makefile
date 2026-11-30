@@ -5,9 +5,10 @@ TERMS ?=
 SOURCE ?= auto
 PYTEST_ARGS ?=
 
-.PHONY: help availability-files data data-quick fetch pipeline export test test-quick test-py test-web test-mcp test-api lint typecheck dev build e2e serve clean version release
+.PHONY: help site-data availability-files data data-quick fetch pipeline export test test-quick test-py test-web test-mcp test-api lint typecheck dev build e2e serve clean version release
 
 help:
+	@echo "make site-data   - download the nightly export from illini-scheduler/data into web/public/data (no Python)"
 	@echo "make data        - download sources, build data/illini.db, export web/public/data"
 	@echo "make data-quick  - same, but only CS,MATH,STAT,RHET (fast)"
 	@echo "make export      - export web/public/data again from data/illini.db, without fetching"
@@ -20,6 +21,10 @@ help:
 	@echo "make e2e         - Playwright tests against the static build"
 	@echo "make version     - check the version files agree and CHANGELOG.md covers the version"
 	@echo "make release V=minor - next version (major|minor|patch|X.Y.Z-beta.N) in every file + CHANGELOG"
+
+# The checked nightly export from illini-scheduler/data's site-data branch: what the deploy builds from (#337)
+site-data:
+	bash tools/site-data.sh
 
 # The seat availability files come from the `availability` branch; offline, the pipeline reads course pages instead
 availability-files:

@@ -103,61 +103,46 @@ jobs:
           else
             echo "::notice::No change under web/, mcp/, pipeline/ or data/: no browser tests needed"
           fi
-      - name: The last deploy's pipeline database
-        id: db
-        if: steps.pages.outputs.run == 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: data/illini.db
-          key: pipeline-db-none
-          restore-keys: pipeline-db-
-      - name: No database cached yet
-        if: steps.pages.outputs.run == 'true' && steps.db.outputs.cache-matched-key == ''
-        run: echo "::notice::No pipeline database from a deploy is cached yet (pages.yml saves one), so the browser tests are skipped"
-      - uses: actions/setup-python@v7
-        if: steps.db.outputs.cache-matched-key != ''
-        with: { python-version: "3.11", cache: pip }
       - uses: actions/setup-node@v7
-        if: steps.db.outputs.cache-matched-key != ''
+        if: steps.pages.outputs.run == 'true'
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: |
             web/package-lock.json
             mcp/package-lock.json
-      - name: Install, and export this branch's data from the database
-        if: steps.db.outputs.cache-matched-key != ''
+      - name: Install, and the data from illini-scheduler/data's site-data branch (#337)
+        if: steps.pages.outputs.run == 'true'
         run: |
-          pip install -r requirements.txt
           (cd web && npm ci --prefer-offline)
           (cd mcp && npm ci --prefer-offline && npm run build --silent) # mcp-link.spec.ts runs the built server
-          make export
+          tools/site-data.sh
       - name: Next.js build cache
-        if: steps.db.outputs.cache-matched-key != ''
+        if: steps.pages.outputs.run == 'true'
         uses: actions/cache@v6
         with:
           path: web/.next/cache
           key: next-${{ hashFiles('web/package-lock.json') }}-${{ github.sha }}
           restore-keys: next-${{ hashFiles('web/package-lock.json') }}-
       - name: Build the site
-        if: steps.db.outputs.cache-matched-key != ''
+        if: steps.pages.outputs.run == 'true'
         run: make build
       - name: Playwright's version
         id: pw
-        if: steps.db.outputs.cache-matched-key != ''
+        if: steps.pages.outputs.run == 'true'
         run: echo "v=$(node -p "require('./web/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Playwright's browser (cached)
-        if: steps.db.outputs.cache-matched-key != ''
+        if: steps.pages.outputs.run == 'true'
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.v }}
       # The runner image already has Chrome's system libraries; apt only runs if Chromium can't start without it (#148)
       - name: Install Chromium (and its system libraries if missing)
-        if: steps.db.outputs.cache-matched-key != ''
+        if: steps.pages.outputs.run == 'true'
         run: cd web && npx playwright install chromium && (node -e "require('@playwright/test').chromium.launch().then((b) => b.close())" || npx playwright install-deps chromium)
       - name: Browser tests against the build
-        if: steps.db.outputs.cache-matched-key != ''
+        if: steps.pages.outputs.run == 'true'
         run: cd web && npx playwright test
 
   # Versions and branches (CONTRIBUTING.md). Only the standard library, so no installs.
