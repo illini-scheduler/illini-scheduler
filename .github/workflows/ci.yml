@@ -73,14 +73,14 @@ jobs:
         run: make lint
       - name: Unit tests
         run: make test
-        env:
-          PYTEST_ARGS: -n auto # pytest-xdist on the runner's 4 cores (#148)
+      # Python is only the repo tools now (versions, quick tests, rulesets); the pipeline is in illini-scheduler/data
+      - name: Repo tools (ruff, mypy, pytest)
+        run: make lint-tools test-tools
       - name: MCP package installs, starts with npx and answers every tool
         run: cd mcp && npm run smoke --silent
 
-  # Browser tests on pull requests (#148): this branch's export and site, built on the pipeline database of the last
-  # deploy (pages.yml caches it), so no fetching. Skipped for changes that can't affect a page; pages.yml runs the
-  # whole suite again after merge.
+  # Browser tests on pull requests (#148): this branch's site, built with illini-scheduler/data's site-data export
+  # (#337). Skipped for changes that can't affect a page; pages.yml runs the whole suite again after merge.
   e2e:
     needs: gate
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.gate.outputs.skip != 'true' }}
@@ -98,10 +98,10 @@ jobs:
           if ! files=$(git diff --name-only "$BASE"...HEAD); then
             echo "::warning::Couldn't compare with $BASE, so the browser tests run"
             echo "run=true" >> "$GITHUB_OUTPUT"
-          elif grep -qE '^(web/|mcp/|pipeline/|data/|\.github/workflows/ci\.yml)' <<<"$files"; then
+          elif grep -qE '^(web/|mcp/|\.github/workflows/ci\.yml)' <<<"$files"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::No change under web/, mcp/, pipeline/ or data/: no browser tests needed"
+            echo "::notice::No change under web/ or mcp/: no browser tests needed"
           fi
       - uses: actions/setup-node@v7
         if: steps.pages.outputs.run == 'true'

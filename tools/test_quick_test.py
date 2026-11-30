@@ -2,18 +2,17 @@ from tools import quick_test as q
 
 
 def test_a_module_runs_its_own_test_file():
-    assert q.plan(["pipeline/offerings.py"]).pytest == ["pipeline/tests/test_offerings.py"]
     assert q.plan(["tools/release.py"]).pytest == ["tools/test_release.py"]
-    assert q.plan(["pipeline/tests/test_degrees.py"]).pytest == ["pipeline/tests/test_degrees.py"]
+    assert q.plan(["tools/test_rulesets.py"]).pytest == ["tools/test_rulesets.py"]
 
 
 def test_a_module_without_a_test_file_runs_its_package():
-    p = q.plan(["pipeline/config.py", "pipeline/offerings.py", "tools/release.py"])
-    assert p.pytest == ["pipeline/tests", "tools/test_release.py"]  # the package covers test_offerings.py
+    p = q.plan(["tools/__init__.py", "tools/release.py"])
+    assert p.pytest == ["tools"]  # the package covers test_release.py
 
 
 def test_dependencies_run_everything_and_web_changes_pick_vitest():
-    assert q.plan(["requirements.txt", "pipeline/offerings.py"]).pytest == ["."]
+    assert q.plan(["requirements.txt", "tools/release.py"]).pytest == ["."]
     p = q.plan(["web/components/FourYearPlan.tsx", "docs/API.md"])
     assert (p.pytest, p.web, p.mcp) == ([], True, False)
     p = q.plan(["web/lib/plan.ts"])

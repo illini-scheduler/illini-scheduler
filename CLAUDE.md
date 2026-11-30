@@ -26,32 +26,31 @@ unpushed, `git reset --hard origin/main` fixes `main`.
 ## 2. What this repository is
 
 An unofficial course planner for UIUC students, live at https://illini-scheduler.github.io/illini-scheduler/. A Python
-pipeline reads public sources into SQLite and exports JSON; a Next.js static export turns that JSON into about 7,100
+pipeline in [illini-scheduler/data](https://github.com/illini-scheduler/data) reads public sources and exports JSON to its `site-data` branch (#339);
+this repository downloads it (`make data`), and a Next.js static export turns that JSON into about 7,100
 course pages plus the gen-ed finder, degree checklist, schedule builder and Just opened. The same JSON feeds an MCP
 server and an HTTP API. There are no accounts, and the only student data on a server is a review a student chooses
 to post (#318).
 
 | Path | What's there |
 | --- | --- |
-| `pipeline/` | Python 3.11+: ingest (`course_explorer.py`, `gpa.py`, `rmp.py`, `availability.py`, `live_seats.py`...), instructor matching (`names.py`), degree and credit data (`degrees.py`, `catalog_import.py`, `ap_credit.py`), `export.py`, and `run.py` which runs it all. Tests in `pipeline/tests/` |
 | `web/` | Next.js 15 App Router, TypeScript, Tailwind 4. Pages in `web/app/`, components in `web/components/`, the logic (search, ranking, schedule generator, degree checks) in `web/lib/`. Vitest tests in `web/tests/unit/`, Playwright in `web/tests/e2e/` |
 | `mcp/` | The MCP server. `src/schemas.ts` (arguments) and `src/answers.ts` (answers) are shared with `api/`; search and ranking are imported from `web/lib` |
 | `api/`, `supabase/` | The HTTP API at `/v1/` and the hosted MCP server at `/mcp`, as one Supabase Edge Function that reads no database; the database's migrations and pgTAP tests in `supabase/migrations/` and `supabase/tests/` ([docs/BACKEND.md](docs/BACKEND.md)) |
-| `data/` | Hand-kept data, committed: `degrees/*.yaml`, `ap-credit/`, `ib-credit/`, `test-credit/`, `notes/`, `buildings.csv`, `name_overrides.csv`, `renumbered.csv`, `watch.txt`. Generated, never committed: `illini.db`, `raw/`, `availability/` |
-| `fixtures/` | Real data saved from each source for offline tests. Never written by hand ([fixtures/README.md](fixtures/README.md)) |
-| `tools/` | Repo tooling: `release.py` (versions), `quick_test.py`, `api_docs.py` (checks docs/API.md covers every exported field) |
-| `docs/` | Reference docs, indexed in [docs/README.md](docs/README.md) |
+| `tools/` | Repo tooling: `release.py` (versions), `quick_test.py`, `site-data.sh` (downloads the data), `test_rulesets.py`. The only Python here |
+| `docs/` | Reference docs, indexed in [docs/README.md](docs/README.md). `docs/API.md` documents every exported file and field; the data repository's tests check its export against it |
+| illini-scheduler/data | Not here: the pipeline (`pipeline/`), the hand-kept data (`data/degrees/*.yaml`, AP, IB and test credit, notes...), `fixtures/`, the workflows that read sources, and the one-commit `site-data`, `live-seats` and `availability` branches. Its own CLAUDE.md covers data work |
 | `.github/` | Workflows, issue and pull request templates, CODEOWNERS, rulesets |
 
 ## 3. Commands
 
 ```sh
-pip install -r requirements.txt && (cd web && npm ci) && (cd mcp && npm ci)
-make data-quick                    # CS, MATH, STAT, RHET only; `make data` for everything (~25 s)
-python -m pipeline.run --fixtures  # fully offline build from fixtures/
+(cd web && npm ci) && (cd mcp && npm ci)
+make data                          # download the nightly export from illini-scheduler/data (no Python)
 make test-quick                    # only the unit tests for what changed since origin/main
-make test                          # pytest + Vitest (web and mcp)
-make lint                          # ruff, mypy, ESLint, tsc
+make test                          # Vitest (web and mcp)
+make lint                          # ESLint, tsc
+make lint-tools test-tools         # ruff, mypy, pytest for tools/ (pip install -r requirements.txt)
 make test-api                      # api/: type-check and Vitest (needs `npm ci` in api/ and mcp/)
 PAGES_LIMIT=50 make build          # static export with 50 course pages instead of ~7,100
 cd web && npx playwright test <spec> --workers=1
@@ -86,16 +85,18 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
 - A change people will notice gets one line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md), under Added,
   Changed, Fixed or Removed, written for students. Internal changes get none.
 
-**The data**
+**The data** (the pipeline and the data files are in illini-scheduler/data; these rules hold there too)
 
 - Facts the site shows (degree requirements, AP, IB, SAT and ACT credit, restrictions, sections, grades) are copied
   word for word from their source or parsed by tested code. Never write, guess or fill them in from memory. If a source
   can't be read, leave the data empty and say so. Where our copy must differ from the source, add a `fix` note that
-  quotes both ([docs/AP-CREDIT.md](docs/AP-CREDIT.md), [docs/DEGREE-DATA.md](docs/DEGREE-DATA.md)).
+  quotes both (the data repository's docs/AP-CREDIT.md and docs/DEGREE-DATA.md).
 - Nothing behind a NetID login (Self-Service, Canvas, DARS) is ever fetched or scraped.
-- The exported JSON is a public API. A new field needs a row in [docs/API.md](docs/API.md) or `tools/test_api_docs.py`
-  fails. Renaming or removing a field, or changing its meaning, also raises `DATA_FORMAT` in `pipeline/export.py`.
-- Fixtures are saved from the real source with the commands in `fixtures/README.md`, never edited by hand.
+- The exported JSON is a public API. A new field needs a row in [docs/API.md](docs/API.md), merged here first, or the
+  data repository's tests and nightly run fail. Renaming or removing a field, or changing its meaning, also raises
+  `DATA_FORMAT` in the data repository's `pipeline/export.py`.
+- Fixtures are saved from the real source with the commands in the data repository's `fixtures/README.md`, never
+  edited by hand. `web/tests/unit/fixtures/bundle-parity.json` is a copy of its `fixtures/bundle-parity.json`: change both.
 
 **Students' data and AI**
 
@@ -124,7 +125,7 @@ Update the doc in the same change as the behaviour it describes:
 | Something the site can't do, or does approximately | `docs/LIMITATIONS.md` |
 | An exported JSON field, or an API endpoint | `docs/API.md` |
 | A page's layout, a token or a shared component | `docs/DESIGN.md` (Part 5 says what each page may hold) |
-| Degree, AP, IB or test credit formats | `docs/DEGREE-DATA.md`, `docs/AP-CREDIT.md` |
+| Degree, AP, IB or test credit formats | The data repository's `docs/DEGREE-DATA.md`, `docs/AP-CREDIT.md` |
 | A workflow, a `make` target or a command | `README.md` (Commands, Automation) |
 | How work is branched, reviewed or released | `CONTRIBUTING.md`, and this file and `CLAUDE.md` |
 | How AI is used, or what is sent to AI services | `docs/AI-USE.md` |

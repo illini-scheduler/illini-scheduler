@@ -510,7 +510,7 @@ Every major and minor in the degree checklist.
 
 ### `data/degrees/<id>.json`
 
-One program's requirements, from the Academic Catalog. [DEGREE-DATA.md](DEGREE-DATA.md) explains the rules and how the
+One program's requirements, from the Academic Catalog. [DEGREE-DATA.md](https://github.com/illini-scheduler/data/blob/main/docs/DEGREE-DATA.md) explains the rules and how the
 files are checked.
 
 | Field | Type | Meaning |
@@ -612,7 +612,7 @@ Every course with a gen-ed code, shared by all programs. Same fields as `courses
 
 ### `data/ap-credit.json`
 
-Course credit for AP scores, from CITL's tables, newest year first. [AP-CREDIT.md](AP-CREDIT.md) has the details.
+Course credit for AP scores, from CITL's tables, newest year first. [AP-CREDIT.md](https://github.com/illini-scheduler/data/blob/main/docs/AP-CREDIT.md) has the details.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -755,7 +755,8 @@ curl -X POST "$API/v1/schedules" \
 
 ## Keeping this page up to date
 
-`tools/api_docs.py` checks that every field in the exported files has a row on this page. It runs in pytest twice:
-once on an export of the test fixtures (CI on every pull request) and once on the full export when
-`web/public/data` exists (the nightly build). To check a folder by hand: `python -m tools.api_docs web/public/data`.
-When you rename or remove a field, raise `DATA_FORMAT` in `pipeline/export.py` and say so in the CHANGELOG.
+illini-scheduler/data's `tools/api_docs.py` checks that every field in the exported files has a row on this page,
+which it reads from this repository: in its tests on an export of the fixtures (every pull request there) and on the
+full export before each nightly run publishes it. So document a new field here first, then merge the data change. To
+check a folder by hand, from the data repository: `python -m tools.api_docs web/public/data`. When you rename or
+remove a field, raise `DATA_FORMAT` in its `pipeline/export.py` and say so in the CHANGELOG (#339).

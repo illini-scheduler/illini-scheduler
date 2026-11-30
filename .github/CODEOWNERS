@@ -1,12 +1,8 @@
 # Who GitHub asks to review a pull request, by path (CONTRIBUTING.md, Pull requests). The last matching line wins.
-# Any one approval from someone other than the author lets a pull request merge; these are the people asked first.
+# A review is welcome, not required (DECISIONS D91.4); these are the people asked first. The data pipeline and the
+# hand-kept data are in illini-scheduler/data (#339).
 
 *               @kamransingri @ishaanmanoor
-
-# The data pipeline and the hand-kept data (degree files, notes, renamed courses, the watch list)
-/pipeline/      @kamransingri @ishaanmanoor @smyans
-/data/          @kamransingri @ishaanmanoor @smyans
-/fixtures/      @kamransingri @ishaanmanoor @smyans
 
 # The site and the MCP server
 /web/           @kamransingri @ishaanmanoor

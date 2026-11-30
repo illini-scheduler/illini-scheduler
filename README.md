@@ -61,62 +61,51 @@ The data behind the site is public and free to reuse with credit to its sources
 
 ## Run it locally
 
-You need Python 3.11 or newer, Node.js 20 or newer (CI uses 22), `make` and git. On Windows, run the commands from
-Git Bash or WSL.
+You need Node.js 20 or newer (CI uses 22), `make`, git and bash. On Windows, run the commands from Git Bash or WSL.
 
 ```bash
 git clone https://github.com/illini-scheduler/illini-scheduler
 cd illini-scheduler
-pip install -r requirements.txt && (cd web && npm ci) && (cd mcp && npm ci)
-make data      # ~25 s: download sources, build data/illini.db, export web/public/data
+(cd web && npm ci) && (cd mcp && npm ci)
+make data      # download last night's data from illini-scheduler/data into web/public/data
 make build     # ~35 s: static export of ~7,100 course pages to web/out
 make serve     # http://localhost:4173
 ```
 
 Faster ways to try a change:
 
-- `make dev` runs the Next.js dev server on http://localhost:3000 against the last `make data` export.
-- `make data-quick` loads only CS, MATH, STAT and RHET. `PAGES_LIMIT=50 make build` renders 50 course pages plus the
-  reference courses.
-- `python -m pipeline.run --fixtures` builds entirely offline from the saved data in `fixtures/`.
-- `python -m pipeline.run --help` lists the other options (`--subjects CS,STAT`, `--source api|csv|auto`, `--no-rmp`,
-  `--export-only`).
+- `make dev` runs the Next.js dev server on http://localhost:3000 against the downloaded data.
+- `PAGES_LIMIT=50 make build` renders 50 course pages plus the reference courses.
 
-A full build writes about 28,600 files: pause OneDrive or Dropbox syncing first if the clone is in a synced folder.
+The data itself (the pipeline, the degree files, AP and IB credit, fixtures) is built in [illini-scheduler/data](https://github.com/illini-scheduler/data); work on
+it there. A full build writes about 28,600 files: pause OneDrive or Dropbox syncing first if the clone is in a synced
+folder.
 
 ## How it works
 
 ```
-Course Explorer ─┐                                                                  ┌─> GitHub Pages (static site)
-Wade's datasets ─┼─> Python pipeline ─> data/illini.db ─> web/public/data/*.json ─> ├─> MCP server (mcp/)
-RMP, OSM, MTD  ──┘    (pipeline/)          (SQLite)          (pipeline/export.py)   └─> HTTP API (api/, Supabase)
-Course Explorer ───> pipeline/live_seats.py every ~10 min ─> live.json on the `live-seats` branch ─> Just opened
+Course Explorer ─┐   illini-scheduler/data                                        ┌─> GitHub Pages (static site)
+Wade's datasets ─┼─> Python pipeline, nightly ─> site-data branch ─> make data ─> ├─> MCP server (mcp/)
+RMP, OSM, MTD  ──┘   (checks pass first)          (the JSON)       (this repo)   └─> HTTP API (api/, Supabase)
+Course Explorer ───> live seat check (data repo) ─> live.json on its `live-seats` branch ─> Just opened
 ```
 
-- **`pipeline/`** (Python 3.11+, pandas, httpx, lxml): `course_explorer.py` (ingest and linked sections), `gpa.py`,
-  `names.py` (one instructor identity across sources), `rmp.py`, `instructors.py`, `offerings.py` (patterns and
-  changes), `exam_format.py`, `materials_text.py` (what to buy, from section text and the course pages in
-  `data/course-pages.csv`), `availability.py` (daily seat status, section rows and final exams from the Course
-  Explorer pages), `live_seats.py` (re-checks the busiest courses between builds), `buildings.py` and `transit.py`
-  (OpenStreetMap and MTD), `degrees.py` and `catalog_import.py` (degree requirements), `ap_credit.py`, and
-  `export.py`. `run.py` runs them in order.
+- **The data** is built in [illini-scheduler/data](https://github.com/illini-scheduler/data) (Python): it reads every source, checks the result and publishes the
+  JSON to its one-commit `site-data` branch. [docs/API.md](docs/API.md) documents every file and field, and that
+  repository's tests check its export against it.
 - **`web/`** (Next.js 15 App Router, TypeScript, Tailwind 4): every course page is pre-rendered; details load from the
   per-course JSON. The schedule generator (`web/lib/schedule.ts`) is an exact branch-and-bound search that runs in the
   browser. Design tokens and shared components: [docs/DESIGN.md](docs/DESIGN.md).
 - **`mcp/`** and **`api/`** answer from the same JSON with the site's own search and ranking code from `web/lib`, so all
   three agree. The API needs no database: it reads the JSON from GitHub Pages.
 - Search by CRN loads `data/crns.json` (every section of the current and next term) only once someone types digits.
-- Unmatched instructor names are logged to `data/unmatched.csv`; fix the worst ones in `data/name_overrides.csv`.
 
 | Folder | What's there |
 | --- | --- |
-| `pipeline/` | The data pipeline and its tests (`pipeline/tests/`) |
 | `web/` | The site: `app/` pages, `components/`, `lib/` logic, `tests/unit/` Vitest and `tests/e2e/` Playwright |
 | `mcp/` | The MCP server ([mcp/README.md](mcp/README.md)) |
 | `api/`, `supabase/` | The HTTP API as a Supabase Edge Function ([docs/BACKEND.md](docs/BACKEND.md)) |
-| `data/` | Hand-kept data: degree programs, AP, IB and test credit, notes, building names, name overrides, renumbered courses, the seat watch list |
-| `fixtures/` | Real data saved from each source, for offline tests ([fixtures/README.md](fixtures/README.md)) |
-| `tools/` | Release, quick-test and API-docs tooling |
+| `tools/` | Release, quick-test, ruleset checks and `site-data.sh` (the only Python is here) |
 | `docs/` | Everything else ([docs/README.md](docs/README.md)) |
 
 ## Data sources
@@ -132,12 +121,13 @@ Course Explorer ───> pipeline/live_seats.py every ~10 min ─> live.json o
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) (Overpass API) | Where each building is | Cached 7 days; 97% of next term's in-person meetings; names that don't match go through `data/buildings.csv`. © OpenStreetMap contributors, ODbL |
 | [MTD GTFS feed](https://developer.mtd.org/) | Bus stops, routes and a normal week's times near campus (Getting there) | Downloaded weekly; one term at a time. Data provided by Champaign-Urbana Mass Transit District |
 | [OpenFreeMap](https://openfreemap.org/) | Map tiles for the map of each day (Getting there) | Loaded in the browser only when a map is opened; free, no key. OpenFreeMap © OpenMapTiles, data from OpenStreetMap |
-| Student notes (`data/notes/*.yaml`) | Exam and grading notes | Added by a maintainer, each with a source |
+| Student notes (the data repository's `data/notes/*.yaml`) | Exam and grading notes | Added by a maintainer, each with a source |
 | [Academic Catalog](https://catalog.illinois.edu/) | Degree requirements (`data/degrees/*.yaml`) | 317 majors and concentrations and 127 minors, 2026-2027; 7 majors checked by hand |
 | LAS certificate pages | Undergraduate certificates (`data/degrees/*.yaml`, `type: certificate`) | The 22 LAS certificates, as a link and one box to tick |
 | [CITL credit tables](https://citl.illinois.edu/current-cutoff-scores) | Courses each AP, IB, SAT or ACT score gives (`data/ap-credit/`, `data/ib-credit/`, `data/test-credit/`) | AP: students entering 2024-2025 to 2026-2027. IB: 2026-2027. SAT and ACT: 2025-2026 and 2026-2027. Copied by hand, watched weekly |
 
-Students see a short version of this table on the site's `/data-sources/` page.
+The hand-kept files named here (`data/degrees/`, `data/ap-credit/` and so on) are in [illini-scheduler/data](https://github.com/illini-scheduler/data). Students
+see a short version of this table on the site's `/data-sources/` page.
 
 Self-Service (Banner) needs a NetID and is never scraped: the site only links to it and copies CRNs. Seat counts and
 waitlists live only there, so the site knows open, restricted or closed, not how many seats are left. What else the
@@ -147,33 +137,22 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 | Command | What it does |
 | --- | --- |
-| `make site-data` | Download the nightly export from illini-scheduler/data's `site-data` branch into `web/public/data` (what the deploy uses; no Python) |
-| `make data` | Full pipeline (all subjects, 18 terms) |
-| `make data-quick` | Only CS, MATH, STAT, RHET |
-| `make export` | Export `web/public/data` again from `data/illini.db`, without fetching |
-| `make test` | pytest (pipeline and tools) and Vitest (web and the MCP server) |
+| `make data` | Download the nightly export from illini-scheduler/data's `site-data` branch into `web/public/data` (what the deploy uses) |
+| `make test` | Vitest (web and the MCP server) |
 | `make test-quick` | Only the unit tests for what changed since `origin/main` (`python -m tools.quick_test` without make) |
 | `make test-api` | The HTTP API in `api/`: type-check and Vitest |
-| `make lint` | ruff, mypy, ESLint, tsc |
+| `make lint` | ESLint, tsc |
+| `make lint-tools`, `make test-tools` | ruff, mypy and pytest for `tools/` (after `pip install -r requirements.txt`) |
 | `make dev` | Next.js dev server on :3000 |
 | `make build` / `make serve` | Static export to `web/out`, served on :4173 |
 | `PAGES_LIMIT=50 make build` | Quick build with only 50 course pages (plus the reference courses) |
 | `make e2e` | Playwright against the static build (`npx playwright test --workers=1` on a laptop) |
-| `make clean` | Delete `data/illini.db`, `web/out`, `web/.next` and `web/public/data` |
-| `make availability-files` | Fetch the daily crawl's `data/availability/*.json` from the `availability` branch (`make data` does this first) |
+| `make clean` | Delete `web/out`, `web/.next` and `web/public/data` |
 | `make version` | Check that the version files agree and CHANGELOG.md covers the version |
 | `make release V=minor` | Next version (`minor`, `patch` or `0.18.0-beta.1`; no `major` until 1.0) in every version file, and Unreleased in CHANGELOG.md becomes that version |
-| `python -m pipeline.availability --minutes 30` | The daily seat crawl, by hand |
-| `python -m pipeline.live_seats --state s.json --out out/ --minutes 2` | One round of the live seat check, by hand (reads the watch list, `data/watch.txt`) |
-| `python -m pipeline.degrees` | Validate `data/degrees/*.yaml` and list course codes the loaded data doesn't know |
-| `python -m pipeline.catalog_import` | Import every undergraduate program's requirements from the Academic Catalog |
-| `python -m pipeline.ap_credit` | Validate the AP, IB and test credit files and list credited codes the loaded data doesn't know |
-| `python -m pipeline.citl_watch [--update]` | Compare CITL's credit tables with the saved snapshots (what `citl-watch.yml` runs) |
-| `python -m pipeline.summer` | What the summer and winter classes (`summer.json`, `winter.json`) would show from the loaded data |
-| `python -m pipeline.names --report [--subjects CS,MATH,STAT]` | How many of next term's instructors link to their grade history, per subject, and the lecture names that don't |
-| `python -m pipeline.renumbered [--suggest]` | Check `data/renumbered.csv` (old course number to new), or list candidate links from Course Explorer text to review |
-| `python -m pipeline.reddit collect\|extract\|aggregate\|sample\|agreement\|status` | The r/UIUC signal (#14), not switched on yet: needs Reddit API access ([docs/REDDIT.md](docs/REDDIT.md)) |
-| `python -m tools.api_docs` | Check that docs/API.md documents every exported field |
+
+The pipeline's commands (`python -m pipeline.run`, the degree, AP and CITL checks, the seat crawls) are in the data
+repository's README.
 
 ## Automation
 
@@ -224,7 +203,7 @@ release notes from [CHANGELOG.md](CHANGELOG.md).
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Every judgment call, numbered, with the reasons |
 | [docs/DESIGN.md](docs/DESIGN.md) | Design system, navigation and how much each page may hold |
 | [docs/API.md](docs/API.md) | Every public JSON file and field, and the HTTP API |
-| [docs/DEGREE-DATA.md](docs/DEGREE-DATA.md), [docs/AP-CREDIT.md](docs/AP-CREDIT.md) | The degree and credit data formats |
+| [illini-scheduler/data](https://github.com/illini-scheduler/data) | The pipeline, the degree and credit data formats (`docs/DEGREE-DATA.md`, `docs/AP-CREDIT.md`) and the fixtures |
 | [docs/BACKEND.md](docs/BACKEND.md), [docs/PUSH.md](docs/PUSH.md) | The HTTP API on Supabase, and seat alerts with the site closed |
 | [docs/README.md](docs/README.md) | The full index |
 

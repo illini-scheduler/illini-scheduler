@@ -98,7 +98,7 @@ you change something listed here, change this page in the same pull request.
   that is from the GPA dataset: the course's past teachers, the catalog's cross-listed twins and sections that meet
   together. When that stays ambiguous the name is left unmatched rather than guessed, and logged in
   `data/unmatched.csv` (mostly TAs). In November 2026, 86% of CS, 91% of MATH and 87% of STAT lecture instructors were
-  matched (`python -m pipeline.names --report`, [#12](https://github.com/illini-scheduler/illini-scheduler/issues/12)).
+  matched (`python -m pipeline.names --report` in illini-scheduler/data, [#12](https://github.com/illini-scheduler/illini-scheduler/issues/12)).
   Most of the rest have no grade history at all, such as new instructors and seminars.
 
 ## Rate My Professors
@@ -160,7 +160,7 @@ you change something listed here, change this page in the same pull request.
 
 - **Not an official degree audit.** Use DARS and your advisor for that.
 - **Mostly imported automatically.** 317 majors and concentrations and 127 minors were read by
-  `pipeline/catalog_import.py` from the 2026-2027 catalog. Seven were checked by hand, line by line, against their catalog pages: Computer Science,
+  illini-scheduler/data's `pipeline/catalog_import.py` from the 2026-2027 catalog. Seven were checked by hand, line by line, against their catalog pages: Computer Science,
   Psychology (its main page; the ten concentrations are imported), Economics, Mechanical Engineering, Finance,
   Accountancy, and Finance + Data Science. The others say they were read automatically.
 - **Prose rules aren't checked.** Requirements the catalog states in words (advanced electives, CS focus areas,
