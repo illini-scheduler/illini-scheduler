@@ -44,8 +44,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SUPABASE_PROJECT_REF != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The access token is given only to the deploy step, not to the setup action
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v7
@@ -58,10 +58,12 @@ jobs:
             api/package-lock.json
       - run: cd mcp && npm ci --prefer-offline
       - run: cd api && npm ci --prefer-offline && npm run bundle
-      - uses: supabase/setup-cli@v3
-        with: { version: latest }
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with: { version: 3.4.0 }
       - name: Deploy the api function, public so callers need no Supabase key
-        run: supabase functions deploy api --project-ref "$REF" --no-verify-jwt
+        run: supabase functions deploy api --remote="$REF" --no-verify-jwt --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       - name: The deployed API answers /health and /v1/terms
         run: |
           url="https://$REF.supabase.co/functions/v1/api"

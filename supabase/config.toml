@@ -1,6 +1,10 @@
-# Supabase CLI settings (docs/BACKEND.md). Only the HTTP API's Edge Function is deployed from this repository so far.
+# Supabase CLI settings (docs/BACKEND.md): the HTTP API's Edge Function, and the database's migrations and tests.
 project_id = "illini-scheduler"
 
 [functions.api]
 # A public, read-only API: anyone may call it without a Supabase key or a signed-in user.
 verify_jwt = false
+
+[db]
+# The same major version as the project (Postgres 17), so CI tests migrations on what they will run on
+major_version = 17

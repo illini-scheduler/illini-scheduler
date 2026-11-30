@@ -1866,18 +1866,50 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D83.3 Written before the server.** The server (#91) isn't built; the checks are a tested module it imports, and
   docs/PUSH.md lists what it must also do (the API's rate limit, no redirects when sending).
 
+## The Supabase project and its keys (2026-11-29, #310)
+
+- **D85.1 One project, owned by a maintainer.** The project is `ttmnndoukapuazzqyxhi` on Supabase's free plan, created
+  and owned by the maintainer ishaanmanoor. It holds the API (#247) and, later, the database and sign-in (#149). Another
+  maintainer gets access as a member of its Supabase organization, not by sharing a login.
+- **D85.2 Public keys in the repository, the rest never.** The project URL and the publishable (anon) key only allow
+  what row-level security allows, so they can be committed, as the push public key is (#91). The service-role key, the
+  database password and personal access tokens live only in Supabase and in Actions secrets, which only a repository
+  admin can add.
+
+## Where posted reviews are kept (2026-11-30, #318)
+
+- **D86.1 A private schema, read through views.** Reviews are in `private.reviews`, which the REST API doesn't serve and
+  the public key has no access to, not in `public` with row-level security policies. A policy that let the public
+  read approved rows would let anyone count a course's reviews below the 5-review threshold (#131) or ask for the
+  `reviewer` column; the views `course_reviews` and `course_review_summaries` show only courses with 5 or more approved
+  reviews and only the review's answers. They run with their owner's rights on purpose, so Supabase's advisor flags
+  them as security definer views.
+- **D86.2 A keyed hash, not the address.** `reviewer` is HMAC-SHA256 of the address with a key kept as a function
+  secret. It's enough for one review per student, course and term; without the key, a list of `@illinois.edu`
+  addresses can't be hashed to find who wrote what. How the address is checked without storing it is #131's call.
+- **D86.3 The form's limits in the database.** Hours 0 to 40, difficulty 1 to 5, attendance, up to 5 of the 14 tags,
+  each once, and a comment of up to 1,000 characters are check constraints, so a bug in the API can't store what the
+  form wouldn't accept. When #131 changes the questions or tags, a migration changes them here too.
+- **D86.4 Posted reviews show no time.** The views give no `created_at`, and a review's `id` there is a random
+  `public_id`, not the table's counter, which would give away the order reviews were posted in. Rows are sorted by
+  that random id.
+- **D86.5 Five a term, not only five a course.** A course with 5 approved reviews could still have just one from a
+  small summer class, and showing its term would point to the student. `course_reviews` gives a course's terms only
+  when every term its reviews are from has 5 approved reviews; otherwise `term` is null on all of them. Hiding only the
+  small term's would still point to it, since every other review would show its term.
+
 ## The repository moves into an organization (2026-11-29)
 
-- **D84.1 Why.** The owner moved the repository from the `kamransingri` account into a new, free GitHub organization,
+- **D87.1 Why.** The owner moved the repository from the `kamransingri` account into a new, free GitHub organization,
   `illini-scheduler`, and made the five collaborators admins of the repository (members of the organization, not its
   owners). An organization also lets repository rules give the GitHub Actions app a bypass, which a personal account
   can't (#146), so `main` can be protected without stopping the nightly data commit and release tags.
-- **D84.2 New addresses.** The site is `https://illini-scheduler.github.io/illini-scheduler/` and the repository is
+- **D87.2 New addresses.** The site is `https://illini-scheduler.github.io/illini-scheduler/` and the repository is
   `github.com/illini-scheduler/illini-scheduler`. GitHub redirects the old repository links, but not the old Pages
   address, so every place that names it (the Cloudflare build's `DATA_URL`, the MCP package's `SITE_URL`, the API, the
   pipeline's links and feeds, the docs and tests) was changed in the same pull request. The Cloudflare copy
   (`illini-scheduler.kamransingri.workers.dev`) keeps its address: it belongs to the Cloudflare account, not GitHub.
-- **D84.3 Saved data doesn't follow.** What the site saves lives in the browser per origin, so schedules, plans and My
+- **D87.3 Saved data doesn't follow.** What the site saves lives in the browser per origin, so schedules, plans and My
   courses saved on `kamransingri.github.io` don't appear on `illini-scheduler.github.io`. A share link carries them
   over. The shared-origin rule (D82) now applies to the organization: no other GitHub Pages site in it, and no
   `illini-scheduler.github.io` repository.

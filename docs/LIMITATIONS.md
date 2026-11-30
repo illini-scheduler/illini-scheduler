@@ -15,9 +15,8 @@ you change something listed here, change this page in the same pull request.
   Pages site under `illini-scheduler.github.io` is one origin, so a page published there by another repository could read
   students' saved data (My courses, About you, where they live). Nothing else may be published from that account
   until the site has its own domain (#276, D82). The privacy page says so.
-- **The HTTP API and hosted MCP server aren't live yet.** Both are built and tested in `api/`, and go live once the
-  Supabase project is set up (#247). Until then, use the JSON files or run the MCP server with `npx`
-  ([mcp/README.md](../mcp/README.md)).
+- **The HTTP API is on a free plan.** It allows 60 requests a minute from one address, and a schedule with close to
+  10 courses can run past the free plan's 2 s of CPU and fail (docs/BACKEND.md, Limits). The JSON files have no limit.
 - **Rebuilt once a day.** The site rebuilds nightly at 09:00 UTC from data read daily at 04:17 UTC. Course pages,
   the gen-ed finder and the schedule builder show seat status from that daily read. The Just opened page, the home
   page's Just opened panel and the schedule builder's backups are fresher (next section): a chosen section the live
