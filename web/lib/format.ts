@@ -123,6 +123,17 @@ export function dataUrl(path: string): string {
   return `${basePath()}/data/${path}`;
 }
 
+/**
+ * `s` without the slashes at its end, keeping at least `keep` characters (1 keeps a lone "/" path). A loop, not
+ * `/\/+$/`: that regex takes quadratic time on many slashes followed by anything else, and the API runs this on
+ * request paths (CodeQL js/polynomial-redos).
+ */
+export function trimTrailingSlashes(s: string, keep = 0): string {
+  let end = s.length;
+  while (end > keep && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(0, end);
+}
+
 export function courseHref(subject: string, number: string): string {
   return `/course/${subject}/${number}/`;
 }

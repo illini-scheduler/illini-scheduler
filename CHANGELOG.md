@@ -12,9 +12,9 @@ history).
 
 ### Added
 
-- The HTTP API is live at https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api, for scripts and AI tools: course search, one course's sections, the
+- The HTTP API is live at https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api, for scripts and AI tools: course search, one course's sections, the
   gen-ed finder and the schedule builder, with no key. AI apps that add a connector by URL can use the MCP server at
-  `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/mcp` (#247).
+  `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp` (#247).
 - The AI-app package is also on GitHub Packages as `@illini-scheduler/illini-scheduler-mcp`, one more place to
   install it from (#167).
 - A **Reviews** tab: type a subject or course code and pick the course from the list, then the term, hours a week,

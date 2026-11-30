@@ -3,6 +3,7 @@
 // Response, fetch), so it runs on Supabase Edge Functions (supabase.ts) and in Node for tests and `npm run dev`.
 // POST /mcp is the MCP server itself over Streamable HTTP (#102), for AI apps that add a connector by URL.
 import { version } from "../../mcp/package.json";
+import { trimTrailingSlashes } from "../../web/lib/format";
 import * as answers from "../../mcp/src/answers";
 import { handleMcp, toolsCalled } from "../../mcp/src/http";
 import { BUILD_ARGS, check, COURSE_OPTIONS, GENED_ARGS, jsonSchema, SEARCH_ARGS } from "../../mcp/src/schemas";
@@ -180,9 +181,9 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
   return {
     async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url);
-      let path = url.pathname.replace(/(.)\/+$/, "$1");
+      let path = trimTrailingSlashes(url.pathname, 1);
       if (basePath && (path === basePath || path.startsWith(`${basePath}/`))) path = path.slice(basePath.length) || "/";
-      const base = (publicUrl ?? `${url.origin}${basePath}`).replace(/\/+$/, "");
+      const base = trimTrailingSlashes(publicUrl ?? `${url.origin}${basePath}`);
       if (request.method === "OPTIONS")
         return new Response(null, {
           status: 204,
