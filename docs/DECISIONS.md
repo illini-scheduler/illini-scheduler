@@ -2055,3 +2055,16 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D94.3 Keys.** The project URL and publishable key are public, as before (D85.2), and are in `keepalive.yml`. The
   access token, database password and any function secrets live only in Supabase and in Actions secrets, set by an
   admin with `gh secret set`.
+
+## Find reviews lists only recent professors (2026-11-30, #357)
+
+- **D95.1 Teaching it, or taught it in the last 3 years.** D84.9 listed everyone in the course file, back as far as the
+  grade data goes: MATH 221 had 30 professors, 11 of them last teaching it between 2015 and 2024. `courseProfs` now
+  keeps those teaching it this term or a coming one, and those whose last term is at most 9 terms (3 years of spring,
+  summer and fall) before the current term (`recentSince`, Fall 2023 when it's Fall 2026). A student reviewing a
+  class took it within about 3 years, and older professors' reviews say little about the class now. The list says
+  who is in it.
+- **D95.2 A named professor stays.** A link (`?prof=`) or a saved draft that names an older professor still lists
+  them, so neither stops working. When the current term can't be read, everyone is listed.
+- **D95.3 Terms in time order.** The list sorted terms as text, which put summer after fall in the same year; it now
+  sorts them spring, summer, fall.

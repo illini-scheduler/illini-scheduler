@@ -165,20 +165,43 @@ export function deleteDraft(drafts: ReviewDraft[], key: string): ReviewDraft[] {
 
 export type CourseProf = { key: string; name: string; teaching: string[]; lastTerm: string | null; rmp: Rmp | null };
 
+/** How far back a professor who isn't teaching the class now still counts: 3 years of terms (D95). */
+export const RECENT_YEARS = 3;
+
+/** A term as a number that sorts in time order (spring, summer, fall); winter counts as the fall it follows. null when
+ * the term can't be read. */
+function termRank(term: string): number | null {
+  const m = /^(\d{4})-(sp|su|fa|wi)$/.exec(term);
+  return m ? Number(m[1]) * SEASONS.length + (m[2] === "wi" ? 2 : SEASONS.indexOf(m[2] as (typeof SEASONS)[number])) : null;
+}
+
+/** The oldest term a professor can have last taught the class and still be listed: "2023-fa" when it's "2026-fa". */
+export function recentSince(current: string): string | null {
+  return recentTerms(current, RECENT_YEARS * SEASONS.length + 1).at(-1) ?? null;
+}
+
 /**
- * A course's professors for the Reviews page: everyone in its course file, those teaching the coming terms first, then
- * by the last term they taught it (newest first), then by name.
+ * A course's professors for the Reviews page: those teaching it this term or a coming one, and those who last taught it
+ * in the last 3 years (D95), so a class taught by dozens over the years lists only who students could have had. `keep`
+ * is always listed, so a link or a draft naming an older professor still works. Those teaching it first, then by the
+ * last term they taught it (newest first), then by name.
  */
-export function courseProfs(course: Course): CourseProf[] {
-  const list = Object.entries(course.instructors).map(([key, i]) => ({
+export function courseProfs(course: Course, current: string, keep = ""): CourseProf[] {
+  const since = termRank(recentSince(current) ?? "");
+  const recent = (key: string, i: Course["instructors"][string]) => {
+    if (since === null || key === keep || i.teaching.length > 0) return true;
+    const last = termRank(i.gpa?.last_term ?? "");
+    return last !== null && last >= since;
+  };
+  const list = Object.entries(course.instructors).filter(([key, i]) => recent(key, i)).map(([key, i]) => ({
     key,
     name: i.name,
-    teaching: [...i.teaching].sort(),
+    teaching: [...i.teaching].sort((x, y) => (termRank(x) ?? 0) - (termRank(y) ?? 0)),
     lastTerm: i.gpa?.last_term ?? null,
     rmp: i.rmp,
   }));
-  const latest = (p: CourseProf) => p.teaching[p.teaching.length - 1] ?? p.lastTerm ?? "";
-  return list.sort((a, b) => Number(b.teaching.length > 0) - Number(a.teaching.length > 0) || latest(b).localeCompare(latest(a)) || a.name.localeCompare(b.name));
+  const latest = (p: CourseProf) => termRank(p.teaching[p.teaching.length - 1] ?? p.lastTerm ?? "") ?? -1;
+  return list.sort((a, b) => Number(b.teaching.length > 0) - Number(a.teaching.length > 0) || latest(b) - latest(a) || a.name.localeCompare(b.name));
 }
 
 export type RmpReview = Rmp["reviews"][number] & { code: string; mine: boolean };

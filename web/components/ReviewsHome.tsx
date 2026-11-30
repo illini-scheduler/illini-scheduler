@@ -6,7 +6,7 @@ import { loadIndex } from "./SearchBox";
 import RmpMeters from "./course/RmpMeters";
 import Icon from "./ui/Icon";
 import { courseHref, fmtDate, fmtInt, termLabel } from "@/lib/format";
-import { courseProfs, deleteDraft, draftKey, parseCode, readDrafts, rmpReviewsFor, type CourseProf, type ReviewDraft } from "@/lib/reviews";
+import { courseProfs, deleteDraft, recentSince, draftKey, parseCode, readDrafts, rmpReviewsFor, type CourseProf, type ReviewDraft } from "@/lib/reviews";
 import type { Course, SearchIndex } from "@/lib/types";
 
 type View = { write: boolean; code: string; prof: string };
@@ -63,7 +63,8 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
 
   const code = view?.code ?? "";
   const course = useCourse(code);
-  const profs = useMemo(() => (course ? courseProfs(course) : []), [course]);
+  const keep = view?.prof ?? "";
+  const profs = useMemo(() => (course ? courseProfs(course, currentTerm, keep) : []), [course, currentTerm, keep]);
 
   if (!view) return null;
 
@@ -116,13 +117,18 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
             <span className="font-normal">{course.title}</span>
           </h2>
           {!profs.length ? (
-            <p className="mt-2 text-muted">No professors on record for this class yet.</p>
+            <p className="mt-2 text-muted">
+              {Object.keys(course.instructors).length
+                ? `No one has taught this class since ${termLabel(recentSince(currentTerm))}, and no one is teaching it next.`
+                : "No professors on record for this class yet."}
+            </p>
           ) : (
             <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
               <div>
                 <h3 className="text-sm font-semibold" id={`${id}-profs`}>
                   Professors ({profs.length})
                 </h3>
+                <p className="text-sm text-muted">Teaching it, or taught it since {termLabel(recentSince(currentTerm))}</p>
                 <ul className="mt-1 max-h-[28rem] space-y-1 overflow-y-auto pr-1" aria-labelledby={`${id}-profs`} data-testid="review-profs">
                   {profs.map((p) => {
                     const mine = drafts.filter((d) => d.s === course.subject && d.n === course.number && d.prof === p.key).length;
