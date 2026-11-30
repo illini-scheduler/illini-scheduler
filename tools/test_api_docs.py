@@ -97,7 +97,7 @@ def test_llms_txt_links_to_documented_files():
     text = (a.ROOT / "web" / "public" / "llms.txt").read_text(encoding="utf-8")
     assert text.startswith("# Illini Scheduler\n\n> ")
     docs = list(a.parse(a.API_MD.read_text(encoding="utf-8")))
-    files = re.findall(r"\]\(https://kamransingri\.github\.io/illini-scheduler/data/([^)]+)\)", text)
+    files = re.findall(r"\]\(https://illini-scheduler\.github\.io/illini-scheduler/data/([^)]+)\)", text)
     assert "meta.json" in files and len(files) >= 8
     for f in files:
         assert a.pattern_for(f, docs), f"llms.txt links to {f}, which docs/API.md doesn't describe"

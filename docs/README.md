@@ -1,7 +1,7 @@
 # Docs
 
 Start with **LIMITATIONS** (what to keep in mind when using the site). Planned work and open checks are
-[GitHub issues](https://github.com/kamransingri/illini-scheduler/issues), labelled by area. The rest is reference for
+[GitHub issues](https://github.com/illini-scheduler/illini-scheduler/issues), labelled by area. The rest is reference for
 whoever works on the code. Setup and commands are in the [README](../README.md).
 
 ## Using the site and its data
@@ -24,7 +24,6 @@ whoever works on the code. Setup and commands are in the [README](../README.md).
 | [BACKEND.md](BACKEND.md) | The HTTP API and hosted MCP server in `api/` as a Supabase Edge Function (no database): running it, deploying it, and its CPU limits | Adding an endpoint or anything server-side |
 | [PUSH.md](PUSH.md) | Seat alerts with the site closed (Web Push, #16): what's built, what the alert server must do, and how to switch it on | Working on seat alerts |
 | [REDDIT.md](REDDIT.md) | The r/UIUC signal (#14): what's built, how to switch it on (Reddit API access, secrets), and the labelled check | Switching it on, or changing how comments are matched |
-| [CLOUDFLARE.md](CLOUDFLARE.md) | A second copy of the site on Cloudflare's free plan. Not deployed, and planned for removal (#245) | Only if #245 is reversed |
 | [../fixtures/README.md](../fixtures/README.md) | The real data the tests read instead of the network, when each file was saved and how to refresh it | Refreshing fixtures or adding a test that needs source data |
 
 ## Working together

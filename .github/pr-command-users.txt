@@ -1,6 +1,5 @@
-# Who can use /no-checks-main and /no-checks-pr on a pull request (tools/pr-command.sh, CONTRIBUTING.md).
+# Who can use /no-checks-pr on a pull request (tools/pr-command.sh, CONTRIBUTING.md).
 # One GitHub login per line: the project's contributors as of 2026-11-27. They also need write access.
-# /no-checks-main also needs the pull request to be by someone on this list.
 # The list is locked: tools/test_rulesets.py fails if a name is added or removed, so nobody new can be given the
 # commands without changing that test too, and both files are under /.github/ and tools/ review (CODEOWNERS).
 # The commands read this file from main, so a pull request can't add its author.

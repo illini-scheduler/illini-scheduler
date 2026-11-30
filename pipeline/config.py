@@ -12,7 +12,7 @@ FIXTURES = ROOT / "fixtures"
 WEB_DATA = ROOT / "web" / "public" / "data"
 NOTES_DIR = DATA / "notes"
 
-USER_AGENT = "illini-scheduler/0.1 (student course planner; +https://github.com/kamransingri/illini-scheduler)"
+USER_AGENT = "illini-scheduler/0.1 (student course planner; +https://github.com/illini-scheduler/illini-scheduler)"
 
 WADE_RAW = "https://raw.githubusercontent.com/wadefagen/datasets/main"
 CIS_BASE = "https://courses.illinois.edu/cisapp/explorer"

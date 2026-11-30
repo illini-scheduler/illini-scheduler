@@ -3,7 +3,8 @@ name: Release
 # a GitHub release with its CHANGELOG section. Versions already tagged but without a release get one too.
 # Nothing happens if the version on main is already tagged and released. CONTRIBUTING.md has the whole process.
 # Each release also gets the MCP server's npm package (mcp/README.md), built from the tagged commit, and the package
-# goes to npm too once the repository has an NPM_TOKEN secret.
+# goes to npm too once the repository has an NPM_TOKEN secret. It also goes to GitHub Packages as
+# @illini-scheduler/illini-scheduler-mcp with the workflow's own token, so it needs no secret.
 on:
   push:
     branches: [main]
@@ -13,6 +14,7 @@ on:
 permissions:
   contents: write
   id-token: write # npm provenance: the package on npm says which commit and workflow built it
+  packages: write # GitHub Packages: publish @illini-scheduler/illini-scheduler-mcp
 
 concurrency:
   group: release
@@ -63,3 +65,24 @@ jobs:
           [ -d node_modules ] || npm ci --no-audit --no-fund
           case "$v" in *-*) tag=next ;; *) tag=latest ;; esac
           npm publish --access public --provenance --tag "$tag"
+      - name: Publish the MCP server to GitHub Packages
+        # GitHub's npm registry only takes scoped names, so the copy published there is
+        # @illini-scheduler/illini-scheduler-mcp. Installing from it needs a GitHub token, even though the package is
+        # public, so the release link and npm stay the ways people install it (mcp/README.md, D90).
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(python -m tools.release current)
+          pkg=@illini-scheduler/illini-scheduler-mcp
+          reg=https://npm.pkg.github.com
+          npm config set "//npm.pkg.github.com/:_authToken" '${NODE_AUTH_TOKEN}'
+          if [ "$(npm view "$pkg@$v" version --registry "$reg" 2>/dev/null)" = "$v" ]; then
+            echo "$v is already on GitHub Packages"; exit 0
+          fi
+          [ -d "$RUNNER_TEMP/release" ] || git worktree add "$RUNNER_TEMP/release" "v$v"
+          cd "$RUNNER_TEMP/release/mcp"
+          [ -d node_modules ] || npm ci --no-audit --no-fund
+          # Only this throwaway copy of the tagged commit gets the scoped name
+          npm pkg set name="$pkg"
+          case "$v" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish --registry "$reg" --tag "$tag"

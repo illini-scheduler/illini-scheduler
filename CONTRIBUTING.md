@@ -33,22 +33,23 @@ main ─────────────●───────────
 4. Merge it with a merge commit. `main` deploys, and if the branch ran `make release` the release workflow tags it.
 
 The bots (the nightly data refresh, the seat availability job, the release tags) don't go through pull requests:
-the ruleset lets GitHub Actions through (Repository settings, below).
+the ruleset lets them through. In the organization that needs a GitHub App it owns, since GitHub refuses its
+Actions app as a bypass actor there (#146, Repository settings, below).
 
-### Skipping the wait: `/no-checks-main` and `/no-checks-pr`
+### Skipping the slow checks: `/no-checks-pr`
 
-For a small change you want live now, comment on its pull request. Only the project's contributors as of
-2026-11-27 can: the five logins in `.github/pr-command-users.txt`, who also need write access. The list is locked:
+For a small change you've checked yourself, comment `/no-checks-pr` on its pull request. Only the project's
+contributors as of 2026-11-27 can: the five logins in `.github/pr-command-users.txt`, who also need write access. The list is locked:
 `tools/test_rulesets.py` fails if anyone is added, it's read from `main` (so a pull request can't add its author), and
 `/.github/` changes need the owners' review. Anyone else's command is answered and ignored, and so is a
 `no-checks-pr` label they add by hand. Never on pull requests from forks. `commands.yml` runs `tools/pr-command.sh`:
 
 | Comment | What happens |
 | --- | --- |
-| `/no-checks-main` | Only for a pull request by someone on the list, since it skips the review. Merges it into `main` straight away, without waiting for its checks or a review, and deploys without lint, unit tests, browser tests, Lighthouse or the live smoke test (`pages.yml` with `skip_checks`), so the site updates in about 5 minutes instead of 10 to 15. The pull request's own checks keep running, so you still see whether they pass. It also starts `release.yml` and `api.yml` when the change touches their files, and deletes the branch |
 | `/no-checks-pr` | Labels the pull request `no-checks-pr` and re-runs its CI without `test` and `e2e` (skipped jobs count as passed); `versions` still runs. Later pushes skip them too. Remove the label to bring them back from the next push |
 
-Both skip the safety net, so use them for changes you've checked yourself. If something breaks, `main` is fixed by
+It skips the safety net, so use it only for changes you've checked yourself. `/no-checks-main`, which merged without
+checks or a review, was removed on 2026-11-30 (DECISIONS D89); commenting it only gets that answer. If something breaks, `main` is fixed by
 the next pull request, as usual.
 
 ## Branches
@@ -181,7 +182,7 @@ These need admin rights on the repository, so they're kept as files to apply rat
 
 - **Rulesets.** Settings, then Rules, Rulesets, New ruleset, Import a ruleset, once for each file in
   `.github/rulesets/`. From a terminal:
-  `gh api -X POST repos/kamransingri/illini-scheduler/rulesets --input .github/rulesets/main.json`.
+  `gh api -X POST repos/illini-scheduler/illini-scheduler/rulesets --input .github/rulesets/main.json`.
   - `main.json`: `main` can't be deleted or force-pushed. Changes arrive through pull requests with `test`,
     `versions` and `e2e` passing and one approving review, dismissed by a later push. (`e2e` passes when it has
     nothing to test, so a docs change isn't held up.)
@@ -189,8 +190,8 @@ These need admin rights on the repository, so they're kept as files to apply rat
   - Both let GitHub Actions (app id 15368) through, so the data jobs keep committing to `main` and the release workflow
     can tag. After importing, check that the next nightly `data: nightly refresh` commit still lands.
   - The files are the source of truth: change a rule here first, then apply it. To update a ruleset that's already
-    on: `gh api repos/kamransingri/illini-scheduler/rulesets` lists them with their ids, then
-    `gh api -X PUT repos/kamransingri/illini-scheduler/rulesets/<id> --input .github/rulesets/main.json`.
+    on: `gh api repos/illini-scheduler/illini-scheduler/rulesets` lists them with their ids, then
+    `gh api -X PUT repos/illini-scheduler/illini-scheduler/rulesets/<id> --input .github/rulesets/main.json`.
   - Until the owner imports them (#146), these rules are only written down: GitHub doesn't enforce them yet.
 - **Settings, General, Pull Requests:** keep "Allow merge commits" on and tick "Automatically delete head branches". The
   cleanup workflow then finds the branch already gone, which is fine.

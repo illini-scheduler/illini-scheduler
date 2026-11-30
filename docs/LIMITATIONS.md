@@ -1,7 +1,7 @@
 # Limitations
 
 What Illini Scheduler can't do, or does only approximately, as of v0.17.0 (2026-11-27). Each item says where the gap
-comes from. For future plans, see the [GitHub issues](https://github.com/kamransingri/illini-scheduler/issues). When
+comes from. For future plans, see the [GitHub issues](https://github.com/illini-scheduler/illini-scheduler/issues). When
 you change something listed here, change this page in the same pull request.
 
 ## The site itself
@@ -12,15 +12,14 @@ you change something listed here, change this page in the same pull request.
   in your browser's storage (and in the share link), so they don't sync between devices and are lost if you clear site
   data. Accounts are planned (#151) but not built.
 - **Storage shared with the account's other Pages sites.** Browsers keep `localStorage` per origin, and every GitHub
-  Pages site under `kamransingri.github.io` is one origin, so a page published there by another repository could read
+  Pages site under `illini-scheduler.github.io` is one origin, so a page published there by another repository could read
   students' saved data (My courses, About you, where they live). Nothing else may be published from that account
   until the site has its own domain (#276, D82). The privacy page says so.
 - **Reviews can't be posted yet.** The Reviews page (`/reviews/`) saves a review as a draft in your browser only, and
   nobody else sees it. Posting needs the review server (#89, #132), moderation (#134) and the rules (#131); until
   then the questions may change (D84).
-- **The HTTP API and hosted MCP server aren't live yet.** Both are built and tested in `api/`, and go live once the
-  Supabase project is set up (#247). Until then, use the JSON files or run the MCP server with `npx`
-  ([mcp/README.md](../mcp/README.md)).
+- **The HTTP API is on a free plan.** It allows 60 requests a minute from one address, and a schedule with close to
+  10 courses can run past the free plan's 2 s of CPU and fail (docs/BACKEND.md, Limits). The JSON files have no limit.
 - **Rebuilt once a day.** The site rebuilds nightly at 09:00 UTC from data read daily at 04:17 UTC. Course pages,
   the gen-ed finder and the schedule builder show seat status from that daily read. The Just opened page, the home
   page's Just opened panel and the schedule builder's backups are fresher (next section): a chosen section the live
@@ -38,13 +37,13 @@ you change something listed here, change this page in the same pull request.
   about 700 of them are quiet in this sense.
 - **Watching a section doesn't make it checked more often.** "Watch" keeps a section in your list on Just opened with
   its latest status and lets you filter and be notified on it. The list stays in your browser (and its share link), so
-  the live job can't see it; only `data/watch.txt` changes what the job reads ([#15](https://github.com/kamransingri/illini-scheduler/issues/15)).
+  the live job can't see it; only `data/watch.txt` changes what the job reads ([#15](https://github.com/illini-scheduler/illini-scheduler/issues/15)).
   A list holds up to 40 sections.
 - **A seat can be gone already.** Openings in popular courses can fill within minutes. Copy the CRN and confirm in
   Self-Service.
 - **Notifications only while the page is open.** "Notify me" uses the browser's notifications for changes that arrive
   while the tab is open; there are no email or phone alerts. Alerts with the site closed need an alert server: the
-  site's half is built and hidden ([PUSH.md](PUSH.md), [#16](https://github.com/kamransingri/illini-scheduler/issues/16)).
+  site's half is built and hidden ([PUSH.md](PUSH.md), [#16](https://github.com/illini-scheduler/illini-scheduler/issues/16)).
 
 ## Course and seat data
 
@@ -90,7 +89,7 @@ you change something listed here, change this page in the same pull request.
   that is from the GPA dataset: the course's past teachers, the catalog's cross-listed twins and sections that meet
   together. When that stays ambiguous the name is left unmatched rather than guessed, and logged in
   `data/unmatched.csv` (mostly TAs). In November 2026, 86% of CS, 91% of MATH and 87% of STAT lecture instructors were
-  matched (`python -m pipeline.names --report`, [#12](https://github.com/kamransingri/illini-scheduler/issues/12)).
+  matched (`python -m pipeline.names --report`, [#12](https://github.com/illini-scheduler/illini-scheduler/issues/12)).
   Most of the rest have no grade history at all, such as new instructors and seminars.
 
 ## Rate My Professors

@@ -10,11 +10,11 @@
     "illinois",
     "course-scheduler"
   ],
-  "homepage": "https://github.com/kamransingri/illini-scheduler/tree/main/mcp#readme",
-  "bugs": "https://github.com/kamransingri/illini-scheduler/issues",
+  "homepage": "https://github.com/illini-scheduler/illini-scheduler/tree/main/mcp#readme",
+  "bugs": "https://github.com/illini-scheduler/illini-scheduler/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kamransingri/illini-scheduler.git",
+    "url": "git+https://github.com/illini-scheduler/illini-scheduler.git",
     "directory": "mcp"
   },
   "type": "module",
