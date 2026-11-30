@@ -18,7 +18,7 @@ templates under `.github/` fill in these shapes when you click **New issue** or 
 | --- | --- | --- | --- |
 | Task | One pull request's worth of work, usually part of a bigger feature | Task | #122, #93, #117 |
 | Parent | A feature that needs two or more pull requests: it explains the goal and lists its tasks | Parent | #121, #26, #58 |
-| Data | Copying a table by hand, adding a source, or a check that repeats every term or year | Data | #105, #109, #73 |
+| Data | Copying a table by hand, adding a source, or a check that repeats every term or year. Opens in [illini-scheduler/data](https://github.com/illini-scheduler/data) since #339 | Data (there) | #105, #109, #73 |
 | Bug | Something on the site is wrong or broken | Bug | #13 |
 
 ## Titles
@@ -44,7 +44,7 @@ notice.
 ```markdown
 Part of #121. Needs #122. No backend needed.
 
-Why it's needed and where things are today, in one or two sentences (`web/lib/summer.ts`, `pipeline/summer.py`).
+Why it's needed and where things are today, in one or two sentences (`web/lib/summer.ts`, `web/components/Summer.tsx`).
 
 ### What to do
 - Concrete steps, naming the files and fields to change.

@@ -398,8 +398,8 @@ describe("explanations", () => {
 });
 
 describe("bundle parity with the pipeline", () => {
-  it("matches fixtures/bundle-parity.json, which pipeline/tests/test_export.py also checks", () => {
-    const { cases } = JSON.parse(fs.readFileSync(path.join(__dirname, "../../../fixtures/bundle-parity.json"), "utf8")) as {
+  it("matches fixtures/bundle-parity.json, whose copy in illini-scheduler/data pipeline/tests/test_export.py also checks", () => {
+    const { cases } = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/bundle-parity.json"), "utf8")) as {
       cases: {
         name: string;
         include_special?: boolean;

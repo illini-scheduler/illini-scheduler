@@ -1,16 +1,17 @@
+# The repo tools in tools/ (versions, quick tests, ruleset checks). The data pipeline is in illini-scheduler/data (#339);
+# the version below is the site's, moved by tools/release.py with web/ and mcp/.
 [project]
-name = "illini-scheduler-pipeline"
+name = "illini-scheduler-tools"
 version = "0.18.0"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["pandas>=3.1.1", "httpx>=0.29.0", "lxml>=5", "pyyaml>=6.0.4"]
+dependencies = ["pyyaml>=6.0.4"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.17.6", "mypy>=1.10", "types-PyYAML", "icalendar>=6"]
+dev = ["pytest>=8", "ruff>=0.17.6", "mypy>=1.10", "types-PyYAML"]
 
 [tool.pytest.ini_options]
-testpaths = ["pipeline/tests", "tools"]
-filterwarnings = ["error::DeprecationWarning:pipeline.*"]
+testpaths = ["tools"]
 
 [tool.ruff]
 line-length = 120
@@ -23,8 +24,5 @@ select = ["E", "F", "W", "I", "B", "UP"]
 python_version = "3.11"
 ignore_missing_imports = true
 check_untyped_defs = true
-files = ["pipeline", "tools"]
+files = ["tools"]
 
-[[tool.mypy.overrides]]
-module = "pipeline.tests.*"
-disable_error_code = ["union-attr", "arg-type", "var-annotated"]

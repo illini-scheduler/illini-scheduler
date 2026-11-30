@@ -4,7 +4,8 @@
     python -m tools.quick_test --base HEAD     # only what isn't committed yet
     python -m tools.quick_test --dry-run       # print the commands without running them
 
-Python: a changed module's own test file (pipeline/x.py -> pipeline/tests/test_x.py, tools/x.py -> tools/test_x.py),
+Python (only the repo tools; the pipeline is in illini-scheduler/data): a changed module's own test file (tools/x.py ->
+tools/test_x.py),
 a changed test file itself, or the whole package when a module has no test file of its own. Vitest picks the tests
 that import a changed file (`vitest --changed`) in web/, and in mcp/ when mcp/ or web/lib/ changed. `make test` and
 CI still run everything.
@@ -20,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGES = {"pipeline": "pipeline/tests", "tools": "tools"}
+PACKAGES = {"tools": "tools"}
 EVERYTHING = {"pyproject.toml", "requirements.txt"}
 
 

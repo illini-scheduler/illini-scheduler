@@ -8,7 +8,8 @@ the policy, and [AGENTS.md](AGENTS.md) (copied to [CLAUDE.md](CLAUDE.md)) is wha
 
 ## Your first change
 
-1. Set up as in the README: `pip install -r requirements.txt`, `npm ci` in `web/` and `mcp/`, then `make data-quick`.
+1. Set up as in the README: `npm ci` in `web/` and `mcp/`, then `make data`. Data work (the pipeline, degree files,
+   AP and IB credit) happens in [illini-scheduler/data](https://github.com/illini-scheduler/data).
 2. Pick an issue, highest priority first (`priority: critical`, `high`, `medium`, `low`; `good first issue` is a good
    start), and assign yourself or ask on it, so two people don't do the same work. Every new issue gets one priority
    label: [docs/ISSUES-AND-PRS.md](docs/ISSUES-AND-PRS.md#priority) says which.
@@ -109,9 +110,8 @@ section must match its GitHub release.
 2. CI runs these checks, and all must pass:
    - `test`: lint, type checks and unit tests (about 2 minutes)
    - `versions`: version files agree, CHANGELOG covers the version, the version only goes up, and the branch name follows the convention
-   - `e2e`: the Playwright suite against this branch's build, when it changes `web/`, `mcp/`, `pipeline/` or `data/`.
-     It exports this branch's data from the pipeline database the last deploy cached, so it fetches nothing; with no
-     database cached yet it's skipped with a notice. `pages.yml` runs the whole suite again after merge.
+   - `e2e`: the Playwright suite against this branch's build, when it changes `web/` or `mcp/`, with the data from
+     illini-scheduler/data's `site-data` branch (#337). `pages.yml` runs the whole suite again after merge.
 
    Before you push, `make test-quick` (or `python -m tools.quick_test`) runs only the unit tests for what changed since
    `origin/main`: a changed module's own test file, and the Vitest tests that import a changed file. It takes seconds
@@ -151,8 +151,9 @@ checks them locally.
 **Unreleased** in the same pull request as the change, under Added, Changed, Fixed or Removed. Leave out changes nobody
 will notice. CI warns, without failing, when code changed but the changelog didn't.
 
-The exported JSON is a public API ([docs/API.md](docs/API.md)). A new field needs a row there, or the tests fail.
-Renaming or removing a field, or changing what it means, also raises `DATA_FORMAT` in `pipeline/export.py` and gets a
+The exported JSON is a public API ([docs/API.md](docs/API.md)). A new field needs a row there, merged before the data
+repository's change that adds it: its tests and nightly run check the export against this file. Renaming or removing a
+field, or changing what it means, also raises `DATA_FORMAT` in the data repository's `pipeline/export.py` and gets a
 line under **Changed** or **Removed**.
 
 ## Releasing

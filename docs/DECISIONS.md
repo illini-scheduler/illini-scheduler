@@ -2087,3 +2087,19 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   class now (LAS 101 lists 106, RHET 105 69). Above a list of more than 8 (`PROF_SEARCH_MIN`, about what the list shows
   at 1280px without scrolling), a search box keeps the names that contain what's typed, ignoring case, accents and
   punctuation (`matchProfs`), and says how many match. It empties when the class changes.
+## The pipeline leaves the site's repository (2026-11-30, #339)
+
+- **D97.1 What left.** `pipeline/`, `data/`, `fixtures/`, `requirements-reddit.txt`, `tools/api_docs.py`,
+  `tools/availability-files.sh`, and the data-format docs (`DEGREE-DATA.md`, `AP-CREDIT.md`, `REDDIT.md`) are only in
+  illini-scheduler/data now. `make data` here downloads `site-data`; `make test` and `make build` need no Python.
+- **D97.2 `docs/API.md` stays here.** It's the public reference people find with the site, and it also documents the
+  HTTP API. The data repository checks its export against this copy (from its `site/` checkout), so there's one file
+  and a new field is documented here before the data change that adds it merges.
+- **D97.3 The only Python left is the repo tools.** `tools/release.py` (versions; `pyproject.toml` keeps the site's
+  version), `quick_test.py` and `test_rulesets.py`, run by `make lint-tools test-tools` in CI. The data repository has
+  its own `pyproject.toml` and version.
+- **D97.4 One shared fixture, two copies.** `fixtures/bundle-parity.json` holds section bundles the pipeline's export
+  and the site's schedule generator must agree on (D13.22). The data repository keeps it in `fixtures/`, the site in
+  `web/tests/unit/fixtures/`; a change to the cases goes into both.
+- **D97.5 Issues.** Data issues open in the data repository (the Data template moved there). Open `data-pipeline`
+  issues here weren't transferred: a transfer drops milestones and labels the other repository doesn't have.

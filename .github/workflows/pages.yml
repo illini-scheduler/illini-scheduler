@@ -30,8 +30,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: "3.11", cache: pip }
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -39,7 +37,6 @@ jobs:
           cache-dependency-path: |
             web/package-lock.json
             mcp/package-lock.json
-      - run: pip install -r requirements.txt
       - run: cd web && npm ci --prefer-offline
       - run: cd mcp && npm ci --prefer-offline
       - name: The data, from illini-scheduler/data's site-data branch
@@ -47,8 +44,6 @@ jobs:
       - name: Lint + type check + unit tests
         if: ${{ !inputs.skip_checks }}
         run: make lint && make test
-        env:
-          PYTEST_ARGS: -n auto
       - name: Next.js build cache
         uses: actions/cache@v6
         with:

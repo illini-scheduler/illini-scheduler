@@ -4,17 +4,17 @@ import { describe, expect, it } from "vitest";
 import type { ApYear } from "@/lib/apcredit";
 import { detectKind, parseApScores, parseIbResults } from "@/lib/scoreimport";
 
-const root = path.join(__dirname, "../../..");
 const fixture = (f: string) => fs.readFileSync(path.join(__dirname, "fixtures/scoreimport", f), "utf8");
 
-// The exam ids and names of a real table; the parser only reads those
+// The exam ids and names of a real table; the parser only reads those. Copies of illini-scheduler/data's
+// data/ap-credit/2026-2027.yaml and data/ib-credit/2026-2027.yaml, taken when the pipeline moved there (#339)
 function year(file: string): ApYear {
-  const yaml = fs.readFileSync(path.join(root, file), "utf8");
+  const yaml = fixture(file);
   const exams = [...yaml.matchAll(/^ {2}- id: (\S+)\r?\n {4}name: (.+?)\r?$/gm)].map(([, id, name]) => ({ id, name: name.replace(/^["']|["']$/g, ""), sub: null, notes: [], rows: [] }));
   return { id: "2026", label: "2026-2027", entering: "", source: "", read_on: "", notes: [], unknown: [], exams };
 }
-const AP = year("data/ap-credit/2026-2027.yaml");
-const IB = year("data/ib-credit/2026-2027.yaml");
+const AP = year("ap-credit-2026-2027.yaml");
+const IB = year("ib-credit-2026-2027.yaml");
 
 describe("parseApScores", () => {
   it("reads every exam, the AB subscore and retakes off College Board's page", () => {
