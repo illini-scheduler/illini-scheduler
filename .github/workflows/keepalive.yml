@@ -16,8 +16,8 @@ jobs:
     timeout-minutes: 5
     env:
       # Public by design (DECISIONS D85.2): the publishable key can do only what row-level security allows
-      URL: https://ttmnndoukapuazzqyxhi.supabase.co
-      KEY: sb_publishable_yROORISZqQYW7wr0uXugJg_KsdQu20q
+      URL: https://gdohyixadwipbmeennlt.supabase.co
+      KEY: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v
     steps:
       - name: Call keepalive() through the REST API
         run: |

@@ -2015,3 +2015,16 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D92.5 Where it shows.** At the top of `main`, not as a toast: the question waits for an answer, and the builder's
   toasts use the bottom of the screen. An old share link to the builder can show the builder's link banner below it;
   both show once, so this is the one exception to DESIGN.md Part 5's one banner at a time.
+
+## The Supabase project moves to the project account (2026-11-30, #346)
+
+- **D94.1 A new project, not a transfer.** D85.1 put the project on a maintainer's own Supabase account. The project
+  now belongs to the shared project account (#346): `gdohyixadwipbmeennlt`, made on that account's organization. Moving
+  `ttmnndoukapuazzqyxhi` across with Supabase's project transfer didn't work for us, so the API, the MCP server over
+  HTTP and the database were set up again on the new project, from `supabase/migrations/` and `api/`.
+- **D94.2 What changed for callers.** The API and hosted MCP addresses moved to `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api`.
+  They had only been announced under Unreleased, so no released version pointed at the old one. The old project
+  holds no reviews (posting isn't open, #132) and can be deleted once nothing calls it.
+- **D94.3 Keys.** The project URL and publishable key are public, as before (D85.2), and are in `keepalive.yml`. The
+  access token, database password and any function secrets live only in Supabase and in Actions secrets, set by an
+  admin with `gh secret set`.

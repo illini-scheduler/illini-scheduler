@@ -5,7 +5,7 @@ deployed as a Supabase Edge Function (#150). Today that's the public HTTP API (#
 [API.md](API.md#http-api), and the MCP server itself at `/mcp`, so AI apps can add Illini Scheduler by URL (#102). The
 project doesn't use Cloudflare (#245).
 
-**Status:** live at https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api since 2026-11-29 (#247). That first deploy was run by hand with the Supabase
+**Status:** live at https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api since 2026-11-30, on the project account's Supabase project (#346, D94). It first ran on 2026-11-29 on a maintainer's own project (#247). That first deploy was run by hand with the Supabase
 CLI; `api.yml` deploys every later change once the repository has the Actions settings under
 [The Supabase project](#the-supabase-project). Until then, a maintainer in the project redeploys with the commands
 under Deploying.
@@ -75,7 +75,7 @@ By hand, from a clone linked to the project (below), with the same checks after:
 
 ```sh
 (cd mcp && npm ci) && (cd api && npm ci && npm run bundle && npm run smoke)
-npx supabase functions deploy api --remote=ttmnndoukapuazzqyxhi --no-verify-jwt
+npx supabase functions deploy api --remote=gdohyixadwipbmeennlt --no-verify-jwt
 ```
 
 ## The Supabase project
@@ -84,26 +84,27 @@ One free-plan project holds the API and, later, the database and sign-in (#149, 
 
 | | |
 | --- | --- |
-| Reference | `ttmnndoukapuazzqyxhi` |
-| Project URL | https://ttmnndoukapuazzqyxhi.supabase.co |
-| API | https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api, for example `.../functions/v1/api/v1/terms` |
-| Dashboard | https://supabase.com/dashboard/project/ttmnndoukapuazzqyxhi |
+| Reference | `gdohyixadwipbmeennlt` |
+| Project URL | https://gdohyixadwipbmeennlt.supabase.co |
+| API | https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api, for example `.../functions/v1/api/v1/terms` |
+| Dashboard | https://supabase.com/dashboard/project/gdohyixadwipbmeennlt |
 
-Who owns it and where each key lives is in DECISIONS.md (D85). The project URL and the publishable key are public by
+Who owns it and where each key lives is in DECISIONS.md (D85, D94). The project URL and the publishable key are public by
 design; the service-role key, the database password and access tokens never go in the repository.
 
 To work with it from a clone (the CLI keeps its state in `supabase/.temp/`, which git ignores):
 
 ```sh
 npx supabase login                                      # opens the browser once
-npx supabase link --project-ref ttmnndoukapuazzqyxhi
+npx supabase link --project-ref gdohyixadwipbmeennlt
 ```
 
 The deploy job needs, once, from an admin of the repository (Settings, Secrets and variables, Actions):
 
-1. The Actions secret `SUPABASE_ACCESS_TOKEN`: a personal access token of an account that's a member of the project
-   (Supabase dashboard, Account, Access Tokens).
-2. The Actions variable `SUPABASE_PROJECT_REF` = `ttmnndoukapuazzqyxhi`. The deploy job is skipped until it's set.
+1. The Actions secret `SUPABASE_ACCESS_TOKEN`: a personal access token of the project account, which owns the project
+   (Supabase dashboard, Account, Access Tokens), and `SUPABASE_DB_PASSWORD`, the database password, for migrations.
+   An admin sets both with `gh secret set NAME` and pastes the value at the prompt; never in an issue or a chat.
+2. The Actions variable `SUPABASE_PROJECT_REF` = `gdohyixadwipbmeennlt`. The deploy job is skipped until it's set.
 
 ## Limits
 
@@ -142,7 +143,7 @@ dashboard (#149, #311). Nothing a student writes is stored yet; the review table
   never the address, and one student gets one review per course and term. It's `pending` until a maintainer approves
   it.
 - `public.course_reviews` and `public.course_review_summaries`: what anyone can read, at
-  `https://ttmnndoukapuazzqyxhi.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
+  `https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
   without the reviewer, the status or when it was posted, and only for a course with at least 5 approved reviews. A
   course's reviews show their terms only when every term they're from has 5 approved reviews, and `id` is random.
 

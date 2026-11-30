@@ -56,7 +56,7 @@ The data behind the site is public and free to reuse with credit to its sources
 | --- | --- | --- |
 | JSON files | Every file the site loads, at `https://illini-scheduler.github.io/illini-scheduler/data/`: search index, one file per course, gen-eds, degrees, credit tables, buildings, bus times, seat events | [docs/API.md](docs/API.md) |
 | MCP server | Five tools (`term_info`, `search_courses`, `get_course`, `find_geneds`, `build_schedules`) for Claude Desktop, Claude Code and other MCP apps, started with `npx` from each release | [mcp/README.md](mcp/README.md) |
-| HTTP API | The same answers at `/v1/` with an OpenAPI description and no key, plus the MCP server over HTTP at `/mcp`. Live at `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api` | [docs/API.md](docs/API.md#http-api), [docs/BACKEND.md](docs/BACKEND.md) |
+| HTTP API | The same answers at `/v1/` with an OpenAPI description and no key, plus the MCP server over HTTP at `/mcp`. Live at `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api` | [docs/API.md](docs/API.md#http-api), [docs/BACKEND.md](docs/BACKEND.md) |
 | `llms.txt` | Points AI tools to the docs and the data | [web/public/llms.txt](web/public/llms.txt) |
 
 ## Run it locally
