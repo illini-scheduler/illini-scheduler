@@ -2015,3 +2015,18 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D92.5 Where it shows.** At the top of `main`, not as a toast: the question waits for an answer, and the builder's
   toasts use the bottom of the screen. An old share link to the builder can show the builder's link banner below it;
   both show once, so this is the one exception to DESIGN.md Part 5's one banner at a time.
+
+## The site builds from the data repository's site-data branch (2026-11-30, #337)
+
+- **D93.1 One-commit branch, replaced only after checks.** illini-scheduler/data's `nightly.yml` (09:00 UTC) refreshes
+  every source, runs its lint and tests, checks `docs/API.md` against the export and that it has at least 95% of the
+  courses the site serves now (`tools/check_export.py`), and only then force-pushes `web/public/data/` as the one
+  commit on `site-data`. A failed source leaves yesterday's data in place instead of a half-empty site.
+- **D93.2 This repository downloads it.** `pages.yml` and the `e2e` job in `ci.yml` run `tools/site-data.sh` instead of
+  the pipeline, so they don't need the cached `data/illini.db` any more. The site's nightly run moved to 10:00 UTC, an
+  hour after the data's; no token links the two repositories yet (#333). The `[refresh data]` switch is gone.
+- **D93.3 What a pipeline change loses here.** A pull request that changes `pipeline/` in this repository no longer gets
+  browser tests against its own export; pipeline work happens in the data repository, and #339 removes the copy here.
+  `make data` still runs the pipeline here until then; `make site-data` is the quick way to get today's data.
+- **D93.4 Python still runs for the checks.** `make lint` and `make test` keep running ruff, mypy and pytest on the
+  pipeline copy until #339; the data and the build use no Python.
