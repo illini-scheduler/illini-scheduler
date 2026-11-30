@@ -5,7 +5,8 @@ import { expect, test } from "@playwright/test";
 test("write a review of a course and keep it as a draft that survives a reload", async ({ page }) => {
   const sent: string[] = [];
   page.on("request", (r) => {
-    if (r.method() !== "GET") sent.push(r.url());
+    // GET and HEAD carry no body; Next 16 prefetches links with HEAD
+    if (r.method() !== "GET" && r.method() !== "HEAD") sent.push(`${r.method()} ${r.url()}`);
   });
   await page.goto("./");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Reviews" }).click();
