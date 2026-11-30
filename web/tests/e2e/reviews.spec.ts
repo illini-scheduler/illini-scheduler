@@ -76,6 +76,35 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
 });
 
+test("a class with many professors has a box to find one by name", async ({ page }) => {
+  await page.route("**/data/course/CS/124.json", async (route) => {
+    const res = await route.fetch();
+    const course = await res.json();
+    for (let i = 1; i <= 10; i++) course.instructors[`extra${i}|p`] = { ...course.instructors["challen|geoffrey"], name: `Pat Extra${i}`, rmp: null };
+    course.instructors["darienzo|a"] = { ...course.instructors["challen|geoffrey"], name: "A. D'Arienzo", rmp: null };
+    await route.fulfill({ response: res, json: course });
+  });
+  await page.goto("./reviews/?course=CS124");
+  const profs = page.getByTestId("review-profs").getByRole("button");
+  await expect(profs).toHaveCount(13);
+  const box = page.getByRole("searchbox", { name: "Find a professor" });
+  await box.fill("darienzo");
+  await expect(profs).toHaveCount(1);
+  await expect(profs.first()).toContainText("A. D'Arienzo");
+  await expect(page.getByTestId("prof-search-count")).toHaveText("1 of 13 match");
+  await box.fill("nobody");
+  await expect(profs).toHaveCount(0);
+  await expect(page.getByTestId("prof-search-count")).toHaveText("No professor matches \u201cnobody\u201d.");
+  await box.fill("");
+  await expect(profs).toHaveCount(13);
+});
+
+test("a class with few professors has no search box", async ({ page }) => {
+  await page.goto("./reviews/?course=CS124");
+  await expect(page.getByTestId("review-profs").getByRole("button")).toHaveCount(2);
+  await expect(page.getByRole("searchbox", { name: "Find a professor" })).toHaveCount(0);
+});
+
 test("write a review of a professor from their reviews, and find it there as a draft", async ({ page, baseURL }) => {
   const sent: string[] = [];
   page.on("request", (r) => {

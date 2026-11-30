@@ -2071,19 +2071,35 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D95.4 Fixture refreshes become pull requests.** `fetch-data.yml` pushes to `data/refresh-fixtures` instead of
   committing to `main`, which only takes pull requests (D91).
 
+## Find reviews lists only recent professors (2026-11-30, #357)
+
+- **D96.1 Teaching it, or taught it in the last 3 years.** D84.9 listed everyone in the course file, back as far as the
+  grade data goes: MATH 221 had 30 professors, 11 of them last teaching it between 2015 and 2024. `courseProfs` now
+  keeps those teaching it this term or a coming one, and those whose last term is at most 9 terms (3 years of spring,
+  summer and fall) before the current term (`recentSince`, Fall 2023 when it's Fall 2026). A student reviewing a
+  class took it within about 3 years, and older professors' reviews say little about the class now. The list says
+  who is in it.
+- **D96.2 A named professor stays.** A link (`?prof=`) or a saved draft that names an older professor still lists
+  them, so neither stops working. When the current term can't be read, everyone is listed.
+- **D96.3 Terms in time order.** The list sorted terms as text, which put summer after fall in the same year; it now
+  sorts them spring, summer, fall.
+- **D96.4 A box to find a professor by name (#360).** Recent professors can still be many when they all teach the
+  class now (LAS 101 lists 106, RHET 105 69). Above a list of more than 8 (`PROF_SEARCH_MIN`, about what the list shows
+  at 1280px without scrolling), a search box keeps the names that contain what's typed, ignoring case, accents and
+  punctuation (`matchProfs`), and says how many match. It empties when the class changes.
 ## The pipeline leaves the site's repository (2026-11-30, #339)
 
-- **D96.1 What left.** `pipeline/`, `data/`, `fixtures/`, `requirements-reddit.txt`, `tools/api_docs.py`,
+- **D97.1 What left.** `pipeline/`, `data/`, `fixtures/`, `requirements-reddit.txt`, `tools/api_docs.py`,
   `tools/availability-files.sh`, and the data-format docs (`DEGREE-DATA.md`, `AP-CREDIT.md`, `REDDIT.md`) are only in
   illini-scheduler/data now. `make data` here downloads `site-data`; `make test` and `make build` need no Python.
-- **D96.2 `docs/API.md` stays here.** It's the public reference people find with the site, and it also documents the
+- **D97.2 `docs/API.md` stays here.** It's the public reference people find with the site, and it also documents the
   HTTP API. The data repository checks its export against this copy (from its `site/` checkout), so there's one file
   and a new field is documented here before the data change that adds it merges.
-- **D96.3 The only Python left is the repo tools.** `tools/release.py` (versions; `pyproject.toml` keeps the site's
+- **D97.3 The only Python left is the repo tools.** `tools/release.py` (versions; `pyproject.toml` keeps the site's
   version), `quick_test.py` and `test_rulesets.py`, run by `make lint-tools test-tools` in CI. The data repository has
   its own `pyproject.toml` and version.
-- **D96.4 One shared fixture, two copies.** `fixtures/bundle-parity.json` holds section bundles the pipeline's export
+- **D97.4 One shared fixture, two copies.** `fixtures/bundle-parity.json` holds section bundles the pipeline's export
   and the site's schedule generator must agree on (D13.22). The data repository keeps it in `fixtures/`, the site in
   `web/tests/unit/fixtures/`; a change to the cases goes into both.
-- **D96.5 Issues.** Data issues open in the data repository (the Data template moved there). Open `data-pipeline`
+- **D97.5 Issues.** Data issues open in the data repository (the Data template moved there). Open `data-pipeline`
   issues here weren't transferred: a transfer drops milestones and labels the other repository doesn't have.

@@ -251,7 +251,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     setDrafts(readDrafts());
   }, []);
   const course = useCourse(form.code);
-  const profs = useMemo(() => (course ? courseProfs(course) : []), [course]);
+  const profs = useMemo(() => (course ? courseProfs(course, currentTerm, form.prof) : []), [course, currentTerm, form.prof]);
 
   const set = (p: Partial<Form>) => {
     setForm((f) => ({ ...f, ...p }));
