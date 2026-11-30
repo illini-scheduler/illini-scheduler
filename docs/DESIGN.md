@@ -174,10 +174,10 @@ the navy header and footer) and the wordmark "**Illini** Scheduler" (bold, then 
 
 ### Navigation
 
-- Four tabs, two words each, in the order students use them: Course search, Gen-ed finder, Degree checklist,
-  Schedule builder. The labels say what the page does, not just its topic ("Degree" told you nothing about what's
+- Five tabs, in the order students use them: Course search, Gen-ed finder, Degree checklist, Schedule builder,
+  Reviews (D84). The labels say what the page does, not just its topic ("Degree" told you nothing about what's
   there). The list lives in `web/lib/nav.ts` and feeds the header, the phone menu and the footer; the footer adds Just
-  opened (D61, D73).
+  opened (D61, D73, D84).
 - Hairline dividers (white at 25%) between items so each one reads as its own target, and a 16px line icon before
   each label.
 - The current page: light fill, bold, and a 4px orange bar at the bottom that joins the header's orange rule. Orange is
@@ -242,6 +242,7 @@ picked).
 | Gen-ed finder | Find courses that fill a gen-ed, best first | The term row (terms in order with years, across the page, greyed out without data; the coming winter sits between fall and spring), the category grid, Double-dips only, sort, then results; the other filters under "More filters" with how many are on | Term, a Filters button with how many are on, then results |
 | Degree checklist | See what's left of my program and what to take next | Three steps, each opening and closing from its heading: 1 Your program (major, minors, level, and standing for undergraduates; the heading names the program), 2 What you've taken (one "Add what you've taken" box), 3 What's left (open requirements first, their options as tables; finished ones one line each) | The same three steps, stacked; the four-year plan closed as "Plan by term" |
 | Just opened | See which sections just opened, and act before they fill | One "Show" control (All, My schedule, Watched), Closings too, the search box, then the newest changes | The same controls on one or two rows, then the changes |
+| Reviews | Review a course I took | The title and the whole "Write a review" form down to Save draft: the course dropdown, term, hours, major, attendance, difficulty and take again on the left; the professor tags and the comment on the right. Your drafts below | The form, then Your drafts |
 | Schedule builder | Turn my courses into a schedule I can register | Left: Your courses, three must-haves in view (No classes before, Done by, Days off) with "More options", and the priority presets. Right: the summary numbers, the Week / Finals week / Getting there tabs, the calendar and its section rows | Your courses, the must-haves in one line, then the schedule |
 
 ### The budget
@@ -255,7 +256,8 @@ picked).
    reading it first.
 5. **One place per thing.** When two blocks show the same information, keep one and link to it from the other (seat
    changes live on Just opened; the course page and the builder show one line and link there).
-6. **Four tabs.** The header holds Course search, Gen-ed finder, Degree checklist and Schedule builder (Part 4, D73).
+6. **Five tabs.** The header holds Course search, Gen-ed finder, Degree checklist, Schedule builder and Reviews (Part 4,
+   D73, D84).
    Just opened opens from the home page, course pages, the builder and the footer. A new page goes in the footer unless
    it replaces one of them.
 7. **Say where it goes.** Every issue that adds to a page names the page, the block it joins, and what it replaces or

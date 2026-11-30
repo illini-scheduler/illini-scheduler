@@ -17,6 +17,7 @@ export const STORED: Stored[] = [
     where: "Degree checklist",
   },
   { key: "illini-scheduler:watch:v1", what: "The sections you watch (term, course, section, CRN)", where: "Course pages and Just opened" },
+  { key: "illini-scheduler:reviews:v1", what: "Your review drafts (course, term, answers and comment), not yet posted", where: "Reviews" },
   { key: "illini-scheduler:alerts:v1", what: "The watched sections you turned seat alerts on for (term and CRN)", where: "Just opened" },
 ];
 
