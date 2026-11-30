@@ -189,7 +189,7 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 | `data-check.yml` | The 10th of January, April, July and October, manual | How old each data source is on the live site; opens one "Data check" issue with what needs a look (#71) |
 | `reddit.yml` | Sundays, manual | The r/UIUC signal; collects nothing until the Reddit secrets are set ([docs/REDDIT.md](docs/REDDIT.md)) |
 | `branch-cleanup.yml` | A pull request merged, manual | Deletes the merged branch; a manual run deletes older merged branches |
-| `commands.yml` | A `/no-checks-main` or `/no-checks-pr` comment on a pull request, from one of the five contributors in the locked `.github/pr-command-users.txt` | Merges and deploys without waiting for checks, or skips `test` and `e2e` on the pull request (CONTRIBUTING.md) |
+| `commands.yml` | A `/no-checks-pr` comment on a pull request, from one of the five contributors in the locked `.github/pr-command-users.txt` | Skips `test` and `e2e` on the pull request (CONTRIBUTING.md) |
 | `fetch-data.yml` | Manual | Refreshes `fixtures/` from the live sources |
 | `dependabot.yml` | Mondays | Dependabot opens update pull requests for `web/`, `mcp/`, `api/`, the Python packages and the workflows' actions: minor and patch updates grouped, each major update on its own (none for `@types/node` or TypeScript, DECISIONS D80) |
 

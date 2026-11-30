@@ -1927,3 +1927,11 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D88.3 The backend isn't on Cloudflare either.** The API, the database and the jobs planned for Workers run on
   Supabase (docs/BACKEND.md, D85).
 
+## No more /no-checks-main (2026-11-30, #146)
+
+- **D89.1 Removed.** `/no-checks-main` (D71.1, D72.2) merged a pull request through the API with the workflow's token,
+  which the `main` ruleset let past as its bypass actor. In the organization, GitHub refuses the GitHub Actions app as
+  a bypass actor, so with the rulesets on (#146) it couldn't merge anyway, and keeping it would have meant a GitHub App
+  just for it. Pull requests merge once `test`, `versions` and `e2e` pass and someone approves. `/no-checks-pr` stays:
+  it only labels the pull request and re-runs its CI. Commenting `/no-checks-main` now gets an answer saying so.
+
