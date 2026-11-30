@@ -1972,3 +1972,41 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   just for it. Pull requests merge once `test`, `versions` and `e2e` pass and someone approves. `/no-checks-pr` stays:
   it only labels the pull request and re-runs its CI. Commenting `/no-checks-main` now gets an answer saying so.
 
+
+## The MCP package on GitHub Packages (2026-11-30, #167)
+
+- **D90.1 Published there too, with no secret.** `release.yml` publishes each release's MCP package to GitHub's npm
+  registry with the workflow's own token (`packages: write`), so it needs no `NPM_TOKEN` and no npm account. GitHub
+  only takes scoped names, so it's `@illini-scheduler/illini-scheduler-mcp`; the workflow renames only its throwaway
+  copy of the tagged commit, and `mcp/package.json` keeps `illini-scheduler-mcp` for npm.
+- **D90.2 It doesn't replace the release link or npm.** GitHub asks for a token to install any package from its npm
+  registry, public or not, so `npx -y @illini-scheduler/illini-scheduler-mcp` only works after adding a token to
+  `~/.npmrc`. The setup guide keeps the release link first, and #167 (npm, `npx -y illini-scheduler-mcp`) stays the way
+  to get updates without a token.
+
+## The old address forwards, with what was saved there (2026-11-30, #334)
+
+- **D92.1 On the owner's own site, not a new repository.** GitHub doesn't redirect Pages after a move, so
+  `kamransingri.github.io/illini-scheduler/` answered 404. The issue asked for a new `kamransingri/illini-scheduler`
+  repository with Pages, but a repository with that name ends GitHub's redirect from the moved one (D87.2): old
+  clones' remotes, links to issues and releases, and AI apps set up with the old release link
+  (`github.com/kamransingri/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz`, in mcp/README.md
+  before the move) would all break. The owner's site, `kamransingri/kamransingri.github.io`, is the same origin and
+  its `404.html` already answers every old path, so the redirect is a script at the top of that page that only acts on
+  `/illini-scheduler` paths. Its source is `tools/old-address.js`; `web/tests/unit/oldsite.test.ts` runs it.
+- **D92.2 In the fragment, until 2027-06-01.** The script sends the visitor to the same path, query and fragment here,
+  and adds `#old-site=` with the saved keys (base64url JSON, the link's own fragment inside), which browsers never send
+  to a server. From 2027-06-01 it only redirects: the date is in the script, so nobody has to remember. This replaces
+  D87.3's "a share link carries them over" as the way saved data moves.
+- **D92.3 Asked once, and nothing saved here is replaced.** `OldSiteImport` puts the link's own fragment back at once
+  (so `#crn-...` and `#prof-...` links still work) and asks only when something would change. A key that holds
+  something here is left alone. The schedule's three keys (courses, must-haves, plans) move together: when the
+  schedule here has no courses, all three come over, replacing at most the empty "Plan A" a first visit saves;
+  otherwise the old plans with courses are added to the list without opening one, skipping a plan with the same
+  courses and must-haves and stopping at 10. Writing them one key at a time would put old plans around new courses,
+  and an old share link fills a plan here before the question is answered.
+- **D92.4 Not seat alerts.** A push subscription belongs to the origin that made it, so the list of sections with
+  alerts on can't work here. Watched sections come over; alerts are turned on again.
+- **D92.5 Where it shows.** At the top of `main`, not as a toast: the question waits for an answer, and the builder's
+  toasts use the bottom of the screen. An old share link to the builder can show the builder's link banner below it;
+  both show once, so this is the one exception to DESIGN.md Part 5's one banner at a time.

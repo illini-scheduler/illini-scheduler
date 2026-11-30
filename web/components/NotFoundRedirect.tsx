@@ -13,7 +13,9 @@ export default function NotFoundRedirect() {
     const m = /^\/course\/([A-Za-z]{2,5})\/(\d{3})\/?$/.exec(path);
     if (!m) return;
     const subject = m[1].toUpperCase();
-    const go = (s: string, n: string) => window.location.replace(`${bp}/course/${s}/${n}/`);
+    // the fragment goes along: a #crn-... link, or what a link to the old address carries (#334)
+    const hash = window.location.hash;
+    const go = (s: string, n: string) => window.location.replace(`${bp}/course/${s}/${n}/${hash}`);
     const renumbered: Promise<Record<string, string>> = fetch(dataUrl("renumbered.json"))
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
