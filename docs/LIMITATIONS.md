@@ -16,7 +16,8 @@ you change something listed here, change this page in the same pull request.
   students' saved data (My courses, About you, where they live). Nothing else may be published from that organization
   until the site has its own domain (#276, D82). The privacy page says so.
 - **Reviews can't be posted yet.** The Reviews page (`/reviews/`) saves a review as a draft in your browser only, and
-  nobody else sees it. Posting needs the review server (#89, #132), moderation (#134) and the rules (#131); until
+  nobody else sees it. Find reviews shows Rate My Professors and your own drafts; it has no students' reviews of ours
+  to show until posting opens. Posting needs the review server (#89, #132), moderation (#134) and the rules (#131); until
   then the questions may change (D84).
 - **The old address forwards, and brings saved data for a while.** Links to `kamransingri.github.io/illini-scheduler/`
   open the same page here through the 404 page of the owner's own site on that origin (`tools/old-address.js`, D92).

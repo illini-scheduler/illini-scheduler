@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import type { Course, ExamProfile, Section } from "@/lib/types";
 import { cisUrl, daysStr, fmtDate, fmtGpa, fmtInt, fmtPct, fmtTime, rmpRateUrl, termLabel, termRange, treLabel } from "@/lib/format";
-import { normCourse, profDomId, type ProfEntry } from "@/lib/sections";
+import { rmpReviewsFor } from "@/lib/reviews";
+import { profDomId, type ProfEntry } from "@/lib/sections";
 import type { Scored } from "@/lib/rank";
 import CopyButton from "../CopyButton";
 import GradeBar from "../GradeBar";
@@ -247,14 +248,8 @@ function Reviews({ p, course }: { p: ProfEntry; course: Course }) {
   const [all, setAll] = useState(false);
   const rmp = p.ins.rmp;
   const here = `${course.subject} ${course.number}`;
-  // Only this course's reviews (its old numbers count too); when there are none, their reviews for other courses, so
-  // students still get an idea of the professor (DECISIONS D73)
-  const { reviews, others } = useMemo(() => {
-    const codes = new Set([here, ...(course.formerly ?? []).map((f) => f.code)]);
-    const list = (rmp?.reviews ?? []).map((r) => ({ ...r, code: normCourse(r.course), mine: codes.has(normCourse(r.course)) }));
-    const mine = list.filter((r) => r.mine);
-    return mine.length ? { reviews: mine, others: false } : { reviews: list, others: list.length > 0 };
-  }, [rmp, here, course.formerly]);
+  // Only this course's reviews, or their reviews for other courses when there are none (lib/reviews.ts rmpReviewsFor)
+  const { reviews, others } = useMemo(() => rmpReviewsFor(rmp, course), [rmp, course]);
   if (!rmp) return null;
   const shown = all ? reviews : reviews.slice(0, 2);
   return (

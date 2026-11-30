@@ -1,8 +1,10 @@
 // Course reviews (#128), first step: the Reviews page's form. There's no backend for reviews yet (#89, #132), so a
 // review is a draft kept in this browser (localStorage) and nothing is sent anywhere. The questions are provisional
 // until Reviews 3 (#131) settles them (DECISIONS D84).
+import { dataUrl } from "./format";
 import { search } from "./search";
-import type { SearchCourse, SearchIndex } from "./types";
+import { normCourse } from "./sections";
+import type { Course, Rmp, SearchCourse, SearchIndex } from "./types";
 
 export type ReviewDraft = {
   /** subject and number, "CS" and "124" */
@@ -10,6 +12,9 @@ export type ReviewDraft = {
   n: string;
   /** the term the student took it, "2026-fa" */
   term: string;
+  /** the professor's key in the course file ("challen|geoffrey") and name, or null when not given */
+  prof: string | null;
+  profName: string | null;
   /** hours a week spent on the class, lectures included, 0 to 40 */
   hours: number | null;
   /** taken for the student's major (or a minor in it) */
@@ -110,6 +115,8 @@ const valid = (d: unknown): d is ReviewDraft => {
     typeof r.term === "string" &&
     typeof r.comment === "string" &&
     typeof r.saved === "string" &&
+    (r.prof === null || typeof r.prof === "string") &&
+    (r.profName === null || typeof r.profName === "string") &&
     (r.hours === null || typeof r.hours === "number") &&
     (r.difficulty === null || typeof r.difficulty === "number") &&
     (r.again === null || typeof r.again === "boolean") &&
@@ -126,7 +133,10 @@ export const draftKey = (d: Pick<ReviewDraft, "s" | "n" | "term">) => `${d.s} ${
 export function readDrafts(): ReviewDraft[] {
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter(valid).slice(0, MAX_DRAFTS) : [];
+    if (!Array.isArray(parsed)) return [];
+    // drafts saved before the professor question have no professor
+    const withProf = parsed.map((d: unknown) => (d && typeof d === "object" && !("prof" in d) ? { ...d, prof: null, profName: null } : d));
+    return withProf.filter(valid).slice(0, MAX_DRAFTS);
   } catch {
     return [];
   }
@@ -151,4 +161,50 @@ export function deleteDraft(drafts: ReviewDraft[], key: string): ReviewDraft[] {
   const next = drafts.filter((x) => draftKey(x) !== key);
   writeDrafts(next);
   return next;
+}
+
+export type CourseProf = { key: string; name: string; teaching: string[]; lastTerm: string | null; rmp: Rmp | null };
+
+/**
+ * A course's professors for the Reviews page: everyone in its course file, those teaching the coming terms first, then
+ * by the last term they taught it (newest first), then by name.
+ */
+export function courseProfs(course: Course): CourseProf[] {
+  const list = Object.entries(course.instructors).map(([key, i]) => ({
+    key,
+    name: i.name,
+    teaching: [...i.teaching].sort(),
+    lastTerm: i.gpa?.last_term ?? null,
+    rmp: i.rmp,
+  }));
+  const latest = (p: CourseProf) => p.teaching[p.teaching.length - 1] ?? p.lastTerm ?? "";
+  return list.sort((a, b) => Number(b.teaching.length > 0) - Number(a.teaching.length > 0) || latest(b).localeCompare(latest(a)) || a.name.localeCompare(b.name));
+}
+
+export type RmpReview = Rmp["reviews"][number] & { code: string; mine: boolean };
+
+/**
+ * A professor's Rate My Professors reviews for one course (its old numbers count too). When there are none, their
+ * reviews for other courses, marked `others`, so students still get an idea of the professor (DECISIONS D73). Shared
+ * by the course page and the Reviews page.
+ */
+export function rmpReviewsFor(rmp: Rmp | null, course: Pick<Course, "subject" | "number" | "formerly">): { reviews: RmpReview[]; others: boolean } {
+  const codes = new Set([`${course.subject} ${course.number}`, ...(course.formerly ?? []).map((f) => f.code)]);
+  const list = (rmp?.reviews ?? []).map((r) => ({ ...r, code: normCourse(r.course), mine: codes.has(normCourse(r.course)) }));
+  const mine = list.filter((r) => r.mine);
+  return mine.length ? { reviews: mine, others: false } : { reviews: list, others: list.length > 0 };
+}
+
+const courseFiles = new Map<string, Promise<Course | null>>();
+/** A course's file (data/course/CS/124.json), fetched once per page; null when it can't be read. */
+export function loadCourse(s: string, n: string): Promise<Course | null> {
+  const k = `${s}/${n}`;
+  let p = courseFiles.get(k);
+  if (!p) {
+    p = fetch(dataUrl(`course/${k}.json`))
+      .then((r) => (r.ok ? (r.json() as Promise<Course>) : null))
+      .catch(() => null);
+    courseFiles.set(k, p);
+  }
+  return p;
 }

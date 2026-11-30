@@ -1,0 +1,244 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import ReviewForm, { CoursePicker, DraftCard, useCourse } from "./ReviewForm";
+import { loadIndex } from "./SearchBox";
+import RmpMeters from "./course/RmpMeters";
+import Icon from "./ui/Icon";
+import { courseHref, fmtDate, fmtInt, termLabel } from "@/lib/format";
+import { courseProfs, deleteDraft, draftKey, parseCode, readDrafts, rmpReviewsFor, type CourseProf, type ReviewDraft } from "@/lib/reviews";
+import type { Course, SearchIndex } from "@/lib/types";
+
+type View = { write: boolean; code: string; prof: string };
+
+/** The page's state lives in its link: /reviews/?course=CS124&prof=challen|geoffrey, and &write=1 for the form. */
+function readView(): View {
+  const q = new URLSearchParams(window.location.search);
+  const c = parseCode(q.get("course") ?? "");
+  return { write: q.get("write") === "1", code: c ? `${c[0]} ${c[1]}` : "", prof: q.get("prof") ?? "" };
+}
+
+function viewHref(v: View): string {
+  const q = new URLSearchParams();
+  if (v.write) q.set("write", "1");
+  const c = parseCode(v.code);
+  if (c) q.set("course", `${c[0]}${c[1]}`);
+  if (c && v.prof) q.set("prof", v.prof);
+  const qs = q.toString();
+  return `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+}
+
+const taught = (p: CourseProf) =>
+  p.teaching.length ? `Teaching ${p.teaching.map(termLabel).join(" and ")}` : p.lastTerm ? `Last taught ${termLabel(p.lastTerm)}` : "Taught it before";
+
+/**
+ * The Reviews page (#128): first, both options, finding reviews and writing one. Finding goes course, then professor,
+ * then their reviews: ours (none can be posted yet), your own drafts, and Rate My Professors, kept apart (#128).
+ */
+export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
+  const id = useId();
+  const [view, setView] = useState<View | null>(null);
+  const [index, setIndex] = useState<SearchIndex | null>(null);
+  const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
+
+  useEffect(() => {
+    setView(readView());
+    setDrafts(readDrafts());
+    loadIndex().then(setIndex).catch(() => setIndex(null));
+    const onPop = () => {
+      setView(readView());
+      setDrafts(readDrafts());
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  /** Change what's shown; `push` adds a history entry, so Back returns to the step before. */
+  const go = useCallback((v: View, push: boolean) => {
+    setView(v);
+    setDrafts(readDrafts()); // the form may have saved one
+    window.history[push ? "pushState" : "replaceState"](null, "", viewHref(v));
+    if (push) window.scrollTo({ top: 0 });
+  }, []);
+
+  const code = view?.code ?? "";
+  const course = useCourse(code);
+  const profs = useMemo(() => (course ? courseProfs(course) : []), [course]);
+
+  if (!view) return null;
+
+  if (view.write) {
+    return (
+      <div>
+        <button type="button" className="mb-3 inline-flex items-center gap-1 font-semibold text-action hover:underline" onClick={() => go({ ...view, write: false }, true)}>
+          Back to reviews
+        </button>
+        <ReviewForm key={`${view.code}|${view.prof}`} currentTerm={currentTerm} initialCode={view.code} initialProf={view.prof} />
+      </div>
+    );
+  }
+
+  const prof = profs.find((p) => p.key === view.prof) ?? null;
+  const exact = !!course;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section aria-labelledby={`${id}-find`} className="rounded bg-panel p-4">
+          <h2 id={`${id}-find`} className="font-display text-xl font-bold text-heading">
+            Find reviews
+          </h2>
+          <p className="mt-1 mb-2 text-sm text-muted">Search a class, then pick a professor to see what students say.</p>
+          <CoursePicker id={`${id}-search`} index={index} label="Class" value={view.code} onChange={(c) => go({ write: false, code: c, prof: "" }, false)} />
+        </section>
+        <section aria-labelledby={`${id}-write`} className="flex flex-col rounded bg-panel p-4">
+          <h2 id={`${id}-write`} className="font-display text-xl font-bold text-heading">
+            Write a review
+          </h2>
+          <p className="mt-1 mb-3 text-sm text-muted">Took a class? Rate the workload, the difficulty and the professor.</p>
+          <button
+            type="button"
+            className="mt-auto inline-flex min-h-10 items-center justify-center gap-1.5 self-start rounded bg-action px-4 font-semibold text-white hover:bg-action-dark"
+            onClick={() => go({ write: true, code: exact ? view.code : "", prof: exact ? view.prof : "" }, true)}
+          >
+            <Icon name="plus" />
+            Write a review
+          </button>
+        </section>
+      </div>
+
+      {exact && course && (
+        <section aria-labelledby={`${id}-course`} data-testid="review-course-results">
+          <h2 id={`${id}-course`} className="font-display text-xl font-bold text-heading">
+            <Link href={courseHref(course.subject, course.number)} className="underline decoration-line underline-offset-4 hover:decoration-action">
+              {course.subject} {course.number}
+            </Link>{" "}
+            <span className="font-normal">{course.title}</span>
+          </h2>
+          {!profs.length ? (
+            <p className="mt-2 text-muted">No professors on record for this class yet.</p>
+          ) : (
+            <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+              <div>
+                <h3 className="text-sm font-semibold" id={`${id}-profs`}>
+                  Professors ({profs.length})
+                </h3>
+                <ul className="mt-1 max-h-[28rem] space-y-1 overflow-y-auto pr-1" aria-labelledby={`${id}-profs`} data-testid="review-profs">
+                  {profs.map((p) => {
+                    const mine = drafts.filter((d) => d.s === course.subject && d.n === course.number && d.prof === p.key).length;
+                    const on = p.key === view.prof;
+                    return (
+                      <li key={p.key}>
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => go({ ...view, prof: p.key }, true)}
+                          className={`w-full rounded border px-3 py-2 text-left ${on ? "border-action bg-action-tint" : "border-line bg-white hover:border-action"}`}
+                        >
+                          <span className="block font-semibold text-heading">{p.name}</span>
+                          <span className="block text-sm text-muted">
+                            {taught(p)}
+                            {p.rmp?.rating != null && `, RMP ${p.rmp.rating.toFixed(1)} from ${fmtInt(p.rmp.num_ratings)}`}
+                            {mine > 0 && `, ${mine} draft${mine === 1 ? "" : "s"}`}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+              {prof ? (
+                <ProfReviews
+                  course={course}
+                  prof={prof}
+                  drafts={drafts.filter((d) => d.s === course.subject && d.n === course.number && d.prof === prof.key)}
+                  onDelete={(k) => setDrafts(deleteDraft(drafts, k))}
+                  onWrite={() => go({ write: true, code: view.code, prof: prof.key }, true)}
+                />
+              ) : (
+                <p className="self-start rounded border border-dashed border-line p-4 text-muted">Pick a professor to see their reviews.</p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** One professor's reviews for a course, by source: ours, your drafts, then Rate My Professors. */
+function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Course; prof: CourseProf; drafts: ReviewDraft[]; onDelete: (key: string) => void; onWrite: () => void }) {
+  const here = `${course.subject} ${course.number}`;
+  const { reviews, others } = useMemo(() => rmpReviewsFor(prof.rmp, course), [prof.rmp, course]);
+  const [all, setAll] = useState(false);
+  const shown = all ? reviews : reviews.slice(0, 4);
+  return (
+    <section aria-label={`Reviews of ${prof.name}`} className="min-w-0 space-y-5" data-testid="prof-reviews">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h3 className="font-display text-lg font-bold text-heading">
+          {prof.name}, {here}
+        </h3>
+        <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded border border-action px-3 text-sm font-semibold text-action hover:bg-action-tint" onClick={onWrite}>
+          <Icon name="plus" />
+          Review {prof.name}
+        </button>
+      </div>
+
+      <div>
+        <h4 className="font-semibold">Illini Scheduler reviews</h4>
+        <p className="text-sm text-muted" data-testid="our-reviews">
+          None yet. Reviews can&apos;t be posted until the review server is ready; for now they&apos;re saved as drafts in your browser.
+        </p>
+      </div>
+
+      {drafts.length > 0 && (
+        <div>
+          <h4 className="font-semibold">Your drafts</h4>
+          <p className="text-sm text-muted">Only you can see these.</p>
+          <ul className="mt-1 grid grid-cols-1 gap-2 xl:grid-cols-2" data-testid="prof-drafts">
+            {drafts.map((d) => (
+              <DraftCard key={draftKey(d)} d={d} onDelete={() => onDelete(draftKey(d))} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div data-testid="prof-rmp">
+        <h4 className="font-semibold">Rate My Professors</h4>
+        {prof.rmp ? (
+          <>
+            <RmpMeters rmp={prof.rmp} />
+            <p className="mt-1 text-sm">
+              <a href={prof.rmp.url} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
+                Their Rate My Professors page
+              </a>
+            </p>
+            {others && <p className="mt-2 text-sm text-muted">No written reviews for {here} yet. Their reviews for other courses:</p>}
+            {reviews.length ? (
+              <ul className="mt-2 space-y-3">
+                {shown.map((r, i) => (
+                  <li key={i} className="max-w-prose">
+                    <p className="text-sm text-muted">
+                      {r.mine ? r.code : <span className="font-semibold text-ink">Written for {r.code || "another course"}</span>}
+                      {r.date ? `, ${fmtDate(r.date)}` : ""}
+                    </p>
+                    <blockquote className="mt-0.5 border-l-2 border-line pl-3">{r.text}</blockquote>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-sm text-muted">No written reviews.</p>
+            )}
+            {reviews.length > 4 && (
+              <button type="button" className="mt-2 font-semibold text-action hover:underline" onClick={() => setAll((v) => !v)} aria-expanded={all}>
+                {all ? "Show fewer reviews" : `Show ${reviews.length - 4} more`}
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-muted">No Rate My Professors profile matched to {prof.name}.</p>
+        )}
+      </div>
+    </section>
+  );
+}
