@@ -182,6 +182,7 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 | `live-seats.yml` | Every 10 minutes (every 30 overnight) | Re-reads the busiest next-term courses and those on `data/watch.txt` and force-pushes `live.json` to the one-commit `live-seats` branch; Just opened and the home page poll it |
 | `api.yml` | Pull requests and pushes to `main` that touch `api/`, `supabase/`, `mcp/src/` or `web/lib/`, manual | Tests and bundles the HTTP API; on `main`, deploys it to Supabase once the project is set up |
 | `database.yml` | Pull requests and pushes to `main` that touch `supabase/migrations/`, `supabase/tests/` or `supabase/config.toml`, manual | Applies every migration to a fresh database and runs the pgTAP tests; on `main`, pushes the migrations to Supabase once the project is set up ([docs/BACKEND.md](docs/BACKEND.md#the-database)) |
+| `keepalive.yml` | 05:41 and 17:41 UTC, manual | Calls the Supabase database once so the free project doesn't pause after a week without requests ([docs/BACKEND.md](docs/BACKEND.md#pausing)) |
 | `release.yml` | A new version reaching `main` | Tags that commit `vX.Y.Z`, publishes the GitHub release from CHANGELOG.md and attaches the MCP server package |
 | `term-watch.yml` | Mondays | Checks whether Course Explorer has published a term after `NEXT_TERM` and opens one issue with the rollover checklist (#33) |
 | `citl-watch.yml` | Mondays | Compares CITL's AP, IB, SAT and ACT tables with the saved snapshots and opens an issue with the diff when a row changes |
