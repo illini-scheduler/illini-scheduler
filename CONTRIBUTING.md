@@ -32,9 +32,11 @@ main ─────────────●───────────
    final diff.
 4. Merge it with a merge commit. `main` deploys, and if the branch ran `make release` the release workflow tags it.
 
-The bots (the nightly data refresh, the seat availability job, the release tags) don't go through pull requests:
-the ruleset lets them through. In the organization that needs a GitHub App it owns, since GitHub refuses its
-Actions app as a bypass actor there (#146, Repository settings, below).
+The bots (the nightly data refresh, the seat availability job, the release tags) don't go through pull requests.
+The ruleset files let them through, but in the organization that needs a GitHub App it owns, since GitHub refuses its
+Actions app as a bypass actor there. Until there is one (#346), the `main` ruleset is on without it, so the nightly
+`data: nightly refresh` commit doesn't land (the deploy still runs), and the `v*` tag ruleset stays off so releases
+can still be tagged (#146, D91).
 
 ### Skipping the slow checks: `/no-checks-pr`
 
@@ -192,7 +194,9 @@ These need admin rights on the repository, so they're kept as files to apply rat
   - The files are the source of truth: change a rule here first, then apply it. To update a ruleset that's already
     on: `gh api repos/illini-scheduler/illini-scheduler/rulesets` lists them with their ids, then
     `gh api -X PUT repos/illini-scheduler/illini-scheduler/rulesets/<id> --input .github/rulesets/main.json`.
-  - Until the owner imports them (#146), these rules are only written down: GitHub doesn't enforce them yet.
+  - Applied so far (#146, D91): `main.json` since 2026-11-30, without its bypass actor, which GitHub refuses in an
+    organization ("Actor GitHub Actions integration must be part of the ruleset source or owner organization").
+    `version-tags.json` waits: without the bypass, the release workflow couldn't push its tag.
 - **Settings, General, Pull Requests:** keep "Allow merge commits" on and tick "Automatically delete head branches". The
   cleanup workflow then finds the branch already gone, which is fine.
 - **Settings, Actions, General:** workflow permissions "Read and write". The data jobs and the release workflow push

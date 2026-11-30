@@ -1946,3 +1946,18 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   registry, public or not, so `npx -y @illini-scheduler/illini-scheduler-mcp` only works after adding a token to
   `~/.npmrc`. The setup guide keeps the release link first, and #167 (npm, `npx -y illini-scheduler-mcp`) stays the way
   to get updates without a token.
+
+## The main ruleset is on, without the bots (2026-11-30, #146)
+
+- **D91.1 On now, with no bypass.** `main` had no rules after the move to the organization. `.github/rulesets/main.json`
+  is now enforced, minus its one bypass actor: GitHub refuses the GitHub Actions app (15368) as a bypass actor in an
+  organization's repository rulesets. Nobody, admins included, can push to `main`, force-push or delete it; changes
+  need a pull request with `test`, `versions` and `e2e` passing and one approving review.
+- **D91.2 What stops.** The nightly `data: nightly refresh` commit (`data/unmatched.csv`, `data/snapshot/meta.json`,
+  the last step of `pages.yml`) can't push, and the manual `fetch-data.yml` can't commit fixtures to `main`. The step
+  is `continue-on-error`, so the site still builds and deploys every night with fresh data. Both come back when a
+  GitHub App the organization owns is the bypass actor (#346).
+- **D91.3 The tag ruleset waits.** `tools.release publish` pushes the `v*` tag with the workflow's token, so
+  `version-tags.json` without its bypass would stop every release. It goes on together with the App.
+- The ruleset files keep the bypass actor (`tools/test_rulesets.py` checks it): they describe where we're going, and
+  CONTRIBUTING.md says what's applied.
