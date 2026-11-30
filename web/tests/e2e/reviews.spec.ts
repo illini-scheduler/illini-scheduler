@@ -47,9 +47,10 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   const results = page.getByTestId("review-course-results");
   await expect(results.getByRole("heading", { level: 2 })).toHaveText("CS 124 Introduction to Computer Science I");
   const profs = page.getByTestId("review-profs").getByRole("button");
-  // newest teaching term first: C. Lewis teaches Spring 2027, Geoffrey Challen Fall 2026
+  // newest teaching term first: Lewis teaches Spring 2027, Geoffrey Challen Fall 2026. The fixtures name her C. Lewis,
+  // the full data Colleen Lewis
   await expect(profs).toHaveCount(2);
-  await expect(profs.nth(0)).toContainText("C. LewisTeaching Spring 2027");
+  await expect(profs.nth(0)).toContainText(/^(C\.|Colleen) LewisTeaching Spring 2027/);
   await expect(profs.nth(1)).toContainText("Geoffrey ChallenTeaching Fall 2026, RMP 4.4 from 31");
   await expect(results).toContainText("Pick a professor to see their reviews.");
 
@@ -64,9 +65,9 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(rmp).toContainText("Lectures are great and the MPs teach you a lot.");
   await expect(rmp).not.toContainText("A review for another course."); // only this course's, when it has some
 
-  // C. Lewis has no profile; Back returns to the step before
-  await profs.filter({ hasText: "C. Lewis" }).click();
-  await expect(page.getByTestId("prof-rmp")).toContainText("No Rate My Professors profile matched to C. Lewis.");
+  // Lewis has no profile; Back returns to the step before
+  await profs.filter({ hasText: /(C\.|Colleen) Lewis/ }).click();
+  await expect(page.getByTestId("prof-rmp")).toContainText(/No Rate My Professors profile matched to (C\.|Colleen) Lewis\./);
   await page.goBack();
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
 });
