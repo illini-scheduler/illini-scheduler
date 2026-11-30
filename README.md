@@ -202,11 +202,15 @@ domain of its own (#276, docs/DECISIONS.md D82).
 ## Contributing
 
 Work happens on `type/short-name` branches (`feature/`, `fix/`, `docs/`, `chore/`, `data/`, `hotfix/`, `release/`)
-merged into `main` through pull requests with the checks passing and one approving review; `main` is what's live. One
+merged into `main` through pull requests with the checks passing (a review is welcome, not required); `main` is what's live. One
 version for the whole repository, changed only with `make release`; merging a new version tags it and publishes its
 release notes from [CHANGELOG.md](CHANGELOG.md).
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): branches, commits, pull requests, versions and releases.
+- **No other GitHub Pages site in the organization.** Every Pages site under `illini-scheduler.github.io` shares one
+  browser origin, so another one could read what students save on this site, and an `illini-scheduler.github.io`
+  repository could take over the whole origin with a service worker. Don't turn on Pages for any other repository in
+  the organization, and don't create that repository, until the site has its own domain (#276, D82).
 - [docs/ISSUES-AND-PRS.md](docs/ISSUES-AND-PRS.md): how to write an issue or a pull request.
 - [docs/AI-USE.md](docs/AI-USE.md) and [AGENTS.md](AGENTS.md): AI coding tools are welcome; these are the rules they
   and their users follow.
