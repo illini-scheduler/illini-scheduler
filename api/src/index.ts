@@ -22,7 +22,7 @@ export type ApiOptions = {
 };
 
 const SEARCH = "GET /v1/courses?q=";
-const DOCS = "https://github.com/kamransingri/illini-scheduler/blob/main/docs/API.md#http-api";
+const DOCS = "https://github.com/illini-scheduler/illini-scheduler/blob/main/docs/API.md#http-api";
 const MAX_BODY = 20_000;
 
 /**

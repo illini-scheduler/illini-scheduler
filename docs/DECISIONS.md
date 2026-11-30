@@ -169,7 +169,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   focus (and as `title`).
 - **D6.6 RMP link-out** uses RMP's generic search (`/search/professors?q=<name> University of Illinois`), so no
   school id is guessed or hard-coded.
-- **D6.7 "Suggest a note"** opens a prefilled issue at `https://github.com/kamransingri/illini-scheduler/issues/new`
+- **D6.7 "Suggest a note"** opens a prefilled issue at `https://github.com/illini-scheduler/illini-scheduler/issues/new`
   (label `student-note`). It works once the repo exists (Needs a human #1).
 
 ## Phase 7 — Gen-ed finder
@@ -496,7 +496,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   section, so the earlier detection wins and open → closed → open stays three events. Each row says when the change was
   found and the section's latest known status ("Still open (4 min ago)", "Now closed"). If `live.json` is missing or
   older than 45 minutes, the page says "Daily" and explains, rather than calling stale data live. "New" marks and the
-  optional browser notification only cover changes that arrive while the page is open (no push backend; [#16](https://github.com/kamransingri/illini-scheduler/issues/16)).
+  optional browser notification only cover changes that arrive while the page is open (no push backend; [#16](https://github.com/illini-scheduler/illini-scheduler/issues/16)).
 - **D14.5 Gen-ed finder keeps to picking courses.** The time filters (no 8am, no Friday, online only) are gone: times
   and days belong to the schedule builder, which applies them to whole weeks. "Only courses with an open section" is on
   by default (`?nx=0` turns it off); old links with `e`, `nf` or `on` still open, without those filters. The pipeline
@@ -1865,4 +1865,17 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   for watched sections. CRNs are five digits, as every CRN in the data is (24,373 in Fall 2026 and Spring 2027).
 - **D83.3 Written before the server.** The server (#91) isn't built; the checks are a tested module it imports, and
   docs/PUSH.md lists what it must also do (the API's rate limit, no redirects when sending).
+
+## The move to the illini-scheduler organization (2026-11-29)
+
+- **D87.1 New addresses, no redirect.** The repository moved from `kamransingri/illini-scheduler` to
+  `illini-scheduler/illini-scheduler`. GitHub redirects the repository's `github.com` and `raw.githubusercontent.com`
+  addresses, but not GitHub Pages, so `kamransingri.github.io/illini-scheduler` answers 404 and every link to it (the
+  data URLs in `llms.txt`, the MCP server's `SITE_URL` in `mcp/src/source.ts`, `SITE_URL` in `pipeline/export.py`)
+  now uses `illini-scheduler.github.io/illini-scheduler`. The API's function secret `DATA_URL` pointed it at the new
+  data the same day, before this change was deployed.
+- **D87.2 The shared origin is now the organization's.** D82 still holds with `illini-scheduler.github.io` in place of
+  `kamransingri.github.io`: nothing else is published from the organization until the site has its own domain (#276).
+- **D87.3 Saved data doesn't follow.** `localStorage` belongs to the old origin, which the site no longer serves, so
+  students' saved data can't be copied over. Share links carry everything in the link, so an old one works once its address is changed by hand.
 

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 const LINK = "text-action underline hover:text-action-dark";
-const REPO = "https://github.com/kamransingri/illini-scheduler";
+const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 
 const ASK = [
   "Find me a 3-credit Humanities gen-ed that's also Non-Western, with a high GPA and open seats next term.",

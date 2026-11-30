@@ -10,6 +10,13 @@ history).
 
 ## [Unreleased]
 
+### Changed
+
+- The site moved to https://illini-scheduler.github.io/illini-scheduler/, with the project's move to the
+  illini-scheduler organization; the old kamransingri.github.io address no longer works. What you saved in your
+  browser (My courses, About you, plans, watches) stayed with the old address, so add it again here. A share link made
+  before the move opens once you change `kamransingri` to `illini-scheduler` in it.
+
 ## [0.18.0] - 2026-11-29
 
 ### Added

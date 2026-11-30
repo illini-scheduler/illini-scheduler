@@ -6,8 +6,8 @@ describe("format", () => {
   it("data URLs: this site's /data, or NEXT_PUBLIC_DATA_URL on the Cloudflare build", () => {
     vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/illini-scheduler");
     expect(dataUrl("course/CS/124.json")).toBe("/illini-scheduler/data/course/CS/124.json");
-    vi.stubEnv("NEXT_PUBLIC_DATA_URL", "https://kamransingri.github.io/illini-scheduler/data");
-    expect(dataUrl("meta.json")).toBe("https://kamransingri.github.io/illini-scheduler/data/meta.json");
+    vi.stubEnv("NEXT_PUBLIC_DATA_URL", "https://illini-scheduler.github.io/illini-scheduler/data");
+    expect(dataUrl("meta.json")).toBe("https://illini-scheduler.github.io/illini-scheduler/data/meta.json");
     vi.unstubAllEnvs();
   });
   it("RMP rating link: RMP's add-a-rating page for a numeric id, else the profile", () => {

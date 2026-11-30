@@ -25,8 +25,8 @@ read its data. Last updated 2026-11-27. Change this page in the same pull reques
 ## Students' data
 
 - **The site never sends anything to an AI service.** Everything a student enters stays in their browser
-  ([privacy page](https://kamransingri.github.io/illini-scheduler/privacy/)), and no page calls an AI API.
-- **"Ask your AI" buttons ([Issue #103](https://github.com/kamransingri/illini-scheduler/issues/103)), only copy text the student has seen first.** The student pastes it
+  ([privacy page](https://illini-scheduler.github.io/illini-scheduler/privacy/)), and no page calls an AI API.
+- **"Ask your AI" buttons ([Issue #103](https://github.com/illini-scheduler/illini-scheduler/issues/103)), only copy text the student has seen first.** The student pastes it
   into their own AI app themselves, under that app's policy.
 
 ## AI tools reading the site
@@ -37,7 +37,7 @@ read its data. Last updated 2026-11-27. Change this page in the same pull reques
   only which tool was called, never the question asked.
 - Each of them says the data is unofficial and can be out of date, and tells the AI tool to have students confirm
   sections, seats and restrictions in Course Explorer and Self-Service before registering.
-- Reusing the data means crediting its sources, as the [terms of use](https://kamransingri.github.io/illini-scheduler/terms/)
+- Reusing the data means crediting its sources, as the [terms of use](https://illini-scheduler.github.io/illini-scheduler/terms/)
   and [API.md](API.md#where-the-data-comes-from) say. Course reviews posted on the site (#128), once they exist, may
   not be used to train AI models.
 
