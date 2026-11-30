@@ -5,9 +5,10 @@ deployed as a Supabase Edge Function (#150). Today that's the public HTTP API (#
 [API.md](API.md#http-api), and the MCP server itself at `/mcp`, so AI apps can add Illini Scheduler by URL (#102). The
 project doesn't use Cloudflare (#245).
 
-**Status:** built, tested and bundled on every pull request, but not live: the deploy job waits for the Supabase
-project (#247, steps under [Deploying](#deploying)). Until then, AI apps use the MCP server with `npx`
-([mcp/README.md](../mcp/README.md)) and scripts read the JSON files directly ([API.md](API.md)).
+**Status:** built, tested and bundled on every pull request, but not live: the deploy job waits for the
+repository's Actions settings (#247, steps under [The Supabase project](#the-supabase-project)). Until then, AI apps
+use the MCP server with `npx` ([mcp/README.md](../mcp/README.md)) and scripts read the JSON files directly
+([API.md](API.md)).
 
 | Endpoint | What it answers |
 | --- | --- |
@@ -70,14 +71,32 @@ runs the bundle in Node, so it needs neither Docker nor the Supabase CLI.
 touches `api/`, `supabase/`, `mcp/src/` or `web/lib/`. On `main` it also deploys with
 `supabase functions deploy api --no-verify-jwt`, then checks that `/health` and `/v1/terms` answer.
 
-The deploy needs, once, from whoever owns the Supabase project (the same project as accounts, #149):
+## The Supabase project
 
-1. A Supabase project. Its reference is the `<ref>` in `https://<ref>.supabase.co`.
-2. A personal access token (Supabase dashboard, Account, Access Tokens) as the Actions secret `SUPABASE_ACCESS_TOKEN`.
-3. The project reference as the Actions variable `SUPABASE_PROJECT_REF` (Settings, Secrets and variables, Actions,
-   Variables). The deploy job is skipped until it's set.
+One free-plan project holds the API and, later, the database and sign-in (#149, #310):
 
-The API is then at `https://<ref>.supabase.co/functions/v1/api`, for example `.../functions/v1/api/v1/terms`.
+| | |
+| --- | --- |
+| Reference | `ttmnndoukapuazzqyxhi` |
+| Project URL | https://ttmnndoukapuazzqyxhi.supabase.co |
+| API | https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api, for example `.../functions/v1/api/v1/terms` |
+| Dashboard | https://supabase.com/dashboard/project/ttmnndoukapuazzqyxhi |
+
+Who owns it and where each key lives is in DECISIONS.md (D85). The project URL and the publishable key are public by
+design; the service-role key, the database password and access tokens never go in the repository.
+
+To work with it from a clone (the CLI keeps its state in `supabase/.temp/`, which git ignores):
+
+```sh
+npx supabase login                                      # opens the browser once
+npx supabase link --project-ref ttmnndoukapuazzqyxhi
+```
+
+The deploy job needs, once, from an admin of the repository (Settings, Secrets and variables, Actions):
+
+1. The Actions secret `SUPABASE_ACCESS_TOKEN`: a personal access token of an account that's a member of the project
+   (Supabase dashboard, Account, Access Tokens).
+2. The Actions variable `SUPABASE_PROJECT_REF` = `ttmnndoukapuazzqyxhi`. The deploy job is skipped until it's set.
 
 ## Limits
 
@@ -133,6 +152,18 @@ npx supabase db start                       # a local database with every migrat
 npx supabase test db                        # the pgTAP tests
 npx supabase db stop
 ```
+
+## Pausing
+
+Supabase pauses a free project after 7 days with too little database activity; "a few user requests to the database
+each day" keeps it awake ([Project pausing](https://supabase.com/docs/guides/platform/free-project-pausing), read
+2026-11-29). The API reads GitHub Pages, not the database, so its calls may not count. `.github/workflows/keepalive.yml`
+calls `keepalive()` through the REST API with the publishable key at 05:41 and 17:41 UTC, and fails if the project
+doesn't answer (GitHub emails a failed scheduled run to whoever last changed the workflow's schedule).
+
+If it's paused anyway, the API and the database stop answering until someone in its Supabase organization opens the
+dashboard, picks the project and clicks **Resume project**. Supabase emails the owner a week before it pauses a project,
+and a paused project can be resumed for a year with its data.
 
 ## Adding to it
 
