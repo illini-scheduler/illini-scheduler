@@ -38,6 +38,10 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
     const res = await route.fetch();
     const course = await res.json();
     course.instructors["challen|geoffrey"].rmp = RMP;
+    // and Lewis gets none, whatever the data has (the full data matches her to a profile)
+    for (const [key, prof] of Object.entries(course.instructors) as [string, { rmp?: unknown }][]) {
+      if (key.startsWith("lewis|")) delete prof.rmp;
+    }
     await route.fulfill({ response: res, json: course });
   });
   await page.goto("./reviews/");
