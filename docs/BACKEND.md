@@ -111,7 +111,8 @@ dashboard (#149, #311). Nothing a student writes is stored yet; the review table
 - `private.reviews` and `private.review_reports` (#318): anonymous course reviews, with the Reviews page's questions
   (`web/lib/reviews.ts`) and the same limits as check constraints, and reports for moderation (#134). The schema
   `private` isn't served by the REST API and the public key can't use it; only the service role reads or writes it.
-  A review keeps `reviewer`, an HMAC-SHA256 of the student's `@illinois.edu` address keyed with a function secret,
+  A review keeps `reviewer`, an HMAC-SHA256 of the student's `@illinois.edu` address keyed with the function secret
+  `REVIEWER_HASH_KEY` (set on the project, 32 random bytes),
   never the address, and one student gets one review per course and term. It's `pending` until a maintainer approves
   it.
 - `public.course_reviews` and `public.course_review_summaries`: what anyone can read, at

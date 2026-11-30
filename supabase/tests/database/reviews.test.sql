@@ -54,8 +54,8 @@ select is(
   (select again_percent from public.course_review_summaries where subject = 'MATH'), 80,
   'the summary counts who would take it again'
 );
-select throws_ok(
-  $$ insert into public.course_reviews (subject, number) values ('CS', '124') $$, '42501', null,
+select ok(
+  not has_table_privilege('anon', 'public.course_reviews', 'insert, update, delete'),
   'the public key cannot write through the view'
 );
 reset role;

@@ -45,7 +45,7 @@ create table private.reviews (
   again boolean not null,
   tags text[] not null default '{}' check (private.review_tags_ok(tags)),
   comment text not null default '' check (char_length(comment) <= 1000),
-  -- HMAC-SHA256 of the student's @illinois.edu address, in hex, keyed with a function secret that is never in the
+  -- HMAC-SHA256 of the student's @illinois.edu address, in hex, keyed with the function secret REVIEWER_HASH_KEY, which is never in the
   -- database or the repository. The address itself is never stored (#131).
   reviewer text not null check (reviewer ~ '^[0-9a-f]{64}$'),
   status text not null default 'pending' check (status in ('pending', 'approved', 'hidden')),
