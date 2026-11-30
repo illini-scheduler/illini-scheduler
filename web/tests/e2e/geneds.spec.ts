@@ -140,6 +140,7 @@ test("Online, under Category, keeps only courses with an online section next ter
     const rows = (await (await route.fetch()).json()) as Row[];
     // one that passes the default filters: offered and open next term, GPA from 200+ students
     const pick = rows.find((r) => r.gpaN >= 200 && (r.statusKnown ? (r.nOpen ?? 0) > 0 : r.nSec > 0))!;
+    for (const r of rows) delete r.onl; // the real data marks many; keep exactly one
     pick.onl = 1;
     await route.fulfill({ json: rows });
   });
