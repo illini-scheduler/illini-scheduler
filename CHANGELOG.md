@@ -22,7 +22,12 @@ history).
   https://illini-scheduler.github.io/illini-scheduler/ (the old kamransingri.github.io address no longer works), its
   data, API, feeds and the AI-app package read from there, and the repository is github.com/illini-scheduler/illini-scheduler
   (old repository links redirect). Saved schedules and courses on the old address stay in that browser; open a share
-  link to bring them over. The Cloudflare copy keeps its address.
+  link to bring them over.
+
+### Removed
+
+- The second copy of the site on Cloudflare (`illini-scheduler.kamransingri.workers.dev`): GitHub Pages is the one
+  site (#245).
 
 ## [0.18.0] - 2026-11-29
 

@@ -32,8 +32,6 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    outputs:
-      cloudflare: ${{ steps.cf.outputs.on }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -176,17 +174,6 @@ jobs:
           PY
       - uses: actions/upload-pages-artifact@v5
         with: { path: web/out }
-      # Cloudflare (docs/CLOUDFLARE.md): the same site at the root without data/, which it reads from GitHub Pages.
-      # Off until the CLOUDFLARE_API_TOKEN secret is set.
-      - name: Cloudflare deploy on?
-        id: cf
-        run: echo "on=${{ secrets.CLOUDFLARE_API_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
-      - name: Build for Cloudflare
-        if: steps.cf.outputs.on == 'true'
-        run: cd web && npm run cf:build
-      - if: steps.cf.outputs.on == 'true'
-        uses: actions/upload-artifact@v7
-        with: { name: cloudflare-site, path: web/out, retention-days: 3 }
       # Last: its `git pull` brings newer commits into this checkout, which nothing after it may build from.
       - name: Commit refreshed data summaries (only after tests pass; never blocks the deploy)
         if: steps.mode.outputs.refresh == 'true'
@@ -213,25 +200,6 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
-
-  cloudflare:
-    # After GitHub Pages, so the data the Cloudflare pages fetch is already live
-    needs: [build, deploy]
-    if: needs.build.outputs.cloudflare == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: "22", cache: npm, cache-dependency-path: web/package-lock.json }
-      - run: cd web && npm ci --prefer-offline
-      - uses: actions/download-artifact@v8
-        with: { name: cloudflare-site, path: web/out }
-      - name: Deploy to Cloudflare
-        run: cd web && npm run cf:deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   smoke:
     # Load the live site after every deploy and run the core browser tests against it.
