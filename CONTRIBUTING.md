@@ -23,13 +23,13 @@ main ─────────────●───────────
                    \                            /                 └─► tag vX.Y.Z + GitHub release (release.yml),
                     feature/x: commits ─► pull request                 when the branch bumped the version
                                           ├─ checks: test, versions, e2e
-                                          └─ one approving review from someone else
+                                          └─ a review is welcome, not required
 ```
 
 1. Branch from the latest `main` as `type/short-name`.
 2. Commit, push and open a pull request. CI runs the checks, and GitHub asks the code owners for a review.
-3. Someone other than you approves it. A push after the approval dismisses it, so the approval always covers the
-   final diff.
+3. When the checks pass, merge it. GitHub asks the code owners for a review; ask for one on anything risky, but the
+   ruleset doesn't require it (D91.4).
 4. Merge it with a merge commit. `main` deploys, and if the branch ran `make release` the release workflow tags it.
 
 The bots (the nightly data refresh, the seat availability job, the release tags) don't go through pull requests.
@@ -118,9 +118,8 @@ section must match its GitHub release.
    `origin/main`: a changed module's own test file, and the Vitest tests that import a changed file. It takes seconds
    where `make test` takes a minute or more, and keeps a laptop quiet; CI still runs everything. On a laptop, run
    Playwright with `--workers=1`.
-3. **Review.** One approving review from someone other than the author, and the checks above passing. GitHub requests
-   reviewers from [`.github/CODEOWNERS`](.github/CODEOWNERS) by path: anyone with write access can approve, the code
-   owners are just asked first. A push after an approval dismisses it. Review for what the pull request says it does:
+3. **Review.** The checks above have to pass; an approving review is welcome but not required (D91.4). GitHub requests
+   reviewers from [`.github/CODEOWNERS`](.github/CODEOWNERS) by path. When you review, review for what the pull request says it does:
    does it, are the tests real, does the CHANGELOG line read right for students.
 4. Merge with **a merge commit** (the default; PRs #1 to #5 were merged this way), so each branch's history stays
    readable on `main`.
@@ -186,7 +185,7 @@ These need admin rights on the repository, so they're kept as files to apply rat
   `.github/rulesets/`. From a terminal:
   `gh api -X POST repos/illini-scheduler/illini-scheduler/rulesets --input .github/rulesets/main.json`.
   - `main.json`: `main` can't be deleted or force-pushed. Changes arrive through pull requests with `test`,
-    `versions` and `e2e` passing and one approving review, dismissed by a later push. (`e2e` passes when it has
+    `versions` and `e2e` passing; no approval is required (D91.4). (`e2e` passes when it has
     nothing to test, so a docs change isn't held up.)
   - `version-tags.json`: `v*` tags can't be created, moved or deleted by hand.
   - Both let GitHub Actions (app id 15368) through, so the data jobs keep committing to `main` and the release workflow

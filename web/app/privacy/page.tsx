@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 /** Change this date in the same pull request as any change the page describes (#141). */
-const UPDATED = "2026-11-29";
+const UPDATED = "2026-11-30";
 const LINK = "text-action underline hover:text-action-dark";
 const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 
@@ -69,6 +69,12 @@ export default function PrivacyPage() {
             #276
           </a>
           ).
+        </p>
+        <p className="mt-3" data-testid="old-address">
+          Until 2026-11-29 the site was at kamransingri.github.io/illini-scheduler/. A link to that address now opens the same page here and, until
+          2027-06-01, carries what you saved there in the part of the address after the #, which your browser never sends to a server. The page
+          asks before it saves any of it here, and only fills in what&apos;s empty, so nothing you saved here is replaced. Seat alerts don&apos;t
+          come along: turn them on again here.
         </p>
       </section>
 

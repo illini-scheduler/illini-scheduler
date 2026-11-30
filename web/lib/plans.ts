@@ -201,6 +201,28 @@ export function restorePlan(d: Deleted, store: PlanStore = local()): Plans | nul
   return next;
 }
 
+/**
+ * Add plans to the end of the list without opening one (#334: the plans saved on the old address). A plan with no
+ * courses, or with the courses and must-haves of a plan already here, is skipped, and so is everything past MAX_PLANS.
+ * Returns the plans added.
+ */
+export function addPlans(incoming: Plan[], store: PlanStore = local()): Plan[] {
+  let p = readPlans(store);
+  const added: Plan[] = [];
+  for (const x of incoming) {
+    if (p.plans.length >= MAX_PLANS) break;
+    if (!x.cart || p.plans.some((y) => y.cart === x.cart && normPrefs(y.prefs) === normPrefs(x.prefs))) continue;
+    const plan = { ...x, id: newId(p), name: uniqueName(p, x.name) };
+    p = { ...p, plans: [...p.plans, plan] };
+    added.push(plan);
+  }
+  if (added.length) {
+    save(store, p);
+    notify(false);
+  }
+  return added;
+}
+
 export type LinkOutcome =
   /** the link is the active plan */
   | { kind: "same" }

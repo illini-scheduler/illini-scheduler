@@ -1952,7 +1952,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D91.1 On now, with no bypass.** `main` had no rules after the move to the organization. `.github/rulesets/main.json`
   is now enforced, minus its one bypass actor: GitHub refuses the GitHub Actions app (15368) as a bypass actor in an
   organization's repository rulesets. Nobody, admins included, can push to `main`, force-push or delete it; changes
-  need a pull request with `test`, `versions` and `e2e` passing and one approving review.
+  need a pull request with `test`, `versions` and `e2e` passing.
 - **D91.2 What stops.** The nightly `data: nightly refresh` commit (`data/unmatched.csv`, `data/snapshot/meta.json`,
   the last step of `pages.yml`) can't push, and the manual `fetch-data.yml` can't commit fixtures to `main`. The step
   is `continue-on-error`, so the site still builds and deploys every night with fresh data. Both come back when a
@@ -1961,3 +1961,33 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   `version-tags.json` without its bypass would stop every release. It goes on together with the App.
 - The ruleset files keep the bypass actor (`tools/test_rulesets.py` checks it): they describe where we're going, and
   CONTRIBUTING.md says what's applied.
+- **D91.4 No required approval.** The same day, the maintainers dropped the one approving review the ruleset asked
+  for: with five maintainers and every push dismissing an approval, merges kept waiting on a second person for
+  changes CI had already checked. A pull request and passing `test`, `versions` and `e2e` are still required, and
+  GitHub still asks the code owners (`.github/CODEOWNERS`) to review. A review is welcome, not required.
+## The old address forwards, with what was saved there (2026-11-30, #334)
+
+- **D92.1 On the owner's own site, not a new repository.** GitHub doesn't redirect Pages after a move, so
+  `kamransingri.github.io/illini-scheduler/` answered 404. The issue asked for a new `kamransingri/illini-scheduler`
+  repository with Pages, but a repository with that name ends GitHub's redirect from the moved one (D87.2): old
+  clones' remotes, links to issues and releases, and AI apps set up with the old release link
+  (`github.com/kamransingri/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz`, in mcp/README.md
+  before the move) would all break. The owner's site, `kamransingri/kamransingri.github.io`, is the same origin and
+  its `404.html` already answers every old path, so the redirect is a script at the top of that page that only acts on
+  `/illini-scheduler` paths. Its source is `tools/old-address.js`; `web/tests/unit/oldsite.test.ts` runs it.
+- **D92.2 In the fragment, until 2027-06-01.** The script sends the visitor to the same path, query and fragment here,
+  and adds `#old-site=` with the saved keys (base64url JSON, the link's own fragment inside), which browsers never send
+  to a server. From 2027-06-01 it only redirects: the date is in the script, so nobody has to remember. This replaces
+  D87.3's "a share link carries them over" as the way saved data moves.
+- **D92.3 Asked once, and nothing saved here is replaced.** `OldSiteImport` puts the link's own fragment back at once
+  (so `#crn-...` and `#prof-...` links still work) and asks only when something would change. A key that holds
+  something here is left alone. The schedule's three keys (courses, must-haves, plans) move together: when the
+  schedule here has no courses, all three come over, replacing at most the empty "Plan A" a first visit saves;
+  otherwise the old plans with courses are added to the list without opening one, skipping a plan with the same
+  courses and must-haves and stopping at 10. Writing them one key at a time would put old plans around new courses,
+  and an old share link fills a plan here before the question is answered.
+- **D92.4 Not seat alerts.** A push subscription belongs to the origin that made it, so the list of sections with
+  alerts on can't work here. Watched sections come over; alerts are turned on again.
+- **D92.5 Where it shows.** At the top of `main`, not as a toast: the question waits for an answer, and the builder's
+  toasts use the bottom of the screen. An old share link to the builder can show the builder's link banner below it;
+  both show once, so this is the one exception to DESIGN.md Part 5's one banner at a time.

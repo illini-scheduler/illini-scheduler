@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Source_Sans_3 } from "next/font/google";
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import OldSiteImport from "@/components/OldSiteImport";
 import SiteNav from "@/components/SiteNav";
 import { getMeta, getReleases, getWinter } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <SiteNav nextTerm={nextTerm} winter={getWinter() !== null} />
         <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+          <OldSiteImport />
           {children}
         </main>
         <footer className="border-t-4 border-orange bg-navy text-white">

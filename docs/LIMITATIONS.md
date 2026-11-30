@@ -15,6 +15,12 @@ you change something listed here, change this page in the same pull request.
   Pages site under `illini-scheduler.github.io` is one origin, so a page published there by another repository could read
   students' saved data (My courses, About you, where they live). Nothing else may be published from that account
   until the site has its own domain (#276, D82). The privacy page says so.
+- **The old address forwards, and brings saved data for a while.** Links to `kamransingri.github.io/illini-scheduler/`
+  open the same page here through the 404 page of the owner's own site on that origin (`tools/old-address.js`, D92).
+  Until 2027-06-01 they also carry what the student saved there, and the page offers to bring it over: only keys that
+  are empty here, the schedule whole or as extra plans (up to 10), and never seat alerts, whose push subscription
+  belongs to the old address. It only works in the browser the data was saved in, and only by opening an old link.
+  GitHub answers those links with status 404 before the page redirects, so search engines drop them.
 - **The HTTP API is on a free plan.** It allows 60 requests a minute from one address, and a schedule with close to
   10 courses can run past the free plan's 2 s of CPU and fail (docs/BACKEND.md, Limits). The JSON files have no limit.
 - **Rebuilt once a day.** The site rebuilds nightly at 09:00 UTC from data read daily at 04:17 UTC. Course pages,
