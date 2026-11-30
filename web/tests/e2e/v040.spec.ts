@@ -52,6 +52,7 @@ test("just opened says when live updates aren't available and still lists the da
   await page.route("https://raw.githubusercontent.com/**", (r) => r.fulfill({ status: 404, body: "" }));
   await page.goto("./opened/");
   await expect(page.getByTestId("freshness")).toContainText("Daily");
+  await expect(page.getByTestId("live-under-development")).toHaveText("Live updates: under development"); // #160
   await expect(page.getByText(/\d+ changes?$/)).toBeVisible();
 });
 
@@ -67,6 +68,7 @@ test("just opened goes live with the live feed and merges its changes", async ({
   await page.route("https://raw.githubusercontent.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(live) }));
   await page.goto("./opened/");
   await expect(page.getByTestId("freshness")).toContainText("Live");
+  await expect(page.getByTestId("live-under-development")).toBeVisible();
   const row = page.getByTestId("opened-list").locator("li").first();
   await expect(row).toContainText("ZZZ 999");
   await expect(row).toContainText("Found just now");
