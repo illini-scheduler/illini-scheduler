@@ -15,7 +15,7 @@ on:
         type: boolean
         default: false
       skip_checks:
-        description: Skip lint, unit and browser tests and the live smoke test (/no-checks-main on a pull request)
+        description: Skip lint, unit and browser tests and the live smoke test (manual runs only)
         type: boolean
         default: false
 
@@ -131,7 +131,7 @@ jobs:
         run: make build
         env:
           BASE_PATH: /${{ github.event.repository.name }}
-      # /no-checks-main (commands.yml) dispatches this with skip_checks: the browser tests, Lighthouse and smoke are skipped
+      # A manual run with skip_checks skips the browser tests, Lighthouse and smoke
       - name: Playwright's version
         if: ${{ !inputs.skip_checks }}
         id: pw
