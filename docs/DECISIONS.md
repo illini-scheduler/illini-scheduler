@@ -2056,19 +2056,34 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   access token, database password and any function secrets live only in Supabase and in Actions secrets, set by an
   admin with `gh secret set`.
 
+## The source workflows move to the data repository (2026-11-30, #338)
+
+- **D95.1 Every workflow that reads a source runs there.** `availability.yml`, `live-seats.yml`, `term-watch.yml`,
+  `citl-watch.yml`, `data-check.yml`, `reddit.yml` and `fetch-data.yml` moved to illini-scheduler/data, with their
+  schedules, next to `nightly.yml`. The `availability` and `live-seats` branches were copied there first. This
+  repository runs no job that reads a data source.
+- **D95.2 Issues open in the data repository.** The term, CITL and quarterly checks open their issues there, with the
+  same labels: a workflow's own token can't open issues in another repository, and the work they ask for (a rollover,
+  a CITL table, a source check) is data work now.
+- **D95.3 `live.json` moves with `meta.json`.** The site reads the live feed's address from `meta.json` `live_url`,
+  which the data repository's export now sets to its own `live-seats` branch, so the site follows at the next nightly
+  run with no code change. This repository's old `live-seats` and `availability` branches stay, unwritten, until #339.
+- **D95.4 Fixture refreshes become pull requests.** `fetch-data.yml` pushes to `data/refresh-fixtures` instead of
+  committing to `main`, which only takes pull requests (D91).
+
 ## Find reviews lists only recent professors (2026-11-30, #357)
 
-- **D95.1 Teaching it, or taught it in the last 3 years.** D84.9 listed everyone in the course file, back as far as the
+- **D96.1 Teaching it, or taught it in the last 3 years.** D84.9 listed everyone in the course file, back as far as the
   grade data goes: MATH 221 had 30 professors, 11 of them last teaching it between 2015 and 2024. `courseProfs` now
   keeps those teaching it this term or a coming one, and those whose last term is at most 9 terms (3 years of spring,
   summer and fall) before the current term (`recentSince`, Fall 2023 when it's Fall 2026). A student reviewing a
   class took it within about 3 years, and older professors' reviews say little about the class now. The list says
   who is in it.
-- **D95.2 A named professor stays.** A link (`?prof=`) or a saved draft that names an older professor still lists
+- **D96.2 A named professor stays.** A link (`?prof=`) or a saved draft that names an older professor still lists
   them, so neither stops working. When the current term can't be read, everyone is listed.
-- **D95.3 Terms in time order.** The list sorted terms as text, which put summer after fall in the same year; it now
+- **D96.3 Terms in time order.** The list sorted terms as text, which put summer after fall in the same year; it now
   sorts them spring, summer, fall.
-- **D95.4 A box to find a professor by name (#360).** Recent professors can still be many when they all teach the
+- **D96.4 A box to find a professor by name (#360).** Recent professors can still be many when they all teach the
   class now (LAS 101 lists 106, RHET 105 69). Above a list of more than 8 (`PROF_SEARCH_MIN`, about what the list shows
   at 1280px without scrolling), a search box keeps the names that contain what's typed, ignoring case, accents and
   punctuation (`matchProfs`), and says how many match. It empties when the class changes.

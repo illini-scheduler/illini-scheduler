@@ -105,7 +105,7 @@ describe("courseProfs", () => {
     expect(courseProfs(c, "2026-fa").map((p) => p.name)).toEqual(["Cal Next", "Dee Now", "Ada Same", "Bea New"]);
     expect(courseProfs(c, "2026-fa")[1].teaching).toEqual(["2026-fa", "2027-sp"]);
   });
-  it("leaves out those who last taught it more than 3 years ago and aren't teaching it now (D95)", () => {
+  it("leaves out those who last taught it more than 3 years ago and aren't teaching it now (D96)", () => {
     const c = course({
       "edge|a": ins("Ann Edge", [], "2023-fa"),
       "gone|b": ins("Bo Gone", [], "2023-su"),

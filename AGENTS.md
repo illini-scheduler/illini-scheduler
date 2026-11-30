@@ -73,7 +73,8 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
 - Changes reach `main` through a pull request with `test`, `versions` and `e2e` passing (a review is welcome, not
   required), merged with a merge commit. Push straight to `main`, or comment `/no-checks-pr` on a pull request (CONTRIBUTING.md),
   only when the person explicitly tells you to.
-- Never branch from, merge or push to `live-seats` or `availability`: each is one commit a workflow replaces.
+- Never branch from, merge or push to `live-seats`, `availability` or `site-data` (in illini-scheduler/data, #338): each
+  is one commit a workflow replaces. This repository's old `live-seats` and `availability` branches are no longer written.
 - Don't commit, push, open pull requests or comment on issues unless the person asked.
 
 **Versions and the changelog**

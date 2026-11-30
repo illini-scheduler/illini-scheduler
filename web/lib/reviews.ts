@@ -165,7 +165,7 @@ export function deleteDraft(drafts: ReviewDraft[], key: string): ReviewDraft[] {
 
 export type CourseProf = { key: string; name: string; teaching: string[]; lastTerm: string | null; rmp: Rmp | null };
 
-/** How far back a professor who isn't teaching the class now still counts: 3 years of terms (D95). */
+/** How far back a professor who isn't teaching the class now still counts: 3 years of terms (D96). */
 export const RECENT_YEARS = 3;
 
 /** A term as a number that sorts in time order (spring, summer, fall); winter counts as the fall it follows. null when
@@ -182,7 +182,7 @@ export function recentSince(current: string): string | null {
 
 /**
  * A course's professors for the Reviews page: those teaching it this term or a coming one, and those who last taught it
- * in the last 3 years (D95), so a class taught by dozens over the years lists only who students could have had. `keep`
+ * in the last 3 years (D96), so a class taught by dozens over the years lists only who students could have had. `keep`
  * is always listed, so a link or a draft naming an older professor still works. Those teaching it first, then by the
  * last term they taught it (newest first), then by name.
  */
