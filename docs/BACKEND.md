@@ -128,11 +128,23 @@ error, and the caller can try fewer courses.
 ## The database
 
 The schema is in `supabase/migrations/`, one SQL file per change, applied in name order and never edited in the
-dashboard (#149, #311). It stores nothing about students yet:
+dashboard (#149, #311). Nothing a student writes is stored yet; the review tables are ready for when posting opens
+(#132):
 
 - An event trigger, `rls_auto_enable`, turns on row-level security for every table created in `public`, so a new
   table answers nothing to the public key until a migration adds its policies.
 - `keepalive()` returns the time and reads no table. `keepalive.yml` calls it so the free project doesn't pause (#312).
+- `private.reviews` and `private.review_reports` (#318): anonymous course reviews, with the Reviews page's questions
+  (`web/lib/reviews.ts`) and the same limits as check constraints, and reports for moderation (#134). The schema
+  `private` isn't served by the REST API and the public key can't use it; only the service role reads or writes it.
+  A review keeps `reviewer`, an HMAC-SHA256 of the student's `@illinois.edu` address keyed with the function secret
+  `REVIEWER_HASH_KEY` (set on the project, 32 random bytes),
+  never the address, and one student gets one review per course and term. It's `pending` until a maintainer approves
+  it.
+- `public.course_reviews` and `public.course_review_summaries`: what anyone can read, at
+  `https://ttmnndoukapuazzqyxhi.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
+  without the reviewer, the status or when it was posted, and only for a course with at least 5 approved reviews. A
+  course's reviews show their terms only when every term they're from has 5 approved reviews, and `id` is random.
 
 `.github/workflows/database.yml` applies every migration to a fresh local database and runs the pgTAP tests in
 `supabase/tests/database/` on each pull request that touches them. On `main` it runs `supabase db push` to the project,
