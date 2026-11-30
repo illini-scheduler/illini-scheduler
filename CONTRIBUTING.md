@@ -59,8 +59,7 @@ the next pull request, as usual.
 | Branch | What it is | Who writes to it |
 | --- | --- | --- |
 | `main` | What's live. Every push rebuilds and deploys the site (`pages.yml`) in a few minutes, with the data from illini-scheduler/data's `site-data` branch (#337). | Merged pull requests, and the release workflow's tags |
-| `live-seats` | One commit holding `live.json`, replaced every ~10 minutes by `live-seats.yml`. No code. | Only that workflow. Never branch from it or merge it |
-| `availability` | One commit holding `data/availability/*.json` (about 8.5 MB per term), replaced daily by `availability.yml`, so the files stay out of `main`'s history (#180). `make data` and the workflows fetch it with `tools/availability-files.sh fetch`. No code | Only that workflow. Never branch from it or merge it |
+| `live-seats`, `availability` | Old copies, no longer written. Both moved to [illini-scheduler/data](https://github.com/illini-scheduler/data) with the workflows that replace them (#338), next to its `site-data` branch. | Nobody. Never branch from them or merge them |
 | `type/short-name` | One piece of work, branched from the latest `main` | You |
 
 Work branch types:

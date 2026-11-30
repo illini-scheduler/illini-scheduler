@@ -8,9 +8,9 @@ ask questions instead of downloading whole files ("open CS sections after 5pm"),
 end of this page.
 
 - **Base URL:** `https://illini-scheduler.github.io/illini-scheduler/data/`
-- **Rebuilt:** nightly at 09:00 UTC (`.github/workflows/pages.yml`). `meta.json` `built_at` says when. Seat status in
-  the files is from the daily availability crawl. `live.json` (below) has changes from the last 48 hours, about every
-  10 minutes.
+- **Rebuilt:** nightly, by illini-scheduler/data at 09:00 UTC and deployed by `.github/workflows/pages.yml` at 10:00 UTC.
+  `meta.json` `built_at` says when. Seat status in the files is from the daily availability crawl. `live.json` (below)
+  has changes from the last 48 hours, when the live check runs.
 - **Format version:** `meta.json` `format_version`. It goes up when a field is renamed or removed, or changes meaning
   or units, and the change goes in [CHANGELOG.md](../CHANGELOG.md). New fields don't change it, so ignore fields you
   don't know.
@@ -694,10 +694,10 @@ An RSS 2.0 feed of a course's seat changes (the last 50), for feed readers. One 
 
 ### `live.json`
 
-Seat changes from the last 48 hours, rewritten about every 10 minutes during the day by `.github/workflows/live-seats.yml`. It isn't
-under `data/`: read it from `meta.json` `live_url`, today
-`https://raw.githubusercontent.com/illini-scheduler/illini-scheduler/live-seats/live.json`. Only the busiest next-term
-courses are re-read.
+Seat changes from the last 48 hours, rewritten by illini-scheduler/data's `live-seats.yml`, which is scheduled every
+10 minutes but which GitHub runs a few times a day (docs/LIMITATIONS.md). It isn't under `data/`: read it from
+`meta.json` `live_url`, today `https://raw.githubusercontent.com/illini-scheduler/data/live-seats/live.json` (the old
+copy in this repository's `live-seats` branch is no longer written). Only the busiest next-term courses are re-read.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
