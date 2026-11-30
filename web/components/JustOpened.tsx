@@ -22,6 +22,15 @@ export function sectionDetail(e: Pick<SeatEvent, "y" | "i">): string {
   return e.y ? `${e.y}${who ? ` with ${who}` : ""}` : who ? `With ${who}` : "";
 }
 
+/** Live seat checks run from GitHub's scheduler, which runs them hours apart, until the backend does it (#160). */
+export function UnderDevelopment() {
+  return (
+    <Badge title="Seat checks every few minutes need the backend (#160). Until then the live check runs every few hours." className="font-semibold">
+      <span data-testid="live-under-development">Live updates: under development</span>
+    </Badge>
+  );
+}
+
 /** Live / daily status line: how fresh the list is, in words. */
 export function Freshness({ isLive, updated, checked, polledAt, now, dailyAt }: { isLive: boolean; updated?: string; checked?: number; polledAt: Date | null; now: number; dailyAt?: string }) {
   if (isLive && updated)
@@ -31,8 +40,9 @@ export function Freshness({ isLive, updated, checked, polledAt, now, dailyAt }: 
           <span aria-hidden className="size-2 rounded-full bg-current motion-safe:animate-pulse" />
           Live
         </span>
+        <UnderDevelopment />
         <span>
-          Busy courses re-checked every ~10 minutes. Last update {fmtSince(updated, now)}
+          Busy courses are re-checked a few times a day for now. Last update {fmtSince(updated, now)}
           {checked ? `, ${checked.toLocaleString()} courses re-checked in the last two days` : ""}.
         </span>
         {polledAt && <span className="text-sm text-muted">This page refreshes itself every {POLL_MS / 60000} minutes.</span>}
@@ -44,7 +54,8 @@ export function Freshness({ isLive, updated, checked, polledAt, now, dailyAt }: 
         <span aria-hidden className="size-2 rounded-full border border-current" />
         Daily
       </span>
-      <span>Live updates aren&apos;t available right now; showing the daily check{dailyAt ? ` from ${fmtDate(dailyAt)}` : ""}.</span>
+      <UnderDevelopment />
+      <span>Showing the daily check{dailyAt ? ` from ${fmtDate(dailyAt)}` : ""}. Seat changes within the day are still being built.</span>
     </span>
   );
 }

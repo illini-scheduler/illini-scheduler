@@ -38,6 +38,9 @@ export default function LiveOpenings({ nextTerm, liveUrl }: { nextTerm: string; 
           <span className="text-sm text-muted">Daily check</span>
         )}
       </div>
+      <p className="mt-1 text-sm text-muted" data-testid="home-live-under-development">
+        Live updates are under development: seats are re-checked a few times a day for now.
+      </p>
       {feed.error && <p className="mt-2 text-muted">Seat changes couldn&apos;t load.</p>}
       {!feed.events && !feed.error && <p className="mt-2 text-muted">Loading…</p>}
       {feed.events && !rows.length && <p className="mt-2 text-muted">No sections opened in the last few days.</p>}

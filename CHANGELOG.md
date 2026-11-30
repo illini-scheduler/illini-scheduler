@@ -29,6 +29,8 @@ history).
 
 ### Changed
 
+- Just opened and the home page say live seat updates are under development. GitHub runs the live check only a few
+  times a day, not every 10 minutes, so most changes show up with the daily check until the backend does it (#160).
 - The project moved into the **illini-scheduler** GitHub organization. The site is now at
   https://illini-scheduler.github.io/illini-scheduler/ (links to the old kamransingri.github.io address forward
   there), its data, API, feeds and the AI-app package read from there, and the repository is
