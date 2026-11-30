@@ -36,8 +36,10 @@ you change something listed here, change this page in the same pull request.
 
 - **Close to live, not live.** The busiest next-term courses are re-read about every 10 minutes (every 30 overnight)
   by a GitHub Actions job, and the page picks that up within about 5 minutes (GitHub caches the file for 5 minutes).
-  Expect a change on the page roughly 5 to 15 minutes after it happens. GitHub can delay or skip scheduled runs when
-  it's busy, and then the page says "Daily" instead of "Live".
+  That's the schedule; in practice GitHub skips most of these runs: from 2026-11-25 to 11-28 it ran 16 of about 430,
+  roughly one every 4 to 5 hours, and none from 11-28 23:51 until the schedule was registered again after the move to
+  the organization (#353). When the last run is old, the page says "Daily" instead of "Live". Checking every minute
+  from the backend (#160) is the fix.
 - **Only busy courses.** A run reads about 240 courses: the 60 busiest every time, the next 340 in rotation, and up
   to 30 courses on the site's watch list (`data/watch.txt`, added by pull request). A quiet course is only checked by
   the daily crawl, so its openings show up the next day. For Spring 2027 about 1,100 courses have a closed section, so
