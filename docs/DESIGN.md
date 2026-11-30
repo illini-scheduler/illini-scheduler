@@ -215,6 +215,7 @@ badge in the seat-status Open colours only when the feed is fresh. Nothing else:
 | `home/LiveOpenings` | Newest openings, one row per course, kept fresh by `useSeatFeed` (`web/lib/live.ts`) |
 | `home/YourSchedule` | The saved course list in a sentence, with a link back to the builder |
 | `JustOpened` `Freshness` | "Live" or "Daily" and how old the data is, in words |
+| `OldSiteImport` (#334) | The one-time "Bring over what you saved on the old address?" for a link from kamransingri.github.io: at the top of `main` on whichever page the link opens, in the builder's banner style (`bg-panel`, one main and one outlined button), then a one-line "Done" |
 | `ProgramPicker` (v0.5.0) | A searchable list for one choice among many: type to filter (best match first, college underneath), or browse everything grouped under sticky headings. Same input style as the other fields, a chevron to say it opens, the current choice ticked |
 
 The schedule builder's left column uses numbered blocks under a navy rule: each block (Your courses,

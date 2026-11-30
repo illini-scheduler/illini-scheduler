@@ -21,14 +21,16 @@ history).
   major or non-major, attendance, difficulty and whether you'd take it again. Tap green or red tags about the
   professor; they show at the top of your review. Reviews can't be posted yet, so each one is saved as a draft in your
   browser (#128).
+- Links to the old kamransingri.github.io address open the same page at the new one. The first time, it asks whether
+  to bring over the schedule, plans, My courses and settings you saved on the old address, and only fills in what's
+  empty here (#334).
 
 ### Changed
 
 - The project moved into the **illini-scheduler** GitHub organization. The site is now at
-  https://illini-scheduler.github.io/illini-scheduler/ (the old kamransingri.github.io address no longer works), its
-  data, API, feeds and the AI-app package read from there, and the repository is github.com/illini-scheduler/illini-scheduler
-  (old repository links redirect). Saved schedules and courses on the old address stay in that browser; open a share
-  link to bring them over.
+  https://illini-scheduler.github.io/illini-scheduler/ (links to the old kamransingri.github.io address forward
+  there), its data, API, feeds and the AI-app package read from there, and the repository is
+  github.com/illini-scheduler/illini-scheduler (old repository links redirect).
 
 ### Removed
 
