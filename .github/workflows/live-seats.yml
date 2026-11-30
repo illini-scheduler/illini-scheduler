@@ -4,9 +4,11 @@
 # raw.githubusercontent.com, so no site rebuild is needed. pipeline/live_seats.py has the details.
 name: Live seats
 on:
+  # Off the hour (:03, :13, ...): GitHub delays or drops scheduled runs at the top of the hour under load. After the move
+  # to the organization the schedule stopped firing (last run 2026-11-28) until this file changed on main.
   schedule:
-    - cron: "*/10 0-3,9-23 * * *" # 3am to 10pm Central: every 10 minutes
-    - cron: "*/30 4-8 * * *" # overnight, while availability.yml crawls everything: every 30 minutes
+    - cron: "3-59/10 0-3,9-23 * * *" # 3am to 10pm Central: every 10 minutes
+    - cron: "7-59/30 4-8 * * *" # overnight, while availability.yml crawls everything: every 30 minutes
   workflow_dispatch:
     inputs:
       minutes:
