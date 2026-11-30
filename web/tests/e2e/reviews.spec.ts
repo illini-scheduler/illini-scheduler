@@ -1,15 +1,108 @@
 import { expect, test } from "@playwright/test";
 
-// The Reviews page (#128, D84): a header tab with a form for a course review. Posting needs the review server (#89,
-// #132), so a review is saved as a draft in this browser and nothing is sent anywhere.
+// The Reviews page (#128, D84): find reviews (class, then professor, then their reviews) or write one. Posting needs the
+// review server (#89, #132), so a review is saved as a draft in this browser and nothing is sent anywhere.
+
+// No professor in the fixtures has a Rate My Professors profile, so this one gets one
+const RMP = {
+  id: "9",
+  url: "https://www.ratemyprofessors.com/professor/9",
+  rating: 4.4,
+  difficulty: 3.1,
+  would_take_again: 90,
+  num_ratings: 31,
+  tags: ["Clear grading"],
+  reviews: [
+    { course: "CS124", text: "Lectures are great and the MPs teach you a lot.", date: "2026-05-02" },
+    { course: "CS 225", text: "A review for another course.", date: "2026-05-03" },
+  ],
+  fetched_at: "2026-11-20",
+};
+
+test("the first view offers both: find reviews and write one", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Reviews" }).click();
+  await expect(page.getByRole("heading", { name: "Reviews", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find reviews" })).toBeInViewport();
+  await expect(page.getByRole("combobox", { name: "Class" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Write a review" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Write a review" })).toBeInViewport();
+});
+
+test("find reviews: search a class, pick a professor, see their reviews by source", async ({ page }) => {
+  await page.route("**/data/course/CS/124.json", async (route) => {
+    const res = await route.fetch();
+    const course = await res.json();
+    course.instructors["challen|geoffrey"].rmp = RMP;
+    await route.fulfill({ response: res, json: course });
+  });
+  await page.goto("./reviews/");
+  const box = page.getByRole("combobox", { name: "Class" });
+  await box.fill("cs 12");
+  await page.getByTestId("course-options").getByRole("option", { name: /CS 124/ }).click();
+  const results = page.getByTestId("review-course-results");
+  await expect(results.getByRole("heading", { level: 2 })).toHaveText("CS 124 Introduction to Computer Science I");
+  const profs = page.getByTestId("review-profs").getByRole("button");
+  // newest teaching term first: C. Lewis teaches Spring 2027, Geoffrey Challen Fall 2026
+  await expect(profs).toHaveCount(2);
+  await expect(profs.nth(0)).toContainText("C. LewisTeaching Spring 2027");
+  await expect(profs.nth(1)).toContainText("Geoffrey ChallenTeaching Fall 2026, RMP 4.4 from 31");
+  await expect(results).toContainText("Pick a professor to see their reviews.");
+
+  await profs.filter({ hasText: "Geoffrey Challen" }).click();
+  await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
+  const panel = page.getByTestId("prof-reviews");
+  await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
+  await expect(page.getByTestId("our-reviews")).toContainText("None yet.");
+  const rmp = page.getByTestId("prof-rmp");
+  await expect(rmp).toContainText("31 ratings (all courses)");
+  await expect(rmp.getByRole("link", { name: "Their Rate My Professors page" })).toHaveAttribute("href", RMP.url);
+  await expect(rmp).toContainText("Lectures are great and the MPs teach you a lot.");
+  await expect(rmp).not.toContainText("A review for another course."); // only this course's, when it has some
+
+  // C. Lewis has no profile; Back returns to the step before
+  await profs.filter({ hasText: "C. Lewis" }).click();
+  await expect(page.getByTestId("prof-rmp")).toContainText("No Rate My Professors profile matched to C. Lewis.");
+  await page.goBack();
+  await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
+});
+
+test("write a review of a professor from their reviews, and find it there as a draft", async ({ page }) => {
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") sent.push(r.url());
+  });
+  await page.goto("./reviews/?course=CS124&prof=challen%7Cgeoffrey");
+  await page.getByRole("button", { name: "Review Geoffrey Challen" }).click();
+  const form = page.getByRole("form", { name: "Write a review" });
+  await expect(form.getByRole("combobox", { name: "Course" })).toHaveValue("CS 124");
+  await expect(form.getByLabel(/Professor/)).toHaveValue("challen|geoffrey");
+  await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Hours a week on this class").fill("9");
+  await form.getByText("Major", { exact: true }).click();
+  await form.getByText("Required", { exact: true }).click();
+  await form.getByRole("radio", { name: "3, average" }).check({ force: true });
+  await form.getByText("Yes", { exact: true }).click();
+  await form.getByRole("button", { name: "Add Engaging" }).click();
+  await form.getByRole("button", { name: "Save draft" }).click();
+  await expect(form.getByRole("status")).toHaveText("Saved your draft for CS 124, Spring 2026.");
+
+  await page.getByRole("button", { name: "Back to reviews" }).click();
+  await expect(page.getByTestId("review-profs").getByRole("button", { name: /Geoffrey Challen/ })).toContainText("1 draft");
+  const mine = page.getByTestId("prof-drafts");
+  await expect(mine).toContainText("Geoffrey Challen");
+  await expect(mine.getByTestId("draft-tags")).toHaveText("Engaging");
+  expect(sent).toEqual([]);
+});
+
 test("write a review of a course and keep it as a draft that survives a reload", async ({ page }) => {
   const sent: string[] = [];
   page.on("request", (r) => {
     if (r.method() !== "GET") sent.push(r.url());
   });
-  await page.goto("./");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Reviews" }).click();
-  await expect(page.getByRole("heading", { name: "Reviews", level: 1 })).toBeVisible();
+  await page.goto("./reviews/");
+  await page.getByRole("button", { name: "Write a review" }).click();
+  await expect(page).toHaveURL(/write=1/);
 
   const form = page.getByRole("form", { name: "Write a review" });
   await form.getByRole("button", { name: "Save draft" }).click();
@@ -69,8 +162,8 @@ test("write a review of a course and keep it as a draft that survives a reload",
   expect(sent).toEqual([]);
 });
 
-test("an unknown course code is caught, and ?course= starts the form on a course", async ({ page }) => {
-  await page.goto("./reviews/?course=MATH221");
+test("an unknown course code is caught, and a link can start the form on a course", async ({ page }) => {
+  await page.goto("./reviews/?write=1&course=MATH221");
   const form = page.getByRole("form", { name: "Write a review" });
   await expect(form.getByRole("combobox", { name: "Course" })).toHaveValue("MATH 221");
   await expect(page.getByTestId("review-course")).toContainText("Calculus I");
@@ -82,7 +175,7 @@ test("an unknown course code is caught, and ?course= starts the form on a course
 
 test("1280px: the whole form fits on the first screen, without scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("./reviews/");
+  await page.goto("./reviews/?write=1");
   const save = page.getByRole("button", { name: "Save draft" });
   await expect(save).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Add Clear lectures" }).click();

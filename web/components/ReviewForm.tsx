@@ -8,9 +8,11 @@ import { courseHref, fmtDate, termLabel } from "@/lib/format";
 import {
   ATTENDANCE,
   courseOptions,
+  courseProfs,
   deleteDraft,
   draftKey,
   isGoodTag,
+  loadCourse,
   MAX_COMMENT,
   MAX_HOURS,
   MAX_TAGS,
@@ -24,13 +26,14 @@ import {
   type Attendance,
   type ReviewDraft,
 } from "@/lib/reviews";
-import type { SearchCourse, SearchIndex } from "@/lib/types";
+import type { Course, SearchCourse, SearchIndex } from "@/lib/types";
 
 const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
 
 type Form = {
   code: string;
   term: string;
+  prof: string;
   hours: string;
   major: boolean | null;
   attendance: Attendance | null;
@@ -39,7 +42,7 @@ type Form = {
   tags: string[];
   comment: string;
 };
-const EMPTY: Form = { code: "", term: "", hours: "", major: null, attendance: null, difficulty: null, again: null, tags: [], comment: "" };
+const EMPTY: Form = { code: "", term: "", prof: "", hours: "", major: null, attendance: null, difficulty: null, again: null, tags: [], comment: "" };
 
 const good = "border-up/40 bg-up/10 text-up hover:border-up";
 const bad = "border-down/40 bg-down/10 text-down hover:border-down";
@@ -65,7 +68,7 @@ function Choices<T>({ legend, name, options, value, onChange, className = "" }: 
 }
 
 /** The course box: type a subject ("CS") for all its courses, a code ("CS 124") or words from a title, then pick one. */
-function CoursePicker({ id, index, value, onChange }: { id: string; index: SearchIndex | null; value: string; onChange: (code: string) => void }) {
+export function CoursePicker({ id, index, value, onChange, label = "Course" }: { id: string; index: SearchIndex | null; value: string; onChange: (code: string) => void; label?: string }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const list = useRef<HTMLUListElement>(null);
@@ -85,7 +88,7 @@ function CoursePicker({ id, index, value, onChange }: { id: string; index: Searc
   return (
     <div className="relative">
       <label htmlFor={`${id}-code`} className="block text-sm font-semibold">
-        Course
+        {label}
       </label>
       <input
         id={`${id}-code`}
@@ -167,15 +170,77 @@ function CoursePicker({ id, index, value, onChange }: { id: string; index: Searc
   );
 }
 
+/** The course file for the code in a box, once the code is exact; null while loading or when there's none. */
+export function useCourse(code: string): Course | null {
+  const c = parseCode(code);
+  const k = c ? `${c[0]} ${c[1]}` : "";
+  const [course, setCourse] = useState<Course | null>(null);
+  useEffect(() => {
+    setCourse(null);
+    if (!c) return;
+    let live = true;
+    loadCourse(c[0], c[1]).then((x) => live && setCourse(x));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [k]);
+  return course && `${course.subject} ${course.number}` === k ? course : null;
+}
+
+/** A saved draft: the course, term and professor, then its tags first so the gist comes before the details. */
+export function DraftCard({ d, onEdit, onDelete }: { d: ReviewDraft; onEdit?: () => void; onDelete: () => void }) {
+  return (
+    <li className="rounded border border-line bg-white p-3">
+      <div className="flex items-start justify-between gap-2">
+        <span className="font-semibold">
+          {d.s} {d.n}, {termLabel(d.term)}
+          {d.profName && <span className="block font-normal">{d.profName}</span>}
+        </span>
+        <span className="flex shrink-0 gap-1">
+          {onEdit && (
+            <button type="button" className="rounded px-2 text-sm font-semibold text-action hover:underline" onClick={onEdit}>
+              Edit
+            </button>
+          )}
+          <button
+            type="button"
+            className="inline-flex size-8 items-center justify-center rounded text-muted hover:text-action"
+            aria-label={`Delete the draft for ${d.s} ${d.n}, ${termLabel(d.term)}`}
+            onClick={onDelete}
+          >
+            <Icon name="x" />
+          </button>
+        </span>
+      </div>
+      {d.tags.length > 0 && (
+        <ul className="mt-1 flex flex-wrap gap-1" aria-label="The professor" data-testid="draft-tags">
+          {d.tags.map((t) => (
+            <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
+              {t}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-1 text-sm">
+        {d.hours} hours a week, difficulty {d.difficulty} of 5, {d.again ? "would take it again" : "wouldn't take it again"}. {d.major ? "For their major" : "Not for their major"}, attendance{" "}
+        {d.attendance === "required" ? "required" : "not required"}.
+      </p>
+      {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
+      <p className="mt-1 text-sm text-muted">Saved {fmtDate(d.saved)}</p>
+    </li>
+  );
+}
+
 /**
  * The Reviews page (#128): a course, the term it was taken, a few one-tap questions, tags for the professor's teaching
  * and a comment, laid out to fit one screen at 1280px. Posting needs the review backend (#89, #132), so for now a review
  * is saved as a draft in this browser and nothing is sent anywhere.
  */
-export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
+export default function ReviewForm({ currentTerm, initialCode = "", initialProf = "" }: { currentTerm: string; initialCode?: string; initialProf?: string }) {
   const id = useId();
   const [index, setIndex] = useState<SearchIndex | null>(null);
-  const [form, setForm] = useState<Form>(EMPTY);
+  const [form, setForm] = useState<Form>({ ...EMPTY, code: initialCode, prof: initialProf });
   const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -184,10 +249,9 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
   useEffect(() => {
     loadIndex().then(setIndex).catch(() => setIndex(null));
     setDrafts(readDrafts());
-    // a link like /reviews/?course=CS124 starts the form on that course
-    const c = parseCode(new URLSearchParams(window.location.search).get("course") ?? "");
-    if (c) setForm((f) => ({ ...f, code: `${c[0]} ${c[1]}` }));
   }, []);
+  const course = useCourse(form.code);
+  const profs = useMemo(() => (course ? courseProfs(course) : []), [course]);
 
   const set = (p: Partial<Form>) => {
     setForm((f) => ({ ...f, ...p }));
@@ -199,10 +263,13 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
     const code = parseCode(form.code);
     if (!code) return setMsg("Type a course code like CS 124, or pick one from the list.");
     if (index && !index.courses.some((c) => c.s === code[0] && c.n === code[1])) return setMsg(`${code[0]} ${code[1]} isn't in the course data this site has. Check the code.`);
+    const prof = profs.find((p) => p.key === form.prof) ?? null;
     const d: ReviewDraft = {
       s: code[0],
       n: code[1],
       term: form.term,
+      prof: prof?.key ?? null,
+      profName: prof?.name ?? null,
       hours: form.hours.trim() === "" ? null : Number(form.hours),
       major: form.major,
       attendance: form.attendance,
@@ -221,7 +288,7 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
   };
 
   const edit = (d: ReviewDraft) => {
-    setForm({ code: `${d.s} ${d.n}`, term: d.term, hours: d.hours === null ? "" : String(d.hours), major: d.major, attendance: d.attendance, difficulty: d.difficulty, again: d.again, tags: d.tags, comment: d.comment });
+    setForm({ code: `${d.s} ${d.n}`, term: d.term, prof: d.prof ?? "", hours: d.hours === null ? "" : String(d.hours), major: d.major, attendance: d.attendance, difficulty: d.difficulty, again: d.again, tags: d.tags, comment: d.comment });
     setMsg(null);
     setSaved(null);
     window.scrollTo({ top: 0 });
@@ -249,7 +316,7 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
         </h2>
 
         <div className="space-y-3">
-          <CoursePicker id={id} index={index} value={form.code} onChange={(code) => set({ code })} />
+          <CoursePicker id={id} index={index} value={form.code} onChange={(code) => set({ code, prof: code === form.code ? form.prof : "" })} />
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor={`${id}-term`} className="block text-sm font-semibold">
@@ -264,6 +331,27 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
                 ))}
               </select>
             </div>
+            <div>
+              <label htmlFor={`${id}-prof`} className="block text-sm font-semibold">
+                Professor <span className="font-normal text-muted">(optional)</span>
+              </label>
+              <select
+                id={`${id}-prof`}
+                className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5 disabled:text-muted"
+                value={form.prof}
+                disabled={!profs.length}
+                onChange={(e) => set({ prof: e.target.value })}
+              >
+                <option value="">{course ? "Not saying" : "Pick a course first"}</option>
+                {profs.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor={`${id}-hours`} className="block text-sm font-semibold">
                 Hours a week on this class
@@ -285,8 +373,6 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
                 Every hour you spent on this class in a week: lectures, homework, projects and studying.
               </span>
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
             <Choices
               legend="For your major?"
               name={`${id}-major`}
@@ -297,7 +383,19 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
               value={form.major}
               onChange={(major) => set({ major })}
             />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
             <Choices legend="Attendance" name={`${id}-attendance`} options={ATTENDANCE} value={form.attendance} onChange={(attendance) => set({ attendance })} />
+            <Choices
+              legend="Would you take it again?"
+              name={`${id}-again`}
+              options={[
+                [true, "Yes"],
+                [false, "No"],
+              ]}
+              value={form.again}
+              onChange={(again) => set({ again })}
+            />
           </div>
           <Choices
             legend={<>Difficulty{form.difficulty ? `: ${DIFFICULTY[form.difficulty - 1]}` : " (1 very easy, 5 very hard)"}</>}
@@ -305,16 +403,6 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
             options={DIFFICULTY.map((label, i) => [i + 1, String(i + 1), `${i + 1}, ${label.toLowerCase()}`])}
             value={form.difficulty}
             onChange={(difficulty) => set({ difficulty })}
-          />
-          <Choices
-            legend="Would you take it again?"
-            name={`${id}-again`}
-            options={[
-              [true, "Yes"],
-              [false, "No"],
-            ]}
-            value={form.again}
-            onChange={(again) => set({ again })}
           />
         </div>
 
@@ -391,41 +479,7 @@ export default function ReviewForm({ currentTerm }: { currentTerm: string }) {
         ) : (
           <ul className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
             {drafts.map((d) => (
-              <li key={draftKey(d)} className="rounded border border-line bg-white p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-semibold">
-                    {d.s} {d.n}, {termLabel(d.term)}
-                  </span>
-                  <span className="flex shrink-0 gap-1">
-                    <button type="button" className="rounded px-2 text-sm font-semibold text-action hover:underline" onClick={() => edit(d)}>
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="inline-flex size-8 items-center justify-center rounded text-muted hover:text-action"
-                      aria-label={`Delete the draft for ${d.s} ${d.n}, ${termLabel(d.term)}`}
-                      onClick={() => setDrafts(deleteDraft(drafts, draftKey(d)))}
-                    >
-                      <Icon name="x" />
-                    </button>
-                  </span>
-                </div>
-                {d.tags.length > 0 && (
-                  <ul className="mt-1 flex flex-wrap gap-1" aria-label="The professor" data-testid="draft-tags">
-                    {d.tags.map((t) => (
-                      <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
-                        {t}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="mt-1 text-sm">
-                  {d.hours} hours a week, difficulty {d.difficulty} of 5, {d.again ? "would take it again" : "wouldn't take it again"}. {d.major ? "For their major" : "Not for their major"}, attendance{" "}
-                  {d.attendance === "required" ? "required" : "not required"}.
-                </p>
-                {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
-                <p className="mt-1 text-sm text-muted">Saved {fmtDate(d.saved)}</p>
-              </li>
+              <DraftCard key={draftKey(d)} d={d} onEdit={() => edit(d)} onDelete={() => setDrafts(deleteDraft(drafts, draftKey(d)))} />
             ))}
           </ul>
         )}

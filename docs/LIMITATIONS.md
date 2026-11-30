@@ -16,7 +16,8 @@ you change something listed here, change this page in the same pull request.
   students' saved data (My courses, About you, where they live). Nothing else may be published from that account
   until the site has its own domain (#276, D82). The privacy page says so.
 - **Reviews can't be posted yet.** The Reviews page (`/reviews/`) saves a review as a draft in your browser only, and
-  nobody else sees it. Posting needs the review server (#89, #132), moderation (#134) and the rules (#131); until
+  nobody else sees it. Find reviews shows Rate My Professors and your own drafts; it has no students' reviews of ours
+  to show until posting opens. Posting needs the review server (#89, #132), moderation (#134) and the rules (#131); until
   then the questions may change (D84).
 - **The HTTP API and hosted MCP server aren't live yet.** Both are built and tested in `api/`, and go live once the
   Supabase project is set up (#247). Until then, use the JSON files or run the MCP server with `npx`

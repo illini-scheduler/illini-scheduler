@@ -1890,3 +1890,15 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   1280 by 800 window down to Save draft; `reviews.spec.ts` checks it. Drafts sit below.
 - **D84.4 The course code is checked against search.json**, as the degree checklist's "Add a course" does, so a review
   is always for a course this site has. `/reviews/?course=CS124` starts the form on a course.
+- **D84.8 Find reviews first, next to Write a review.** The page opens on both options side by side. Find reviews goes
+  class, then professor, then their reviews; the class and professor are in the link
+  (`/reviews/?course=CS124&prof=challen|geoffrey`), and Back returns to the step before. `?write=1` opens the form,
+  with the class and professor filled in when they're in the link.
+- **D84.9 Professors from the course file.** The list is everyone in `course/<S>/<N>.json`'s `instructors`
+  (`courseProfs`): those teaching a coming term first, newest term first, then by the last term they taught it.
+- **D84.10 A professor's reviews by source, kept apart.** Ours (none until posting opens), your own drafts for that
+  class and professor, then Rate My Professors: the course page's meters and only this class's written reviews, or
+  their other classes' marked as such (`rmpReviewsFor`, moved from `ProfessorLedger.tsx` to `web/lib/reviews.ts` so both
+  pages use it).
+- **D84.11 Drafts name the professor.** The form's Professor is optional ("Not saying") and lists the class's
+  professors. A draft keeps the key and the name (`prof`, `profName`); drafts saved before this read as no professor.

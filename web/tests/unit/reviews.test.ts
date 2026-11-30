@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { courseOptions, deleteDraft, draftKey, MAX_COMMENT, missing, parseCode, readDrafts, recentTerms, saveDraft, sortTags, TAGS, type ReviewDraft } from "@/lib/reviews";
-import type { SearchCourse, SearchIndex } from "@/lib/types";
+import { courseOptions, courseProfs, deleteDraft, draftKey, MAX_COMMENT, missing, parseCode, readDrafts, recentTerms, rmpReviewsFor, saveDraft, sortTags, TAGS, type ReviewDraft } from "@/lib/reviews";
+import type { Course, Instructor, Rmp, SearchCourse, SearchIndex } from "@/lib/types";
 
-const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, tags: [], comment: "", saved: "2026-11-29", ...p });
+const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, tags: [], comment: "", saved: "2026-11-29", ...p });
 
 describe("parseCode", () => {
   it("reads a course code with or without a space or hyphen, in any case", () => {
@@ -78,6 +78,49 @@ describe("courseOptions", () => {
   });
 });
 
+const rmp = (reviews: [string, string][]): Rmp => ({
+  id: "1",
+  url: "https://www.ratemyprofessors.com/professor/1",
+  rating: 4.2,
+  difficulty: 3,
+  would_take_again: 80,
+  num_ratings: 12,
+  tags: [],
+  reviews: reviews.map(([course, text]) => ({ course, text, date: "2026-05-01" })),
+  fetched_at: "2026-11-01",
+});
+const ins = (name: string, teaching: string[], last: string | null, r: Rmp | null = null): Instructor =>
+  ({ name, teaching, gpa: last ? { last_term: last } : null, rmp: r, exam: null, tre: [], in_gpa_dataset: !!last }) as Instructor;
+const course = (instructors: Record<string, Instructor>, formerly?: Course["formerly"]) => ({ subject: "CS", number: "124", formerly, instructors }) as Course;
+
+describe("courseProfs", () => {
+  it("lists those teaching next first, then by the last term they taught it, then by name", () => {
+    const c = course({
+      "old|a": ins("Ann Old", [], "2022-fa"),
+      "new|b": ins("Bea New", [], "2026-sp"),
+      "next|c": ins("Cal Next", ["2027-sp"], "2025-fa"),
+      "now|d": ins("Dee Now", ["2026-fa", "2027-sp"], null),
+      "same|e": ins("Ada Same", [], "2026-sp"),
+    });
+    expect(courseProfs(c).map((p) => p.name)).toEqual(["Cal Next", "Dee Now", "Ada Same", "Bea New", "Ann Old"]);
+    expect(courseProfs(c)[1].teaching).toEqual(["2026-fa", "2027-sp"]);
+  });
+});
+
+describe("rmpReviewsFor", () => {
+  it("keeps this course's reviews, counting its old numbers", () => {
+    const r = rmp([["CS124", "great"], ["CS 225", "other"], ["CS 125", "old number"]]);
+    const got = rmpReviewsFor(r, course({}, [{ code: "CS 125", until: "2022-sp", source: "" }]));
+    expect(got.others).toBe(false);
+    expect(got.reviews.map((x) => x.text)).toEqual(["great", "old number"]);
+  });
+  it("falls back to their other courses' reviews, marked, and handles no profile", () => {
+    const got = rmpReviewsFor(rmp([["CS 225", "other"]]), course({}));
+    expect(got).toMatchObject({ others: true, reviews: [{ text: "other", code: "CS 225", mine: false }] });
+    expect(rmpReviewsFor(null, course({}))).toEqual({ reviews: [], others: false });
+  });
+});
+
 describe("drafts in this browser", () => {
   let store: Record<string, string> = {};
   beforeEach(() => {
@@ -99,6 +142,14 @@ describe("drafts in this browser", () => {
     const list = saveDraft(saveDraft([], draft()), draft({ term: "2025-fa" }));
     expect(deleteDraft(list, "CS 124|2026-sp").map(draftKey)).toEqual(["CS 124|2025-fa"]);
     expect(readDrafts().map(draftKey)).toEqual(["CS 124|2025-fa"]);
+  });
+
+  it("reads a draft saved before the professor question as having no professor", () => {
+    const old: Partial<ReviewDraft> = draft();
+    delete old.prof;
+    delete old.profName;
+    store["illini-scheduler:reviews:v1"] = JSON.stringify([old]);
+    expect(readDrafts()).toEqual([draft()]);
   });
 
   it("drops stored entries that aren't complete drafts, and survives a broken value", () => {
