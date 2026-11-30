@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 /** Change this date in the same pull request as any change the page describes (#141). */
 const UPDATED = "2026-11-20";
 const LINK = "text-action underline hover:text-action-dark";
-const REPO = "https://github.com/kamransingri/illini-scheduler";
+const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 const H2 = "font-display text-xl font-bold text-heading";
 
 export default function TermsPage() {

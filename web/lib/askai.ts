@@ -4,7 +4,7 @@ import { daysStr, fmtGpa, fmtTime, GENED_NAMES, termLabel } from "./format";
 import type { Schedule } from "./schedule";
 import type { Course, Section } from "./types";
 
-const SITE = "https://kamransingri.github.io/illini-scheduler";
+const SITE = "https://illini-scheduler.github.io/illini-scheduler";
 
 const times = (s: Section) => s.meetings.map((m) => (m.s === null ? "no set time" : `${daysStr(m.d)} ${fmtTime(m.s)}-${fmtTime(m.e)}`)).join("; ");
 

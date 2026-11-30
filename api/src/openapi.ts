@@ -31,9 +31,9 @@ export function openApi(version: string, origin: string) {
       version,
       description:
         "Read-only answers over Illini Scheduler's public data for the University of Illinois Urbana-Champaign: course search, one course's sections and professors, the gen-ed finder, and the schedule builder. " +
-        "The same answers as the site and its MCP server. No key is needed; each address gets 60 requests a minute. For bulk use, download the JSON files instead (https://github.com/kamransingri/illini-scheduler/blob/main/docs/API.md). " +
+        "The same answers as the site and its MCP server. No key is needed; each address gets 60 requests a minute. For bulk use, download the JSON files instead (https://github.com/illini-scheduler/illini-scheduler/blob/main/docs/API.md). " +
         CHECK_NOTE,
-      license: { name: "Data credits and terms", url: "https://kamransingri.github.io/illini-scheduler/terms/" },
+      license: { name: "Data credits and terms", url: "https://illini-scheduler.github.io/illini-scheduler/terms/" },
     },
     servers: [{ url: origin }],
     paths: {

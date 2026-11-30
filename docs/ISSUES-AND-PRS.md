@@ -160,7 +160,7 @@ Pick the next issue to work on from the highest priority first, then by mileston
 `priority: high` when it gives students wrong information, however small it looks.
 
 **Milestones.** Every issue goes in one milestone, the goal it helps ship. A parent and its sub-issues go in the same
-one. The [milestones page](https://github.com/kamransingri/illini-scheduler/milestones) lists them with their due
+one. The [milestones page](https://github.com/illini-scheduler/illini-scheduler/milestones) lists them with their due
 dates. Ask before you start a new one.
 
 **Assignees.** One person per issue. Assign yourself, or ask in a comment, before you start, so two people don't do

@@ -25,7 +25,7 @@ unpushed, `git reset --hard origin/main` fixes `main`.
 
 ## 2. What this repository is
 
-An unofficial course planner for UIUC students, live at https://kamransingri.github.io/illini-scheduler/. A Python
+An unofficial course planner for UIUC students, live at https://illini-scheduler.github.io/illini-scheduler/. A Python
 pipeline reads public sources into SQLite and exports JSON; a Next.js static export turns that JSON into about 7,100
 course pages plus the gen-ed finder, degree checklist, schedule builder and Just opened. The same JSON feeds an MCP
 server and an HTTP API. There are no accounts, and the only student data on a server is a review a student chooses

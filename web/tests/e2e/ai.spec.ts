@@ -7,7 +7,7 @@ test("the footer links to the AI app page, which sets up the MCP server with npx
   await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Use it from your AI app" }).click();
   await expect(page).toHaveURL(/\/ai\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Use it from your AI app");
-  const pkg = "https://github.com/kamransingri/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz";
+  const pkg = "https://github.com/illini-scheduler/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz";
   await expect(page.locator("pre").first()).toHaveText(`claude mcp add illini-scheduler -- npx -y ${pkg}`);
   const config = JSON.parse((await page.locator("pre").nth(1).textContent()) ?? "");
   expect(config.mcpServers["illini-scheduler"]).toEqual({ command: "npx", args: ["-y", pkg] });
