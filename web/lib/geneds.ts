@@ -19,6 +19,7 @@ export type Filters = {
   openNext: boolean; // has an open section next term (on by default; status unknown = any section)
   minRmp: number | null;
   doubleDip: boolean; // satisfies 2+ categories
+  online: boolean; // has an online section next term (GenedRow.onl)
   minStudents: number; // GPA sample size floor (0 = off)
   fits: boolean; // only courses that fit the schedule builder's start time, end time and days off (#30)
 };
@@ -30,6 +31,7 @@ export const DEFAULT_FILTERS: Filters = {
   openNext: true,
   minRmp: null,
   doubleDip: false,
+  online: false,
   minStudents: 200,
   fits: false,
 };
@@ -77,6 +79,7 @@ export function filtersToQuery(f: Filters, sort: SortKey): string {
   if (!f.openNext) p.set("nx", "0");
   if (f.minRmp !== null) p.set("rmp", String(f.minRmp));
   if (f.doubleDip) p.set("dd", "1");
+  if (f.online) p.set("onl", "1");
   if (f.minStudents !== DEFAULT_FILTERS.minStudents) p.set("min", String(f.minStudents));
   if (f.fits) p.set("fit", "1");
   if (sort !== DEFAULT_SORT) p.set("sort", sort);
@@ -95,6 +98,7 @@ export function filtersFromQuery(q: string): { f: Filters; sort: SortKey } {
       openNext: p.get("nx") !== "0",
       minRmp: num("rmp"),
       doubleDip: p.get("dd") === "1",
+      online: p.get("onl") === "1",
       minStudents: num("min") ?? DEFAULT_FILTERS.minStudents,
       fits: p.get("fit") === "1",
     },
@@ -111,6 +115,7 @@ export function matches(r: GenedRow, f: Filters, rules: TimeRules | null = null)
   // every selected gen-ed code: picking Humanities and Non-Western shows only courses that count for both
   if (f.codes.length && !f.codes.every((c) => r.codes.includes(c))) return false;
   if (f.doubleDip && r.cats.length < 2) return false;
+  if (f.online && r.onl !== 1) return false;
   if (f.minStudents && r.gpaN < f.minStudents) return false;
   if (f.credits !== null && !(r.cr[0] <= f.credits && f.credits <= r.cr[1])) return false;
   if (f.openNext && openCount(r) === 0) return false;

@@ -227,7 +227,7 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
 
       {drafts.length > 0 && (
         <div>
-          <h4 className="font-semibold">Your drafts</h4>
+          <h4 className="font-semibold">Your reviews</h4>
           <p className="text-sm text-muted">Only you can see these.</p>
           <ul className="mt-1 grid grid-cols-1 gap-2 xl:grid-cols-2" data-testid="prof-drafts">
             {drafts.map((d) => (

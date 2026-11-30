@@ -146,6 +146,8 @@ export type GenedRow = {
   statusKnown: boolean;
   best: { key: string; name: string; gpa: number; students: number } | null;
   rmp: number | null;
+  /** 1 when next term has an online section; missing otherwise and in older builds (docs/API.md) */
+  onl?: 1;
   /** each way to take the course: [earliest start, latest end, day mask, flags] (pipeline/export.py bundle_opts) */
   opts: [number, number, number, number][];
   profs?: import("./rank").DegreeProf[]; // next-term lecturers' best-pick score inputs

@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { onCartChange, readCart } from "@/lib/cart";
 import {
@@ -31,6 +31,7 @@ import SummerFinder from "./SummerFinder";
 import Icon from "./ui/Icon";
 import Info from "./ui/Info";
 import WeightsControl from "./WeightsControl";
+import { useDragScroll } from "./useDragScroll";
 
 const PAGE = 50;
 // The term row: this many terms in order from the first one with data, filling the width; the rest scroll (D64)
@@ -54,6 +55,7 @@ export default function GenedFinder({
   rmpAvailable: boolean;
   priors: ScorePriors | null;
 }) {
+  const dragTable = useDragScroll<HTMLDivElement>(); // the table scrolls by dragging; its scrollbar is hidden
   const [rows, setRows] = useState<GenedRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [f, setF] = useState<Filters>(DEFAULT_FILTERS);
@@ -71,6 +73,14 @@ export default function GenedFinder({
   const summer = season !== null;
   const setSummer = (on: boolean) => setSeason(on ? "summer" : null);
   const termRow = useRef<HTMLDivElement>(null);
+  const dragTerms = useDragScroll<HTMLDivElement>({ fromButtons: true }); // the term row drags too, without a scrollbar
+  const termRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      termRow.current = el;
+      dragTerms(el);
+    },
+    [dragTerms],
+  );
   const terms = useMemo(() => {
     const out = [summerTerm && termOrder(summerTerm) < termOrder(nextTerm) ? summerTerm : nextTerm];
     while (out.length < TERM_ROW) out.push(termAfter(out[out.length - 1]));
@@ -126,6 +136,8 @@ export default function GenedFinder({
   const ranked = useMemo(() => new Map((rows ?? []).map((r) => [`${r.s} ${r.n}`, rankCourse(`${r.s} ${r.n}`, { gpa: r.gpa, gn: r.gpaN, nSec: r.nSec, nOpen: r.nOpen, known: r.statusKnown, profs: r.profs }, priors, weights)])), [rows, priors, weights]);
   const result = useMemo(() => (rows ? applyFilters(rows, f, sort, (r) => ranked.get(`${r.s} ${r.n}`)?.score?.score ?? null, timed) : []), [rows, f, sort, ranked, timed]);
   const statusKnown = rows?.some((r) => r.statusKnown) ?? false;
+  // builds before the `onl` field (docs/API.md) can't tell online courses apart, so the chip only shows once one is marked
+  const onlineKnown = rows?.some((r) => r.onl === 1) ?? false;
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => {
     setF((old) => ({ ...old, [k]: v }));
     setLimit(PAGE);
@@ -133,7 +145,7 @@ export default function GenedFinder({
   // what's on under More filters, counted against a fresh visit so a folded "More filters" still says so (#244)
   const customWeights = (Object.keys(DEFAULT_WEIGHTS) as (keyof typeof DEFAULT_WEIGHTS)[]).some((k) => weights[k] !== DEFAULT_WEIGHTS[k]);
   const moreOn = [f.openNext !== DEFAULT_FILTERS.openNext, f.minStudents !== DEFAULT_FILTERS.minStudents, f.fits && timed !== null, f.credits !== null, f.minRmp !== null, customWeights].filter(Boolean).length;
-  const allOn = f.codes.length + (f.doubleDip ? 1 : 0) + moreOn;
+  const allOn = f.codes.length + (f.doubleDip ? 1 : 0) + (f.online ? 1 : 0) + moreOn;
   const toggleCode = (code: string) => set("codes", f.codes.includes(code) ? f.codes.filter((c) => c !== code) : [...f.codes, code]);
   const check = (label: React.ReactNode, checked: boolean, onChange: (v: boolean) => void) => (
     <label className="flex items-start gap-2 py-0.5">
@@ -165,10 +177,10 @@ export default function GenedFinder({
   return (
     <div>
       <div
-        ref={termRow}
+        ref={termRef}
         role="group"
         aria-label="Term"
-        className="relative mb-6 grid auto-cols-[minmax(7.5rem,1fr)] grid-flow-col divide-x divide-line overflow-x-auto rounded border border-line"
+        className="relative mb-6 grid auto-cols-[minmax(7.5rem,1fr)] grid-flow-col divide-x divide-line overflow-x-auto rounded border border-line [scrollbar-width:none] data-[dragging]:select-none [&::-webkit-scrollbar]:hidden"
         data-testid="gened-term"
       >
         {terms.map((t) =>
@@ -226,6 +238,22 @@ export default function GenedFinder({
                     </div>
                   </div>
                 ))}
+                {onlineKnown && (
+                  <div>
+                    <div className="text-sm text-muted">How it&apos;s taught</div>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      <label
+                        title={`Has an online section in ${termLabel(nextTerm)}`}
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 leading-8 whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-action ${f.online ? "border-action bg-action-tint font-semibold text-heading" : "border-line hover:border-action"}`}
+                        data-testid="gened-online"
+                      >
+                        <input type="checkbox" className="sr-only" checked={f.online} onChange={() => set("online", !f.online)} aria-label={`Online: has an online section in ${termLabel(nextTerm)}`} />
+                        {f.online && <Icon name="check" className="text-action" />}
+                        Online
+                      </label>
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="mt-3">{check("Double-dips only (2+ categories)", f.doubleDip, (v) => set("doubleDip", v))}</div>
             </fieldset>
@@ -344,7 +372,14 @@ export default function GenedFinder({
               </p>
             )}
             {rows && result.length > 0 && (
-              <div className="relative overflow-x-auto rounded border border-line" role="region" aria-label="Gen-ed courses" tabIndex={0}>
+              <div
+                ref={dragTable}
+                className="relative cursor-grab overflow-x-auto rounded border border-line [scrollbar-width:none] data-[dragging]:cursor-grabbing data-[dragging]:select-none [&::-webkit-scrollbar]:hidden"
+                role="region"
+                aria-label="Gen-ed courses: drag sideways or use the arrow keys to see every column"
+                tabIndex={0}
+                data-testid="gened-table-scroll"
+              >
                 <table className="w-full min-w-[52rem] border-collapse text-left">
                   <caption className="sr-only">
                     Gen-ed courses{f.codes.length ? ` that count for ${f.codes.map((c) => GENED_NAMES[c] ?? c).join(" and ")}` : ""}, one per row.

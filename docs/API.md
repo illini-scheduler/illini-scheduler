@@ -348,6 +348,7 @@ The gen-ed finder: every course with a gen-ed code that has sections next term o
 | `[].best.gpa` | number | Their GPA in the course |
 | `[].best.students` | number | Grades behind it |
 | `[].rmp` | number \| null | Best RMP quality among next term's lecturers |
+| `[].onl` | number | `1` when next term has an online section (missing otherwise, and in builds before 2026-12-01); the gen-ed finder's Online filter |
 | `[].opts` | array | Each way to take it: `[earliest start, latest end, days mask, flags]`, `-1` when untimed. Flags: 1 a section was Closed, 2 possible with special sections, 4 possible by default |
 | `[].profs[].k` | string | Next term's lecturers: instructor key |
 | `[].profs[].name` | string | Name |
