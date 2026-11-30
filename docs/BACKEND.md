@@ -118,9 +118,34 @@ The first request in a new instance also parses the files it reads (`search.json
 fits under 2 s except, possibly, a schedule with close to the 10-course maximum; Supabase stops that request with an
 error, and the caller can try fewer courses.
 
+## The database
+
+The schema is in `supabase/migrations/`, one SQL file per change, applied in name order and never edited in the
+dashboard (#149, #311). It stores nothing about students yet:
+
+- An event trigger, `rls_auto_enable`, turns on row-level security for every table created in `public`, so a new
+  table answers nothing to the public key until a migration adds its policies.
+- `keepalive()` returns the time and reads no table. `keepalive.yml` calls it so the free project doesn't pause (#312).
+
+`.github/workflows/database.yml` applies every migration to a fresh local database and runs the pgTAP tests in
+`supabase/tests/database/` on each pull request that touches them. On `main` it runs `supabase db push` to the project,
+once the repository has the Actions settings under Deploying (and the secret `SUPABASE_DB_PASSWORD` if the CLI asks
+for the database password).
+
+To add a migration and test it locally (needs Docker):
+
+```sh
+npx supabase migration new <what_it_does>   # writes supabase/migrations/<timestamp>_<what_it_does>.sql
+npx supabase db start                       # a local database with every migration applied
+npx supabase test db                        # the pgTAP tests
+npx supabase db stop
+```
+
 ## Adding to it
 
 - Put a new endpoint's arguments in `mcp/src/schemas.ts` and its answer in `mcp/src/answers.ts` when the MCP server
   should offer it too. Otherwise keep it in `api/src/`.
 - Nothing behind a NetID login, ever, and nothing about the person asking is stored.
 - Secrets the function needs go in Supabase with `supabase secrets set`, never in the repository.
+- Every table gets policies in the migration that creates it, and a pgTAP test that one user can't read another's
+  rows.
