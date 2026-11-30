@@ -6,7 +6,7 @@ import { loadIndex } from "./SearchBox";
 import RmpMeters from "./course/RmpMeters";
 import Icon from "./ui/Icon";
 import { courseHref, fmtDate, fmtInt, termLabel } from "@/lib/format";
-import { courseProfs, deleteDraft, recentSince, draftKey, parseCode, readDrafts, rmpReviewsFor, type CourseProf, type ReviewDraft } from "@/lib/reviews";
+import { courseProfs, deleteDraft, matchProfs, PROF_SEARCH_MIN, recentSince, draftKey, parseCode, readDrafts, rmpReviewsFor, type CourseProf, type ReviewDraft } from "@/lib/reviews";
 import type { Course, SearchIndex } from "@/lib/types";
 
 type View = { write: boolean; code: string; prof: string };
@@ -65,6 +65,10 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
   const course = useCourse(code);
   const keep = view?.prof ?? "";
   const profs = useMemo(() => (course ? courseProfs(course, currentTerm, keep) : []), [course, currentTerm, keep]);
+  // the professor search (#360) starts empty for each class
+  const [profQuery, setProfQuery] = useState("");
+  useEffect(() => setProfQuery(""), [code]);
+  const shownProfs = useMemo(() => matchProfs(profs, profQuery), [profs, profQuery]);
 
   if (!view) return null;
 
@@ -129,8 +133,32 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
                   Professors ({profs.length})
                 </h3>
                 <p className="text-sm text-muted">Teaching it, or taught it since {termLabel(recentSince(currentTerm))}</p>
+                {profs.length > PROF_SEARCH_MIN && (
+                  <div className="mt-2">
+                    <label htmlFor={`${id}-prof-search`} className="sr-only">
+                      Find a professor
+                    </label>
+                    <input
+                      id={`${id}-prof-search`}
+                      type="search"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="w-full rounded border border-line bg-white px-3 py-1.5 placeholder:text-muted focus:border-action focus:outline-none"
+                      placeholder="Find a professor by name"
+                      value={profQuery}
+                      onChange={(e) => setProfQuery(e.target.value)}
+                    />
+                    {profQuery.trim() !== "" && (
+                      <p className="mt-1 text-sm text-muted" role="status" data-testid="prof-search-count">
+                        {shownProfs.length
+                          ? `${shownProfs.length} of ${profs.length} match`
+                          : `No professor matches \u201c${profQuery.trim()}\u201d.`}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <ul className="mt-1 max-h-[28rem] space-y-1 overflow-y-auto pr-1" aria-labelledby={`${id}-profs`} data-testid="review-profs">
-                  {profs.map((p) => {
+                  {shownProfs.map((p) => {
                     const mine = drafts.filter((d) => d.s === course.subject && d.n === course.number && d.prof === p.key).length;
                     const on = p.key === view.prof;
                     return (

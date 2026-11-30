@@ -2068,3 +2068,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   them, so neither stops working. When the current term can't be read, everyone is listed.
 - **D95.3 Terms in time order.** The list sorted terms as text, which put summer after fall in the same year; it now
   sorts them spring, summer, fall.
+- **D95.4 A box to find a professor by name (#360).** Recent professors can still be many when they all teach the
+  class now (LAS 101 lists 106, RHET 105 69). Above a list of more than 8 (`PROF_SEARCH_MIN`, about what the list shows
+  at 1280px without scrolling), a search box keeps the names that contain what's typed, ignoring case, accents and
+  punctuation (`matchProfs`), and says how many match. It empties when the class changes.

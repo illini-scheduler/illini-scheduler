@@ -204,6 +204,26 @@ export function courseProfs(course: Course, current: string, keep = ""): CourseP
   return list.sort((a, b) => Number(b.teaching.length > 0) - Number(a.teaching.length > 0) || latest(b) - latest(a) || a.name.localeCompare(b.name));
 }
 
+/** Show the professor search box above a list longer than this (#360). */
+export const PROF_SEARCH_MIN = 8;
+
+/** A name or query in lower case without accents, punctuation or extra spaces: "A. D'Arienzo" is "a darienzo". */
+function plainName(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** The professors whose name contains what was typed, ignoring case, accents and punctuation; all of them for "". */
+export function matchProfs<P extends { name: string }>(profs: P[], query: string): P[] {
+  const q = plainName(query);
+  return q ? profs.filter((p) => plainName(p.name).includes(q)) : profs;
+}
+
 export type RmpReview = Rmp["reviews"][number] & { code: string; mine: boolean };
 
 /**

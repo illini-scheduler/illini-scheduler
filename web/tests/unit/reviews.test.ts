@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { courseOptions, courseProfs, deleteDraft, draftKey, MAX_COMMENT, missing, parseCode, readDrafts, recentSince, recentTerms, rmpReviewsFor, saveDraft, sortTags, TAGS, type ReviewDraft } from "@/lib/reviews";
+import { courseOptions, courseProfs, matchProfs, deleteDraft, draftKey, MAX_COMMENT, missing, parseCode, readDrafts, recentSince, recentTerms, rmpReviewsFor, saveDraft, sortTags, TAGS, type ReviewDraft } from "@/lib/reviews";
 import type { Course, Instructor, Rmp, SearchCourse, SearchIndex } from "@/lib/types";
 
 const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, tags: [], comment: "", saved: "2026-11-29", ...p });
@@ -121,6 +121,20 @@ describe("courseProfs", () => {
     const c = course({ "gone|b": ins("Bo Gone", [], "2019-fa"), "now|d": ins("Dee Now", ["2026-fa"], null) });
     expect(courseProfs(c, "2026-fa", "gone|b").map((p) => p.name)).toEqual(["Dee Now", "Bo Gone"]);
     expect(courseProfs(c, "").map((p) => p.name)).toEqual(["Dee Now", "Bo Gone"]);
+  });
+});
+
+describe("matchProfs", () => {
+  const profs = [{ name: "A. D'Arienzo" }, { name: "Zoë Müller" }, { name: "Colleen Lewis" }, { name: "J. Kim" }];
+  it("keeps names containing what was typed, ignoring case, accents and punctuation (#360)", () => {
+    expect(matchProfs(profs, "darienzo").map((p) => p.name)).toEqual(["A. D'Arienzo"]);
+    expect(matchProfs(profs, "  ZOE muller ").map((p) => p.name)).toEqual(["Zoë Müller"]);
+    expect(matchProfs(profs, "j. kim").map((p) => p.name)).toEqual(["J. Kim"]);
+    expect(matchProfs(profs, "le").map((p) => p.name)).toEqual(["Zoë Müller", "Colleen Lewis"]);
+  });
+  it("keeps everyone for an empty query and no one for a name that isn't there", () => {
+    expect(matchProfs(profs, " ")).toHaveLength(4);
+    expect(matchProfs(profs, "smith")).toEqual([]);
   });
 });
 
