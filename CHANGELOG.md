@@ -16,6 +16,11 @@ history).
   gen-ed finder and the schedule builder, with no key. AI apps that add a connector by URL can use the MCP server at
   `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/mcp` (#247).
 
+### Removed
+
+- The second copy of the site on Cloudflare (`illini-scheduler.kamransingri.workers.dev`): GitHub Pages is the one
+  site (#245).
+
 ## [0.18.0] - 2026-11-29
 
 ### Added

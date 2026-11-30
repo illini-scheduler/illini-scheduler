@@ -1898,3 +1898,16 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   when every term its reviews are from has 5 approved reviews; otherwise `term` is null on all of them. Hiding only the
   small term's would still point to it, since every other review would show its term.
 
+## No Cloudflare (2026-11-30, #245, #333)
+
+- **D88.1 GitHub Pages is the one site.** A second copy ran on Cloudflare's free plan
+  (`illini-scheduler.kamransingri.workers.dev`) to compare its speed with GitHub Pages (#184, #189). The difference
+  wasn't big enough to matter, and two hosts meant a second build, a second deploy job and a second set of docs on
+  every change. The `cloudflare` job in `pages.yml`, `web/wrangler.jsonc`, `web/scripts/cloudflare-build.mjs`, the
+  `wrangler` dependency, `NEXT_PUBLIC_DATA_URL` and docs/CLOUDFLARE.md are gone, and so are the `CLOUDFLARE_*` secrets.
+- **D88.2 What fitting its limits left behind stays.** Cloudflare takes at most 20,000 files a deploy and the build
+  was about 21,900, so the daily seat files moved to their own branch (#180), committed screenshots went (#181), unused
+  files were cleaned out (#182) and history was rewritten once (#183): a fresh clone went from about 44 MB to under 9 MB.
+- **D88.3 The backend isn't on Cloudflare either.** The API, the database and the jobs planned for Workers run on
+  Supabase (docs/BACKEND.md, D85).
+
