@@ -11,9 +11,9 @@ you change something listed here, change this page in the same pull request.
 - **Static, no accounts.** The site is a set of files on GitHub Pages. Your courses, degree progress and schedule live
   in your browser's storage (and in the share link), so they don't sync between devices and are lost if you clear site
   data. Accounts are planned (#151) but not built.
-- **Storage shared with the account's other Pages sites.** Browsers keep `localStorage` per origin, and every GitHub
+- **Storage shared with the organization's other Pages sites.** Browsers keep `localStorage` per origin, and every GitHub
   Pages site under `illini-scheduler.github.io` is one origin, so a page published there by another repository could read
-  students' saved data (My courses, About you, where they live). Nothing else may be published from that account
+  students' saved data (My courses, About you, where they live). Nothing else may be published from that organization
   until the site has its own domain (#276, D82). The privacy page says so.
 - **Reviews can't be posted yet.** The Reviews page (`/reviews/`) saves a review as a draft in your browser only, and
   nobody else sees it. Find reviews shows Rate My Professors and your own drafts; it has no students' reviews of ours

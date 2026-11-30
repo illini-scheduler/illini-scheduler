@@ -4,7 +4,7 @@
 // public/push.json says where the server is; empty means alerts aren't set up and the page keeps its in-tab "Notify
 // me". docs/PUSH.md has the server's side.
 
-import { basePath } from "./format";
+import { basePath, trimTrailingSlashes } from "./format";
 import { readWatch } from "./watch";
 
 export type PushConfig = { api: string; vapid_public_key: string };
@@ -48,7 +48,7 @@ let config: Promise<PushConfig | null> | null = null;
 export function loadPushConfig(): Promise<PushConfig | null> {
   config ??= fetch(`${basePath()}/push.json`, { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
-    .then((c: Partial<PushConfig> | null) => (c?.api && c.vapid_public_key ? { api: c.api.replace(/\/+$/, ""), vapid_public_key: c.vapid_public_key } : null))
+    .then((c: Partial<PushConfig> | null) => (c?.api && c.vapid_public_key ? { api: trimTrailingSlashes(c.api), vapid_public_key: c.vapid_public_key } : null))
     .catch(() => null);
   return config;
 }

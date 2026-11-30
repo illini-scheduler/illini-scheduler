@@ -14,12 +14,12 @@ def ruleset(name: str) -> dict:
     return json.loads((ROOT / ".github" / "rulesets" / name).read_text(encoding="utf-8"))
 
 
-def test_main_needs_a_review_and_the_ci_checks_but_lets_the_bots_through():
+def test_main_needs_a_pull_request_and_the_ci_checks_but_no_approval_and_lets_the_bots_through():
     main = ruleset("main.json")
     rules = {r["type"]: r.get("parameters", {}) for r in main["rules"]}
     assert {"deletion", "non_fast_forward", "pull_request", "required_status_checks"} <= set(rules)
     review = rules["pull_request"]
-    assert review["required_approving_review_count"] == 1 and review["dismiss_stale_reviews_on_push"] is True
+    assert review["required_approving_review_count"] == 0  # D91.4: a review is welcome, not required
     checks = {c["context"] for c in rules["required_status_checks"]["required_status_checks"]}
     jobs = set(yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"])
     # a renamed CI job would block every merge; gate (/no-checks-pr) only decides whether test and e2e run

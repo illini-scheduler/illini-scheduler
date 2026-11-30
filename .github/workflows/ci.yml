@@ -4,6 +4,10 @@ on:
     branches-ignore: [live-seats] # the live seat file's branch has no code
   pull_request:
 
+# Read-only token for every job unless a job asks for more (the gate job sets its own)
+permissions:
+  contents: read
+
 # A newer push to the same branch replaces a run that's still going
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}

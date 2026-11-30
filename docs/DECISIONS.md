@@ -1984,6 +1984,24 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   `~/.npmrc`. The setup guide keeps the release link first, and #167 (npm, `npx -y illini-scheduler-mcp`) stays the way
   to get updates without a token.
 
+## The main ruleset is on, without the bots (2026-11-30, #146)
+
+- **D91.1 On now, with no bypass.** `main` had no rules after the move to the organization. `.github/rulesets/main.json`
+  is now enforced, minus its one bypass actor: GitHub refuses the GitHub Actions app (15368) as a bypass actor in an
+  organization's repository rulesets. Nobody, admins included, can push to `main`, force-push or delete it; changes
+  need a pull request with `test`, `versions` and `e2e` passing.
+- **D91.2 What stops.** The nightly `data: nightly refresh` commit (`data/unmatched.csv`, `data/snapshot/meta.json`,
+  the last step of `pages.yml`) can't push, and the manual `fetch-data.yml` can't commit fixtures to `main`. The step
+  is `continue-on-error`, so the site still builds and deploys every night with fresh data. Both come back when a
+  GitHub App the organization owns is the bypass actor (#346).
+- **D91.3 The tag ruleset waits.** `tools.release publish` pushes the `v*` tag with the workflow's token, so
+  `version-tags.json` without its bypass would stop every release. It goes on together with the App.
+- The ruleset files keep the bypass actor (`tools/test_rulesets.py` checks it): they describe where we're going, and
+  CONTRIBUTING.md says what's applied.
+- **D91.4 No required approval.** The same day, the maintainers dropped the one approving review the ruleset asked
+  for: with five maintainers and every push dismissing an approval, merges kept waiting on a second person for
+  changes CI had already checked. A pull request and passing `test`, `versions` and `e2e` are still required, and
+  GitHub still asks the code owners (`.github/CODEOWNERS`) to review. A review is welcome, not required.
 ## The old address forwards, with what was saved there (2026-11-30, #334)
 
 - **D92.1 On the owner's own site, not a new repository.** GitHub doesn't redirect Pages after a move, so
@@ -2010,3 +2028,16 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D92.5 Where it shows.** At the top of `main`, not as a toast: the question waits for an answer, and the builder's
   toasts use the bottom of the screen. An old share link to the builder can show the builder's link banner below it;
   both show once, so this is the one exception to DESIGN.md Part 5's one banner at a time.
+
+## The Supabase project moves to the project account (2026-11-30, #346)
+
+- **D94.1 A new project, not a transfer.** D85.1 put the project on a maintainer's own Supabase account. The project
+  now belongs to the shared project account (#346): `gdohyixadwipbmeennlt`, made on that account's organization. Moving
+  `ttmnndoukapuazzqyxhi` across with Supabase's project transfer didn't work for us, so the API, the MCP server over
+  HTTP and the database were set up again on the new project, from `supabase/migrations/` and `api/`.
+- **D94.2 What changed for callers.** The API and hosted MCP addresses moved to `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api`.
+  They had only been announced under Unreleased, so no released version pointed at the old one. The old project
+  holds no reviews (posting isn't open, #132) and can be deleted once nothing calls it.
+- **D94.3 Keys.** The project URL and publishable key are public, as before (D85.2), and are in `keepalive.yml`. The
+  access token, database password and any function secrets live only in Supabase and in Actions secrets, set by an
+  admin with `gh secret set`.

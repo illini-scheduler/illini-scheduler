@@ -12,17 +12,17 @@ history).
 
 ### Added
 
+- The HTTP API is live at https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api, for scripts and AI tools: course search, one course's sections, the
+  gen-ed finder and the schedule builder, with no key. AI apps that add a connector by URL can use the MCP server at
+  `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp` (#247).
+- The AI-app package is also on GitHub Packages as `@illini-scheduler/illini-scheduler-mcp`, one more place to
+  install it from (#167).
 - A **Reviews** tab with two options. **Find reviews**: search a class, pick a professor, and see their Rate My
   Professors ratings and reviews for that class, and your own drafts. **Write a review**: type a subject or course
   code and pick the course from the list, then the term, the professor, hours a week, major or non-major,
   attendance, difficulty and whether you'd take it again. Tap green or red tags about the
   professor; they show at the top of your review. Reviews can't be posted yet, so each one is saved as a draft in your
   browser (#128).
-- The HTTP API is live at https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api, for scripts and AI tools: course search, one course's sections, the
-  gen-ed finder and the schedule builder, with no key. AI apps that add a connector by URL can use the MCP server at
-  `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/mcp` (#247).
-- The AI-app package is also on GitHub Packages as `@illini-scheduler/illini-scheduler-mcp`, one more place to
-  install it from (#167).
 - Links to the old kamransingri.github.io address open the same page at the new one. The first time, it asks whether
   to bring over the schedule, plans, My courses and settings you saved on the old address, and only fills in what's
   empty here (#334).

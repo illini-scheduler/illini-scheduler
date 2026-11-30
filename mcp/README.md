@@ -29,7 +29,7 @@ only checked once the student opens the link.
 
 ## Set it up
 
-**With nothing to install:** the same server runs at `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/mcp` ([docs/BACKEND.md](../docs/BACKEND.md)). AI
+**With nothing to install:** the same server runs at `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp` ([docs/BACKEND.md](../docs/BACKEND.md)). AI
 apps that add connectors by URL can use that address; it needs no key. Apps that start a local server take the steps
 below. The site's [Use it from your AI app](https://illini-scheduler.github.io/illini-scheduler/ai/)
 page has the same steps with copy buttons.
@@ -67,7 +67,7 @@ current folder.
 ```
 
 **Other apps** (Cursor, VS Code, ...) take the same command, `npx -y` and the link, in their MCP settings. Apps that
-only accept a URL use `https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api/mcp`.
+only accept a URL use `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp`.
 
 **A fixed version.** Each release on the [releases page](https://github.com/illini-scheduler/illini-scheduler/releases)
 also has `illini-scheduler-mcp-X.Y.Z.tgz`; use its link instead to stay on that version. npx keeps the copy it
