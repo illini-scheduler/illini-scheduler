@@ -93,6 +93,7 @@ test("the home page is the search, often-searched courses and Just opened", asyn
   await expect(page.getByLabel(/Search courses/)).toBeVisible();
   await expect(page.getByTestId("home-popular").getByRole("link", { name: "CS 124" })).toBeVisible();
   await expect(page.getByTestId("home-live")).toBeVisible();
+  await expect(page.getByTestId("home-live-under-development")).toContainText("under development");
   await expect(page.getByRole("heading", { name: "How it works" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Everything you need before registration" })).toHaveCount(0);
 });
