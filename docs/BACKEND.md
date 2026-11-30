@@ -5,10 +5,10 @@ deployed as a Supabase Edge Function (#150). Today that's the public HTTP API (#
 [API.md](API.md#http-api), and the MCP server itself at `/mcp`, so AI apps can add Illini Scheduler by URL (#102). The
 project doesn't use Cloudflare (#245).
 
-**Status:** built, tested and bundled on every pull request, but not live: the deploy job waits for the
-repository's Actions settings (#247, steps under [The Supabase project](#the-supabase-project)). Until then, AI apps
-use the MCP server with `npx` ([mcp/README.md](../mcp/README.md)) and scripts read the JSON files directly
-([API.md](API.md)).
+**Status:** live at https://ttmnndoukapuazzqyxhi.supabase.co/functions/v1/api since 2026-11-29 (#247). That first deploy was run by hand with the Supabase
+CLI; `api.yml` deploys every later change once the repository has the Actions settings under
+[The Supabase project](#the-supabase-project). Until then, a maintainer in the project redeploys with the commands
+under Deploying.
 
 | Endpoint | What it answers |
 | --- | --- |
@@ -70,6 +70,13 @@ runs the bundle in Node, so it needs neither Docker nor the Supabase CLI.
 `.github/workflows/api.yml` runs the tests, bundles the function and loads the bundle on every pull request that
 touches `api/`, `supabase/`, `mcp/src/` or `web/lib/`. On `main` it also deploys with
 `supabase functions deploy api --no-verify-jwt`, then checks that `/health` and `/v1/terms` answer.
+
+By hand, from a clone linked to the project (below), with the same checks after:
+
+```sh
+(cd mcp && npm ci) && (cd api && npm ci && npm run bundle && npm run smoke)
+npx supabase functions deploy api --remote=ttmnndoukapuazzqyxhi --no-verify-jwt
+```
 
 ## The Supabase project
 
