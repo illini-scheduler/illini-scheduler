@@ -25,6 +25,15 @@ const row = (o: Partial<GenedRow>): GenedRow => ({
 });
 
 describe("gen-ed filters", () => {
+  it("online: only courses with an online section next term; ?onl=1 round-trips", () => {
+    expect(matches(row({ onl: 1 }), { ...DEFAULT_FILTERS, online: true })).toBe(true);
+    expect(matches(row({}), { ...DEFAULT_FILTERS, online: true })).toBe(false); // older builds have no onl
+    expect(matches(row({}), DEFAULT_FILTERS)).toBe(true);
+    expect(filtersToQuery({ ...DF, online: true }, "score")).toContain("onl=1");
+    expect(filtersFromQuery("?onl=1").f.online).toBe(true);
+    expect(filtersFromQuery("").f.online).toBe(false);
+  });
+
   it("category / code", () => {
     // a course must cover every selected category (it has HP only)
     expect(matches(row({}), { ...DEFAULT_FILTERS, codes: ["HP"] })).toBe(true);

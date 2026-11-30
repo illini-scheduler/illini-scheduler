@@ -116,3 +116,37 @@ test("a link with every filter set opens with them on, and More filters says how
   await page.goto("./geneds/?codes=HP&dd=1&cr=3");
   await expect(page.getByRole("button", { name: "Filters, 3 on" })).toBeVisible();
 });
+
+test("the gen-ed table hides its scrollbar and scrolls sideways when dragged with the mouse", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.goto("./geneds/?codes=HP");
+  const box = page.getByTestId("gened-table-scroll");
+  await expect(page.locator('[data-testid="gened-results"] > tr').first()).toBeAttached();
+  expect(await box.evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe("none");
+  expect(await box.evaluate((el) => el.scrollLeft)).toBe(0);
+  const b = (await box.boundingBox())!;
+  // start on the table's caption row area, away from links and buttons
+  await page.mouse.move(b.x + b.width - 40, b.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width - 340, b.y + 20, { steps: 8 });
+  await page.mouse.up();
+  expect(await box.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+});
+
+test("Online, under Category, keeps only courses with an online section next term", async ({ page }) => {
+  // mark one row online, as builds with the onl field do (docs/API.md)
+  await page.route("**/data/geneds.json", async (route) => {
+    type Row = { onl?: 1; nSec: number; nOpen: number | null; statusKnown: boolean; gpaN: number };
+    const rows = (await (await route.fetch()).json()) as Row[];
+    // one that passes the default filters: offered and open next term, GPA from 200+ students
+    const pick = rows.find((r) => r.gpaN >= 200 && (r.statusKnown ? (r.nOpen ?? 0) > 0 : r.nSec > 0))!;
+    pick.onl = 1;
+    await route.fulfill({ json: rows });
+  });
+  await page.goto("./geneds/");
+  const chip = page.getByTestId("gened-online");
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect(page).toHaveURL(/onl=1/);
+  await expect(page.locator('[data-testid="gened-results"] > tr')).toHaveCount(1);
+});

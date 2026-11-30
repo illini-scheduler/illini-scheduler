@@ -455,7 +455,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
               <Icon name="check" />
               Save draft
             </button>
-            <p className="text-sm text-muted">Posting opens once the review server is ready. Drafts stay in this browser.</p>
+            <p className="text-sm text-muted">Posting opens once the review server is ready. Your reviews stay in this browser until then.</p>
           </div>
           {msg && (
             <p className="text-sm" role="alert">
@@ -472,7 +472,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
 
       <section aria-labelledby={`${id}-drafts`} data-testid="review-drafts">
         <h2 id={`${id}-drafts`} className="font-display text-xl font-bold text-heading">
-          Your drafts
+          Your reviews
         </h2>
         {!drafts.length ? (
           <p className="mt-2 text-muted">None yet. A review you save shows here.</p>
