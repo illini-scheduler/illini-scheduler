@@ -1935,3 +1935,14 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   just for it. Pull requests merge once `test`, `versions` and `e2e` pass and someone approves. `/no-checks-pr` stays:
   it only labels the pull request and re-runs its CI. Commenting `/no-checks-main` now gets an answer saying so.
 
+
+## The MCP package on GitHub Packages (2026-11-30, #167)
+
+- **D90.1 Published there too, with no secret.** `release.yml` publishes each release's MCP package to GitHub's npm
+  registry with the workflow's own token (`packages: write`), so it needs no `NPM_TOKEN` and no npm account. GitHub
+  only takes scoped names, so it's `@illini-scheduler/illini-scheduler-mcp`; the workflow renames only its throwaway
+  copy of the tagged commit, and `mcp/package.json` keeps `illini-scheduler-mcp` for npm.
+- **D90.2 It doesn't replace the release link or npm.** GitHub asks for a token to install any package from its npm
+  registry, public or not, so `npx -y @illini-scheduler/illini-scheduler-mcp` only works after adding a token to
+  `~/.npmrc`. The setup guide keeps the release link first, and #167 (npm, `npx -y illini-scheduler-mcp`) stays the way
+  to get updates without a token.

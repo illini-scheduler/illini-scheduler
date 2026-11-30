@@ -183,7 +183,7 @@ site can't do: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 | `api.yml` | Pull requests and pushes to `main` that touch `api/`, `supabase/`, `mcp/src/` or `web/lib/`, manual | Tests and bundles the HTTP API; on `main`, deploys it to Supabase once the repository has the Supabase settings (docs/BACKEND.md) |
 | `database.yml` | Pull requests and pushes to `main` that touch `supabase/migrations/`, `supabase/tests/` or `supabase/config.toml`, manual | Applies every migration to a fresh database and runs the pgTAP tests; on `main`, pushes the migrations to Supabase once the project is set up ([docs/BACKEND.md](docs/BACKEND.md#the-database)) |
 | `keepalive.yml` | 05:41 and 17:41 UTC, manual | Calls the Supabase database once so the free project doesn't pause after a week without requests ([docs/BACKEND.md](docs/BACKEND.md#pausing)) |
-| `release.yml` | A new version reaching `main` | Tags that commit `vX.Y.Z`, publishes the GitHub release from CHANGELOG.md and attaches the MCP server package |
+| `release.yml` | A new version reaching `main` | Tags that commit `vX.Y.Z`, publishes the GitHub release from CHANGELOG.md, attaches the MCP server package and publishes it to GitHub Packages as `@illini-scheduler/illini-scheduler-mcp` |
 | `term-watch.yml` | Mondays | Checks whether Course Explorer has published a term after `NEXT_TERM` and opens one issue with the rollover checklist (#33) |
 | `citl-watch.yml` | Mondays | Compares CITL's AP, IB, SAT and ACT tables with the saved snapshots and opens an issue with the diff when a row changes |
 | `data-check.yml` | The 10th of January, April, July and October, manual | How old each data source is on the live site; opens one "Data check" issue with what needs a look (#71) |
