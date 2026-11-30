@@ -7,7 +7,7 @@ Self-Service.
 
 **Live site:** https://illini-scheduler.github.io/illini-scheduler/
 
-Rebuilt every night at 09:00 UTC. Seats in the busiest courses are re-checked about every 10 minutes. What changed in
+Data refreshed every night at 09:00 UTC (in illini-scheduler/data) and deployed at 10:00 UTC. Seats in the busiest courses are re-checked about every 10 minutes. What changed in
 each version: [CHANGELOG.md](CHANGELOG.md), or "What's new" at the bottom of every page.
 
 > **Disclaimer.** Unofficial and not affiliated with the University of Illinois. Data comes from public sources and
