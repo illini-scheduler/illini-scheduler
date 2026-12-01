@@ -1,0 +1,90 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import Icon from "./ui/Icon";
+import useSession from "./useSession";
+import { PROVIDERS, safeReturn, signInProviders, signInUrl, takeSignIn, type Provider } from "@/lib/reviews";
+import { saveSession, signOut } from "@/lib/session";
+
+const BTN = "inline-flex min-h-11 items-center gap-2 rounded bg-action px-4 font-semibold text-white hover:bg-action-dark";
+
+/**
+ * The sign-in page (#390, D108): a button per provider that's turned on. Two ways in:
+ * - `?next=` a full address on this site (Post review, Report, Your data when more than one provider is on): the
+ *   provider sends the student straight back there, and that page takes the sign-in as before.
+ * - `?back=` a path (the header's Sign in): the provider sends them back here, this page keeps the sign-in for the tab
+ *   and returns to that path.
+ * Signed in already, it says so, with Your data and Sign out.
+ */
+export default function SignIn() {
+  const router = useRouter();
+  const session = useSession();
+  const [providers, setProviders] = useState<Provider[] | null | undefined>(undefined);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const [back, setBack] = useState<string | null>(null);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const n = safeReturn(q.get("next"), window.location.origin);
+    const b = safeReturn(q.get("back"), window.location.origin);
+    setNext(n && !n.startsWith("/") ? n : null);
+    setBack(b && b.startsWith("/") ? b : null);
+    // back from the provider, after the header's Sign in: keep it for the tab and go back where the student was
+    const got = takeSignIn(window.location, window.history);
+    if (got && "error" in got) setMsg(`Signing in didn't work: ${got.error}.`);
+    if (got && "token" in got && saveSession(got.token) && b?.startsWith("/")) router.replace(b);
+    signInProviders().then(setProviders);
+  }, [router]);
+
+  // where the provider sends the student back to: the page that asked, or this page with the path to return to
+  const target = () => next ?? `${window.location.origin}${window.location.pathname}${back ? `?${new URLSearchParams({ back })}` : ""}`;
+
+  if (session)
+    return (
+      <div className="space-y-3" data-testid="signed-in">
+        <p>
+          Signed in as <strong>{session.email}</strong>. The sign-in ends when you sign out, or after two hours at most.
+        </p>
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {back && (
+            <Link href={back} className="font-semibold text-action underline">
+              Back to where you were
+            </Link>
+          )}
+          <Link href="/your-data/" className="font-semibold text-action underline">
+            Your data
+          </Link>
+          <button type="button" className="rounded border border-action px-3 py-1.5 font-semibold text-action hover:bg-action-tint" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </p>
+      </div>
+    );
+
+  return (
+    <div className="space-y-4" data-testid="sign-in">
+      {msg && <p role="alert">{msg}</p>}
+      {providers === undefined ? (
+        <p className="text-muted">Checking which sign-ins are on...</p>
+      ) : providers === null ? (
+        <p role="alert">The sign-in server couldn&apos;t be reached. Try again in a minute.</p>
+      ) : !providers.length ? (
+        <p role="status">Sign-in isn&apos;t turned on yet.</p>
+      ) : (
+        <ul className="flex flex-col gap-2 sm:flex-row" aria-label="Sign in with">
+          {PROVIDERS.filter((p) => providers.includes(p.id)).map((p) => (
+            <li key={p.id}>
+              <button type="button" className={BTN} onClick={() => window.location.assign(signInUrl(target(), undefined, p.id))}>
+                <Icon name="user" />
+                Continue with {p.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-sm text-muted">Use your @illinois.edu account. Other addresses can&apos;t post or report, and their sign-in is deleted at once.</p>
+    </div>
+  );
+}

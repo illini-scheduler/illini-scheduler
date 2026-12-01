@@ -22,11 +22,12 @@ const STORED_ROW = {
 };
 const PUBLIC_ROW = { id: ID, subject: "CS", number: "124", term: "2026-fa", hours: 9, major: true, attendance: "required", difficulty: 3, again: true, tags: ["Engaging"], comment: "Start the MPs early.", professor: "challen|geoffrey" };
 
-async function backend(page: Page) {
-  const b = { reviews: [STORED_ROW] as unknown[], deleted: [] as string[], signedOut: [] as string[] };
+async function backend(page: Page, external: Record<string, boolean> = { google: true }) {
+  const b = { reviews: [STORED_ROW] as unknown[], deleted: [] as string[], signedOut: [] as string[], authorized: [] as URL[] };
   const preflight = (route: Route) => route.request().method() === "OPTIONS" && route.fulfill({ status: 204, headers: CORS });
-  await page.route("**/auth/v1/settings", (route) => route.fulfill({ json: { external: { google: true } }, headers: CORS }));
+  await page.route("**/auth/v1/settings", (route) => route.fulfill({ json: { external }, headers: CORS }));
   await page.route("**/auth/v1/authorize?*", (route) => {
+    b.authorized.push(new URL(route.request().url()));
     const back = new URL(route.request().url()).searchParams.get("redirect_to")!;
     return route.fulfill({ status: 302, headers: { Location: `${back}#access_token=${TOKEN}&token_type=bearer&expires_in=3600` } });
   });
@@ -65,15 +66,15 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   });
   await page.goto("./");
   await expect(page.getByTestId("account-button")).toHaveCount(0);
-  // signed out: the header offers Sign in, which goes to the Your data page (#384)
+  // signed out: the header offers Sign in, to the sign-in page and back here (#384, #390)
   const signIn = page.getByTestId("sign-in-link");
   await expect(signIn).toHaveText("Sign in");
-  await signIn.click();
+  await expect(signIn).toHaveAttribute("href", /\/sign-in\/\?back=%2F$/);
+  await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Your data" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your data");
-  await expect(signIn).toHaveAttribute("aria-current", "page");
 
   const server = page.getByTestId("server-data");
-  await server.getByRole("button", { name: "Sign in with your Illinois Google account" }).click();
+  await server.getByRole("button", { name: "Sign in with your Illinois account" }).click();
   // back from Google: the token is gone from the address, and the header says who's signed in
   await expect(page).toHaveURL(/\/your-data\/$/);
   const account = page.getByTestId("account-button");
@@ -113,7 +114,7 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await expect(page.getByTestId("sign-in-link")).toBeVisible();
   expect(b.signedOut).toEqual([`Bearer ${TOKEN}`]);
   expect(await page.evaluate(() => sessionStorage.getItem("illini-scheduler:sign-in:v1"))).toBeNull();
-  await expect(server.getByRole("button", { name: "Sign in with your Illinois Google account" })).toBeVisible();
+  await expect(server.getByRole("button", { name: "Sign in with your Illinois account" })).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/undefined|NaN/);
 });
 
@@ -134,7 +135,7 @@ test("375px: signed in, the menu shows the address, Your data and Sign out, with
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
-test("375px: signed out, the menu ends with Sign in, which opens the Your data page", async ({ page }) => {
+test("375px: signed out, the menu ends with Sign in; the sign-in page signs you in and comes back (#390)", async ({ page }) => {
   await backend(page);
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("./geneds/");
@@ -143,9 +144,42 @@ test("375px: signed out, the menu ends with Sign in, which opens the Your data p
   const link = page.getByTestId("sign-in-mobile");
   await expect(link).toHaveText("Sign in");
   await link.click();
-  await expect(page).toHaveURL(/\/your-data\/$/);
-  await expect(page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois Google account" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  const box = page.getByTestId("sign-in");
+  await expect(box.getByRole("button")).toHaveText(["Continue with Google"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await box.getByRole("button", { name: "Continue with Google" }).click();
+  // back from Google to the sign-in page, which keeps the sign-in and returns to the gen-ed finder
+  await expect(page).toHaveURL(/\/geneds\/$/);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByTestId("account-mobile")).toContainText(`Signed in as ${EMAIL}`);
+  // the sign-in page itself says you're signed in
+  await page.goto("./sign-in/");
+  await expect(page.getByTestId("signed-in")).toContainText(`Signed in as ${EMAIL}`);
+});
+
+test("with Microsoft on too, the sign-in page offers both, and Your data goes through it (#390)", async ({ page }) => {
+  const b = await backend(page, { google: true, azure: true });
+  await page.goto("./your-data/");
+  await page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois account" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  const box = page.getByTestId("sign-in");
+  await expect(box.getByRole("button")).toHaveText(["Continue with Google", "Continue with Microsoft"]);
+  await box.getByRole("button", { name: "Continue with Microsoft" }).click();
+  // Microsoft (Supabase's azure) asks for the address, and comes straight back to Your data
+  expect(b.authorized[0].searchParams.get("provider")).toBe("azure");
+  expect(b.authorized[0].searchParams.get("scopes")).toBe("email");
+  expect(new URL(b.authorized[0].searchParams.get("redirect_to")!).pathname).toMatch(/\/your-data\/$/);
+  await expect(page).toHaveURL(/\/your-data\/$/);
+  await expect(page.getByTestId("account-button")).toHaveText("netid2");
+  await expect(page.getByTestId("my-review")).toHaveCount(1);
+});
+
+test("the sign-in page won't send you to another site", async ({ page }) => {
+  await backend(page);
+  await page.goto("./sign-in/?next=https%3A%2F%2Fevil.test%2F");
+  await page.getByTestId("sign-in").getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page).toHaveURL(/\/sign-in\/$/);
 });
 
 test("an expired sign-in isn't shown as signed in", async ({ page }) => {
@@ -155,7 +189,7 @@ test("an expired sign-in isn't shown as signed in", async ({ page }) => {
     [TOKEN, EMAIL],
   );
   await page.goto("./your-data/");
-  await expect(page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois Google account" })).toBeVisible();
+  await expect(page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois account" })).toBeVisible();
   await expect(page.getByTestId("account-button")).toHaveCount(0);
   await expect(page.getByTestId("sign-in-link")).toBeVisible();
 });

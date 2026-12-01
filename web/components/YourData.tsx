@@ -6,7 +6,7 @@ import Icon from "./ui/Icon";
 import useSession from "./useSession";
 import { termLabel } from "@/lib/format";
 import { STORED, storageFor, type Stored } from "@/lib/privacy";
-import { googleSignInOn, signInUrl, takeSignIn } from "@/lib/reviews";
+import { beginSignIn, takeSignIn } from "@/lib/reviews";
 import {
   deleteAllMine,
   deleteMyReview,
@@ -88,14 +88,12 @@ function SignIn({ why }: { why: string }) {
         type="button"
         className="inline-flex min-h-10 items-center gap-2 rounded bg-action px-4 font-semibold text-white hover:bg-action-dark"
         onClick={async () => {
-          const on = await googleSignInOn();
-          if (on === false) return setState("off");
-          if (on === null) return setState("failed");
-          window.location.assign(signInUrl(`${window.location.origin}${window.location.pathname}`));
+          const r = await beginSignIn(`${window.location.origin}${window.location.pathname}`);
+          if (r !== "left") setState(r);
         }}
       >
         <Icon name="user" />
-        Sign in with your Illinois Google account
+        Sign in with your Illinois account
       </button>
       {state === "off" && <p role="status">Sign-in isn&apos;t turned on yet, so nothing has been posted under any account.</p>}
       {state === "failed" && <p role="alert">The sign-in server couldn&apos;t be reached. Try again in a minute.</p>}

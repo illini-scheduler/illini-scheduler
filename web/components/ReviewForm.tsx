@@ -20,10 +20,10 @@ import {
   MAX_TAGS,
   missing,
   backUrl,
+  beginSignIn,
   googleSignInOn,
   parseCode,
   postReview,
-  signInUrl,
   takeSignIn,
   readDrafts,
   recentTerms,
@@ -257,7 +257,7 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
 /**
  * The Reviews page (#128): a course, the term it was taken, a few one-tap questions, tags for the professor's teaching
  * and a comment, laid out to fit one screen at 1280px. "Post review" keeps it in this browser, sends the student to sign
- * in with their Illinois Google account, and posts it when they come back (#132, D100). Each sign-in posts one review.
+ * in with their Illinois account, and posts it when they come back (#132, D100). Each sign-in posts one review.
  */
 export default function ReviewForm({ currentTerm, initialCode = "", initialProf = "" }: { currentTerm: string; initialCode?: string; initialProf?: string }) {
   const id = useId();
@@ -316,7 +316,9 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     if (!token) {
       setDrafts(saveDraft(list, d));
       if (signInOn === false) return setMsg(`Posting opens once sign-in is set up. Your review of ${what} is saved under Your reviews.`);
-      window.location.assign(signInUrl(backUrl(window.location, d)));
+      const r = await beginSignIn(backUrl(window.location, d));
+      if (r === "off") return setMsg(`Posting opens once sign-in is set up. Your review of ${what} is saved under Your reviews.`);
+      if (r === "failed") return setMsg(`The sign-in server couldn't be reached. Your review of ${what} is saved under Your reviews; post it from there later.`);
       return;
     }
     setPosting(draftKey(d));
@@ -388,7 +390,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
         <h2 id={`${id}-h`} className="inline-flex items-center font-display text-xl font-bold text-heading lg:col-span-2">
           Write a review
           <Info label="About reviews">
-            Posting asks you to sign in with your Illinois Google account, to show you&apos;re a student. Reviews show no name: the server checks your
+            Posting asks you to sign in with your Illinois account, to show you&apos;re a student. Reviews show no name: the server checks your
             address ends in @illinois.edu, keeps only a keyed hash of it so you post one review per course and term, and deletes the sign-in. Your
             review shows at once, with its term and professor, on the course page and here.
           </Info>
@@ -544,7 +546,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
               {posting ? "Posting..." : "Post review"}
             </button>
             <p className="text-sm text-muted">
-              {signInOn === false ? "Posting opens once sign-in is set up." : "Sign in with your Illinois Google account. No name is shown."}{" "}
+              {signInOn === false ? "Posting opens once sign-in is set up." : "Sign in with your Illinois account. No name is shown."}{" "}
               <Link className="text-action underline hover:text-action-dark" href="/terms/#reviews">
                 Rules for reviews
               </Link>

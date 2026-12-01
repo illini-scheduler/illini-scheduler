@@ -18,7 +18,11 @@ import {
   recentSince,
   recentTerms,
   backUrl,
+  beginSignIn,
   googleSignInOn,
+  safeReturn,
+  signInPageUrl,
+  signInProviders,
   reportReview,
   signInUrl,
   takeSignIn,
@@ -371,6 +375,43 @@ describe("posting a review (#132, D100)", () => {
     expect(await googleSignInOn(answer(200, { external: { google: true } }) as unknown as typeof fetch)).toBe(true);
     expect(await googleSignInOn(answer(200, { external: { google: false } }) as unknown as typeof fetch)).toBe(false);
     expect(await googleSignInOn(answer(500, {}) as unknown as typeof fetch)).toBeNull();
+  });
+
+  it("signInProviders lists the providers that are on, Google first; Microsoft is Supabase's azure (#390)", async () => {
+    const f = (external: unknown) => answer(200, { external }) as unknown as typeof fetch;
+    expect(await signInProviders(f({ azure: true, google: true, github: true }))).toEqual(["google", "azure"]);
+    expect(await signInProviders(f({ google: false }))).toEqual([]);
+    expect(await signInProviders(answer(500, {}) as unknown as typeof fetch)).toBeNull();
+    expect(await googleSignInOn(f({ azure: true }))).toBe(true);
+  });
+
+  it("signInUrl asks Microsoft for the email scope", () => {
+    const url = new URL(signInUrl("https://site.test/reviews/", "c1", "azure"));
+    expect(url.searchParams.get("provider")).toBe("azure");
+    expect(url.searchParams.get("scopes")).toBe("email");
+    expect(new URL(signInUrl("https://site.test/reviews/", "c1")).searchParams.get("scopes")).toBeNull();
+  });
+
+  it("beginSignIn goes straight to the one provider that's on, or to the sign-in page to pick one (D108)", async () => {
+    const f = (external: unknown) => answer(200, { external }) as unknown as typeof fetch;
+    const went: string[] = [];
+    const go = (u: string) => void went.push(u);
+    const back = "https://site.test/reviews/?write=1";
+    expect(await beginSignIn(back, go, f({ google: true }))).toBe("left");
+    expect(new URL(went.pop()!).searchParams.get("provider")).toBe("google");
+    expect(await beginSignIn(back, go, f({ google: true, azure: true }))).toBe("left");
+    expect(went.pop()).toBe(signInPageUrl("https://site.test", back));
+    expect(signInPageUrl("https://site.test", back)).toBe("https://site.test/sign-in/?next=https%3A%2F%2Fsite.test%2Freviews%2F%3Fwrite%3D1");
+    expect(await beginSignIn(back, go, f({}))).toBe("off");
+    expect(await beginSignIn(back, go, answer(500, {}) as unknown as typeof fetch)).toBe("failed");
+    expect(went).toEqual([]);
+  });
+
+  it("safeReturn only lets the sign-in page come back to this site", () => {
+    const o = "https://site.test";
+    expect(safeReturn("/geneds/", o)).toBe("/geneds/");
+    expect(safeReturn("https://site.test/reviews/?write=1", o)).toBe("https://site.test/reviews/?write=1");
+    for (const bad of ["//evil.test/", "https://evil.test/", "javascript:alert(1)", "", null]) expect(safeReturn(bad, o), String(bad)).toBeNull();
   });
 
   it("postReview sends the token: 201 is posted, 409 already posted, 401 and 403 ask to sign in", async () => {

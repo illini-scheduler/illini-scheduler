@@ -1,10 +1,10 @@
 // Course reviews (#128): the Reviews page's form, what it posts and what it shows. A review is kept in this browser
-// (localStorage) and posted to POST /v1/reviews (#132) after the student signs in with their Illinois Google account
+// (localStorage) and posted to POST /v1/reviews (#132) after the student signs in with their Illinois account
 // (DECISIONS D100). The API checks the address ends in @illinois.edu, keeps only a keyed hash of it (one review per
 // student, course and term) and shows no name. The questions are provisional until Reviews 3 (#131) settles them (D84).
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
 import { finishSignIn, SIGN_IN_PARAM, startSignIn } from "./session";
-import { dataUrl } from "./format";
+import { basePath, dataUrl } from "./format";
 import { search } from "./search";
 import { parseRestrictions } from "./restrictions";
 import { normCourse } from "./sections";
@@ -402,27 +402,74 @@ export function postProblems(x: unknown): string[] {
   });
 }
 
-/** Whether "Sign in with Google" is turned on for the project (Supabase Auth's public settings); null when unknown. */
-export async function googleSignInOn(fetcher: typeof fetch = fetch): Promise<boolean | null> {
+/** The sign-in providers the site offers, in the order the sign-in page shows them; Supabase calls Microsoft "azure". */
+export const PROVIDERS = [
+  { id: "google", label: "Google" },
+  { id: "azure", label: "Microsoft" },
+] as const;
+export type Provider = (typeof PROVIDERS)[number]["id"];
+
+/** The providers turned on for the project (Supabase Auth's public settings), in PROVIDERS order; null when unknown. */
+export async function signInProviders(fetcher: typeof fetch = fetch): Promise<Provider[] | null> {
   try {
     const r = await fetcher(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: PUBLISHABLE_KEY } });
     if (!r.ok) return null;
-    const s = (await r.json()) as { external?: { google?: boolean } };
-    return s.external?.google === true;
+    const s = (await r.json()) as { external?: Partial<Record<Provider, boolean>> };
+    return PROVIDERS.filter((p) => s.external?.[p.id] === true).map((p) => p.id);
   } catch {
     return null;
   }
 }
 
+/** Whether any sign-in is turned on; null when unknown. */
+export async function googleSignInOn(fetcher: typeof fetch = fetch): Promise<boolean | null> {
+  const on = await signInProviders(fetcher);
+  return on === null ? null : on.length > 0;
+}
+
 /**
- * Where "Post review" sends the student to sign in with their Illinois Google account (D100). Supabase sends them back
- * to `back` with the sign-in in the part of the address after the #, which never reaches a server. `back` gets this
- * tab's one-time check (startSignIn), which takeSignIn needs to accept the sign-in.
+ * Where to send the student to sign in with their Illinois account, through `provider` (D100, D108). Supabase sends
+ * them back to `back` with the sign-in in the part of the address after the #, which never reaches a server. `back`
+ * gets this tab's one-time check (startSignIn), which takeSignIn needs to accept the sign-in. Microsoft needs the
+ * `email` scope asked for, or Supabase gets no address.
  */
-export function signInUrl(back: string, check: string = startSignIn()): string {
+export function signInUrl(back: string, check: string = startSignIn(), provider: Provider = "google"): string {
   const u = new URL(back);
   u.searchParams.set(SIGN_IN_PARAM, check);
-  return `${SUPABASE_URL}/auth/v1/authorize?${new URLSearchParams({ provider: "google", redirect_to: u.toString() })}`;
+  const q = new URLSearchParams({ provider, redirect_to: u.toString() });
+  if (provider === "azure") q.set("scopes", "email");
+  return `${SUPABASE_URL}/auth/v1/authorize?${q}`;
+}
+
+/** The sign-in page, asked to come back to `back` (a full address on this site) once the student has picked a provider. */
+export function signInPageUrl(origin: string, back: string): string {
+  return `${origin}${basePath()}/sign-in/?${new URLSearchParams({ next: back })}`;
+}
+
+/**
+ * Start signing in to come back to `back`: straight to the provider when only one is on, else to the sign-in page to
+ * pick one (D108). Answers "off" when none is on and "failed" when Supabase can't be reached; otherwise the page leaves.
+ */
+export async function beginSignIn(back: string, go: (url: string) => void = (u) => window.location.assign(u), fetcher: typeof fetch = fetch): Promise<"off" | "failed" | "left"> {
+  const on = await signInProviders(fetcher);
+  if (on === null) return "failed";
+  if (!on.length) return "off";
+  go(on.length === 1 ? signInUrl(back, undefined, on[0]) : signInPageUrl(new URL(back).origin, back));
+  return "left";
+}
+
+/**
+ * The address a sign-in page link may come back to: a full address on this site (`next`) or a path on it (`back`), or
+ * null for anything else, so the page can't be used to send someone to another site.
+ */
+export function safeReturn(value: string | null, origin: string): string | null {
+  if (!value) return null;
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  try {
+    return new URL(value).origin === origin ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The address to come back to after signing in: this page and its view, the form, and the review to post. */

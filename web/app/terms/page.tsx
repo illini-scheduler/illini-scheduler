@@ -93,7 +93,7 @@ export default function TermsPage() {
         <p className="mt-2">The rules for posting a review on the Reviews page:</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>
-            <strong>Who can post.</strong> Students, signed in with an Illinois Google account (@illinois.edu). One review per course and term.
+            <strong>Who can post.</strong> Students, signed in with an Illinois account (@illinois.edu). One review per course and term.
           </li>
           <li>
             <strong>What&apos;s shown.</strong> Your answers, your comment, the term and the professor if you picked one. Never your name or address. In a
