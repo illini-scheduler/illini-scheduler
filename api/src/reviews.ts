@@ -20,7 +20,9 @@ export type Student = { id: string; email: string };
 export type MyRows = {
   reviews: Record<string, unknown>[];
   reports: Record<string, unknown>[];
-  columns: { reviews: string[]; review_reports: string[] };
+  /** notes of deleted reviews, without their content (private.review_deletions) */
+  deletions: Record<string, unknown>[];
+  columns: { reviews: string[]; review_reports: string[]; review_deletions: string[] };
 };
 
 export type ReviewConfig = {
@@ -64,7 +66,16 @@ const REPORT = new Set<string>(["reported", "hidden", "not_found"]);
 
 const isRows = (x: unknown): x is MyRows => {
   const r = x as MyRows | null;
-  return !!r && Array.isArray(r.reviews) && Array.isArray(r.reports) && !!r.columns && Array.isArray(r.columns.reviews) && Array.isArray(r.columns.review_reports);
+  return (
+    !!r &&
+    Array.isArray(r.reviews) &&
+    Array.isArray(r.reports) &&
+    Array.isArray(r.deletions) &&
+    !!r.columns &&
+    Array.isArray(r.columns.reviews) &&
+    Array.isArray(r.columns.review_reports) &&
+    Array.isArray(r.columns.review_deletions)
+  );
 };
 
 /** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */

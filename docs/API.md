@@ -772,7 +772,8 @@ reasons (`REPORT_REASONS`) and the same sign-in; reports from three different st
 
 `GET /v1/me` (#378) takes the same sign-in and answers `email` (the sign-in's address, which isn't stored), `reviewer`
 (the keyed hash your rows are under), `reviews` and `reports` (every column of your rows in `private.reviews` and
-`private.review_reports`, as stored) and `columns` (both tables' column names). `DELETE /v1/me/reviews/{id}` deletes one
+`private.review_reports`, as stored), `deletions` (a note for each review you deleted: the course, the term, whether
+reports had hidden it, and when, with none of what it said) and `columns` (the three tables' column names). `DELETE /v1/me/reviews/{id}` deletes one
 review by the id `course_reviews` shows, `DELETE /v1/me` deletes every review and report of yours, and each answers
 `{"deleted": n}`. These keep the sign-in; `POST /v1/me/signout` deletes it, and any sign-in older than two hours is
 deleted every hour (D105).

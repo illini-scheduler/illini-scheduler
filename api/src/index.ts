@@ -298,6 +298,7 @@ const ROUTES: Route[] = [
           reviewer: m.reviewer,
           reviews: rows.reviews,
           reports: rows.reports,
+          deletions: rows.deletions,
           columns: rows.columns,
           note: "Every row the database holds under your reviewer ID, as stored. The reviewer ID is a keyed hash of your address; the address itself isn't stored, and course_reviews never shows the reviewer.",
         },

@@ -2,7 +2,7 @@
 -- keyed hash of their address, and nobody else's.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(23);
 
 -- Only the service role (the API) may run them
 select ok(not has_function_privilege('anon', 'public.my_rows(text)', 'execute'), 'the public key cannot read anyone''s rows');
@@ -49,8 +49,37 @@ select is(
   'a student deletes one of their reviews'
 );
 select is(public.delete_my_rows(pg_temp.h('a')), 2, 'then everything else of theirs: one review and one report');
+select is(jsonb_array_length(public.my_rows(pg_temp.h('a')) -> 'deletions'), 2, 'each deleted review leaves a note the student sees');
 reset role;
+select ok(
+  not (select to_jsonb(d)::text ~ 'Mine' from private.review_deletions d limit 1),
+  'a note keeps no content of the review'
+);
 select is((select count(*)::int from private.reviews where reviewer = pg_temp.h('b')), 1, 'the other student''s review stays');
+
+-- Deleting can't reset the daily limit: 9 notes from today plus 1 posted review make 10
+insert into private.review_deletions (reviewer, subject, number, term, was_hidden)
+select pg_temp.h('c'), 'ECON', (100 + i)::text, '2026-fa', false from generate_series(1, 9) i;
+create function pg_temp.post(who text, num text) returns text language sql as $$
+  select public.post_review(jsonb_build_object(
+    'subject', 'ECON', 'number', num, 'term', '2026-fa', 'hours', 5, 'major', true, 'attendance', 'required',
+    'difficulty', 3, 'again', true, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', pg_temp.h(who)))
+$$;
+set local role service_role;
+select is(pg_temp.post('c', '300'), 'posted', 'a student with 9 deletions today can post a tenth review');
+select is(pg_temp.post('c', '301'), 'too_many', 'but not an eleventh: deletions count toward the 10 a day');
+reset role;
+
+-- A review that reports hid can't be deleted and posted again for the same course and term
+insert into private.reviews (subject, number, term, hours, major, attendance, difficulty, again, reviewer, status)
+values ('ECON', '400', '2026-fa', 5, true, 'required', 3, true, pg_temp.h('d'), 'hidden');
+set local role service_role;
+select is(
+  public.delete_my_rows(pg_temp.h('d'), (select public_id from private.reviews where reviewer = pg_temp.h('d'))), 1,
+  'a student can delete their hidden review'
+);
+select is(pg_temp.post('d', '400'), 'duplicate', 'but not post it again for that course and term');
+reset role;
 
 -- Sign-ins older than two hours go
 insert into auth.users (id, created_at, last_sign_in_at)

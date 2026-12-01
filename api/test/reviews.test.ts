@@ -47,7 +47,8 @@ function setup({ rows = [] as { reviewer: string; public_id: string; comment: st
     mine: vi.fn(async (reviewer: string): Promise<MyRows> => ({
       reviews: table.filter((r) => r.reviewer === reviewer),
       reports: [],
-      columns: { reviews: ["id", "public_id", "comment", "reviewer"], review_reports: ["id", "review_id", "reason", "reporter"] },
+      deletions: [],
+      columns: { reviews: ["id", "public_id", "comment", "reviewer"], review_reports: ["id", "review_id", "reason", "reporter"], review_deletions: ["id", "reviewer"] },
     })),
     deleteMine: vi.fn(async (reviewer: string, id: string | null) => {
       const gone = table.filter((r) => r.reviewer === reviewer && (id === null || r.public_id === id));
@@ -273,7 +274,7 @@ describe("the review helpers", () => {
     const bodies: [string, unknown][] = [];
     const fetcher = vi.fn(async (url: string, init: RequestInit = {}) => {
       bodies.push([url.replace(/^.*\/rpc\//, ""), JSON.parse(String(init.body))]);
-      if (url.endsWith("/rpc/my_rows")) return new Response(JSON.stringify({ reviews: [], reports: [], columns: { reviews: ["id"], review_reports: ["id"] } }));
+      if (url.endsWith("/rpc/my_rows")) return new Response(JSON.stringify({ reviews: [], reports: [], deletions: [], columns: { reviews: ["id"], review_reports: ["id"], review_deletions: ["id"] } }));
       return new Response("2");
     });
     const s = supabaseReviews("https://x.supabase.co", "sb_secret_x", fetcher as unknown as typeof fetch);

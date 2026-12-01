@@ -2205,5 +2205,11 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   that to `my_rows` and `delete_my_rows` (service role only), so they can't be pointed at another student's rows
   without that student's sign-in. `delete_my_rows` with no id also deletes the student's reports; other students'
   reports of a deleted review go with it (on delete cascade).
-- **D105.4 Every user is a review sign-in.** The hourly job deletes all users past two hours because the project has
+- **D105.4 Deleting leaves a note.** Without one, deleting would reset the 10-a-day limit (post, delete, post again)
+  and let a review that reports hid come straight back. `delete_my_rows` writes a row to `private.review_deletions` per
+  deleted review: the hash, course, term, whether it was hidden and when, and nothing it said. `post_review` counts
+  the last day's notes toward the limit and answers `duplicate` for a course and term whose review was hidden. Notes of
+  reviews that weren't hidden go after a day (the hourly job); notes of hidden ones stay until a maintainer clears
+  them (#380). The student sees their notes in `GET /v1/me`, so "delete everything" is honest about what's left.
+- **D105.5 Every user is a review sign-in.** The hourly job deletes all users past two hours because the project has
   no other kind (D100.2). Accounts (#151) would need it to skip them.
