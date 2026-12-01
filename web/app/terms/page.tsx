@@ -116,7 +116,11 @@ export default function TermsPage() {
             <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/issues`}>
               GitHub issue
             </a>{" "}
-            naming the course, the term and what it said. The same goes for deleting a review you posted.
+            naming the course, the term and what it said. To delete a review you posted, sign in on{" "}
+            <Link className={LINK} href="/your-data/">
+              Your data
+            </Link>
+            .
           </li>
         </ul>
         <p className="mt-2">Reviews are students&apos; opinions, not the site&apos;s. Reviews posted here may not be used to train AI models.</p>

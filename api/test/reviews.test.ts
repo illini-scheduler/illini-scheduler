@@ -129,6 +129,15 @@ describe("POST /v1/reviews", () => {
     expect(cfg.store).not.toHaveBeenCalled();
   });
 
+  it("refuses a comment with an email address or a phone number (#134)", async () => {
+    const { cfg, post } = setup();
+    const email = await post(review({ comment: "Email me at netid2@illinois.edu for notes." }));
+    expect(email.status).toBe(400);
+    expect(await message(email)).toBe("Take the email address out of your comment: reviews can't include contact details.");
+    expect(await message(await post(review({ comment: "Text (217) 555-0123 for the study group." })))).toMatch(/Take the phone number out/);
+    expect(cfg.store).not.toHaveBeenCalled();
+  });
+
   it("says 409 when the student already reviewed the course for that term", async () => {
     const res = await setup({ answer: "duplicate" }).post(review());
     expect(res.status).toBe(409);

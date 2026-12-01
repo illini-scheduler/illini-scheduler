@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  contactProblem,
   courseOptions,
   restrictedTerms,
   courseProfs,
@@ -72,6 +73,28 @@ describe("missing", () => {
     expect(missing(draft({ hours: 41 }))).toEqual(["hours a week (0 to 40)"]);
     expect(missing(draft({ hours: 2.5 }))).toEqual(["hours a week (0 to 40)"]);
     expect(missing(draft({ comment: "x".repeat(MAX_COMMENT + 1) }))).toEqual([`a comment under ${MAX_COMMENT} characters`]);
+  });
+});
+
+describe("contactProblem", () => {
+  it("finds email addresses and US phone numbers written with separators", () => {
+    for (const c of ["Email me: netid2@illinois.edu", "ask jdoe@gmail.com", "(217) 555-0123", "call 217-555-0123", "217.555.0123 anytime", "+1 217 555 0123"]) {
+      expect(contactProblem(c), c).not.toBeNull();
+    }
+    expect(contactProblem("a@b.co or 217-555-0123")).toBe("Take the email address and phone number out of your comment: reviews can't include contact details.");
+  });
+
+  it("leaves course talk alone: codes, CRNs, scores, years, ISBNs, @ mentions and times", () => {
+    for (const c of [
+      "Take CS 124 before CS 128; CRN 31152 filled fast.",
+      "Exams out of 100, I got 87, 92 and 78.",
+      "Fall 2025 to Spring 2026, 2025-2026.",
+      "The book is ISBN 978-0-13-468599-1 or 0134685997.",
+      "Post @ the forum, office hours 3:00-4:50.",
+      "Room 1404 Siebel, 9-10 am MWF, 60-70 people.",
+    ]) {
+      expect(contactProblem(c), c).toBeNull();
+    }
   });
 });
 

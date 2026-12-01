@@ -276,6 +276,26 @@ test("a review that couldn't be posted stays here, and posts later after signing
   expect(b.posted).toHaveLength(2);
 });
 
+test("a comment with an email address or phone number isn't posted, and the form says why (#134)", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL);
+  await page.goto("./reviews/?course=CS124&write=1");
+  const form = page.getByRole("form", { name: "Write a review" });
+  await form.getByRole("combobox", { name: "Course" }).fill("CS 124");
+  await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Hours a week on this class").fill("9");
+  await form.getByText("Major", { exact: true }).click();
+  await form.getByText("Required", { exact: true }).click();
+  await form.getByRole("radio", { name: "3, average" }).check({ force: true });
+  await form.getByText("Yes", { exact: true }).click();
+  await form.getByLabel(/Your review/).fill("Good class. Email me at netid2@illinois.edu or text 217-555-0123.");
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Take the email address and phone number out of your comment: reviews can't include contact details.");
+  // nothing was sent, the page didn't go to sign in, and the comment is still there to edit
+  await expect(page).toHaveURL(/\/reviews\//);
+  await expect(form.getByLabel(/Your review/)).toHaveValue(/netid2@illinois\.edu/);
+  expect(b.posted).toHaveLength(0);
+});
+
 test("write a review of a course, post it, and keep it in this browser through a reload", async ({ page, baseURL }) => {
   const b = await backend(page, baseURL);
   await page.goto("./reviews/");

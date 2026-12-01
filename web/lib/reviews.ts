@@ -97,6 +97,20 @@ export function recentTerms(current: string, count: number): string[] {
   return out;
 }
 
+const EMAIL_RE = /[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/i;
+/** A US phone number written with separators: 217-555-0123, (217) 555-0123, 217.555.0123, +1 217 555 0123. */
+const PHONE_RE = /(?<![\d-])(?:\+?1[\s.-])?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]\d{4}(?![\d-])/;
+
+/**
+ * Why a comment can't be posted because it holds contact details (#134), or null. The form checks before posting and
+ * the API refuses the same comments, so an email address or phone number never reaches the database.
+ */
+export function contactProblem(comment: string): string | null {
+  const found = [EMAIL_RE.test(comment) && "email address", PHONE_RE.test(comment) && "phone number"].filter(Boolean);
+  if (!found.length) return null;
+  return `Take the ${found.join(" and ")} out of your comment: reviews can't include contact details.`;
+}
+
 /** What's missing before a draft can be saved, in the order the form asks; [] when it's complete. */
 export function missing(d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "major" | "attendance" | "difficulty" | "again" | "tags" | "comment">): string[] {
   const out: string[] = [];
