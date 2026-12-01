@@ -70,7 +70,7 @@ function setup({ rows = [] as { reviewer: string; public_id: string; comment: st
 const message = async (res: Response) => ((await res.json()) as { error: { message: string } }).error.message;
 
 describe("POST /v1/reviews", () => {
-  it("saves a signed-in Illinois student's review with only a keyed hash of their address, then deletes the sign-in", async () => {
+  it("saves a signed-in Illinois student's review with only a keyed hash of their address, and keeps the sign-in (D105)", async () => {
     const { saved, forgot, post } = setup();
     const res = await post(review());
     expect(res.status).toBe(201);
@@ -78,7 +78,7 @@ describe("POST /v1/reviews", () => {
     expect(saved[0].reviewer).toBe(await reviewerHash(KEY, "netid2@illinois.edu"));
     expect(JSON.stringify(saved[0])).not.toMatch(/illinois\.edu|netid2/i);
     expect(saved[0].comment).toBe("Weekly quizzes keep you on track.");
-    expect(forgot).toEqual(["user-1"]);
+    expect(forgot).toEqual([]);
   });
 
   it("keeps only the fields the database has", async () => {
@@ -157,13 +157,13 @@ describe("POST /v1/reviews", () => {
 });
 
 describe("POST /v1/reviews/{id}/report", () => {
-  it("records a signed-in student's report with a reason and the keyed hash of who reported, then deletes the sign-in", async () => {
+  it("records a signed-in student's report with a reason and the keyed hash of who reported, and keeps the sign-in", async () => {
     const { reports, forgot, report } = setup();
     const res = await report(ID, { reason: "Personal attack" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "reported" });
     expect(reports).toEqual([[ID, "Personal attack", await reviewerHash(KEY, "netid2@illinois.edu")]]);
-    expect(forgot).toEqual(["user-1"]);
+    expect(forgot).toEqual([]);
   });
 
   it("needs an Illinois sign-in, so one person can't hide a review alone", async () => {

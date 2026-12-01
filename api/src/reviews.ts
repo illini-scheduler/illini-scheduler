@@ -1,8 +1,8 @@
 // POST /v1/reviews (#132, DECISIONS D100): a course review from the Reviews page, by a student signed in with their
 // Illinois Google account. The API reads the address from the sign-in, accepts only @illinois.edu, and stores an
 // HMAC-SHA256 of it keyed with the function secret REVIEWER_HASH_KEY, never the address, so a student gets one review
-// per course and term and the review shows no name. Then it deletes the sign-in (Supabase Auth's user), so the address
-// isn't kept there either. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
+// per course and term and the review shows no name. The sign-in (Supabase Auth's user) is kept until the student signs
+// out or for two hours at most (D105), so one sign-in can post, report and see Your data. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
 // which needs the same sign-in, so one person can't hide a review alone).
 import { postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
 

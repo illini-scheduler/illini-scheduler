@@ -33,6 +33,7 @@ export const FOOTER: { title: string; links: { href: string; label: string }[] }
     title: "Policies",
     links: [
       { href: "/privacy/", label: "Privacy" },
+      { href: "/your-data/", label: "Your data" },
       { href: "/terms/", label: "Terms of use" },
       // the AI use policy is a doc in the repository (#144), so contributors and students read the same text
       { href: "https://github.com/illini-scheduler/illini-scheduler/blob/main/docs/AI-USE.md", label: "AI use policy" },

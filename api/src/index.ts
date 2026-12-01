@@ -235,8 +235,7 @@ const ROUTES: Route[] = [
       } catch {
         return failed("store");
       }
-      // the sign-in has done its job: delete it, so the address isn't kept in Supabase Auth either
-      await reviews.forget(who.id).catch(() => failed("forget"));
+      // the sign-in stays until the student signs out (POST /v1/me/signout) or for two hours at most (D105)
       if (saved === "duplicate") return error(409, `You already posted a review of ${r.subject} ${r.number} for that term.`);
       if (saved === "too_many") return error(429, "Too many reviews from you today. Try again tomorrow.");
       if (saved === "invalid") return error(400, "The review doesn't fit what the database takes. Check the tags and the comment's length.");
@@ -267,8 +266,10 @@ const ROUTES: Route[] = [
         return failed("sign-in check");
       }
       if (!who) return error(401, "Your sign-in has expired. Sign in again to report.");
-      await reviews.forget(who.id).catch(() => failed("forget"));
-      if (!ILLINOIS.test(who.email)) return error(403, "Only @illinois.edu accounts can report. Sign in with your Illinois Google account.");
+      if (!ILLINOIS.test(who.email)) {
+        await reviews.forget(who.id).catch(() => {});
+        return error(403, "Only @illinois.edu accounts can report. Sign in with your Illinois Google account.");
+      }
       let out;
       try {
         out = await reviews.report(match[1], reason, await reviewerHash(reviews.hashKey, who.email));
