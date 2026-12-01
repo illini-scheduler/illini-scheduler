@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   courseOptions,
+  restrictedTerms,
   courseProfs,
   matchProfs,
   deleteDraft,
@@ -147,6 +148,31 @@ describe("courseProfs", () => {
     const c = course({ "gone|b": ins("Bo Gone", [], "2019-fa"), "now|d": ins("Dee Now", ["2026-fa"], null) });
     expect(courseProfs(c, "2026-fa", "gone|b").map((p) => p.name)).toEqual(["Dee Now", "Bo Gone"]);
     expect(courseProfs(c, "").map((p) => p.name)).toEqual(["Dee Now", "Bo Gone"]);
+  });
+});
+
+describe("restrictedTerms", () => {
+  const ENG = "Restricted to new freshmen in the College of Engineering and certain other majors. Students registering for this course must add three CRNs.";
+  const sec = (code: string, prof: string, text = "", component = "primary") => ({ code, component, instructors: [prof], text }) as Course["terms"][string]["sections"][number];
+  const c = (sections: ReturnType<typeof sec>[], term = "2026-fa") => ({ terms: { [term]: { sections } } }) as unknown as Course;
+  it("finds a professor whose primary sections are all restricted while others are open, quoting the sentence (#371)", () => {
+    const math231 = c([sec("AL1", "bahrein|m", "New freshmen in Grainger must enroll in lecture EL1 or EL2."), sec("EL1", "lanave|g", ENG), sec("EL2", "lanave|g", ENG), sec("ADB", "lanave|g", "", "DIS")]);
+    expect(restrictedTerms(math231, "lanave|g")).toEqual([
+      { term: "2026-fa", codes: ["EL1", "EL2"], notes: ["Restricted to new freshmen in the College of Engineering and certain other majors."] },
+    ]);
+    expect(restrictedTerms(math231, "bahrein|m")).toEqual([]);
+  });
+  it("says nothing when every section is restricted, or the professor also teaches an open one", () => {
+    expect(restrictedTerms(c([sec("A", "x|a", "Restricted to Theatre major(s)."), sec("B", "y|b", "Restricted to Theatre major(s).")]), "x|a")).toEqual([]);
+    expect(restrictedTerms(c([sec("EL1", "x|a", ENG), sec("AL1", "x|a"), sec("BL1", "y|b")]), "x|a")).toEqual([]);
+    expect(restrictedTerms(c([sec("AL1", "y|b")]), "x|a")).toEqual([]);
+  });
+  it("reads Not intended for too, and lists terms oldest first", () => {
+    const course = { terms: { "2027-sp": { sections: [sec("D1", "x|a", "Not intended for Graduate - Urbana-Champaign."), sec("C1", "y|b")] }, "2026-fa": { sections: [sec("E1", "x|a", ENG), sec("A1", "y|b")] } } } as unknown as Course;
+    expect(restrictedTerms(course, "x|a").map((r) => [r.term, r.notes[0]])).toEqual([
+      ["2026-fa", "Restricted to new freshmen in the College of Engineering and certain other majors."],
+      ["2027-sp", "Not intended for Graduate - Urbana-Champaign."],
+    ]);
   });
 });
 

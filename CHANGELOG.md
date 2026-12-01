@@ -28,6 +28,9 @@ history).
   from the list, then the term, the professor, hours a week, major or non-major, attendance, difficulty and whether
   you'd take it again. Tap green or red tags about the professor; they show at the top of your review. Reviews can't
   be posted yet, so each one is saved as a draft in your browser (#128, #357, #360).
+- Find reviews says when a professor teaches only restricted sections of a class, like Gabriele La Nave's MATH 231 EL1
+  and EL2 for new engineering freshmen, and quotes Course Explorer's restriction, since their reviews may come mostly
+  from those students (#371).
 - Links to the old kamransingri.github.io address open the same page at the new one. The first time, it asks whether
   to bring over the schedule, plans, My courses and settings you saved on the old address, and only fills in what's
   empty here (#334).
