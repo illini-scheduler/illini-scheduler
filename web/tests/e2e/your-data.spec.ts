@@ -64,9 +64,13 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
     localStorage.setItem("illini-scheduler:cart:v1", JSON.stringify({ courses: ["CS 124"] }));
   });
   await page.goto("./");
-  await expect(page.getByTestId("account-button")).toHaveCount(0); // signed out: nothing extra in the header
-  await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Your data" }).click();
+  await expect(page.getByTestId("account-button")).toHaveCount(0);
+  // signed out: the header offers Sign in, which goes to the Your data page (#384)
+  const signIn = page.getByTestId("sign-in-link");
+  await expect(signIn).toHaveText("Sign in");
+  await signIn.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your data");
+  await expect(signIn).toHaveAttribute("aria-current", "page");
 
   const server = page.getByTestId("server-data");
   await server.getByRole("button", { name: "Sign in with your Illinois Google account" }).click();
@@ -74,6 +78,7 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await expect(page).toHaveURL(/\/your-data\/$/);
   const account = page.getByTestId("account-button");
   await expect(account).toHaveText("netid2");
+  await expect(page.getByTestId("sign-in-link")).toHaveCount(0);
   await account.click();
   await expect(page.getByTestId("account-panel")).toContainText(`Signed in as ${EMAIL}`);
   await account.click();
@@ -105,6 +110,7 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await account.click();
   await page.getByTestId("account-panel").getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByTestId("account-button")).toHaveCount(0);
+  await expect(page.getByTestId("sign-in-link")).toBeVisible();
   expect(b.signedOut).toEqual([`Bearer ${TOKEN}`]);
   expect(await page.evaluate(() => sessionStorage.getItem("illini-scheduler:sign-in:v1"))).toBeNull();
   await expect(server.getByRole("button", { name: "Sign in with your Illinois Google account" })).toBeVisible();
@@ -128,6 +134,20 @@ test("375px: signed in, the menu shows the address, Your data and Sign out, with
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
+test("375px: signed out, the menu ends with Sign in, which opens the Your data page", async ({ page }) => {
+  await backend(page);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("./geneds/");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByTestId("account-mobile")).toHaveCount(0);
+  const link = page.getByTestId("sign-in-mobile");
+  await expect(link).toHaveText("Sign in");
+  await link.click();
+  await expect(page).toHaveURL(/\/your-data\/$/);
+  await expect(page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois Google account" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
 test("an expired sign-in isn't shown as signed in", async ({ page }) => {
   await backend(page);
   await page.addInitScript(
@@ -137,6 +157,7 @@ test("an expired sign-in isn't shown as signed in", async ({ page }) => {
   await page.goto("./your-data/");
   await expect(page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois Google account" })).toBeVisible();
   await expect(page.getByTestId("account-button")).toHaveCount(0);
+  await expect(page.getByTestId("sign-in-link")).toBeVisible();
 });
 
 test("a link carrying someone else's sign-in isn't used: only a sign-in this tab started counts", async ({ page }) => {

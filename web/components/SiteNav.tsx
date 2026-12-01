@@ -18,6 +18,9 @@ function isCurrent(path: string, href: string): boolean {
 
 type Panel = "menu" | "search" | "account" | null;
 
+/** Where the header's Sign in goes: the Your data page explains the sign-in and has its button (#384). */
+const SIGN_IN_HREF = "/your-data/";
+
 /** Typing in a field, a select or an editable area: the "/" shortcut leaves those alone. */
 const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (el as HTMLElement).isContentEditable);
 
@@ -30,7 +33,8 @@ const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test
  * underneath instead of being covered. Escape or a tap outside closes the menu or the search and returns focus to the
  * button that opened it; "/" opens the search from anywhere that isn't a text field.
  * Signed in with an Illinois account (#379), the header shows it: the NetID opens a row with the full address, Your data
- * and Sign out (in the menu on phones). Signed out, nothing extra shows.
+ * and Sign out (in the menu on phones). Signed out, the same spot is a Sign in link to the Your data page (#384), which
+ * has the Google sign-in button; it shows until the page has loaded, so the header doesn't change width when signed out.
  */
 export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string; winter?: boolean }) {
   const path = usePathname() ?? "/";
@@ -43,6 +47,7 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
   const deskSearchTab = useRef<HTMLAnchorElement>(null);
   const session = useSession();
   const netid = session?.email.split("@")[0] ?? "";
+  const signInHere = isCurrent(path, SIGN_IN_HREF);
   const leave = async () => {
     setPanel(null);
     await signOut();
@@ -163,7 +168,7 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
               ))}
             </ul>
           </nav>
-          {session && (
+          {session ? (
             <button
               type="button"
               className="flex items-center gap-2 border-r border-white/25 px-3 font-semibold whitespace-nowrap hover:bg-white/5"
@@ -177,6 +182,16 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
               <Icon name={panel === "account" ? "x" : "user"} className="text-white/70" />
               {netid}
             </button>
+          ) : (
+            <Link
+              href={SIGN_IN_HREF}
+              aria-current={signInHere ? "page" : undefined}
+              className={`flex items-center gap-2 border-r border-white/25 px-3 whitespace-nowrap xl:px-4 ${signInHere ? "bg-white/10 font-semibold shadow-[inset_0_-4px_0_var(--color-orange)]" : "hover:bg-white/5 hover:underline"}`}
+              data-testid="sign-in-link"
+            >
+              <Icon name="user" className={signInHere ? "text-white" : "text-white/70"} />
+              Sign in
+            </Link>
           )}
         </div>
         <div className="flex items-center gap-2 lg:hidden">
@@ -192,7 +207,7 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
           {NAV.map((n) => (
             <li key={n.href}>{item(n, true)}</li>
           ))}
-          {session && (
+          {session ? (
             <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="account-mobile">
               <span className="flex min-w-0 items-center gap-3">
                 <Icon name="user" className="text-white/70" />
@@ -204,6 +219,18 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
               <button type="button" className="font-semibold underline" onClick={leave}>
                 Sign out
               </button>
+            </li>
+          ) : (
+            <li>
+              <Link
+                href={SIGN_IN_HREF}
+                aria-current={signInHere ? "page" : undefined}
+                className={`flex min-h-12 items-center gap-3 px-4 py-3 ${signInHere ? "bg-white/10 font-semibold shadow-[inset_4px_0_0_var(--color-orange)]" : "hover:bg-white/5"}`}
+                data-testid="sign-in-mobile"
+              >
+                <Icon name="user" className={signInHere ? "text-white" : "text-white/70"} />
+                Sign in
+              </Link>
             </li>
           )}
         </ul>
