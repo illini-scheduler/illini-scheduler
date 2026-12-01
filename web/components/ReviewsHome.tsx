@@ -263,9 +263,10 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
 }
 
 /** One approved review from the public view: its tags first, then the answers and the comment. */
-function PublicCard({ r }: { r: PublicReview }) {
+export function PublicCard({ r, profName = null, report = true }: { r: PublicReview; profName?: string | null; report?: boolean }) {
   return (
     <li className="rounded border border-line bg-white p-3" data-testid="public-review">
+      {profName && <p className="text-sm font-semibold">{profName}</p>}
       {r.tags.length > 0 && (
         <ul className="flex flex-wrap gap-1" aria-label="The professor">
           {sortTags(r.tags).map((t) => (
@@ -281,7 +282,7 @@ function PublicCard({ r }: { r: PublicReview }) {
       </p>
       {r.comment && <p className="mt-1 text-sm whitespace-pre-line">{r.comment}</p>}
       {r.term && <p className="mt-1 text-sm text-muted">Took it {termLabel(r.term)}</p>}
-      <Report id={r.id} />
+      {report && <Report id={r.id} />}
     </li>
   );
 }
@@ -328,7 +329,7 @@ function Report({ id }: { id: string }) {
 }
 
 /** A course's approved reviews from Supabase: undefined while loading, null when they can't be read. */
-function usePublicReviews(s: string, n: string): PublicReview[] | null | undefined {
+export function usePublicReviews(s: string, n: string): PublicReview[] | null | undefined {
   const [list, setList] = useState<PublicReview[] | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
@@ -371,7 +372,7 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
           <p className="text-sm text-muted">Students&apos; reviews couldn&apos;t be loaded right now. Try again later.</p>
         ) : !ours.length ? (
           <p className="text-sm text-muted">
-            None shown for {here} yet. A course&apos;s reviews show once it has 5, so no one in a small class can be picked out.
+            No reviews of {here} yet.
           </p>
         ) : (
           <>
@@ -382,7 +383,7 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted">None that name {prof.name} yet. A professor is shown once they have 5 reviews of the course.</p>
+              <p className="text-sm text-muted">None that name {prof.name} yet.</p>
             )}
             {rest.length > 0 && (
               <div className="mt-2">

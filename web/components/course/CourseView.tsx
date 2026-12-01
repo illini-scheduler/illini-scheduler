@@ -16,6 +16,7 @@ import CompareTable from "./CompareTable";
 import { ExamList, ProfessorHeader, ProfessorRow } from "./ProfessorLedger";
 import WeightsControl from "../WeightsControl";
 import SectionsList from "./SectionsList";
+import StudentReviews from "./StudentReviews";
 
 export type CourseMeta = {
   next_term: string;
@@ -323,6 +324,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
             )}
             {meta.score_priors && scored.profs.length > 1 && <WeightsControl summary="How the best pick is scored" />}
           </div>
+          <StudentReviews course={course} />
           <ReviewLine course={course} />
           {course.exam_course && (
             <div className="mt-6 max-w-3xl">

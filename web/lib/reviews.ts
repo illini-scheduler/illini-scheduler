@@ -418,7 +418,7 @@ export type PublicReview = {
   id: string;
   subject: string;
   number: string;
-  /** null unless every term of this course's reviews has 5 */
+  /** the term the student took it */
   term: string | null;
   hours: number;
   major: boolean;
@@ -427,12 +427,12 @@ export type PublicReview = {
   again: boolean;
   tags: string[];
   comment: string;
-  /** the professor's key, only once that professor has 5 approved reviews of the course; null otherwise */
+  /** the professor's key, or null when the student didn't pick one */
   professor?: string | null;
 };
 
 const publicReviews = new Map<string, Promise<PublicReview[] | null>>();
-/** A course's approved reviews, read once per page: [] before it has 5, null when they can't be read. */
+/** A course's approved reviews, read once per page; null when they can't be read. */
 export function loadPublicReviews(s: string, n: string, fetcher: typeof fetch = fetch): Promise<PublicReview[] | null> {
   const k = `${s} ${n}`;
   let p = publicReviews.get(k);

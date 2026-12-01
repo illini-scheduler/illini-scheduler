@@ -161,10 +161,9 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
   the review at the third. Only the service role may call them, so only the API writes.
 - `public.course_reviews` and `public.course_review_summaries`: what anyone can read, at
   `https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
-  without the reviewer, the status or when it was posted, and only for a course with at least 5 approved reviews. A
-  course's reviews show their terms only when every term they're from has 5 approved reviews, a review's professor
-  only when that professor has 5 approved reviews of the course, and `id` is random. The Reviews page reads
-  `course_reviews` with the publishable key (`web/lib/backend.ts`).
+  without the reviewer, the status or when it was posted, and `id` is random. Since D101 every approved review shows,
+  with its term and professor. The Reviews page and course pages read `course_reviews` with the publishable key
+  (`web/lib/backend.ts`).
 
 ### Google sign-in (set up once)
 

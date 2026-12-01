@@ -104,7 +104,7 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
   AI API. The one exception is a review the student posts (#132): it goes through `POST /v1/reviews` to
   `private.reviews` in Supabase after a Google sign-in with an @illinois.edu address. Only a keyed hash of the address
   is stored, never the address, the sign-in is deleted after posting, and anyone sees reviews only through the
-  `course_reviews` views, from 5 a course (docs/BACKEND.md, DECISIONS D86, D100).
+  `course_reviews` views, which never show who wrote a review (docs/BACKEND.md, DECISIONS D86, D100, D101).
 - The MCP server and the API keep nothing between requests and never log the arguments of a call.
 
 **Code**

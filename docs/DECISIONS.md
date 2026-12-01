@@ -2164,3 +2164,14 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   review as ...?" and sends nothing until the reader confirms. Posting needs no such step: `?post=` only names one of
   the reader's own unposted reviews in their browser.
 
+## Reviews: no 5-review threshold, and on course pages (2026-12-01, #132)
+
+- **D101.1 Every review shows at once.** At the maintainer's request, `course_reviews` no longer waits for 5 approved
+  reviews of a course, a term or a professor (D86.5, D99.4): every approved review shows with its term and professor,
+  and `course_review_summaries` covers every course with one. The trade-off, written in LIMITATIONS.md: in a small
+  class, one review with its term and professor may point to the student who wrote it. The view still never shows
+  the reviewer, the status or when it was posted.
+- **D101.2 On the course page.** Each course page has a Student reviews section under Professors
+  (`components/course/StudentReviews.tsx`), reading the same view: up to 4 reviews, then Show all, with links to write
+  one and to the Reviews page, where readers report a review (the report sign-in returns there).
+
