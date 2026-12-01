@@ -122,6 +122,7 @@ The deploy job also makes sure the function secret `REVIEWER_HASH_KEY` exists, a
 `openssl rand -hex 32` the first time. The value is never printed and never in the repository. Don't change it once
 reviews are posted: every student would then get a new hash, and could review a course and term again.
 
+
 ## Limits
 
 Supabase's free plan gives an Edge Function at most 2 s of CPU, 256 MB of memory and 150 s of wall-clock time per

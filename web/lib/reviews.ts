@@ -100,13 +100,52 @@ export function recentTerms(current: string, count: number): string[] {
 const EMAIL_RE = /[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/i;
 /** A US phone number written with separators: 217-555-0123, (217) 555-0123, 217.555.0123, +1 217 555 0123. */
 const PHONE_RE = /(?<![\d-])(?:\+?1[\s.-])?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]\d{4}(?![\d-])/;
+/**
+ * Ten digits in a row shaped like a US number (area code and exchange start 2 to 9), alone or after +1 (#376). Only a
+ * phone number when it isn't also a valid ISBN-10 (D106.1).
+ */
+const BARE_PHONE_RE = /(?<![\d-])(?:\+?1)?([2-9]\d{2}[2-9]\d{6})(?![\d-])/g;
+
+/** Whether ten digits are a valid ISBN-10: the digits times 10, 9, ... 1 add up to a multiple of 11. */
+export function isIsbn10(digits: string): boolean {
+  if (!/^\d{10}$/.test(digits)) return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i++) sum += (10 - i) * Number(digits[i]);
+  return sum % 11 === 0;
+}
 
 /**
- * Why a comment can't be posted because it holds contact details (#134), or null. The form checks before posting and
- * the API refuses the same comments, so an email address or phone number never reaches the database.
+ * An address written out to get past the @ check: "netid [at] illinois [dot] edu", "netid (at) gmail.com",
+ * "netid at illinois dot edu", "netid at illinois.edu" (#376). Group 1 is the "at", group 2 the domain.
+ */
+const SPELLED_EMAIL_RE = /[\w.+-]+\s*([[({]\s*at\s*[\])}]|\s+at\s+)\s*([\w-]+(?:\s*(?:[[({]\s*dot\s*[\])}]|\s+dot\s+|\.)\s*[\w-]+)+)/gi;
+/** "dot" spelled out, in brackets or between spaces. */
+const DOT_WORD = /[[({]\s*dot\s*[\])}]|\s+dot\s+/i;
+const TLDS = /(?:^|[\s.\])}])(?:edu|com|org|net|gov|io|us)$/i;
+/** Mail domains that plain "at illinois.edu" names; "look at courses.illinois.edu" is a link, not an address. */
+const MAIL_DOMAINS = new Set(["illinois.edu", "gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com"]);
+
+function spelledEmail(comment: string): boolean {
+  for (const m of comment.matchAll(SPELLED_EMAIL_RE)) {
+    const [, at, domain] = m;
+    if (!TLDS.test(domain)) continue;
+    // [at] or (at) is only ever an address; a plain "at" needs a spelled "dot" or a mail domain after it
+    if (/[\[({]/.test(at) || DOT_WORD.test(domain) || MAIL_DOMAINS.has(domain.toLowerCase().replace(/\s+/g, ""))) return true;
+  }
+  return false;
+}
+
+function barePhone(comment: string): boolean {
+  for (const m of comment.matchAll(BARE_PHONE_RE)) if (!isIsbn10(m[1])) return true;
+  return false;
+}
+
+/**
+ * Why a comment can't be posted because it holds contact details (#134, #376), or null. The form checks before posting
+ * and the API refuses the same comments, so an email address or phone number never reaches the database.
  */
 export function contactProblem(comment: string): string | null {
-  const found = [EMAIL_RE.test(comment) && "email address", PHONE_RE.test(comment) && "phone number"].filter(Boolean);
+  const found = [(EMAIL_RE.test(comment) || spelledEmail(comment)) && "email address", (PHONE_RE.test(comment) || barePhone(comment)) && "phone number"].filter(Boolean);
   if (!found.length) return null;
   return `Take the ${found.join(" and ")} out of your comment: reviews can't include contact details.`;
 }

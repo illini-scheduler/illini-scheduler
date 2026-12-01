@@ -135,7 +135,15 @@ describe("POST /v1/reviews", () => {
     expect(email.status).toBe(400);
     expect(await message(email)).toBe("Take the email address out of your comment: reviews can't include contact details.");
     expect(await message(await post(review({ comment: "Text (217) 555-0123 for the study group." })))).toMatch(/Take the phone number out/);
+    expect(await message(await post(review({ comment: "Text 2175550123 for the study group." })))).toMatch(/Take the phone number out/);
+    expect(await message(await post(review({ comment: "Mail netid2 at illinois dot edu." })))).toMatch(/Take the email address out/);
     expect(cfg.store).not.toHaveBeenCalled();
+  });
+
+  it("stars out curse words before saving, so the database never holds them (#376)", async () => {
+    const { saved, post } = setup();
+    expect((await post(review({ comment: "The exams were shit, but fucking fair." }))).status).toBe(201);
+    expect(saved[0].comment).toBe("The exams were sh*t, but fu****g fair.");
   });
 
   it("says 409 when the student already reviewed the course for that term", async () => {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   contactProblem,
+  isIsbn10,
   courseOptions,
   restrictedTerms,
   courseProfs,
@@ -92,6 +93,42 @@ describe("contactProblem", () => {
       "The book is ISBN 978-0-13-468599-1 or 0134685997.",
       "Post @ the forum, office hours 3:00-4:50.",
       "Room 1404 Siebel, 9-10 am MWF, 60-70 people.",
+    ]) {
+      expect(contactProblem(c), c).toBeNull();
+    }
+  });
+
+  it("finds a bare ten-digit US number unless it's a valid ISBN-10 (#376, D106.1)", () => {
+    for (const c of ["text 2175550123", "+12175550123 after 5", "call 13125550199"]) expect(contactProblem(c), c).toMatch(/phone number/);
+    // valid ISBN-10s, one of them shaped like a US number; and numbers no US phone has (area code 0 or 1)
+    for (const c of ["ISBN 0134685997", "the 2nd edition, 2130123457", "ID 1234567890", "0123456789"]) expect(contactProblem(c), c).toBeNull();
+    expect(isIsbn10("0134685997")).toBe(true);
+    expect(isIsbn10("2130123457")).toBe(true);
+    expect(isIsbn10("2175550123")).toBe(false);
+    expect(isIsbn10("013468599")).toBe(false);
+  });
+
+  it("finds an address written out to get past the @ check (#376)", () => {
+    for (const c of [
+      "netid2 at illinois dot edu",
+      "netid2 [at] illinois [dot] edu",
+      "netid2 (at) gmail.com",
+      "netid2{at}cs.illinois.edu",
+      "netid2 at illinois.edu",
+      "jdoe AT gmail DOT com",
+      "jdoe at cs dot illinois dot edu",
+    ]) {
+      expect(contactProblem(c), c).toBe("Take the email address out of your comment: reviews can't include contact details.");
+    }
+  });
+
+  it("leaves 'at' in ordinary sentences and links alone", () => {
+    for (const c of [
+      "Look at courses.illinois.edu for the syllabus.",
+      "Office hours at Siebel 0216, slides at cs.illinois.edu/cs124.",
+      "Labs at 9 dot 30 are early.",
+      "Good at math. Bad at essays.",
+      "Lectures at the Foellinger dot matrix printer",
     ]) {
       expect(contactProblem(c), c).toBeNull();
     }
