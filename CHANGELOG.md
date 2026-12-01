@@ -24,6 +24,8 @@ history).
   (#383).
 - Signed in, the header shows your NetID, with **Your data** and **Sign out**. Posting and reporting reuse the
   sign-in instead of asking again; signing out deletes it at once, and it ends on its own after two hours (#379).
+- Signed out, the header shows **Sign in** with a profile icon (the last row of the menu on phones). It opens the
+  Your data page, where you sign in with your Illinois Google account (#384).
 - Reviews can be posted. **Post review** asks you to sign in with your Illinois Google account, so only students
   post, one review per course and term. Reviews show no name, and appear at once under Find reviews and in a new
   **Student reviews** section on each course page. Anyone can report a review; three reports hide it (#132).
