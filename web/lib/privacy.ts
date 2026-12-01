@@ -27,6 +27,12 @@ export const STORED: Stored[] = [
     where: "Signing in to post, report or see Your data",
     tab: true,
   },
+  {
+    key: "illini-scheduler:sign-in-check:v1",
+    what: "A random check made when you start signing in, so only a sign-in you started is used. Gone once you're back",
+    where: "Signing in",
+    tab: true,
+  },
 ];
 
 /** The storage a key lives in: sessionStorage for the sign-in, localStorage for the rest. */

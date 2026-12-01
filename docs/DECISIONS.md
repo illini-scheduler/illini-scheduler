@@ -2211,5 +2211,10 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   the last day's notes toward the limit and answers `duplicate` for a course and term whose review was hidden. Notes of
   reviews that weren't hidden go after a day (the hourly job); notes of hidden ones stay until a maintainer clears
   them (#380). The student sees their notes in `GET /v1/me`, so "delete everything" is honest about what's left.
+- **D105.5 Only a sign-in this tab started.** Once a sign-in is kept for the tab (#379), a link ending in
+  `#access_token=` with someone else's token would sign the reader in as them, and their next review would be posted,
+  and readable, under that account. `signInUrl` adds a random check to the address Supabase returns to (`?signin=`)
+  and keeps it in sessionStorage (`illini-scheduler:sign-in-check:v1`); `takeSignIn` takes a token only with the same
+  check, once, and otherwise says to sign in again.
 - **D105.5 Every user is a review sign-in.** The hourly job deletes all users past two hours because the project has
   no other kind (D100.2). Accounts (#151) would need it to skip them.

@@ -58,6 +58,6 @@ describe("the privacy page's list of what's stored", () => {
       expect(/indexedDB/.test(text), path.relative(ROOT, p)).toBe(false);
       if (!allowed.includes(path.relative(ROOT, p))) expect(/sessionStorage/.test(text), path.relative(ROOT, p)).toBe(false);
     }
-    expect(STORED.filter((s) => s.tab).map((s) => s.key)).toEqual(["illini-scheduler:sign-in:v1"]);
+    expect(STORED.filter((s) => s.tab).map((s) => s.key)).toEqual(["illini-scheduler:sign-in:v1", "illini-scheduler:sign-in-check:v1"]);
   });
 });

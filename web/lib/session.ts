@@ -5,6 +5,10 @@
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
 
 export const SESSION_KEY = "illini-scheduler:sign-in:v1";
+/** The one-time check for a sign-in this tab started (startSignIn), until Supabase sends the student back. */
+export const SIGN_IN_CHECK_KEY = "illini-scheduler:sign-in-check:v1";
+/** The query parameter that carries the check through Supabase and back. */
+export const SIGN_IN_PARAM = "signin";
 /** Fired on window whenever the sign-in starts or ends, so the header and pages update in the same tab. */
 export const SESSION_EVENT = "illini-scheduler:sign-in";
 
@@ -33,6 +37,26 @@ function store(): Storage | null {
 }
 
 const announce = () => window.dispatchEvent(new Event(SESSION_EVENT));
+
+/**
+ * Start a sign-in from this tab: a random check, kept here and sent through Supabase in the address to come back to.
+ * A sign-in that comes back without the same check wasn't started here (a link someone sent with their own token
+ * after the #), so it's refused: otherwise a student could post a review under someone else's sign-in (#379).
+ */
+export function startSignIn(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const check = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  store()?.setItem(SIGN_IN_CHECK_KEY, check);
+  return check;
+}
+
+/** Whether a returned sign-in carries the check this tab started; the check is used up either way. */
+export function finishSignIn(check: string | null): boolean {
+  const want = store()?.getItem(SIGN_IN_CHECK_KEY) ?? null;
+  store()?.removeItem(SIGN_IN_CHECK_KEY);
+  return !!want && !!check && want === check;
+}
 
 /** The active sign-in, or null when there's none or it has expired. */
 export function readSession(now = Date.now()): Session | null {

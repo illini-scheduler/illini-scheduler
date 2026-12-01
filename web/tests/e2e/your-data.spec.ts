@@ -138,3 +138,12 @@ test("an expired sign-in isn't shown as signed in", async ({ page }) => {
   await expect(page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois Google account" })).toBeVisible();
   await expect(page.getByTestId("account-button")).toHaveCount(0);
 });
+
+test("a link carrying someone else's sign-in isn't used: only a sign-in this tab started counts", async ({ page }) => {
+  await backend(page);
+  await page.goto(`./your-data/#access_token=${TOKEN}&token_type=bearer`);
+  await expect(page.getByTestId("server-data").getByRole("alert")).toContainText("wasn't started from this tab");
+  await expect(page.getByTestId("account-button")).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("illini-scheduler:sign-in:v1"))).toBeNull();
+  expect(page.url()).not.toContain("access_token");
+});

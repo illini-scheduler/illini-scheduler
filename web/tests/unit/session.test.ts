@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteMyReview, loadMyData, PERSONAL_COLUMN, readSession, readToken, saveSession, SESSION_KEY, signOut } from "@/lib/session";
+import { deleteMyReview, finishSignIn, loadMyData, PERSONAL_COLUMN, readSession, readToken, saveSession, SESSION_KEY, signOut, startSignIn } from "@/lib/session";
 
 // The sign-in kept for one tab (#379, D105): read from the token, dropped when it expires, cleared on sign out.
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -53,6 +53,21 @@ describe("the session", () => {
     saveSession(t);
     expect(await signOut((async () => Promise.reject(new Error("down"))) as unknown as typeof fetch)).toBe(false);
     expect(store).toEqual({});
+  });
+});
+
+describe("the sign-in check", () => {
+  it("accepts only the check this tab started, once", () => {
+    const c = startSignIn();
+    expect(c).toMatch(/^[0-9a-f]{32}$/);
+    expect(startSignIn()).not.toBe(c);
+    const d = startSignIn();
+    expect(finishSignIn("someone-elses")).toBe(false);
+    expect(finishSignIn(d)).toBe(false); // used up by the wrong one
+    const e = startSignIn();
+    expect(finishSignIn(e)).toBe(true);
+    expect(finishSignIn(e)).toBe(false);
+    expect(finishSignIn(null)).toBe(false);
   });
 });
 
