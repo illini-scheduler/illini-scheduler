@@ -1,7 +1,7 @@
 -- pgTAP tests for the review tables (supabase/migrations/20261130000000_reviews.sql, #318).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(53);
+select plan(78);
 
 -- Who can reach what
 select ok(not has_schema_privilege('anon', 'private', 'usage'), 'the public key cannot use the private schema');
@@ -237,6 +237,77 @@ set local role anon;
 select is((select count(*)::int from public.course_reviews where subject = 'MATH'), 5,
   'the hidden review is gone from the public view');
 reset role;
+
+-- A person checks every report (#383, D107): one report queues a review, a decision takes it off and is kept
+select ok(not has_function_privilege('anon', 'public.decide_review(uuid, text, text, text)', 'execute'),
+  'the public key cannot decide on a review');
+select ok(not has_function_privilege('anon', 'public.reported_reviews()', 'execute'), 'the public key cannot read the queue');
+select ok(not has_function_privilege('anon', 'public.unchecked_report_count()', 'execute'), 'the public key cannot count the queue');
+do $$
+begin
+  perform set_config('test.second',
+    (select public_id::text from private.reviews where subject = 'MATH' and status = 'approved' order by id limit 1), true);
+  perform set_config('test.reviewer',
+    (select reviewer from private.reviews where public_id = current_setting('test.target')::uuid), true);
+end $$;
+set local role service_role;
+select is(public.report_review(current_setting('test.second')::uuid, 'Not about this course', repeat('e', 64)), 'reported',
+  'one report on another review');
+select is(public.unchecked_report_count(), 2, 'one report is enough to queue a review');
+select is((select count(*)::int from public.reported_reviews()), 2, 'the queue lists both reviews');
+select is((select reports from public.reported_reviews() where id = current_setting('test.target')::uuid), 3,
+  'the queue counts each review''s reports');
+select is(
+  (select array(select unnest(reasons) order by 1) from public.reported_reviews() where id = current_setting('test.target')::uuid),
+  array['Personal attack', 'Spam or fake', 'Spam or fake'],
+  'and lists their reasons'
+);
+select ok(
+  position(current_setting('test.reviewer') in (select json_agg(q)::text from public.reported_reviews() q)) = 0
+  and position(repeat('a', 64) in (select json_agg(q)::text from public.reported_reviews() q)) = 0,
+  'the queue shows no reviewer or reporter hash'
+);
+select is(public.decide_review(current_setting('test.target')::uuid, 'maybe', 'x', 'ishaan'), 'invalid', 'an unknown decision is refused');
+select is(public.decide_review(current_setting('test.target')::uuid, 'approve', '  ', 'ishaan'), 'invalid', 'a decision needs a reason');
+select is(public.decide_review(gen_random_uuid(), 'approve', 'Fine', 'ishaan'), 'not_found', 'an unknown review is not found');
+select is(public.decide_review(current_setting('test.target')::uuid, 'approve', 'Criticism of the course, not a person', 'ishaan'),
+  'approved', 'a maintainer puts a hidden review back');
+select is(public.unchecked_report_count(), 1, 'the decision takes it off the queue');
+select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake', repeat('f', 64)), 'reported',
+  'after a put-back, a new report counts from zero, not toward the old three');
+select is(public.decide_review(current_setting('test.second')::uuid, 'delete', 'Names a TA', 'ishaan'), 'deleted',
+  'a maintainer deletes a review');
+select is(public.unchecked_report_count(), 1, 'the deleted review is off the queue');
+select is(
+  public.post_review(jsonb_build_object(
+    'subject', 'HIST', 'number', '100', 'term', '2026-fa', 'hours', 5, 'major', false, 'attendance', 'optional',
+    'difficulty', 2, 'again', true, 'tags', '[]'::jsonb, 'comment', 'A s**** in it.', 'flagged', true,
+    'reviewer', encode(sha256('flag'::bytea), 'hex'))),
+  'posted', 'a review with a slur starred out still posts'
+);
+select is(public.unchecked_report_count(), 2, 'and goes in the queue at once');
+select is(
+  (select status || ' ' || array_to_string(reasons, ',') from public.reported_reviews() where subject = 'HIST'),
+  'approved Slur starred out automatically',
+  'still showing, with the site''s own reason'
+);
+reset role;
+select is((select status from private.reviews where public_id = current_setting('test.target')::uuid), 'approved',
+  'the review that was put back shows again');
+select is(
+  (select moderator || ' ' || decision || ' ' || reports from private.review_decisions
+   where public_id = current_setting('test.target')::uuid),
+  'ishaan approve 3',
+  'the decision is kept with who decided and how many reports it checked'
+);
+select is((select count(*)::int from private.reviews where public_id = current_setting('test.second')::uuid), 0,
+  'the deleted review is gone');
+select is(
+  (select count(*)::int from private.review_decisions where public_id = current_setting('test.second')::uuid and decision = 'delete'),
+  1, 'the deletion is kept on record'
+);
+select ok((select was_hidden from private.review_deletions order by id desc limit 1),
+  'and leaves a note, so it can''t be posted again for that course and term');
 
 select * from finish();
 rollback;

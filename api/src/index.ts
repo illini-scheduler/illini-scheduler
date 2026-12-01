@@ -231,7 +231,8 @@ const ROUTES: Route[] = [
       }
       let saved;
       try {
-        saved = await reviews.store({ ...r, reviewer: await reviewerHash(reviews.hashKey, who.email) });
+        // a slur the filter starred out puts the review in the maintainers' queue at once (D107.4); it still shows
+        saved = await reviews.store({ ...r, reviewer: await reviewerHash(reviews.hashKey, who.email), flagged: c.slurs > 0 });
       } catch {
         return failed("store");
       }

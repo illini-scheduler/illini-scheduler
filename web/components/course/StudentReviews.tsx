@@ -2,9 +2,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Course } from "@/lib/types";
-import { PublicCard, usePublicReviews } from "../ReviewsHome";
+import { PublicCard, ReturnedReport, usePublicReviews } from "../ReviewsHome";
 
-/** Students' reviews of this course, posted on the Reviews page (#132, D101), with professor names from the course file. */
+/**
+ * Students' reviews of this course, posted on the Reviews page (#132, D101), with professor names from the course file.
+ * Each can be reported here; signing in to report comes back to this page and asks to confirm (#383).
+ */
 export default function StudentReviews({ course }: { course: Course }) {
   const list = usePublicReviews(course.subject, course.number);
   const [all, setAll] = useState(false);
@@ -20,10 +23,13 @@ export default function StudentReviews({ course }: { course: Course }) {
           </Link>
           {!!list?.length && (
             <Link href={`/reviews/?course=${code}`} className="font-semibold text-action underline">
-              By professor, or report one
+              By professor
             </Link>
           )}
         </span>
+      </div>
+      <div className="mt-2">
+        <ReturnedReport />
       </div>
       {list === undefined ? (
         <p className="text-sm text-muted">Loading reviews...</p>
@@ -35,7 +41,7 @@ export default function StudentReviews({ course }: { course: Course }) {
         <>
           <ul className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
             {shown.map((r) => (
-              <PublicCard key={r.id} r={r} profName={r.professor ? (course.instructors[r.professor]?.name ?? null) : null} report={false} />
+              <PublicCard key={r.id} r={r} profName={r.professor ? (course.instructors[r.professor]?.name ?? null) : null} />
             ))}
           </ul>
           {list.length > 4 && (

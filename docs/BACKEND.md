@@ -176,25 +176,35 @@ opens soon (it reads `GET /auth/v1/settings`).
    credentials, OAuth client ID, Web application, with the authorized redirect URI
    `https://gdohyixadwipbmeennlt.supabase.co/auth/v1/callback`.
 2. In the Supabase dashboard, Authentication, Sign In / Providers, Google: turn it on and paste the client ID and secret.
-3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**` and
-   `https://illini-scheduler.github.io/illini-scheduler/your-data/**` (#379) to the redirect URLs (and `http://localhost:3000/**` for `make dev`).
+3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**`,
+   `https://illini-scheduler.github.io/illini-scheduler/your-data/**` (#379) and
+   `https://illini-scheduler.github.io/illini-scheduler/course/**` (reporting from a course page, #383) to the redirect URLs (and `http://localhost:3000/**` for `make dev`).
 
 ### Moderating reviews
 
-Reviews show as soon as they're posted. Reporting needs the same Illinois sign-in, and reports from three different
-students (counted by the keyed hash of each address, `review_reports.reporter`) hide one (`status = 'hidden'`, `status_reason = 'Hidden after
-3 reports'`). In the dashboard's SQL editor, as the project's owner:
+Reviews show as soon as they're posted, with curse words and slurs starred out (D106.3). Reporting needs the same
+Illinois sign-in, on the Reviews page or a course page. Every reported review waits in a queue until a maintainer
+decides (#383, D107), and so does every review that had a slur starred out (a report from the site itself, with no
+reporter). Reports from three different students (counted by the keyed hash of each address,
+`review_reports.reporter`) also hide it at once (`status = 'hidden'`, `status_reason = 'Hidden after 3 reports'`).
+
+**Who and how often.** Every contributor with access to the Supabase project checks reports. The target is every
+report checked within 2 days. `review-checks.yml` keeps one issue, "Reviews waiting for a check: N", open while any
+wait (it holds only the number) and closes it when none do. Whoever sees it first takes the queue.
+
+**Deciding**, in the dashboard's SQL editor, as the project's owner. Put your own name (letters, digits, `-` or `_`) as
+the last argument, so the decision is kept under it:
 
 ```sql
--- reviews hidden by reports, with why they were reported
-select r.id, r.subject, r.number, r.comment, array_agg(p.reason) as reasons
-from private.reviews r join private.review_reports p on p.review_id = r.id
-where r.status = 'hidden' group by r.id order by r.id;
+-- the queue: reviews with a report nobody has checked, oldest first (no hashes)
+select * from public.reported_reviews();
+select public.unchecked_report_count();
 
--- put one back (and clear its reports), or hide one yourself
-update private.reviews set status = 'approved', status_reason = null, moderated_at = now() where id = 123;
-delete from private.review_reports where review_id = 123;
-update private.reviews set status = 'hidden', status_reason = 'Names a student', moderated_at = now() where id = 124;
+-- record a decision: 'approve' shows it again, 'hide' hides it with the reason, 'delete' deletes it
+select public.decide_review('6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11', 'approve', 'Criticism of the course', 'ishaan');
+
+-- every decision, newest first
+select * from private.review_decisions order by decided_at desc limit 20;
 ```
 
 To delete a review a student asks about, find it by course, term and what it said, and `delete` it. Only the keyed

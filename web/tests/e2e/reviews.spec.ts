@@ -179,6 +179,24 @@ test("reviews show under their professor, the course's others behind a button, a
   expect(page.url()).not.toMatch(/report=|access_token/);
 });
 
+test("a review on a course page can be reported, and signing in comes back to that course page (#383)", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL, [1, 2, 3, 4, 5].map((i) => approved(null, `Course page review ${i}`)));
+  await page.goto("./course/CS/124/");
+  const box = page.getByTestId("student-reviews");
+  const first = box.getByTestId("public-review").first();
+  await first.getByRole("button", { name: "Report" }).click();
+  await first.getByRole("button", { name: "Personal attack" }).click();
+  const confirm = page.getByTestId("review-confirm");
+  await expect(confirm).toContainText("Report this review as “Personal attack”?");
+  await expect(page).toHaveURL(/\/course\/CS\/124\/$/);
+  expect(b.reports).toEqual([]);
+  await confirm.getByRole("button", { name: "Report it" }).click();
+  await expect(box.getByTestId("review-notice")).toHaveText("Reported. Thanks.");
+  expect(b.reports).toEqual(["Personal attack Bearer test-token"]);
+  expect(page.url()).not.toMatch(/report=|access_token|signin=/);
+  expect(b.other).toEqual([]);
+});
+
 test("the form says curse words will show starred out (#376)", async ({ page, baseURL }) => {
   await backend(page, baseURL);
   await page.goto("./reviews/?write=1");

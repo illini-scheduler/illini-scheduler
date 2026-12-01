@@ -7,8 +7,11 @@
 import { contactProblem, postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
 import { filterComment } from "../../web/lib/wordfilter";
 
-/** A review as the database takes it: the answers and the keyed hash of who wrote it. */
-export type ReviewRow = ReviewPost & { reviewer: string };
+/**
+ * A review as the database takes it: the answers, the keyed hash of who wrote it, and whether the comment had a slur
+ * starred out, which puts it in the maintainers' queue at once (#383, D107.4).
+ */
+export type ReviewRow = ReviewPost & { reviewer: string; flagged?: boolean };
 /** What public.post_review answers (supabase/migrations). */
 export type StoreResult = "posted" | "duplicate" | "too_many" | "invalid";
 /** What public.report_review answers. */

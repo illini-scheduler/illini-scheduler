@@ -2276,3 +2276,28 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   like one ("assignment", "Dickinson", "Scunthorpe") are left alone. A misspelling the list doesn't have gets
   through and is left to reports. A secret list the API checks alone was turned down: the student would find out
   only after signing in, and a refused review is lost work for a word that starring handles.
+
+## Reviews: posted at once, and a person checks every report (2026-12-01, #383)
+
+- **D107.1 One report is enough to queue.** Reviews still post approved at once (D100.3), and three reports from
+  different students still hide one, so one person can't hide a review alone. But every reported review now waits in
+  a queue until a maintainer decides: approve, hide or delete (`public.decide_review`). A report is checked when that
+  decision is made (`review_reports.checked_at`). Only unchecked reports count toward the three, so a review a
+  maintainer put back needs three new reports to hide again, and the students who reported it can't report it twice.
+- **D107.2 Every decision is kept.** `private.review_decisions` records the review, its course and term, the decision,
+  the reason, the maintainer's name and how many reports it checked, and stays after the review is deleted. It holds no
+  comment and no hash. Deleting also leaves a hidden-review note in `private.review_deletions` (D105.4), so the
+  student can't post that course and term again.
+- **D107.3 Told by a count in a public issue.** `review-checks.yml` asks the database twice a day for
+  `public.unchecked_report_count()` through the Supabase Management API, with the access token the deploy job already
+  has, and keeps one issue ("Reviews waiting for a check: 3") open while any wait, closing it at zero. The repository
+  is public, so the issue holds only the number. The target is every report checked within 2 days, by every
+  contributor with access to the Supabase project (docs/BACKEND.md, Moderating reviews).
+- **D107.4 A slur queues a review by itself.** When the filter stars out a slur (D106.3), the API marks the review
+  `flagged` and `post_review` adds a report from the site itself (no reporter, reason "Slur starred out
+  automatically"). The review still shows, starred, but a maintainer sees it without waiting for a student to report
+  it. Curse words alone don't queue a review. The client can't set `flagged`: `checkReview` keeps only known fields.
+- **D107.5 Decisions in SQL, not through an AI tool.** A moderators-only MCP endpoint, so a maintainer could check the
+  queue from Claude, was built and taken out: it would have sent reported reviews to Anthropic, needed a token per
+  maintainer, and let review text try to instruct the AI. A maintainer runs `public.reported_reviews()` and
+  `public.decide_review` in the SQL editor instead.
