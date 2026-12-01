@@ -175,8 +175,8 @@ opens soon (it reads `GET /auth/v1/settings`).
    credentials, OAuth client ID, Web application, with the authorized redirect URI
    `https://gdohyixadwipbmeennlt.supabase.co/auth/v1/callback`.
 2. In the Supabase dashboard, Authentication, Sign In / Providers, Google: turn it on and paste the client ID and secret.
-3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**` to the
-   redirect URLs (and `http://localhost:3000/**` for `make dev`).
+3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**` and
+   `https://illini-scheduler.github.io/illini-scheduler/your-data/**` (#379) to the redirect URLs (and `http://localhost:3000/**` for `make dev`).
 
 ### Moderating reviews
 
