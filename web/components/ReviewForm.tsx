@@ -312,7 +312,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
     if (r.ok) {
       setDrafts(saveDraft(list, { ...d, posted: new Date().toISOString().slice(0, 10) }));
-      setSaved(r.duplicate ? `You already posted a review of ${what}, so this one wasn't added.` : `Posted your review of ${what}. It shows once the course has 5 reviews.`);
+      setSaved(r.duplicate ? `You already posted a review of ${what}, so this one wasn't added.` : `Posted your review of ${what}. It shows on the course page and here.`);
       return;
     }
     setDrafts(saveDraft(list, d));
@@ -370,8 +370,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
           Write a review
           <Info label="About reviews">
             Posting asks you to sign in with your Illinois Google account, to show you&apos;re a student. Reviews show no name: the server checks your
-            address ends in @illinois.edu, keeps only a keyed hash of it so you post one review per course and term, and deletes the sign-in. A
-            course&apos;s reviews show once it has 5, so no one in a small class can be picked out.
+            address ends in @illinois.edu, keeps only a keyed hash of it so you post one review per course and term, and deletes the sign-in. Your
+            review shows at once, with its term and professor, on the course page and here.
           </Info>
         </h2>
 

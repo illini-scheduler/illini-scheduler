@@ -115,7 +115,7 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
   const panel = page.getByTestId("prof-reviews");
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
-  await expect(page.getByTestId("our-reviews")).toContainText("None shown for CS 124 yet. A course's reviews show once it has 5");
+  await expect(page.getByTestId("our-reviews")).toContainText("No reviews of CS 124 yet.");
   const rmp = page.getByTestId("prof-rmp");
   await expect(rmp).toContainText("31 ratings (all courses)");
   await expect(rmp.getByRole("link", { name: "Their Rate My Professors page" })).toHaveAttribute("href", RMP.url);
@@ -200,7 +200,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   await form.getByText("Yes", { exact: true }).click();
   await form.getByRole("button", { name: "Add Engaging" }).click();
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows once the course has 5 reviews.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
   // the sign-in token is gone from the address, and so is the review to post
   await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
   expect(page.url()).not.toMatch(/post=|access_token/);
@@ -304,7 +304,7 @@ test("write a review of a course, post it, and keep it in this browser through a
   await expect(form.getByRole("button", { name: "Add Disorganized" })).toBeVisible();
   await form.getByLabel(/Your review/).fill("Weekly quizzes. Start the MPs early.");
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows once the course has 5 reviews.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
   expect(b.posted[0]).toMatchObject({ professor: null, tags: ["Clear lectures", "Hard exams"], comment: "Weekly quizzes. Start the MPs early." });
 
   const drafts = page.getByTestId("review-drafts");

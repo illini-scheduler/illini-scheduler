@@ -112,7 +112,7 @@ export default function PrivacyPage() {
             server. The server reads your address from the sign-in only to check it ends in @illinois.edu, keeps a keyed hash of it so you post
             one review per course and term, and then deletes the sign-in. Your address and name aren&apos;t stored with the review or shown;
             Supabase&apos;s sign-in logs may hold the address for up to a day. Like any web host, Supabase sees your IP address; the review
-            server uses it only to count posts for a limit, in memory. A course&apos;s reviews show once it has 5. Removing a review from this
+            server uses it only to count posts for a limit, in memory. Your review shows at once, with its term and professor. Removing a review from this
             browser doesn&apos;t delete the posted copy: ask in a GitHub issue, naming the course, term and what it said.
           </li>
           <li>

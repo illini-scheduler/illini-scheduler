@@ -14,7 +14,9 @@ test("a course page copies the summary shown in its preview", async ({ page }) =
   await page.getByRole("button", { name: "Copy summary" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await preview.textContent());
   await expect(page.getByTestId("ask-ai").getByRole("link", { name: "Connect it to Illini Scheduler" })).toHaveAttribute("href", /\/ai\/$/);
-  expect(sent.filter((u) => !u.startsWith(new URL(page.url()).origin))).toEqual([]); // nothing leaves the site
+  // nothing leaves the site, apart from reading the course's public reviews (Student reviews, D101)
+  const reviews = (u: string) => new URL(u).host === "gdohyixadwipbmeennlt.supabase.co" && new URL(u).pathname === "/rest/v1/course_reviews";
+  expect(sent.filter((u) => !u.startsWith(new URL(page.url()).origin) && !reviews(u))).toEqual([]);
 });
 
 test("a schedule copies its sections and must-haves", async ({ page }) => {

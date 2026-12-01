@@ -42,14 +42,14 @@ select throws_ok(
   'the public key cannot report through the table'
 );
 select is(
-  (select count(*)::int from public.course_reviews where subject = 'CS'), 0,
-  'a course with 4 approved reviews shows none'
+  (select count(*)::int from public.course_reviews where subject = 'CS'), 4,
+  'a course with 4 approved reviews shows all 4 (no threshold, D101)'
 );
 select is(
   (select count(*)::int from public.course_reviews where subject = 'MATH'), 5,
   'a course with 5 approved reviews shows all 5'
 );
-select is((select count(*)::int from public.course_review_summaries), 1, 'only the course with 5 has a summary');
+select is((select count(*)::int from public.course_review_summaries), 2, 'every course with an approved review has a summary');
 select is(
   (select again_percent from public.course_review_summaries where subject = 'MATH'), 80,
   'the summary counts who would take it again'
@@ -68,21 +68,21 @@ select is(
 );
 reset role;
 
--- A sixth MATH 231 review, the only one from Spring 2026: then no MATH 231 review shows its term
+-- A sixth MATH 231 review, the only one from Spring 2026: every review shows its term
 insert into private.reviews (subject, number, term, hours, major, attendance, difficulty, again, reviewer, status)
 values ('MATH', '231', '2026-sp', 8, true, 'required', 3, true, encode(sha256('6'::bytea), 'hex'), 'approved');
 set local role anon;
 select is(
-  (select count(*)::int from public.course_reviews where subject = 'MATH' and term is null), 6,
-  'a course with a term of fewer than 5 reviews shows no review''s term'
+  (select count(*)::int from public.course_reviews where subject = 'MATH' and term is not null), 6,
+  'every review shows its term'
 );
 select is(
   (select count(*)::int from public.course_reviews where subject = 'CS' and term = '2026-fa'), 5,
-  'a course whose every term has 5 reviews shows the terms'
+  'the terms are the ones the students took it'
 );
 select is(
-  (select count(*)::int from public.course_reviews where term = '2026-sp'), 0,
-  'the lone Spring 2026 review cannot be found by its term'
+  (select count(*)::int from public.course_reviews where term = '2026-sp'), 1,
+  'a lone Spring 2026 review shows its term'
 );
 reset role;
 
@@ -195,7 +195,7 @@ select is(
   array['Engaging', 'Organized'], 'the tags are kept'
 );
 
--- The professor shows only once they have 5 approved reviews of the course: STAT 100 has 5 for smith|jo, 1 for doe|al
+-- Every review shows its professor: STAT 100 has 5 for smith|jo, 1 for doe|al
 insert into private.reviews (subject, number, term, professor, hours, major, attendance, difficulty, again, reviewer,
                              status)
 select 'STAT', '100', '2026-fa', case when i <= 5 then 'smith|jo' else 'doe|al' end, 5, true, 'required', 3, true,
@@ -204,15 +204,15 @@ from generate_series(1, 6) i;
 set local role anon;
 select is(
   (select count(*)::int from public.course_reviews where subject = 'STAT' and professor = 'smith|jo'), 5,
-  'a professor with 5 approved reviews of the course is shown'
+  'a professor''s reviews show their key'
 );
 select is(
-  (select count(*)::int from public.course_reviews where subject = 'STAT' and professor is null), 1,
-  'a professor with fewer than 5 is not'
+  (select count(*)::int from public.course_reviews where subject = 'STAT' and professor = 'doe|al'), 1,
+  'a professor with one review is shown too'
 );
 select is(
-  (select count(*)::int from public.course_reviews where subject = 'PSYC'), 0,
-  'a course with one review still shows none'
+  (select count(*)::int from public.course_reviews where subject = 'PSYC'), 1,
+  'a course with one review shows it'
 );
 reset role;
 

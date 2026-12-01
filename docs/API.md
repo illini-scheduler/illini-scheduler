@@ -769,8 +769,8 @@ reasons (`REPORT_REASONS`) and the same sign-in; reports from three different st
 
 Approved reviews are read from Supabase's REST API with the publishable key: `GET
 https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.CS&number=eq.124` with the header
-`apikey: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v`. It lists a course's reviews only once it has 5;
-`term` is null unless each term has 5, and `professor` null unless that professor has 5 (BACKEND.md, The database).
+`apikey: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v`. It lists every approved review with its term and
+`professor` (null when the student picked none), and never who wrote it (BACKEND.md, The database).
 
 ## Keeping this page up to date
 
