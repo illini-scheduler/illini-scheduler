@@ -7,7 +7,6 @@ import { POSTED_IN, tabTerms } from "@/lib/terms";
 import { rankProfs } from "@/lib/rank";
 import type { ScorePriors } from "@/lib/score";
 import { useWeights } from "@/lib/weights";
-import GpaChart from "../GpaChart";
 import GradeBar from "../GradeBar";
 import Expandable from "../ui/Expandable";
 import Icon from "../ui/Icon";
@@ -37,7 +36,6 @@ type Tab = { term: string; state: "open" | "none" | "summer" | "winter" | "unpub
 const NAV = [
   ["professors", "Professors"],
   ["sections", "Sections"],
-  ["grades", "Grades"],
 ] as const;
 
 export default function CourseView({ subject, number, meta }: { subject: string; number: string; meta: CourseMeta }) {
@@ -50,6 +48,8 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   const [showAssistants, setShowAssistants] = useState(false);
   const [scrollTo, setScrollTo] = useState<string | null>(null);
   const [focusCrn, setFocusCrn] = useState<string | null>(null);
+  // The section list is a dropdown, closed until opened, a #crn-12345 link or the "Sections" link opens it.
+  const [showSections, setShowSections] = useState(false);
   const weights = useWeights();
   const hashRead = useRef(false);
 
@@ -65,7 +65,11 @@ export default function CourseView({ subject, number, meta }: { subject: string;
         // A #crn-12345 link (search by CRN) opens the term that section is in.
         const crn = /^#crn-(\d{5})$/.exec(window.location.hash)?.[1];
         const crnTerm = crn ? terms.find((t) => c.terms[t].sections.some((s) => s.crn === crn)) : undefined;
-        if (crnTerm) setFocusCrn(crn!);
+        if (crnTerm) {
+          setFocusCrn(crn!);
+          setShowSections(true);
+        }
+        if (window.location.hash === "#sections") setShowSections(true);
         setTerm(crnTerm ?? (terms.includes(meta.next_term) && c.terms[meta.next_term].sections.length ? meta.next_term : (terms.sort((a, b) => termOrder(b) - termOrder(a))[0] ?? null)));
       })
       .catch((e: Error) => setError(e.message));
@@ -214,7 +218,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
           <ul className="flex shrink-0 gap-x-4 sm:gap-x-5">
             {NAV.map(([id, label]) => (
               <li key={id}>
-                <a href={`#${id}`} className="text-sm font-semibold whitespace-nowrap text-action hover:underline sm:text-base">
+                <a href={`#${id}`} onClick={id === "sections" ? () => setShowSections(true) : undefined} className="text-sm font-semibold whitespace-nowrap text-action hover:underline sm:text-base">
                   {label}
                 </a>
               </li>
@@ -356,20 +360,22 @@ export default function CourseView({ subject, number, meta }: { subject: string;
               Not offered in {termLabel(term ?? meta.next_term)}.{course.pattern ? ` Usual pattern: ${course.pattern.label}.` : ""}
             </p>
           ) : (
-            <SectionsList
-              course={course}
-              term={term!}
-              block={block}
-              onPickProf={pickProf}
-              focusCrn={focusCrn}
-              watchable={term === meta.next_term || term === meta.current_term}
-            />
+            <Expandable
+              open={showSections}
+              onToggle={setShowSections}
+              summary={`${showSections ? "Hide" : "Show"} ${block.sections.length} ${block.sections.length === 1 ? "section" : "sections"}`}
+              buttonClassName="rounded border border-line px-3 py-1.5 hover:bg-action-tint hover:no-underline"
+            >
+              <SectionsList
+                course={course}
+                term={term!}
+                block={block}
+                onPickProf={pickProf}
+                focusCrn={focusCrn}
+                watchable={term === meta.next_term || term === meta.current_term}
+              />
+            </Expandable>
           )}
-        </section>
-
-        <section id="grades" aria-labelledby="grades-h" className="scroll-mt-16">
-          <SectionHeader id="grades-h" title="Grades over time" />
-          {g && g.by_term.length > 0 ? <GpaChart gpa={g} /> : <p className="text-muted">No grade data for this course.</p>}
         </section>
       </div>
     </div>

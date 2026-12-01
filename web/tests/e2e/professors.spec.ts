@@ -17,7 +17,7 @@ test("a professor row expands to show their sections, grades and reviews in one 
 });
 
 test("clicking a section's professor opens and scrolls to that professor's row", async ({ page }) => {
-  await page.goto("./course/MATH/221/");
+  await page.goto("./course/MATH/221/#sections"); // a #sections link opens the section dropdown
   const section = page.getByTestId("section-row").first();
   const prof = section.getByRole("button").filter({ hasNotText: /^\d{5}/ }).first();
   const name = (await prof.textContent())!.trim();
