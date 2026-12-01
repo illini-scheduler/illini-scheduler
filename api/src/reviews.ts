@@ -5,6 +5,7 @@
 // out or for two hours at most (D105), so one sign-in can post, report and see Your data. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
 // which needs the same sign-in, so one person can't hide a review alone).
 import { contactProblem, postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
+import { filterComment } from "../../web/lib/wordfilter";
 
 /** A review as the database takes it: the answers and the keyed hash of who wrote it. */
 export type ReviewRow = ReviewPost & { reviewer: string };
@@ -130,17 +131,24 @@ export function serviceKeyFrom(serviceRole: string | undefined, secretKeys: stri
   }
 }
 
-export type Checked = { ok: true; value: ReviewPost } | { ok: false; message: string };
+/** A review the database takes, and how many slurs its comment had starred out (`filterComment`). */
+export type Checked = { ok: true; value: ReviewPost; slurs: number } | { ok: false; message: string };
 
-/** The body as a review the database takes, keeping only the fields it has; or what's wrong with it. */
+/**
+ * The body as a review the database takes, keeping only the fields it has, with curse words and slurs in the comment
+ * starred out (#376, D106.3); or what's wrong with it. The form stars them too, so this only matters for a client
+ * that doesn't.
+ */
 export function checkReview(body: unknown): Checked {
   const gaps = postProblems(body);
   if (gaps.length) return { ok: false, message: `Add ${gaps.join(", ")}.` };
   const r = body as ReviewPost;
   const contact = contactProblem(r.comment);
   if (contact) return { ok: false, message: contact };
+  const filtered = filterComment(r.comment.trim());
   return {
     ok: true,
+    slurs: filtered.slurs,
     value: {
       subject: r.subject,
       number: r.number,
@@ -152,7 +160,7 @@ export function checkReview(body: unknown): Checked {
       difficulty: r.difficulty,
       again: r.again,
       tags: r.tags,
-      comment: r.comment.trim(),
+      comment: filtered.text,
     },
   };
 }

@@ -179,6 +179,17 @@ test("reviews show under their professor, the course's others behind a button, a
   expect(page.url()).not.toMatch(/report=|access_token/);
 });
 
+test("the form says curse words will show starred out (#376)", async ({ page, baseURL }) => {
+  await backend(page, baseURL);
+  await page.goto("./reviews/?write=1");
+  const form = page.getByRole("form", { name: "Write a review" });
+  const note = form.getByTestId("starred-note");
+  await form.getByLabel(/Your review/).fill("Fair exams.");
+  await expect(note).toHaveText("");
+  await form.getByLabel(/Your review/).fill("The labs were shit.");
+  await expect(note).toHaveText("Curse words and slurs will show starred out, like “sh*t”.");
+});
+
 test("a professor who teaches only restricted sections says so, quoting Course Explorer (#371)", async ({ page }) => {
   await page.route("**/data/course/CS/124.json", async (route) => {
     const res = await route.fetch();

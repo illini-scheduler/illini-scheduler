@@ -2250,3 +2250,29 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   check, once, and otherwise says to sign in again.
 - **D105.5 Every user is a review sign-in.** The hourly job deletes all users past two hours because the project has
   no other kind (D100.2). Accounts (#151) would need it to skip them.
+
+## Reviews: bare phone numbers, spelled-out addresses, and curse words starred out (2026-12-01, #376)
+
+- **D106.1 Ten digits count when they can't be an ISBN-10.** D104.2 let `2175550123` through because ten digits in a
+  row may be an ISBN-10. `contactProblem` now refuses ten digits (or `+1` and ten) when they are shaped like a US
+  number (area code and exchange start 2 to 9) and fail the ISBN-10 checksum (`isIsbn10`). About 1 in 11 phone numbers
+  is also a valid ISBN-10 and still gets through; a book number that starts with 0 or 1 never looks like a phone.
+- **D106.2 Spelled-out addresses.** `[at]`, `(at)` or `{at}` before a domain is refused. A plain "at" is refused only
+  with a spelled "dot" ending in edu, com, org, net, gov, io or us ("netid at illinois dot edu"), or before a mail
+  domain on its own ("netid at illinois.edu", gmail.com and four others), so "look at courses.illinois.edu" passes.
+  Both run in the form and the API, as D104.1.
+- **D106.3 Curse words and slurs are starred out, not refused.** Every review still posts at once (D100.3). Replaces
+  D104.3: `filterComment` in `web/lib/wordfilter.ts` stars out curse words keeping the first two letters and the last
+  ("sh*t", "fu****g") and slurs keeping only the first letter, in the form (which says so under the comment) and again
+  in the API before saving, so the database never holds the word. The curse words are Google's list as
+  coffee-and-fun/google-profanity-words keeps it (962 entries, MIT, `web/lib/google-profanity-words.ts`, pinned to one
+  commit), plus ours, minus `ALLOWED`: about 120 words and 35 phrases that are ordinary in a course review (anatomy,
+  "sex", "rape", "Nazi", "Wang", "sucks", "hell", "tied up", "make me come"). That list doesn't say which words are
+  slurs, so the slurs are our own list (about 120). The lists are in the repository, so the form can show what will
+  post before sign-in; both are ROT13-encoded so the files don't read as a list of slurs.
+  Matching is by whole word after lower case, accents and look-alike digits ("sh1t"), letters stretched three or more
+  times ("shiiit"), a few roots that can start a longer word ("fucking", "shitty") and three that are caught anywhere
+  in one ("clusterfuck"). Words with an everyday meaning ("Moby Dick", "poof", "cracker") and words that only start
+  like one ("assignment", "Dickinson", "Scunthorpe") are left alone. A misspelling the list doesn't have gets
+  through and is left to reports. A secret list the API checks alone was turned down: the student would find out
+  only after signing in, and a refused review is lost work for a word that starring handles.

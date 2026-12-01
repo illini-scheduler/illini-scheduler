@@ -22,9 +22,11 @@ you change something listed here, change this page in the same pull request.
   professor (D101), so in a small class a review may point to who wrote it. A student can't edit a posted review, but can
   delete it on the Your data page (#379); deleting leaves a note of its course and term so limits still hold (D105.4).
   The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
-  questions may still change (D84, #131). A comment with an email address or a phone number written with separators
-  (217-555-0123) is refused (D104); a number written as ten digits in a row, or an address spelled out ("at illinois
-  dot edu"), isn't caught, and a slur is left to reports (#376).
+  questions may still change (D84, #131). A comment with an email address or phone number is refused, including ten
+  digits in a row and addresses spelled out ("netid at illinois dot edu"), and curse words and slurs are starred out
+  (D104, D106). Still not caught: a phone number that is also a valid ISBN-10 (about 1 in 11), numbers spelled out
+  ("two one seven"), numbers outside the US, an address with an unusual domain spelled without "dot", and curse words
+  or slurs that are misspelled, split up ("s h i t") or not on the list; those are left to reports.
 - **The old address forwards, and brings saved data for a while.** Links to `kamransingri.github.io/illini-scheduler/`
   open the same page here through the 404 page of the owner's own site on that origin (`tools/old-address.js`, D92).
   Until 2027-06-01 they also carry what the student saved there, and the page offers to bring it over: only keys that
