@@ -107,3 +107,17 @@ test("a renumbered course: the old URL and the old number lead to it, and it say
   await expect(first).toContainText("SPAN 210");
   await expect(first).toContainText("Formerly SPAN 200");
 });
+
+test("each group of sections can be hidden and shown again", async ({ page }) => {
+  await page.goto("./course/MATH/221/#sections"); // lectures with discussions, in groups
+  const group = page.getByTestId("section-group").first();
+  const toggle = group.locator("h3 button[aria-expanded]");
+  await expect(toggle).toBeVisible();
+  await expect(group.getByTestId("section-row").first()).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toContainText("hidden");
+  await expect(group.getByTestId("section-row").first()).toBeHidden();
+  await toggle.click();
+  await expect(group.getByTestId("section-row").first()).toBeVisible();
+});
