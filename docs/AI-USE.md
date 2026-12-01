@@ -35,11 +35,6 @@ read its data. Last updated 2026-11-27. Change this page in the same pull reques
   [MCP server](../mcp/README.md).
 - The hosted MCP server at `/mcp` ([BACKEND.md](BACKEND.md)), once live, keeps nothing between requests and logs
   only which tool was called, never the question asked.
-- **Checking reported reviews through Claude** (#383, D107). Maintainers may check reported reviews through a
-  moderators-only MCP endpoint (`/mcp/moderate`) in Claude Code, Claude Desktop or claude.ai. Then the text of each
-  reported review, hidden ones included, with its course, term, professor and the reasons it was reported, goes to
-  Anthropic under the maintainer's own Claude account. Who wrote or reported it never does: the endpoint has no
-  address or hash to send. Claude may suggest a decision; a maintainer approves every one.
 - Each of them says the data is unofficial and can be out of date, and tells the AI tool to have students confirm
   sections, seats and restrictions in Course Explorer and Self-Service before registering.
 - Reusing the data means crediting its sources, as the [terms of use](https://illini-scheduler.github.io/illini-scheduler/terms/)

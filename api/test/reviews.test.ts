@@ -5,6 +5,7 @@ import { createApi } from "../src/index";
 import { memoryLimiter } from "../src/limit";
 import { checkReview, reportReason, reviewerHash, serviceKeyFrom, supabaseReviews, type MyRows, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
 import type { ReviewPost } from "../../web/lib/reviews";
+import { rot13 } from "../../web/lib/wordfilter";
 
 // POST /v1/reviews (#132, D100) on the MCP server's test data: CS 124 is taught by challen|geoffrey and lewis|colleen.
 const DATA = path.join(import.meta.dirname, "..", "..", "mcp", "test", "fixtures", "data");
@@ -83,9 +84,11 @@ describe("POST /v1/reviews", () => {
 
   it("keeps only the fields the database has", async () => {
     const { saved, post } = setup();
-    await post({ ...review(), email: "someone@illinois.edu", status: "hidden", reviewer: "f".repeat(64) });
-    expect(Object.keys(saved[0]).sort()).toEqual(["again", "attendance", "comment", "difficulty", "hours", "major", "number", "professor", "reviewer", "subject", "tags", "term"]);
+    await post({ ...review(), email: "someone@illinois.edu", status: "hidden", reviewer: "f".repeat(64), flagged: true });
+    expect(Object.keys(saved[0]).sort()).toEqual(["again", "attendance", "comment", "difficulty", "flagged", "hours", "major", "number", "professor", "reviewer", "subject", "tags", "term"]);
     expect(saved[0].reviewer).not.toBe("f".repeat(64));
+    // only the filter sets flagged, never the client
+    expect(saved[0].flagged).toBe(false);
   });
 
   it("needs a sign-in, and a valid one", async () => {
@@ -144,6 +147,15 @@ describe("POST /v1/reviews", () => {
     const { saved, post } = setup();
     expect((await post(review({ comment: "The exams were shit, but fucking fair." }))).status).toBe(201);
     expect(saved[0].comment).toBe("The exams were sh*t, but fu****g fair.");
+    expect(saved[0].flagged).toBe(false);
+  });
+
+  it("flags a review whose comment had a slur starred out, so it's queued for a maintainer (#383)", async () => {
+    const { saved, post } = setup();
+    const word = rot13("snttbg"); // written ROT13 so the test doesn't spell it out
+    expect((await post(review({ comment: `The TA called someone a ${word}.` }))).status).toBe(201);
+    expect(saved[0].comment).toBe(`The TA called someone a ${word[0]}${"*".repeat(word.length - 1)}.`);
+    expect(saved[0].flagged).toBe(true);
   });
 
   it("says 409 when the student already reviewed the course for that term", async () => {

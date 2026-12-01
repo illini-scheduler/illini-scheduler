@@ -1,7 +1,8 @@
--- A person checks every reported review (#383, DECISIONS D107). One report puts a review in the queue; three from
--- different students still hide it at once (D100.3). A maintainer decides through the moderators' MCP endpoint
--- (POST /mcp/moderate, api/src/moderate.ts) or in SQL, and each decision is kept: who, when, what and why. Nothing here
--- returns a reviewer's or reporter's hash. Only the service role (the API) may run these.
+-- A person checks every reported review (#383, DECISIONS D107). Reviews still post approved at once; one report, or a
+-- slur the filter starred out, puts a review in the queue, and three reports from different students still hide it at
+-- once (D100.3). A maintainer decides in the SQL editor (docs/BACKEND.md, Moderating reviews), and each decision is
+-- kept: who, when, what and why. Nothing here returns a reviewer's or reporter's hash. Only the service role (the API)
+-- and the project's owner may run these.
 
 -- A report is waiting until a decision checks it.
 alter table private.review_reports
@@ -13,7 +14,7 @@ comment on column private.review_reports.checked_at is
 create index review_reports_unchecked on private.review_reports (review_id) where checked_at is null;
 
 -- Every decision on a review, kept after the review is gone. No comment and no hash: the course, the term, what was
--- decided, why, and the maintainer's name from MODERATOR_TOKENS (or "sql" for one made in the SQL editor).
+-- decided, why, and the maintainer's name (as they typed it in decide_review).
 create table private.review_decisions (
   id bigint generated always as identity primary key,
   review_id bigint references private.reviews (id) on delete set null,
@@ -60,6 +61,64 @@ begin
     return 'hidden';
   end if;
   return 'reported';
+end
+$$;
+
+-- Reports the filter makes itself have no reporter: they queue a review and count like one student's report.
+comment on column private.review_reports.reporter is
+  'Keyed hash of the reporting student''s address; null for a report the site made itself (a slur starred out, #383).';
+
+-- post_review as before (20261201000003_your_data.sql), approved at once, plus: a review whose comment had a slur
+-- starred out (`flagged`, set by the API) gets a report from the site, so a maintainer sees it.
+create or replace function public.post_review(review jsonb)
+returns text
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  rid bigint;
+begin
+  if (select count(*) from private.reviews r
+      where r.reviewer = review ->> 'reviewer' and r.created_at > now() - interval '1 day')
+     + (select count(*) from private.review_deletions d
+        where d.reviewer = review ->> 'reviewer' and d.deleted_at > now() - interval '1 day') >= 10 then
+    return 'too_many';
+  end if;
+  if exists (select 1 from private.review_deletions d
+             where d.reviewer = review ->> 'reviewer' and d.was_hidden and d.subject = review ->> 'subject'
+               and d.number = review ->> 'number' and d.term = review ->> 'term') then
+    return 'duplicate';
+  end if;
+  insert into private.reviews (subject, number, term, professor, hours, major, attendance, difficulty, again, tags,
+                               comment, reviewer, status, moderated_at)
+  values (
+    review ->> 'subject',
+    review ->> 'number',
+    review ->> 'term',
+    nullif(review ->> 'professor', ''),
+    (review ->> 'hours')::smallint,
+    (review ->> 'major')::boolean,
+    review ->> 'attendance',
+    (review ->> 'difficulty')::smallint,
+    (review ->> 'again')::boolean,
+    coalesce(array(select jsonb_array_elements_text(coalesce(review -> 'tags', '[]'::jsonb))), '{}'),
+    coalesce(review ->> 'comment', ''),
+    review ->> 'reviewer',
+    'approved',
+    now()
+  )
+  returning id into rid;
+  if coalesce((review ->> 'flagged')::boolean, false) then
+    insert into private.review_reports (review_id, reason, reporter) values (rid, 'Slur starred out automatically', null);
+  end if;
+  return 'posted';
+exception
+  when unique_violation then
+    return 'duplicate';
+  when check_violation or not_null_violation or invalid_text_representation or numeric_value_out_of_range
+    or invalid_parameter_value then
+    return 'invalid';
 end
 $$;
 
@@ -146,6 +205,8 @@ begin
 end
 $$;
 
+revoke all on function public.post_review(jsonb) from public, anon, authenticated;
+grant execute on function public.post_review(jsonb) to service_role;
 revoke all on function public.report_review(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.report_review(uuid, text, text) to service_role;
 revoke all on function public.unchecked_report_count() from public, anon, authenticated;

@@ -19,8 +19,9 @@ history).
 - Reviews also refuse a phone number written as ten digits in a row (unless it's a book's ISBN) and an email address
   written out ("netid at illinois dot edu"). Curse words and slurs in a review show starred out, like "sh*t"; the
   form says so before you post (#376).
-- Reviews on course pages have a **Report** button too; signing in to report comes back to that course page. A person
-  now checks every reported review, not only the ones three reports hid (#383).
+- Reviews on course pages have a **Report** button too; signing in to report comes back to that course page. Reviews
+  still post at once, but a person now checks every reported review, and every review that had a slur starred out
+  (#383).
 - Signed in, the header shows your NetID, with **Your data** and **Sign out**. Posting and reporting reuse the
   sign-in instead of asking again; signing out deletes it at once, and it ends on its own after two hours (#379).
 - Reviews can be posted. **Post review** asks you to sign in with your Illinois Google account, so only students

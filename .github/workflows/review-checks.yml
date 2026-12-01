@@ -2,7 +2,7 @@
 # how many reviews have a report nobody has checked (public.unchecked_report_count(), through the Supabase Management
 # API with the deploy job's access token), and keeps one issue up to date: opened or retitled with the number while any
 # wait, closed when none do. The repository is public, so the issue holds only the number: never a review, a reason
-# or anything about who reported it. Maintainers check them through POST /mcp/moderate or SQL (docs/BACKEND.md).
+# or anything about who reported it. Maintainers check them in the SQL editor (docs/BACKEND.md, Moderating reviews).
 name: Review checks
 
 on:
@@ -47,7 +47,7 @@ jobs:
           title="$TITLE: $N"
           body=$(printf '%s\n\n%s\n\n%s\n' \
             "$N reported reviews have a report nobody has checked yet. Check each within 2 days." \
-            "Use the moderators' MCP endpoint or the SQL in [docs/BACKEND.md, Moderating reviews](https://github.com/$GH_REPO/blob/main/docs/BACKEND.md#moderating-reviews)." \
+            "Use the SQL in [docs/BACKEND.md, Moderating reviews](https://github.com/$GH_REPO/blob/main/docs/BACKEND.md#moderating-reviews)." \
             "This issue only ever holds the number: no review, reason or reporter. It's updated by review-checks.yml and closes when none wait.")
           if [ -z "$issue" ]; then
             gh issue create --title "$title" --body "$body" --label "maintenance,rmp,priority: high" --milestone "Course reviews"

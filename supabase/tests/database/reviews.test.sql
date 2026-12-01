@@ -1,7 +1,7 @@
 -- pgTAP tests for the review tables (supabase/migrations/20261130000000_reviews.sql, #318).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(75);
+select plan(78);
 
 -- Who can reach what
 select ok(not has_schema_privilege('anon', 'private', 'usage'), 'the public key cannot use the private schema');
@@ -278,6 +278,19 @@ select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fa
 select is(public.decide_review(current_setting('test.second')::uuid, 'delete', 'Names a TA', 'ishaan'), 'deleted',
   'a maintainer deletes a review');
 select is(public.unchecked_report_count(), 1, 'the deleted review is off the queue');
+select is(
+  public.post_review(jsonb_build_object(
+    'subject', 'HIST', 'number', '100', 'term', '2026-fa', 'hours', 5, 'major', false, 'attendance', 'optional',
+    'difficulty', 2, 'again', true, 'tags', '[]'::jsonb, 'comment', 'A s**** in it.', 'flagged', true,
+    'reviewer', encode(sha256('flag'::bytea), 'hex'))),
+  'posted', 'a review with a slur starred out still posts'
+);
+select is(public.unchecked_report_count(), 2, 'and goes in the queue at once');
+select is(
+  (select status || ' ' || array_to_string(reasons, ',') from public.reported_reviews() where subject = 'HIST'),
+  'approved Slur starred out automatically',
+  'still showing, with the site''s own reason'
+);
 reset role;
 select is((select status from private.reviews where public_id = current_setting('test.target')::uuid), 'approved',
   'the review that was put back shows again');

@@ -1,20 +1,18 @@
 // Illini Scheduler's public HTTP API (#157, #158): the MCP server's answers (mcp/src/answers.ts) over plain HTTP,
 // reading the site's JSON from GitHub Pages. It needs no database. The handler only uses web standards (Request,
 // Response, fetch), so it runs on Supabase Edge Functions (supabase.ts) and in Node for tests and `npm run dev`.
-// POST /mcp is the MCP server itself over Streamable HTTP (#102), for AI apps that add a connector by URL. POST
-// /mcp/moderate is the maintainers' own MCP server for reported reviews (#383), only with a moderator's token.
+// POST /mcp is the MCP server itself over Streamable HTTP (#102), for AI apps that add a connector by URL.
 import { version } from "../../mcp/package.json";
 import { trimTrailingSlashes } from "../../web/lib/format";
 import * as answers from "../../mcp/src/answers";
 import { handleMcp, toolsCalled } from "../../mcp/src/http";
-import { handleModeration } from "../../mcp/src/moderate";
 import { BUILD_ARGS, check, COURSE_OPTIONS, GENED_ARGS, jsonSchema, SEARCH_ARGS } from "../../mcp/src/schemas";
 import { NotFound, remoteSource, SITE_URL, type DataSource } from "../../mcp/src/source";
 import type { Course } from "../../web/lib/types";
 import { openApi } from "./openapi";
 import { fromQuery } from "./query";
 import { REPORT_REASONS } from "../../web/lib/reviews";
-import { checkReview, ILLINOIS, moderatorFor, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
+import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
 
 export type ApiOptions = {
   /** a prefix every path has, like Supabase's function name ("/api"); it's removed before routing */
@@ -233,7 +231,8 @@ const ROUTES: Route[] = [
       }
       let saved;
       try {
-        saved = await reviews.store({ ...r, reviewer: await reviewerHash(reviews.hashKey, who.email) });
+        // a slur the filter starred out puts the review in the maintainers' queue at once (D107.4); it still shows
+        saved = await reviews.store({ ...r, reviewer: await reviewerHash(reviews.hashKey, who.email), flagged: c.slurs > 0 });
       } catch {
         return failed("store");
       }
@@ -382,29 +381,6 @@ const ROUTES: Route[] = [
           : await handleMcp(request, asker.src, version, value);
       const headers = new Headers(res.headers);
       for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
-      return new Response(res.body, { status: res.status, headers });
-    },
-  },
-  {
-    method: "POST",
-    path: /^\/mcp\/moderate$/,
-    limited: true,
-    run: async ({ request, log, reviews }) => {
-      if (!reviews?.moderation) return error(503, "Moderation isn't set up on this server.", NO_STORE);
-      // the token, not the address, says who decides; without one of MODERATOR_TOKENS nothing is read
-      const moderator = moderatorFor(request.headers.get("Authorization"), reviews.moderators);
-      if (!moderator) return error(401, "This endpoint is for Illini Scheduler's maintainers: send your moderator token as Authorization: Bearer.", { ...NO_STORE, "WWW-Authenticate": "Bearer" });
-      const body = await readBody(request);
-      if (!body.ok) return body.res;
-      const value = parse(body.text);
-      // which tool, never the arguments: a decision's reason and the reviews stay out of the logs
-      for (const tool of toolsCalled(value)) log({ mcp_tool: `moderate/${tool}` });
-      const res =
-        value === undefined
-          ? await handleModeration(new Request(request.url, { method: request.method, headers: request.headers, body: body.text }), reviews.moderation, moderator, version)
-          : await handleModeration(request, reviews.moderation, moderator, version, value);
-      const headers = new Headers(res.headers);
-      for (const [k, v] of Object.entries({ ...CORS, ...NO_STORE })) headers.set(k, v);
       return new Response(res.body, { status: res.status, headers });
     },
   },
