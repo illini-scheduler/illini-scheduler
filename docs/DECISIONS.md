@@ -357,7 +357,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   snippets per professor across all courses (D3.5), so often none are for this course; keeping more would mean
   changing the RMP client, which this work leaves alone (the cached responses already hold 20 ratings, so it would cost
   no extra requests). Listed under Next steps.
-- **D13.6 Grades over time** is a table with one horizontal stacked bar per term (newest first) instead of an SVG
+- **D13.6 Grades over time** (removed 2026-11-30, D98.2) was a table with one horizontal stacked bar per term (newest first) instead of an SVG
   column chart: the SVG's 9-unit labels rendered at about 5px on a 375px phone.
 - **D13.7 Sources behind (i).** Every number keeps its source, term range and sample size, now in an `Info` popover that
   opens on hover, keyboard focus and tap (the old dotted-underline tooltip needed a mouse).
@@ -2103,3 +2103,12 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   `web/tests/unit/fixtures/`; a change to the cases goes into both.
 - **D97.5 Issues.** Data issues open in the data repository (the Data template moved there). Open `data-pipeline`
   issues here weren't transferred: a transfer drops milestones and labels the other repository doesn't have.
+
+## Course page: sections in a dropdown, no grades over time (2026-11-30)
+
+- **D98.1 Sections start closed.** The section list (up to 40 rows before "Show all") pushed everything under it far
+  down the page, and most students come for the professors. It now sits behind a **Show N sections** button
+  (`Expandable`). A `#crn-12345` link, a `#sections` link and the **Sections** link in the "On this page" bar open it,
+  so search by CRN still lands on the highlighted row. "Not offered" and the summer and winter lines stay visible.
+- **D98.2 Grades over time is gone.** The per-term table (`GpaChart`) repeated what the all-time grade bar under
+  Professors and each professor's row already show, so it was removed with its "Grades" link in the page bar.

@@ -30,6 +30,8 @@ history).
 
 ### Changed
 
+- A course page's sections are in a dropdown: **Show N sections** opens the list. A CRN link, or **Sections** in the
+  bar at the top, opens it straight away.
 - The gen-ed finder's table and term row have no scrollbar: drag them sideways with the mouse, swipe, or use the
   arrow keys.
 - Reviews you save are listed under **Your reviews** instead of "Your drafts".
@@ -42,6 +44,7 @@ history).
 
 ### Removed
 
+- **Grades over time** on course pages. The course average and grade mix stay under Professors.
 - The second copy of the site on Cloudflare (`illini-scheduler.kamransingri.workers.dev`): GitHub Pages is the one
   site (#245).
 

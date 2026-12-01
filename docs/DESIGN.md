@@ -136,7 +136,7 @@ can't creep back in. Classes to use:
 | Text | `text-ink`, `text-heading`, `text-muted`, `text-action`, `text-up`, `text-down` |
 | Surfaces | `bg-white`, `bg-panel`, `bg-navy` (site header), `bg-action-tint` (selected / hover) |
 | Seat status | `bg-open-bg text-open`, `bg-restricted-bg text-restricted`, `bg-closed-bg text-closed` (only via `<SeatStatus>`) |
-| Grades | `bg-grade-a`, `bg-grade-b`, `bg-grade-c`, `bg-grade-df` (only via `<GradeBar>` / `<GpaChart>`) |
+| Grades | `bg-grade-a`, `bg-grade-b`, `bg-grade-c`, `bg-grade-df` (only via `<GradeBar>`) |
 | Type | `text-sm` 14, `text-base` 16, `text-lg` 19, `text-xl` 24, `text-2xl` 32; `font-display` (Source Sans 3, used bold for headings); `tnum` for numbers |
 | Radius | `rounded` (4px), `rounded-full` for dots |
 | Course colours | `course-0` ... `course-5` with `course-swatch` / `course-block`: brand supporting colours that tell courses apart in the schedule calendar and cart, and nothing else |

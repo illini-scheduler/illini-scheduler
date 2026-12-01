@@ -96,6 +96,6 @@ test("lower-case course URL redirects", async ({ page }) => {
 });
 
 test("special sections are flagged and skipped by default", async ({ page }) => {
-  await page.goto("./course/CS/124/");
+  await page.goto("./course/CS/124/#sections"); // a #sections link opens the section dropdown
   await expect(page.getByText("special", { exact: true }).first()).toBeVisible();
 });

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("search cs124 lands on CS 124 with sections, a professor row and grades over time, no console errors", async ({ page }) => {
+test("search cs124 lands on CS 124 with sections in a dropdown and a professor row, no console errors", async ({ page }) => {
   const errors: string[] = [];
   // the live seat feed (raw.githubusercontent.com) may not exist yet; the page falls back to the daily data on its own
   page.on("console", (m) => m.type() === "error" && !m.location().url.includes("raw.githubusercontent.com") && errors.push(`${m.text()} ${m.location().url}`));
@@ -11,10 +11,12 @@ test("search cs124 lands on CS 124 with sections, a professor row and grades ove
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/course\/CS\/124\/?$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Introduction to Computer Science I");
-  await expect(page.getByRole("heading", { name: "Sections" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Sections/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Copy 71571/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Show \d+ sections?$/ }).click();
   await expect(page.getByRole("button", { name: /Copy 71571/ })).toBeVisible();
   await expect(page.getByTestId("prof-row").first()).toBeVisible();
-  await expect(page.getByRole("table", { name: /Grade distribution and average GPA by term/ })).toBeVisible();
+  await expect(page.getByText("Grades over time")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(/NaN|undefined/);
   expect(errors).toEqual([]);
 });
@@ -55,8 +57,8 @@ test("Took this course? is one line under Professors that sends students to Rate
 test("the course page says each thing once (#241)", async ({ page }) => {
   await page.goto("./course/STAT/107/");
   await expect(page.getByRole("heading", { name: /^Sections/ })).toBeVisible();
-  // the in-page nav: Professors, Sections and Grades; What changed and Seat changes are no longer sections
-  await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveText(["Professors", "Sections", "Grades"]);
+  // the in-page nav: Professors and Sections; Grades over time, What changed and Seat changes are no longer sections
+  await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveText(["Professors", "Sections"]);
   await expect(page.getByRole("heading", { name: "What changed" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Seat changes" })).toHaveCount(0);
   // the best-pick weights sit behind one closed control under the professor list
@@ -85,7 +87,7 @@ test("a section's seats say only Open, Restricted or Closed, with no date or res
     json.seat_events = [{ term: Object.keys(json.terms)[0], at: s.status_since, crn: s.crn, s: "CS", n: "124", code: "X", old: "Open", new: "Closed" }];
     await r.fulfill({ json });
   });
-  await page.goto("./course/CS/124/");
+  await page.goto("./course/CS/124/#sections"); // a #sections link opens the section dropdown
   // wait for the rows: .all() doesn't, and a test that ends first leaves the route above fetching
   await expect(page.getByTestId("section-row").first()).toBeVisible();
   for (const row of await page.getByTestId("section-row").all()) {

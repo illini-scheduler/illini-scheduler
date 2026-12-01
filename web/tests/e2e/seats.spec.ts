@@ -29,6 +29,7 @@ test("search handles a typo and a nickname", async ({ page }) => {
 
 test("watch a section on its course page; Just opened lists it, filters to it and shares it (#15)", async ({ page, browser }) => {
   await page.goto("./course/CS/124/");
+  await page.getByRole("button", { name: /^Show \d+ sections?$/ }).click(); // sections start in a closed dropdown
   const row = page.getByTestId("section-row").first();
   const watch = row.getByRole("button", { name: /^Watch CS 124 / });
   await watch.click();
