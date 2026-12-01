@@ -63,6 +63,8 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
   const [index, setIndex] = useState<SearchIndex | null>(null);
   const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  // a report waiting for the reader to confirm it, after signing in: a link alone can't make someone report (D100.5)
+  const [confirm, setConfirm] = useState<{ id: string; reason: string; token: string } | null>(null);
 
   useEffect(() => {
     // back from signing in to report a review: send it with the token Supabase put after the #
@@ -76,7 +78,7 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
       const qs = q.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
       if (back && "error" in back) setNotice(`Signing in didn't work: ${back.error}.`);
-      else if (back && reason) void reportReview(report, reason, back.token).then((ok) => setNotice(ok ? "Reported. Thanks." : "Couldn't send the report. Try again later."));
+      else if (back && reason) setConfirm({ id: report, reason, token: back.token });
     }
     setView(readView());
     setDrafts(readDrafts());
@@ -128,6 +130,25 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
         <p className="rounded border border-line bg-panel p-3" role="status" data-testid="review-notice">
           {notice}
         </p>
+      )}
+      {confirm && (
+        <div className="flex flex-wrap items-center gap-2 rounded border border-line bg-panel p-3" role="group" aria-label="Confirm the report" data-testid="review-confirm">
+          <span>Report this review as &ldquo;{confirm.reason}&rdquo;?</span>
+          <button
+            type="button"
+            className="rounded bg-action px-3 py-1 font-semibold text-white hover:bg-action-dark"
+            onClick={() => {
+              const c = confirm;
+              setConfirm(null);
+              void reportReview(c.id, c.reason, c.token).then((ok) => setNotice(ok ? "Reported. Thanks." : "Couldn't send the report. Try again later."));
+            }}
+          >
+            Report it
+          </button>
+          <button type="button" className="font-semibold text-action underline" onClick={() => setConfirm(null)}>
+            Cancel
+          </button>
+        </div>
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-labelledby={`${id}-find`} className="rounded bg-panel p-4">

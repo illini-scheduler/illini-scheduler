@@ -2159,4 +2159,8 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D100.4 The token never leaves the page.** Supabase sends the student back with the token after the #, which never
   reaches a server; the page reads it, removes it from the address, posts the review named in `?post=`, and drops it.
   Until Google sign-in is turned on (BACKEND.md), Post review keeps the review and says posting opens soon.
+- **D100.5 A report is confirmed after signing in.** The review and reason to report ride in the return address, so a
+  crafted link could otherwise make someone who signs in report a review they never chose. The page asks "Report this
+  review as ...?" and sends nothing until the reader confirms. Posting needs no such step: `?post=` only names one of
+  the reader's own unposted reviews in their browser.
 

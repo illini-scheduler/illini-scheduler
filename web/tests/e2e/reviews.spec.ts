@@ -169,7 +169,11 @@ test("reviews show under their professor, the course's others behind a button, a
   const first = ours.getByTestId("public-review").first();
   await first.getByRole("button", { name: "Report" }).click();
   await first.getByRole("button", { name: "Spam or fake" }).click();
-  // it signs in with Google, comes back, and sends the report
+  // it signs in with Google, comes back, asks to confirm, and sends the report
+  const confirm = page.getByTestId("review-confirm");
+  await expect(confirm).toContainText("Report this review as \u201cSpam or fake\u201d?");
+  expect(b.reports).toEqual([]);
+  await confirm.getByRole("button", { name: "Report it" }).click();
   await expect(page.getByTestId("review-notice")).toHaveText("Reported. Thanks.");
   expect(b.reports).toEqual(["Spam or fake Bearer test-token"]);
   expect(page.url()).not.toMatch(/report=|access_token/);
