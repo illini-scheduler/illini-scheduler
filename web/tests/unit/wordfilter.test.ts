@@ -36,6 +36,22 @@ describe("filterComment", () => {
     expect(filterComment(clean)).toEqual({ text: clean, curses: 0, slurs: 0 });
   });
 
+  it("stars words from Google's list and its phrases, word by word", () => {
+    for (const c of ["tosser", "bellend", "wanky", "shitbag", "b00bs"]) expect(kindOf(c), c).toBe("curse");
+    expect(filterComment("a blow job joke").text).toBe("a bl*w j** joke");
+    expect(filterComment("mo-fo").text).toBe("m*-f*");
+    // a phrase needs its words next to each other
+    expect(filterComment("blow the whistle, then the job").text).toBe("blow the whistle, then the job");
+  });
+
+  it("leaves words that are ordinary in a course review, even where Google's list has them", () => {
+    const clean =
+      "GWS 201 covers sex, rape culture and consent; the bio exam had the penis, vagina and testicle diagrams. " +
+      "The history unit on Nazi propaganda and the swastika was hard. Prof. Wang is great, the class sucks less than it sounds, hell of a lab. " +
+      "XX and XY chromosomes. Guitar fingering. Make me come to office hours. It's hit or miss. Tied up all week. How to kill a mockingbird.";
+    expect(filterComment(clean)).toEqual({ text: clean, curses: 0, slurs: 0 });
+  });
+
   it("star keeps the first letter for short words and slurs", () => {
     expect(star("crap", "curse")).toBe("cr*p");
     expect(star("wtf", "curse")).toBe("w**");
