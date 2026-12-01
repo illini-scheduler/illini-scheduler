@@ -11,7 +11,8 @@ import { NotFound, remoteSource, SITE_URL, type DataSource } from "../../mcp/src
 import type { Course } from "../../web/lib/types";
 import { openApi } from "./openapi";
 import { fromQuery } from "./query";
-import { checkReview, reviewerHash, type ReviewConfig } from "./reviews";
+import { REPORT_REASONS } from "../../web/lib/reviews";
+import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig } from "./reviews";
 
 export type ApiOptions = {
   /** a prefix every path has, like Supabase's function name ("/api"); it's removed before routing */
@@ -119,7 +120,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "POST /v1/reviews", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -165,6 +166,8 @@ const ROUTES: Route[] = [
     limited: true,
     run: async ({ request, asker, reviews }) => {
       if (!reviews) return error(503, "Posting reviews isn't set up on this server yet.");
+      const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+      if (!token) return error(401, "Sign in with your @illinois.edu Google account to post a review.");
       const body = await readBody(request);
       if (!body.ok) return body.res;
       const value = parse(body.text);
@@ -182,18 +185,70 @@ const ROUTES: Route[] = [
       }
       if (r.professor && !course.instructors[r.professor]) return error(400, `That professor isn't listed for ${r.subject} ${r.number}.`);
       if (reviews.limit && !reviews.limit(caller(request))) return error(429, "Too many reviews from this address. Try again in an hour.", { "Retry-After": "3600" });
+      // nothing about the review or the student is logged, only which step failed
+      const failed = (step: string) => {
+        console.error(JSON.stringify({ reviews: `${step} failed` }));
+        return error(503, "The review couldn't be saved right now. Try again later.");
+      };
+      let who;
+      try {
+        who = await reviews.student(token);
+      } catch {
+        return failed("sign-in check");
+      }
+      if (!who) return error(401, "Your sign-in has expired. Sign in again to post.");
+      if (!ILLINOIS.test(who.email)) {
+        await reviews.forget(who.id).catch(() => {});
+        return error(403, "Only @illinois.edu accounts can post. Sign in with your Illinois Google account.");
+      }
       let saved;
       try {
-        saved = await reviews.store({ ...r, reviewer: await reviewerHash(reviews.hashKey, r.reviewer) });
+        saved = await reviews.store({ ...r, reviewer: await reviewerHash(reviews.hashKey, who.email) });
       } catch {
-        // nothing about the review itself is logged, only that saving failed
-        console.error(JSON.stringify({ reviews: "store failed" }));
-        return error(503, "The review couldn't be saved right now. Try again later.");
+        return failed("store");
       }
-      if (saved === "duplicate") return error(409, `This browser already posted a review of ${r.subject} ${r.number} for that term.`);
-      if (saved === "too_many") return error(429, "Too many reviews from this browser today. Try again tomorrow.");
+      // the sign-in has done its job: delete it, so the address isn't kept in Supabase Auth either
+      await reviews.forget(who.id).catch(() => failed("forget"));
+      if (saved === "duplicate") return error(409, `You already posted a review of ${r.subject} ${r.number} for that term.`);
+      if (saved === "too_many") return error(429, "Too many reviews from you today. Try again tomorrow.");
       if (saved === "invalid") return error(400, "The review doesn't fit what the database takes. Check the tags and the comment's length.");
-      return json({ status: "pending", message: "Posted. A moderator reads every review before it shows." }, 201, { "Cache-Control": "no-store" });
+      return json({ status: "posted", message: "Posted. It shows once the course has 5 reviews." }, 201, { "Cache-Control": "no-store" });
+    },
+  },
+  {
+    method: "POST",
+    path: /^\/v1\/reviews\/([0-9a-f-]{36})\/report$/,
+    limited: true,
+    run: async ({ request, reviews, match }) => {
+      if (!reviews) return error(503, "Reporting reviews isn't set up on this server yet.");
+      const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+      if (!token) return error(401, "Sign in with your @illinois.edu Google account to report a review.");
+      const body = await readBody(request);
+      if (!body.ok) return body.res;
+      const reason = reportReason(parse(body.text));
+      if (!reason) return error(400, `Give a reason: one of ${REPORT_REASONS.join(", ")}.`);
+      if (reviews.limit && !reviews.limit(caller(request))) return error(429, "Too many reports from this address. Try again in an hour.", { "Retry-After": "3600" });
+      const failed = (step: string) => {
+        console.error(JSON.stringify({ reviews: `${step} failed` }));
+        return error(503, "The report couldn't be saved right now. Try again later.");
+      };
+      let who;
+      try {
+        who = await reviews.student(token);
+      } catch {
+        return failed("sign-in check");
+      }
+      if (!who) return error(401, "Your sign-in has expired. Sign in again to report.");
+      await reviews.forget(who.id).catch(() => failed("forget"));
+      if (!ILLINOIS.test(who.email)) return error(403, "Only @illinois.edu accounts can report. Sign in with your Illinois Google account.");
+      let out;
+      try {
+        out = await reviews.report(match[1], reason, await reviewerHash(reviews.hashKey, who.email));
+      } catch {
+        return failed("report");
+      }
+      if (out === "not_found") return error(404, "There's no such review, or it's already hidden.");
+      return json({ status: out }, 200, { "Cache-Control": "no-store" });
     },
   },
   {
@@ -239,7 +294,7 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
           headers: {
             ...CORS,
             "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
+            "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
             "Access-Control-Max-Age": "86400",
           },
         });

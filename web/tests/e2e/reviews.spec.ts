@@ -1,34 +1,45 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 
-// The Reviews page (#128, D84): find reviews (class, then professor, then their reviews) or write one. A review is
-// posted anonymously to POST /v1/reviews (#132, D99) and read back, once approved, from Supabase's course_reviews view.
-// These tests answer both from a stub backend, never the real one.
+// The Reviews page (#128, D84): find reviews (class, then professor, then their reviews) or write one. Posting signs the
+// student in with Google (Supabase Auth) and sends the review to POST /v1/reviews with that sign-in (#132, D100); reviews
+// are read back from Supabase's course_reviews view. These tests answer all of it from a stub backend, never the real one.
 
 /** A request that could carry what the student typed: one with a body (not GET or HEAD; Next.js prefetches links with
  * HEAD), or any request to another site. */
 const sends = (r: Request, base: string | undefined) => !["GET", "HEAD"].includes(r.method()) || new URL(r.url()).host !== new URL(base!).host;
 
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
-const POST_URL = "https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/v1/reviews";
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const SUPABASE_HOST = "gdohyixadwipbmeennlt.supabase.co";
 
 /**
- * A stub backend: POST /v1/reviews answers `status` (201 unless changed) and keeps each body; the course_reviews view
- * answers `reviews`. Every other request that could carry what the student typed is kept in `other`.
+ * A stub backend. Google sign-in (Supabase's /authorize) sends the browser straight back with a token after the #, and
+ * is on unless `google` is false. POST /v1/reviews answers `status` (201 unless changed) and keeps each body and token;
+ * reports are kept too; the course_reviews view answers `reviews`. Any other request that could carry what the student
+ * typed is kept in `other`.
  */
-async function backend(page: Page, baseURL: string | undefined, reviews: unknown[] = []) {
-  const b = { status: 201, posted: [] as Record<string, unknown>[], other: [] as string[] };
+async function backend(page: Page, baseURL: string | undefined, reviews: unknown[] = [], google = true) {
+  const b = { status: 201, posted: [] as Record<string, unknown>[], tokens: [] as (string | null)[], reports: [] as string[], other: [] as string[] };
+  const preflight = (route: Route) => route.request().method() === "OPTIONS" && route.fulfill({ status: 204, headers: CORS });
+  await page.route("**/auth/v1/settings", async (route) => (await preflight(route)) || route.fulfill({ json: { external: { google } }, headers: CORS }));
+  await page.route("**/auth/v1/authorize?*", (route) => {
+    const back = new URL(route.request().url()).searchParams.get("redirect_to")!;
+    return route.fulfill({ status: 302, headers: { Location: `${back}#access_token=test-token&token_type=bearer&expires_in=3600` } });
+  });
   await page.route("**/functions/v1/api/v1/reviews", async (route) => {
-    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (await preflight(route)) return;
     b.posted.push(route.request().postDataJSON());
-    const body = b.status === 201 ? { status: "pending" } : { error: { status: b.status, message: "The review couldn't be saved right now. Try again later." } };
+    b.tokens.push(route.request().headers()["authorization"] ?? null);
+    const body = b.status === 201 ? { status: "posted" } : { error: { status: b.status, message: "The review couldn't be saved right now. Try again later." } };
     await route.fulfill({ status: b.status, json: body, headers: CORS });
   });
-  await page.route("**/rest/v1/course_reviews*", (route) =>
-    route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: reviews, headers: CORS }),
-  );
+  await page.route("**/functions/v1/api/v1/reviews/*/report", async (route) => {
+    if (await preflight(route)) return;
+    b.reports.push(`${route.request().postDataJSON().reason} ${route.request().headers()["authorization"]}`);
+    await route.fulfill({ json: { status: "reported" }, headers: CORS });
+  });
+  await page.route("**/rest/v1/course_reviews*", async (route) => (await preflight(route)) || route.fulfill({ json: reviews, headers: CORS }));
   page.on("request", (r) => {
-    const u = r.url();
-    if (sends(r, baseURL) && !u.startsWith(POST_URL) && !u.includes("/rest/v1/course_reviews")) b.other.push(`${r.method()} ${u}`);
+    if (sends(r, baseURL) && new URL(r.url()).host !== SUPABASE_HOST) b.other.push(`${r.method()} ${r.url()}`);
   });
   return b;
 }
@@ -104,7 +115,7 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
   const panel = page.getByTestId("prof-reviews");
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
-  await expect(page.getByTestId("our-reviews")).toContainText("None shown for CS 124 yet. A course's reviews show once a moderator has approved 5");
+  await expect(page.getByTestId("our-reviews")).toContainText("None shown for CS 124 yet. A course's reviews show once it has 5");
   const rmp = page.getByTestId("prof-rmp");
   await expect(rmp).toContainText("31 ratings (all courses)");
   await expect(rmp.getByRole("link", { name: "Their Rate My Professors page" })).toHaveAttribute("href", RMP.url);
@@ -141,8 +152,8 @@ test("a class with many professors has a box to find one by name", async ({ page
   await expect(profs).toHaveCount(13);
 });
 
-test("approved reviews show under their professor, and the course's others behind a button", async ({ page, baseURL }) => {
-  await backend(page, baseURL, [
+test("reviews show under their professor, the course's others behind a button, and each can be reported", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL, [
     ...[1, 2, 3, 4, 5].map((i) => approved("challen|geoffrey", `Challen review ${i}`)),
     approved(null, "A review that names no professor shown."),
   ]);
@@ -154,6 +165,18 @@ test("approved reviews show under their professor, and the course's others behin
   await ours.getByRole("button", { name: "Show 1 other review of CS 124" }).click();
   await expect(ours.getByTestId("public-review")).toHaveCount(6);
   await expect(ours).toContainText("A review that names no professor shown.");
+  // a reader can report one, with a reason
+  const first = ours.getByTestId("public-review").first();
+  await first.getByRole("button", { name: "Report" }).click();
+  await first.getByRole("button", { name: "Spam or fake" }).click();
+  // it signs in with Google, comes back, asks to confirm, and sends the report
+  const confirm = page.getByTestId("review-confirm");
+  await expect(confirm).toContainText("Report this review as \u201cSpam or fake\u201d?");
+  expect(b.reports).toEqual([]);
+  await confirm.getByRole("button", { name: "Report it" }).click();
+  await expect(page.getByTestId("review-notice")).toHaveText("Reported. Thanks.");
+  expect(b.reports).toEqual(["Spam or fake Bearer test-token"]);
+  expect(page.url()).not.toMatch(/report=|access_token/);
 });
 
 test("a class with few professors has no search box", async ({ page }) => {
@@ -162,7 +185,7 @@ test("a class with few professors has no search box", async ({ page }) => {
   await expect(page.getByRole("searchbox", { name: "Find a professor" })).toHaveCount(0);
 });
 
-test("post a review of a professor from their reviews: it's anonymous, and shows there as yours", async ({ page, baseURL }) => {
+test("post a review of a professor: sign in with Google, come back, and it's posted with no name, and shows as yours", async ({ page, baseURL }) => {
   const b = await backend(page, baseURL);
   await page.goto("./reviews/?course=CS124&prof=challen%7Cgeoffrey");
   await page.getByRole("button", { name: "Review Geoffrey Challen" }).click();
@@ -177,14 +200,17 @@ test("post a review of a professor from their reviews: it's anonymous, and shows
   await form.getByText("Yes", { exact: true }).click();
   await form.getByRole("button", { name: "Add Engaging" }).click();
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. A moderator reads it before it shows.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows once the course has 5 reviews.");
+  // the sign-in token is gone from the address, and so is the review to post
+  await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
+  expect(page.url()).not.toMatch(/post=|access_token/);
 
-  // what was sent: the answers, the professor's key and a random ID; nothing about who the student is
+  // what was sent: the answers and the professor's key, with the sign-in; nothing about who the student is in the body
   expect(b.posted).toHaveLength(1);
   const sent = b.posted[0];
-  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "difficulty", "hours", "major", "number", "professor", "reviewer", "subject", "tags", "term"]);
+  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "difficulty", "hours", "major", "number", "professor", "subject", "tags", "term"]);
   expect(sent).toMatchObject({ subject: "CS", number: "124", term: "2026-sp", professor: "challen|geoffrey", hours: 9, major: true, attendance: "required", difficulty: 3, again: true, tags: ["Engaging"] });
-  expect(sent.reviewer).toMatch(/^[0-9a-f]{64}$/);
+  expect(b.tokens).toEqual(["Bearer test-token"]);
   expect(b.other).toEqual([]);
 
   await page.getByRole("button", { name: "Back to reviews" }).click();
@@ -192,10 +218,10 @@ test("post a review of a professor from their reviews: it's anonymous, and shows
   const mine = page.getByTestId("prof-drafts");
   await expect(mine).toContainText("Geoffrey Challen");
   await expect(mine.getByTestId("draft-tags")).toHaveText("Engaging");
-  await expect(mine.getByTestId("review-status")).toContainText("Waiting for a moderator.");
+  await expect(mine.getByTestId("review-status")).toContainText("Posted");
 });
 
-test("a review that couldn't be posted stays here, and posts later with the same browser ID", async ({ page, baseURL }) => {
+test("a review that couldn't be posted stays here, and posts later after signing in again", async ({ page, baseURL }) => {
   const b = await backend(page, baseURL);
   b.status = 503;
   await page.goto("./reviews/?write=1&course=CS124");
@@ -213,9 +239,9 @@ test("a review that couldn't be posted stays here, and posts later with the same
 
   b.status = 201;
   await mine.getByRole("button", { name: "Post it" }).click();
-  await expect(mine.getByTestId("review-status")).toContainText("Waiting for a moderator.");
+  await expect(mine.getByTestId("review-status")).toContainText("Posted");
   expect(b.posted).toHaveLength(2);
-  expect(b.posted[1].reviewer).toBe(b.posted[0].reviewer);
+  expect(b.tokens).toEqual(["Bearer test-token", "Bearer test-token"]);
   // a second review of the same course and term isn't offered
   await form.getByLabel("When you took it").selectOption({ label: "Fall 2025" });
   await form.getByLabel("Hours a week on this class").fill("6");
@@ -278,7 +304,7 @@ test("write a review of a course, post it, and keep it in this browser through a
   await expect(form.getByRole("button", { name: "Add Disorganized" })).toBeVisible();
   await form.getByLabel(/Your review/).fill("Weekly quizzes. Start the MPs early.");
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. A moderator reads it before it shows.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows once the course has 5 reviews.");
   expect(b.posted[0]).toMatchObject({ professor: null, tags: ["Clear lectures", "Hard exams"], comment: "Weekly quizzes. Start the MPs early." });
 
   const drafts = page.getByTestId("review-drafts");
@@ -293,6 +319,23 @@ test("write a review of a course, post it, and keep it in this browser through a
   await expect(page.getByTestId("review-drafts")).toContainText("None yet.");
   expect(b.posted).toHaveLength(1);
   expect(b.other).toEqual([]);
+});
+
+test("before Google sign-in is turned on, Post review keeps the review and says so", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL, [], false);
+  await page.goto("./reviews/?write=1&course=CS124");
+  const form = page.getByRole("form", { name: "Write a review" });
+  await expect(form).toContainText("Posting opens once sign-in is set up.");
+  await form.getByLabel("When you took it").selectOption({ label: "Fall 2025" });
+  await form.getByLabel("Hours a week on this class").fill("6");
+  await form.getByText("Non-major", { exact: true }).click();
+  await form.getByText("Not required", { exact: true }).click();
+  await form.getByRole("radio", { name: "2, easy" }).check({ force: true });
+  await form.getByText("No", { exact: true }).click();
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Posting opens once sign-in is set up. Your review of CS 124, Fall 2025 is saved under Your reviews.");
+  await expect(page.getByTestId("review-drafts").getByTestId("review-status")).toContainText("not posted.");
+  expect(b.posted).toEqual([]);
 });
 
 test("an unknown course code is caught, and a link can start the form on a course", async ({ page }) => {

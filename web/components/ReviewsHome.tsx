@@ -17,6 +17,12 @@ import {
   PROF_SEARCH_MIN,
   readDrafts,
   recentSince,
+  googleSignInOn,
+  REPORT_REASONS,
+  reportBackUrl,
+  reportReview,
+  signInUrl,
+  takeSignIn,
   rmpReviewsFor,
   sortTags,
   type CourseProf,
@@ -56,8 +62,24 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
   const [view, setView] = useState<View | null>(null);
   const [index, setIndex] = useState<SearchIndex | null>(null);
   const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  // a report waiting for the reader to confirm it, after signing in: a link alone can't make someone report (D100.5)
+  const [confirm, setConfirm] = useState<{ id: string; reason: string; token: string } | null>(null);
 
   useEffect(() => {
+    // back from signing in to report a review: send it with the token Supabase put after the #
+    const q = new URLSearchParams(window.location.search);
+    const [report, reason] = [q.get("report"), q.get("reason")];
+    if (report) {
+      // only for a report: a sign-in for posting is the form's to read
+      const back = takeSignIn(window.location, window.history);
+      q.delete("report");
+      q.delete("reason");
+      const qs = q.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+      if (back && "error" in back) setNotice(`Signing in didn't work: ${back.error}.`);
+      else if (back && reason) setConfirm({ id: report, reason, token: back.token });
+    }
     setView(readView());
     setDrafts(readDrafts());
     loadIndex().then(setIndex).catch(() => setIndex(null));
@@ -104,6 +126,30 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
 
   return (
     <div className="space-y-6">
+      {notice && (
+        <p className="rounded border border-line bg-panel p-3" role="status" data-testid="review-notice">
+          {notice}
+        </p>
+      )}
+      {confirm && (
+        <div className="flex flex-wrap items-center gap-2 rounded border border-line bg-panel p-3" role="group" aria-label="Confirm the report" data-testid="review-confirm">
+          <span>Report this review as &ldquo;{confirm.reason}&rdquo;?</span>
+          <button
+            type="button"
+            className="rounded bg-action px-3 py-1 font-semibold text-white hover:bg-action-dark"
+            onClick={() => {
+              const c = confirm;
+              setConfirm(null);
+              void reportReview(c.id, c.reason, c.token).then((ok) => setNotice(ok ? "Reported. Thanks." : "Couldn't send the report. Try again later."));
+            }}
+          >
+            Report it
+          </button>
+          <button type="button" className="font-semibold text-action underline" onClick={() => setConfirm(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-labelledby={`${id}-find`} className="rounded bg-panel p-4">
           <h2 id={`${id}-find`} className="font-display text-xl font-bold text-heading">
@@ -235,7 +281,49 @@ function PublicCard({ r }: { r: PublicReview }) {
       </p>
       {r.comment && <p className="mt-1 text-sm whitespace-pre-line">{r.comment}</p>}
       {r.term && <p className="mt-1 text-sm text-muted">Took it {termLabel(r.term)}</p>}
+      <Report id={r.id} />
     </li>
+  );
+}
+
+/**
+ * Report a review: pick a reason, sign in with an Illinois Google account, and the report is sent on the way back.
+ * Reports from three students hide it until a maintainer looks (D100).
+ */
+function Report({ id }: { id: string }) {
+  const [state, setState] = useState<"closed" | "open" | "sending" | "off" | "failed">("closed");
+  if (state === "off") return <p className="mt-1 text-sm text-muted">Reporting opens once sign-in is set up.</p>;
+  if (state === "closed")
+    return (
+      <button type="button" className="mt-1 text-sm text-muted underline hover:text-action" onClick={() => setState("open")}>
+        Report
+      </button>
+    );
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm" role="group" aria-label="Why report it?">
+      <span className="text-muted">Why? You&apos;ll sign in with your Illinois Google account.</span>
+      {REPORT_REASONS.map((reason) => (
+        <button
+          key={reason}
+          type="button"
+          disabled={state === "sending"}
+          className="rounded border border-line px-2 py-0.5 font-semibold text-action hover:bg-action-tint disabled:opacity-60"
+          onClick={async () => {
+            setState("sending");
+            const on = await googleSignInOn();
+            if (on === false) return setState("off");
+            if (on === null) return setState("failed");
+            window.location.assign(signInUrl(reportBackUrl(window.location, id, reason)));
+          }}
+        >
+          {reason}
+        </button>
+      ))}
+      <button type="button" className="text-muted underline" onClick={() => setState("closed")}>
+        Cancel
+      </button>
+      {state === "failed" && <span role="alert">Couldn&apos;t send it. Try again.</span>}
+    </div>
   );
 }
 
@@ -283,7 +371,7 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
           <p className="text-sm text-muted">Students&apos; reviews couldn&apos;t be loaded right now. Try again later.</p>
         ) : !ours.length ? (
           <p className="text-sm text-muted">
-            None shown for {here} yet. A course&apos;s reviews show once a moderator has approved 5, so no one in a small class can be picked out.
+            None shown for {here} yet. A course&apos;s reviews show once it has 5, so no one in a small class can be picked out.
           </p>
         ) : (
           <>
@@ -294,7 +382,7 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted">None that name {prof.name} yet. A professor is shown once they have 5 approved reviews of the course.</p>
+              <p className="text-sm text-muted">None that name {prof.name} yet. A professor is shown once they have 5 reviews of the course.</p>
             )}
             {rest.length > 0 && (
               <div className="mt-2">

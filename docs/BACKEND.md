@@ -19,7 +19,8 @@ under Deploying.
 | `GET /v1/courses/{subject}/{number}` | One course and its sections (MCP `get_course`) |
 | `GET /v1/geneds` | The gen-ed finder (MCP `find_geneds`) |
 | `POST /v1/schedules` | The schedule builder, up to 10 courses (MCP `build_schedules`) |
-| `POST /v1/reviews` | An anonymous course review from the Reviews page, saved as pending (#132) |
+| `POST /v1/reviews` | A course review from the Reviews page, with a Google sign-in at @illinois.edu (#132) |
+| `POST /v1/reviews/{id}/report` | Report a review; the third report hides it |
 | `POST /mcp` | The MCP server over Streamable HTTP |
 
 Arguments and answers: [API.md](API.md#http-api) and `/v1/openapi.json`.
@@ -48,13 +49,15 @@ subscriptions (#91).
   addresses can't reset the count of one that's calling a lot.
 - POST bodies (`/v1/schedules`, `/v1/reviews`, `/mcp`) are read up to 20,000 bytes and answered 413 past that, whether or not the
   request says its length (#275). The MCP transport gets the body already parsed, so it's read once.
-- `api/src/reviews.ts`: `POST /v1/reviews` (#132, D99). It checks the body with `postProblems` from
-  `web/lib/reviews.ts`, the same check the form makes, checks that the course and the professor are in the site's
-  data, hashes the browser's random `reviewer` ID with HMAC-SHA256 keyed with `REVIEWER_HASH_KEY`, and calls
-  `public.post_review` over Supabase's REST API with the service key Supabase gives every Edge Function
-  (`SUPABASE_SERVICE_ROLE_KEY`, else the default key in `SUPABASE_SECRET_KEYS`). 10 reviews an hour per address are
-  counted in memory, like `limit.ts`; the database allows 10 a day per browser. Without the secret or the service key
-  it answers 503. A failed save logs only `{"reviews": "store failed"}`, never the review.
+- `api/src/reviews.ts`: `POST /v1/reviews` (#132, D100). It checks the body with `postProblems` from
+  `web/lib/reviews.ts`, the same check the form makes, and that the course and the professor are in the site's data.
+  It reads the student from their sign-in token (`GET /auth/v1/user`), accepts only a confirmed `@illinois.edu`
+  address, stores an HMAC-SHA256 of it keyed with `REVIEWER_HASH_KEY` through `public.post_review`, then deletes the
+  sign-in (`DELETE /auth/v1/admin/users/{id}`), so the address isn't kept in Supabase Auth. `POST
+  /v1/reviews/{id}/report` calls `public.report_review`. Both use the service key Supabase gives every Edge Function
+  (`SUPABASE_SERVICE_ROLE_KEY`, else the default key in `SUPABASE_SECRET_KEYS`). 10 posts or reports an hour per
+  address are counted in memory; the database allows 10 reviews a day per student. A failure logs only which step
+  failed, never the review or the address.
 - `api/src/subscriptions.ts`: what the alert server (#91) will accept at `POST /subscriptions`: an endpoint on a
   browser's push service, the subscription's keys and at most 40 sections (docs/PUSH.md, #277). Nothing serves it yet.
 - `npm run bundle` builds all of it, zod and `web/lib` included, into one file with no imports,
@@ -117,7 +120,7 @@ The deploy job needs, once, from an admin of the repository (Settings, Secrets a
 
 The deploy job also makes sure the function secret `REVIEWER_HASH_KEY` exists, and sets it to 32 random bytes from
 `openssl rand -hex 32` the first time. The value is never printed and never in the repository. Don't change it once
-reviews are posted: the same browser would then get a new hash, and could review a course and term again.
+reviews are posted: every student would then get a new hash, and could review a course and term again.
 
 ## Limits
 
@@ -150,12 +153,12 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
 - `private.reviews` and `private.review_reports` (#318): anonymous course reviews, with the Reviews page's questions
   (`web/lib/reviews.ts`) and the same limits as check constraints, and reports for moderation (#134). The schema
   `private` isn't served by the REST API and the public key can't use it; only the service role reads or writes it.
-  A review keeps `reviewer`, an HMAC-SHA256 of a random ID the student's browser made, keyed with the function secret
-  `REVIEWER_HASH_KEY` (32 random bytes, set on the project), so one browser gets one review per course and term and
-  nothing says who wrote it (D99). `professor` is the course-file key of the professor the student picked, or null.
-  It's `pending` until a maintainer approves it.
-- `public.post_review(review jsonb)` saves one review and answers `posted`, `duplicate`, `too_many` (10 in a day from
-  one browser) or `invalid`. Only the service role may call it, so only the API posts.
+  A review keeps `reviewer`, an HMAC-SHA256 of the student's `@illinois.edu` address keyed with the function secret
+  `REVIEWER_HASH_KEY` (32 random bytes, set on the project), never the address, so a student gets one review per
+  course and term (D86.2, D100). `professor` is the course-file key of the professor the student picked, or null.
+- `public.post_review(review jsonb)` saves one review as approved and answers `posted`, `duplicate`, `too_many` (10 in
+  a day from one student) or `invalid`. `public.report_review(review_id uuid, reason text)` records a report and hides
+  the review at the third. Only the service role may call them, so only the API writes.
 - `public.course_reviews` and `public.course_review_summaries`: what anyone can read, at
   `https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
   without the reviewer, the status or when it was posted, and only for a course with at least 5 approved reviews. A
@@ -163,22 +166,39 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
   only when that professor has 5 approved reviews of the course, and `id` is random. The Reviews page reads
   `course_reviews` with the publishable key (`web/lib/backend.ts`).
 
+### Google sign-in (set up once)
+
+Posting needs Supabase Auth's Google provider. Until it's on, the form keeps reviews in the browser and says posting
+opens soon (it reads `GET /auth/v1/settings`).
+
+1. In Google Cloud (console.cloud.google.com), create a project, then APIs and Services: set up the OAuth consent
+   screen (External, app name Illini Scheduler, scopes `email` and `openid`) and publish it; then Credentials, Create
+   credentials, OAuth client ID, Web application, with the authorized redirect URI
+   `https://gdohyixadwipbmeennlt.supabase.co/auth/v1/callback`.
+2. In the Supabase dashboard, Authentication, Sign In / Providers, Google: turn it on and paste the client ID and secret.
+3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**` to the
+   redirect URLs (and `http://localhost:3000/**` for `make dev`).
+
 ### Moderating reviews
 
-Every posted review waits as `pending`. In the dashboard's SQL editor, as the project's owner:
+Reviews show as soon as they're posted. Reporting needs the same Illinois sign-in, and reports from three different
+students (counted by the keyed hash of each address, `review_reports.reporter`) hide one (`status = 'hidden'`, `status_reason = 'Hidden after
+3 reports'`). In the dashboard's SQL editor, as the project's owner:
 
 ```sql
--- what's waiting, oldest first
-select id, subject, number, term, professor, difficulty, tags, comment, created_at
-from private.reviews where status = 'pending' order by created_at;
+-- reviews hidden by reports, with why they were reported
+select r.id, r.subject, r.number, r.comment, array_agg(p.reason) as reasons
+from private.reviews r join private.review_reports p on p.review_id = r.id
+where r.status = 'hidden' group by r.id order by r.id;
 
--- approve one, or hide it with a reason
-update private.reviews set status = 'approved', moderated_at = now() where id = 123;
+-- put one back (and clear its reports), or hide one yourself
+update private.reviews set status = 'approved', status_reason = null, moderated_at = now() where id = 123;
+delete from private.review_reports where review_id = 123;
 update private.reviews set status = 'hidden', status_reason = 'Names a student', moderated_at = now() where id = 124;
 ```
 
-To delete a review a student asks about, find it by course, term and what it said, and `delete` it; nothing links a
-review to a person, so there's no other way to find it.
+To delete a review a student asks about, find it by course, term and what it said, and `delete` it. Only the keyed
+hash links a review to an address.
 
 `.github/workflows/database.yml` applies every migration to a fresh local database and runs the pgTAP tests in
 `supabase/tests/database/` on each pull request that touches them. On `main` it runs `supabase db push` to the project,
@@ -211,7 +231,7 @@ and a paused project can be resumed for a year with its data.
 - Put a new endpoint's arguments in `mcp/src/schemas.ts` and its answer in `mcp/src/answers.ts` when the MCP server
   should offer it too. Otherwise keep it in `api/src/`.
 - Nothing behind a NetID login, ever, and nothing about the person asking is stored. A review stores only what the
-  student wrote and the keyed hash of their browser's random ID.
+  student wrote and the keyed hash of their address.
 - Secrets the function needs go in Supabase with `supabase secrets set`, never in the repository.
 - Every table gets policies in the migration that creates it, and a pgTAP test that one user can't read another's
   rows.

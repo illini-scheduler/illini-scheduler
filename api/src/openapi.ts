@@ -2,6 +2,7 @@
 // (mcp/src/schemas.ts), so the description can't drift from what the API accepts.
 import { BUILD_ARGS, COURSE_OPTIONS, GENED_ARGS, jsonSchema, SEARCH_ARGS } from "../../mcp/src/schemas";
 import { CHECK_NOTE } from "../../mcp/src/tools";
+import { REPORT_REASONS } from "../../web/lib/reviews";
 
 type Shape = Parameters<typeof jsonSchema>[0];
 
@@ -83,14 +84,15 @@ export function openApi(version: string, origin: string) {
       "/v1/reviews": {
         post: {
           operationId: "postReview",
-          summary: "Post an anonymous course review, as the site's Reviews page does. It waits for a moderator; approved reviews are read from Supabase's course_reviews view",
+          summary:
+            "Post a course review, as the site's Reviews page does, with the access token of a Supabase sign-in with an @illinois.edu Google account (Authorization: Bearer). Reviews are read from Supabase's course_reviews view",
           requestBody: {
             required: true,
             content: {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["subject", "number", "term", "hours", "major", "attendance", "difficulty", "again", "tags", "comment", "reviewer"],
+                  required: ["subject", "number", "term", "hours", "major", "attendance", "difficulty", "again", "tags", "comment"],
                   properties: {
                     subject: { type: "string", pattern: "^[A-Z]{2,5}$" },
                     number: { type: "string", pattern: "^[0-9]{3}$" },
@@ -103,18 +105,36 @@ export function openApi(version: string, origin: string) {
                     again: { type: "boolean", description: "Would take it again" },
                     tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "From the Reviews page's list" },
                     comment: { type: "string", maxLength: 1000 },
-                    reviewer: { type: "string", pattern: "^[0-9a-f]{64}$", description: "A random ID the browser keeps; only a keyed hash of it is stored" },
                   },
                 },
               },
             },
           },
           responses: {
-            "201": { description: "Posted, waiting for a moderator" },
+            "201": { description: "Posted" },
             "400": { $ref: "#/components/responses/BadRequest" },
-            "409": { description: "This browser already posted a review of that course for that term" },
+            "401": { description: "No sign-in, or it has expired" },
+            "403": { description: "The sign-in isn't an @illinois.edu account" },
+            "409": { description: "This student already posted a review of that course for that term" },
             "429": { $ref: "#/components/responses/TooMany" },
             "503": { description: "Reviews can't be saved right now" },
+          },
+        },
+      },
+      "/v1/reviews/{id}/report": {
+        post: {
+          operationId: "reportReview",
+          summary: "Report a review (its id from course_reviews), with the same @illinois.edu sign-in as posting; reports from three students hide it until a maintainer looks",
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { type: "object", required: ["reason"], properties: { reason: { enum: [...REPORT_REASONS] } } } } },
+          },
+          responses: {
+            "200": { description: "Reported; `status` is hidden when this was the third report" },
+            "400": { $ref: "#/components/responses/BadRequest" },
+            "404": { description: "No such review, or it's already hidden" },
+            "429": { $ref: "#/components/responses/TooMany" },
           },
         },
       },

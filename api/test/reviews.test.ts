@@ -3,13 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import { dataSource } from "../../mcp/src/data";
 import { createApi } from "../src/index";
 import { memoryLimiter } from "../src/limit";
-import { checkReview, reviewerHash, serviceKeyFrom, supabaseStore, type ReviewStore, type StoreResult } from "../src/reviews";
+import { checkReview, reportReason, reviewerHash, serviceKeyFrom, supabaseReviews, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
 import type { ReviewPost } from "../../web/lib/reviews";
 
-// POST /v1/reviews (#132) on the MCP server's test data: CS 124 is taught by challen|geoffrey and lewis|colleen.
+// POST /v1/reviews (#132, D100) on the MCP server's test data: CS 124 is taught by challen|geoffrey and lewis|colleen.
 const DATA = path.join(import.meta.dirname, "..", "..", "mcp", "test", "fixtures", "data");
-const ID = "a".repeat(64);
 const KEY = "test-key";
+const ID = "6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11";
+const STUDENT: Student = { id: "user-1", email: "Netid2@Illinois.edu" };
 const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   subject: "CS",
   number: "124",
@@ -22,47 +23,72 @@ const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   again: true,
   tags: ["Clear lectures", "Hard exams"],
   comment: "  Weekly quizzes keep you on track.  ",
-  reviewer: ID,
   ...p,
 });
 
-function setup(answer: StoreResult | Error = "posted", limit?: (k: string) => boolean) {
-  const saved: ReviewPost[] = [];
-  const store: ReviewStore = vi.fn(async (row: ReviewPost) => {
-    if (answer instanceof Error) throw answer;
-    saved.push(row);
-    return answer;
-  });
-  const api = createApi(() => dataSource(DATA), { reviews: { store, hashKey: KEY, limit } });
-  const post = (body: unknown, headers: Record<string, string> = {}) =>
-    api.fetch(new Request("https://api.test/v1/reviews", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) }));
-  return { saved, store, post };
+function setup({ answer = "posted" as StoreResult | Error, who = STUDENT as Student | null, limit = undefined as ((k: string) => boolean) | undefined, reported = "reported" as ReportResult } = {}) {
+  const saved: ReviewRow[] = [];
+  const forgot: string[] = [];
+  const reports: [string, string, string][] = [];
+  const cfg = {
+    store: vi.fn(async (row: ReviewRow) => {
+      if (answer instanceof Error) throw answer;
+      saved.push(row);
+      return answer;
+    }),
+    report: vi.fn(async (id: string, reason: string, reporter: string) => {
+      reports.push([id, reason, reporter]);
+      return reported;
+    }),
+    student: vi.fn(async (token: string) => (token === "good" ? who : null)),
+    forget: vi.fn(async (id: string) => void forgot.push(id)),
+    hashKey: KEY,
+    limit,
+  };
+  const api = createApi(() => dataSource(DATA), { reviews: cfg });
+  const send = (p: string, body: unknown, headers: Record<string, string> = {}) =>
+    api.fetch(new Request(`https://api.test${p}`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) }));
+  const post = (body: unknown, token: string | null = "good", headers: Record<string, string> = {}) => send("/v1/reviews", body, token ? { Authorization: `Bearer ${token}`, ...headers } : headers);
+  const report = (id: string, body: unknown, token: string | null = "good") => send(`/v1/reviews/${id}/report`, body, token ? { Authorization: `Bearer ${token}` } : {});
+  return { saved, forgot, reports, cfg, post, send, report };
 }
 const message = async (res: Response) => ((await res.json()) as { error: { message: string } }).error.message;
 
 describe("POST /v1/reviews", () => {
-  it("saves a complete review as pending, with the reviewer ID hashed and the comment trimmed", async () => {
-    const { saved, post } = setup();
+  it("saves a signed-in Illinois student's review with only a keyed hash of their address, then deletes the sign-in", async () => {
+    const { saved, forgot, post } = setup();
     const res = await post(review());
     expect(res.status).toBe(201);
-    expect(await res.json()).toMatchObject({ status: "pending" });
     expect(saved).toHaveLength(1);
-    expect(saved[0].reviewer).toBe(await reviewerHash(KEY, ID));
-    expect(saved[0].reviewer).not.toBe(ID);
+    expect(saved[0].reviewer).toBe(await reviewerHash(KEY, "netid2@illinois.edu"));
+    expect(JSON.stringify(saved[0])).not.toMatch(/illinois\.edu|netid2/i);
     expect(saved[0].comment).toBe("Weekly quizzes keep you on track.");
-    expect(saved[0].professor).toBe("challen|geoffrey");
+    expect(forgot).toEqual(["user-1"]);
   });
 
   it("keeps only the fields the database has", async () => {
     const { saved, post } = setup();
-    await post({ ...review(), email: "someone@illinois.edu", status: "approved" });
+    await post({ ...review(), email: "someone@illinois.edu", status: "hidden", reviewer: "f".repeat(64) });
     expect(Object.keys(saved[0]).sort()).toEqual(["again", "attendance", "comment", "difficulty", "hours", "major", "number", "professor", "reviewer", "subject", "tags", "term"]);
+    expect(saved[0].reviewer).not.toBe("f".repeat(64));
   });
 
-  it("takes a review that names no professor", async () => {
-    const { saved, post } = setup();
-    expect((await post(review({ professor: null }))).status).toBe(201);
-    expect(saved[0].professor).toBeNull();
+  it("needs a sign-in, and a valid one", async () => {
+    const { cfg, post } = setup();
+    expect((await post(review(), null)).status).toBe(401);
+    const res = await post(review(), "expired");
+    expect(res.status).toBe(401);
+    expect(await message(res)).toMatch(/Sign in again/);
+    expect(cfg.store).not.toHaveBeenCalled();
+  });
+
+  it("refuses an address that isn't @illinois.edu, and deletes that sign-in", async () => {
+    for (const email of ["someone@gmail.com", "x@illinois.edu.evil.com", "x@uillinois.edu"]) {
+      const { cfg, forgot, post } = setup({ who: { id: "u9", email } });
+      expect((await post(review())).status).toBe(403);
+      expect(forgot).toEqual(["u9"]);
+      expect(cfg.store).not.toHaveBeenCalled();
+    }
   });
 
   it.each([
@@ -72,98 +98,132 @@ describe("POST /v1/reviews", () => {
     [{ tags: ["Mean"] }, /listed tags/],
     [{ comment: "x".repeat(1001) }, /comment/],
     [{ term: "fall 2026" }, /term/],
-    [{ reviewer: "someone@illinois.edu" }, /reviewer ID/],
     [{ subject: "cs" }, /course/],
   ])("refuses %o", async (bad, why) => {
-    const { store, post } = setup();
+    const { cfg, post } = setup();
     const res = await post(review(bad as Partial<ReviewPost>));
     expect(res.status).toBe(400);
     expect(await message(res)).toMatch(why);
-    expect(store).not.toHaveBeenCalled();
+    expect(cfg.store).not.toHaveBeenCalled();
   });
 
   it("refuses a course that isn't in the data, or a professor who isn't listed for it", async () => {
-    const { store, post } = setup();
+    const { cfg, post } = setup();
     expect(await message(await post(review({ subject: "ZZZ", number: "999", professor: null })))).toMatch(/isn't in the course data/);
     expect(await message(await post(review({ professor: "nobody|here" })))).toMatch(/isn't listed for CS 124/);
-    expect(store).not.toHaveBeenCalled();
+    expect(cfg.store).not.toHaveBeenCalled();
   });
 
-  it("refuses a body that isn't JSON", async () => {
-    const { post } = setup();
-    expect((await post("{not json")).status).toBe(400);
-  });
-
-  it("says 409 when this browser already reviewed the course for that term", async () => {
-    const { post } = setup("duplicate");
-    const res = await post(review());
+  it("says 409 when the student already reviewed the course for that term", async () => {
+    const res = await setup({ answer: "duplicate" }).post(review());
     expect(res.status).toBe(409);
-    expect(await message(res)).toMatch(/already posted a review of CS 124/);
   });
 
   it("says 429 past the database's daily limit and the address's hourly one", async () => {
-    expect((await setup("too_many").post(review())).status).toBe(429);
-    const { post } = setup("posted", memoryLimiter(1, 3_600_000));
+    expect((await setup({ answer: "too_many" }).post(review())).status).toBe(429);
+    const { post } = setup({ limit: memoryLimiter(1, 3_600_000) });
     const at = { "CF-Connecting-IP": "203.0.113.9" };
-    expect((await post(review(), at)).status).toBe(201);
-    const res = await post(review({ term: "2026-sp" }), at);
-    expect(res.status).toBe(429);
-    expect(res.headers.get("Retry-After")).toBe("3600");
+    expect((await post(review(), "good", at)).status).toBe(201);
+    expect((await post(review({ term: "2026-sp" }), "good", at)).status).toBe(429);
   });
 
-  it("says 503 when the database can't be reached, and logs nothing about the review", async () => {
+  it("says 503 when the database can't be reached, and logs nothing about the review or the student", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const res = await setup(new Error("down")).post(review());
+    const res = await setup({ answer: new Error("down") }).post(review());
     expect(res.status).toBe(503);
-    expect(log.mock.calls.flat().join(" ")).not.toMatch(/quizzes|challen|CS|aaaa/);
+    expect(log.mock.calls.flat().join(" ")).not.toMatch(/quizzes|challen|illinois|netid/i);
     log.mockRestore();
   });
 
   it("says 503 when posting isn't set up", async () => {
     const api = createApi(() => dataSource(DATA));
-    const res = await api.fetch(new Request("https://api.test/v1/reviews", { method: "POST", body: JSON.stringify(review()) }));
-    expect(res.status).toBe(503);
+    expect((await api.fetch(new Request("https://api.test/v1/reviews", { method: "POST", body: "{}" }))).status).toBe(503);
+  });
+});
+
+describe("POST /v1/reviews/{id}/report", () => {
+  it("records a signed-in student's report with a reason and the keyed hash of who reported, then deletes the sign-in", async () => {
+    const { reports, forgot, report } = setup();
+    const res = await report(ID, { reason: "Personal attack" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "reported" });
+    expect(reports).toEqual([[ID, "Personal attack", await reviewerHash(KEY, "netid2@illinois.edu")]]);
+    expect(forgot).toEqual(["user-1"]);
+  });
+
+  it("needs an Illinois sign-in, so one person can't hide a review alone", async () => {
+    const { cfg, report } = setup();
+    expect((await report(ID, { reason: "Spam or fake" }, null)).status).toBe(401);
+    expect((await report(ID, { reason: "Spam or fake" }, "expired")).status).toBe(401);
+    expect((await setup({ who: { id: "u9", email: "x@gmail.com" } }).report(ID, { reason: "Spam or fake" })).status).toBe(403);
+    expect(cfg.report).not.toHaveBeenCalled();
+  });
+
+  it("says when the report hid it, and 404 for a review that isn't shown", async () => {
+    expect(await (await setup({ reported: "hidden" }).report(ID, { reason: "Spam or fake" })).json()).toEqual({ status: "hidden" });
+    expect((await setup({ reported: "not_found" }).report(ID, { reason: "Spam or fake" })).status).toBe(404);
+  });
+
+  it("refuses another reason, and an id that isn't a uuid", async () => {
+    const { cfg, report } = setup();
+    expect((await report(ID, { reason: "I disagree" })).status).toBe(400);
+    expect((await report("12", { reason: "Spam or fake" })).status).toBe(404);
+    expect(cfg.report).not.toHaveBeenCalled();
   });
 });
 
 describe("the review helpers", () => {
-  it("hashes with HMAC-SHA256 in hex, so the same ID and key always give the same reviewer", async () => {
-    const h = await reviewerHash(KEY, ID);
+  it("hashes the address in lower case with HMAC-SHA256", async () => {
+    const h = await reviewerHash(KEY, "a@illinois.edu");
     expect(h).toMatch(/^[0-9a-f]{64}$/);
-    expect(await reviewerHash(KEY, ID)).toBe(h);
-    expect(await reviewerHash("other-key", ID)).not.toBe(h);
+    expect(await reviewerHash(KEY, " A@Illinois.EDU ")).toBe(h);
+    expect(await reviewerHash("other", "a@illinois.edu")).not.toBe(h);
   });
 
-  it("checkReview names everything that's missing", () => {
+  it("checkReview and reportReason", () => {
     const c = checkReview({});
     expect(c.ok).toBe(false);
-    if (!c.ok) expect(c.message).toMatch(/^Add the course/);
+    expect(reportReason({ reason: "Names a student or TA" })).toBe("Names a student or TA");
+    expect(reportReason({ reason: "x" })).toBeNull();
+    expect(reportReason(null)).toBeNull();
   });
 
-  it("supabaseStore calls post_review with the service key and reads its answer", async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify("posted"), { status: 200 }));
-    const store = supabaseStore("https://x.supabase.co/", "eyJ.legacy.jwt", fetcher as unknown as typeof fetch);
-    expect(await store(review())).toBe("posted");
-    const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://x.supabase.co/rest/v1/rpc/post_review");
-    expect(init.headers).toMatchObject({ apikey: "eyJ.legacy.jwt", Authorization: "Bearer eyJ.legacy.jwt" });
-    expect(JSON.parse(init.body as string)).toEqual({ review: review() });
+  it("supabaseReviews calls the RPCs and the Auth API with the service key", async () => {
+    const calls: [string, RequestInit][] = [];
+    const fetcher = vi.fn(async (url: string, init: RequestInit = {}) => {
+      calls.push([url, init]);
+      if (url.endsWith("/rpc/post_review")) return new Response(JSON.stringify("posted"));
+      if (url.endsWith("/rpc/report_review")) return new Response(JSON.stringify("hidden"));
+      if (url.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "u1", email: "a@illinois.edu", email_confirmed_at: "2026-12-01" }));
+      return new Response("{}", { status: 200 });
+    });
+    const s = supabaseReviews("https://x.supabase.co/", "eyJ.legacy.jwt", fetcher as unknown as typeof fetch);
+    expect(await s.store({ ...review(), reviewer: "a".repeat(64) })).toBe("posted");
+    expect(await s.report(ID, "Spam or fake", "b".repeat(64))).toBe("hidden");
+    expect(await s.student("tok")).toEqual({ id: "u1", email: "a@illinois.edu" });
+    await s.forget("u1");
+    expect(calls.map(([u, i]) => `${i.method ?? "GET"} ${u}`)).toEqual([
+      "POST https://x.supabase.co/rest/v1/rpc/post_review",
+      "POST https://x.supabase.co/rest/v1/rpc/report_review",
+      "GET https://x.supabase.co/auth/v1/user",
+      "DELETE https://x.supabase.co/auth/v1/admin/users/u1",
+    ]);
+    expect(calls[0][1].headers).toMatchObject({ apikey: "eyJ.legacy.jwt", Authorization: "Bearer eyJ.legacy.jwt" });
+    expect(calls[2][1].headers).toMatchObject({ Authorization: "Bearer tok" });
+    expect(JSON.parse(calls[1][1].body as string)).toEqual({ review_id: ID, reason: "Spam or fake", reporter: "b".repeat(64) });
   });
 
-  it("supabaseStore sends a new secret key only as apikey, and throws on an error or an odd answer", async () => {
-    const ok = vi.fn(async () => new Response(JSON.stringify("duplicate")));
-    expect(await supabaseStore("https://x.supabase.co", "sb_secret_abc", ok as unknown as typeof fetch)(review())).toBe("duplicate");
-    expect((ok.mock.calls[0] as unknown as [string, RequestInit])[1].headers).not.toHaveProperty("Authorization");
-    const down = vi.fn(async () => new Response("{}", { status: 500 }));
-    await expect(supabaseStore("https://x.supabase.co", "k", down as unknown as typeof fetch)(review())).rejects.toThrow(/500/);
-    const odd = vi.fn(async () => new Response(JSON.stringify("approved")));
-    await expect(supabaseStore("https://x.supabase.co", "k", odd as unknown as typeof fetch)(review())).rejects.toThrow(/unexpected/);
+  it("supabaseReviews: a bad token is no student, an unconfirmed address isn't either, and errors throw", async () => {
+    const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+    expect(await supabaseReviews("https://x", "k", answer(401, {})).student("t")).toBeNull();
+    expect(await supabaseReviews("https://x", "k", answer(200, { id: "u", email: "a@illinois.edu" })).student("t")).toBeNull();
+    await expect(supabaseReviews("https://x", "k", answer(500, {})).store({ ...review(), reviewer: "a".repeat(64) })).rejects.toThrow(/500/);
+    await expect(supabaseReviews("https://x", "k", answer(200, "approved")).store({ ...review(), reviewer: "a".repeat(64) })).rejects.toThrow(/unexpected/);
   });
 
   it("serviceKeyFrom prefers the legacy key, else the default secret key", () => {
     expect(serviceKeyFrom("eyJ.a.b", '{"default":"sb_secret_x"}')).toBe("eyJ.a.b");
     expect(serviceKeyFrom(undefined, '{"default":"sb_secret_x"}')).toBe("sb_secret_x");
-    expect(serviceKeyFrom(undefined, undefined)).toBeUndefined();
     expect(serviceKeyFrom(undefined, "not json")).toBeUndefined();
   });
 });

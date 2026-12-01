@@ -15,12 +15,12 @@ you change something listed here, change this page in the same pull request.
   Pages site under `illini-scheduler.github.io` is one origin, so a page published there by another repository could read
   students' saved data (My courses, About you, where they live). Nothing else may be published from that organization
   until the site has its own domain (#276, D82). The privacy page says so.
-- **Reviews aren't checked against a student's identity.** Posting is anonymous (#132, D99): there's no sign-in and no
-  email, so nothing proves the writer took the class. One browser posts one review per course and term, but a new
-  browser or a cleared one gets a new ID. Every review waits for a moderator, which is the real check, and there's no
-  moderation page yet: approving is SQL in the Supabase dashboard (BACKEND.md, Moderating reviews; #134). A course's
-  reviews show only once 5 are approved, so most courses show none for a while, and a student can't edit or delete a
-  posted review from the site. The questions may still change (D84, #131).
+- **Reviews prove a student, not the class.** Posting needs a Google sign-in with an `@illinois.edu` address (#132,
+  D100), so only Illinois accounts post, one review per course and term, but nothing proves the writer took that
+  class. Reviews show at once; three reports hide one until a maintainer looks, in SQL in the Supabase dashboard
+  (BACKEND.md, Moderating reviews; #134). Each sign-in posts one review. A course's reviews show only once it has 5,
+  so most courses show none for a while, and a student can't edit or delete a posted review from the site. The
+  questions may still change (D84, #131).
 - **The old address forwards, and brings saved data for a while.** Links to `kamransingri.github.io/illini-scheduler/`
   open the same page here through the 404 page of the owner's own site on that origin (`tools/old-address.js`, D92).
   Until 2027-06-01 they also carry what the student saved there, and the page offers to bring it over: only keys that

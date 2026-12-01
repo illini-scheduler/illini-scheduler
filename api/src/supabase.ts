@@ -5,7 +5,7 @@
 import { trimTrailingSlashes } from "../../web/lib/format";
 import { createApi, liveSource } from "./index";
 import { memoryLimiter } from "./limit";
-import { serviceKeyFrom, supabaseStore } from "./reviews";
+import { serviceKeyFrom, supabaseReviews } from "./reviews";
 
 declare const Deno: { env: { get(name: string): string | undefined } } | undefined;
 const env = (name: string) => (typeof Deno === "undefined" ? undefined : Deno.env.get(name));
@@ -17,6 +17,6 @@ export default createApi(() => liveSource(env("DATA_URL")), {
   basePath: "/api",
   publicUrl: project ? `${trimTrailingSlashes(project)}/functions/v1/api` : undefined,
   limit: memoryLimiter(),
-  // 10 reviews an hour per address, on top of the database's 10 a day per browser
-  reviews: project && serviceKey && hashKey ? { store: supabaseStore(project, serviceKey), hashKey, limit: memoryLimiter(10, 3_600_000) } : undefined,
+  // 10 reviews or reports an hour per address, on top of the database's 10 reviews a day per student
+  reviews: project && serviceKey && hashKey ? { ...supabaseReviews(project, serviceKey), hashKey, limit: memoryLimiter(10, 3_600_000) } : undefined,
 });

@@ -1,7 +1,7 @@
 // Course reviews (#128): the Reviews page's form, what it posts and what it shows. A review is kept in this browser
-// (localStorage) and posted, anonymously, to POST /v1/reviews (#132, DECISIONS D99): it carries no name, address or
-// NetID, only a random ID this browser makes, so one browser posts one review per course and term. The questions are
-// provisional until Reviews 3 (#131) settles them (DECISIONS D84).
+// (localStorage) and posted to POST /v1/reviews (#132) after the student signs in with their Illinois Google account
+// (DECISIONS D100). The API checks the address ends in @illinois.edu, keeps only a keyed hash of it (one review per
+// student, course and term) and shows no name. The questions are provisional until Reviews 3 (#131) settles them (D84).
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
 import { dataUrl } from "./format";
 import { search } from "./search";
@@ -257,7 +257,7 @@ export function loadCourse(s: string, n: string): Promise<Course | null> {
   return p;
 }
 
-/** What the site sends to POST /v1/reviews: the answers, the professor's key, and this browser's random ID. */
+/** What the site sends to POST /v1/reviews: the answers and the professor's key. Who wrote it comes from the sign-in. */
 export type ReviewPost = {
   subject: string;
   number: string;
@@ -270,16 +270,13 @@ export type ReviewPost = {
   again: boolean;
   tags: string[];
   comment: string;
-  reviewer: string;
 };
 
-/** A reviewer ID: 32 random bytes in hex. */
-export const REVIEWER_RE = /^[0-9a-f]{64}$/;
 /** A professor's key in a course file: "challen|geoffrey". */
 const PROF_RE = /^[^|]{1,60}\|[^|]{0,60}$/;
 
 /** A complete review as the body of POST /v1/reviews. */
-export function toPost(d: ReviewDraft, reviewer: string): ReviewPost {
+export function toPost(d: ReviewDraft): ReviewPost {
   return {
     subject: d.s,
     number: d.n,
@@ -292,7 +289,6 @@ export function toPost(d: ReviewDraft, reviewer: string): ReviewPost {
     again: d.again ?? false,
     tags: sortTags(d.tags),
     comment: d.comment.trim(),
-    reviewer,
   };
 }
 
@@ -312,7 +308,6 @@ export function postProblems(x: unknown): string[] {
   if (typeof r.difficulty !== "number" || !Number.isInteger(r.difficulty)) out.push("difficulty");
   if (typeof r.comment !== "string") out.push("a comment, as text");
   if (!Array.isArray(r.tags) || r.tags.some((t) => typeof t !== "string")) out.push("tags, as a list");
-  if (typeof r.reviewer !== "string" || !REVIEWER_RE.test(r.reviewer)) out.push("the reviewer ID, 64 hex characters");
   if (out.length) return out;
   return missing({
     s: r.subject as string,
@@ -328,44 +323,93 @@ export function postProblems(x: unknown): string[] {
   });
 }
 
-const REVIEWER_KEY = "illini-scheduler:reviewer:v1";
-
-/**
- * This browser's reviewer ID: 32 random bytes, made once and kept in localStorage. It's sent with each review so one
- * browser posts one review per course and term; the database keeps only a keyed hash of it (D99).
- */
-export function reviewerId(): string {
+/** Whether "Sign in with Google" is turned on for the project (Supabase Auth's public settings); null when unknown. */
+export async function googleSignInOn(fetcher: typeof fetch = fetch): Promise<boolean | null> {
   try {
-    const kept = window.localStorage.getItem(REVIEWER_KEY);
-    if (kept && REVIEWER_RE.test(kept)) return kept;
+    const r = await fetcher(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: PUBLISHABLE_KEY } });
+    if (!r.ok) return null;
+    const s = (await r.json()) as { external?: { google?: boolean } };
+    return s.external?.google === true;
   } catch {
-    /* storage unavailable: a new ID for this page */
+    return null;
   }
-  const id = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
-  try {
-    window.localStorage.setItem(REVIEWER_KEY, id);
-  } catch {
-    /* not kept: the next page makes another */
-  }
-  return id;
 }
 
-export type PostResult = { ok: true; duplicate: boolean } | { ok: false; message: string };
+/**
+ * Where "Post review" sends the student to sign in with their Illinois Google account (D100). Supabase sends them back
+ * to `back` with the sign-in in the part of the address after the #, which never reaches a server.
+ */
+export function signInUrl(back: string): string {
+  return `${SUPABASE_URL}/auth/v1/authorize?${new URLSearchParams({ provider: "google", redirect_to: back })}`;
+}
 
-/** Posts a complete review. One this browser already posted for that course and term counts as posted. */
-export async function postReview(d: ReviewDraft, fetcher: typeof fetch = fetch): Promise<PostResult> {
+/** The address to come back to after signing in: this page and its view, the form, and the review to post. */
+export function backUrl(here: Location, d: Pick<ReviewDraft, "s" | "n" | "term">): string {
+  const q = new URLSearchParams(here.search);
+  q.set("write", "1");
+  q.set("post", draftKey(d));
+  return `${here.origin}${here.pathname}?${q}`;
+}
+
+/**
+ * The sign-in Supabase put after the # on the way back: its access token, or the error it gave. Reading it removes it
+ * from the address, so it isn't kept in history or a copied link.
+ */
+export function takeSignIn(here: Location, history: History): { token: string } | { error: string } | null {
+  const h = new URLSearchParams(here.hash.replace(/^#/, ""));
+  const q = new URLSearchParams(here.search);
+  const token = h.get("access_token");
+  const error = h.get("error_description") ?? q.get("error_description");
+  if (!token && !error) return null;
+  q.delete("error");
+  q.delete("error_code");
+  q.delete("error_description");
+  const qs = q.toString();
+  history.replaceState(null, "", `${here.pathname}${qs ? `?${qs}` : ""}`);
+  return token ? { token } : { error: error!.replace(/\+/g, " ") };
+}
+
+export type PostResult = { ok: true; duplicate: boolean } | { ok: false; message: string; signIn?: boolean };
+
+/** Posts a complete review with a sign-in token. One this student already posted for that course and term counts as posted. */
+export async function postReview(d: ReviewDraft, token: string, fetcher: typeof fetch = fetch): Promise<PostResult> {
   try {
     const res = await fetcher(`${API_URL}/v1/reviews`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(toPost(d, reviewerId())),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(toPost(d)),
     });
     if (res.ok) return { ok: true, duplicate: false };
     if (res.status === 409) return { ok: true, duplicate: true };
     const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-    return { ok: false, message: body?.error?.message ?? `The server answered ${res.status}.` };
+    return { ok: false, message: body?.error?.message ?? `The server answered ${res.status}.`, signIn: res.status === 401 || res.status === 403 };
   } catch {
     return { ok: false, message: "The review server couldn't be reached." };
+  }
+}
+
+/** Why a reader reports a review (D100). */
+export const REPORT_REASONS = ["Personal attack", "Names a student or TA", "Spam or fake", "Not about this course"] as const;
+
+/** The address to come back to after signing in to report a review: this page and its view, and the report. */
+export function reportBackUrl(here: Location, id: string, reason: string): string {
+  const q = new URLSearchParams(here.search);
+  q.set("report", id);
+  q.set("reason", reason);
+  return `${here.origin}${here.pathname}?${q}`;
+}
+
+/** Reports a review with a sign-in token; reports from three students hide it until a maintainer looks. */
+export async function reportReview(id: string, reason: string, token: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const res = await fetcher(`${API_URL}/v1/reviews/${encodeURIComponent(id)}/report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ reason }),
+    });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 

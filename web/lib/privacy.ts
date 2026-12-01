@@ -18,7 +18,6 @@ export const STORED: Stored[] = [
   },
   { key: "illini-scheduler:watch:v1", what: "The sections you watch (term, course, section, CRN)", where: "Course pages and Just opened" },
   { key: "illini-scheduler:reviews:v1", what: "Your reviews (course, term, answers and comment) and whether each was posted", where: "Reviews" },
-  { key: "illini-scheduler:reviewer:v1", what: "A random ID sent with the reviews you post, so this browser posts one per course and term", where: "Reviews" },
   { key: "illini-scheduler:alerts:v1", what: "The watched sections you turned seat alerts on for (term and CRN)", where: "Just opened" },
 ];
 

@@ -17,8 +17,12 @@ import {
   MAX_HOURS,
   MAX_TAGS,
   missing,
+  backUrl,
+  googleSignInOn,
   parseCode,
   postReview,
+  signInUrl,
+  takeSignIn,
   readDrafts,
   recentTerms,
   saveDraft,
@@ -231,7 +235,7 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
       {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
       {d.posted ? (
         <p className="mt-1 text-sm text-muted" data-testid="review-status">
-          Posted {fmtDate(d.posted)}. Waiting for a moderator.
+          Posted {fmtDate(d.posted)}.
         </p>
       ) : (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted" data-testid="review-status">
@@ -249,8 +253,8 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
 
 /**
  * The Reviews page (#128): a course, the term it was taken, a few one-tap questions, tags for the professor's teaching
- * and a comment, laid out to fit one screen at 1280px. "Post review" posts it anonymously (#132, D99) and keeps a copy
- * in this browser; one that couldn't be posted stays here to post again.
+ * and a comment, laid out to fit one screen at 1280px. "Post review" keeps it in this browser, sends the student to sign
+ * in with their Illinois Google account, and posts it when they come back (#132, D100). Each sign-in posts one review.
  */
 export default function ReviewForm({ currentTerm, initialCode = "", initialProf = "" }: { currentTerm: string; initialCode?: string; initialProf?: string }) {
   const id = useId();
@@ -260,11 +264,22 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
   const [msg, setMsg] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [posting, setPosting] = useState<string | null>(null);
+  // whether "Sign in with Google" is on for the project; null until known
+  const [signInOn, setSignInOn] = useState<boolean | null>(null);
   const terms = recentTerms(currentTerm, 9);
 
   useEffect(() => {
     loadIndex().then(setIndex).catch(() => setIndex(null));
-    setDrafts(readDrafts());
+    const list = readDrafts();
+    setDrafts(list);
+    googleSignInOn().then(setSignInOn);
+    // back from signing in: post the review named in ?post=, with the token Supabase put after the #
+    const back = takeSignIn(window.location, window.history);
+    const want = new URLSearchParams(window.location.search).get("post");
+    if (back && "error" in back) setMsg(`Signing in didn't work: ${back.error}. Your review is saved under Your reviews.`);
+    const d = want ? list.find((x) => draftKey(x) === want && !x.posted) : undefined;
+    if (back && "token" in back && d) void send(d, list, back.token);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const course = useCourse(form.code);
   const profs = useMemo(() => (course ? courseProfs(course, currentTerm, form.prof) : []), [course, currentTerm, form.prof]);
@@ -275,22 +290,33 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
   };
   const toggleTag = (t: string) => set({ tags: form.tags.includes(t) ? form.tags.filter((x) => x !== t) : form.tags.length < MAX_TAGS ? [...form.tags, t] : form.tags });
 
-  /** Posts a complete review and keeps it here, marked posted, or unposted with why. */
-  const send = async (d: ReviewDraft, list: ReviewDraft[]) => {
+  /**
+   * Posts a complete review and keeps it here, marked posted, or unposted with why. Without a sign-in token it's saved
+   * and the student goes to sign in, coming back to post it.
+   */
+  const send = async (d: ReviewDraft, list: ReviewDraft[], token?: string) => {
     const what = `${d.s} ${d.n}, ${termLabel(d.term)}`;
-    setPosting(draftKey(d));
     setMsg(null);
     setSaved(null);
-    const r = await postReview(d);
+    if (!token) {
+      setDrafts(saveDraft(list, d));
+      if (signInOn === false) return setMsg(`Posting opens once sign-in is set up. Your review of ${what} is saved under Your reviews.`);
+      window.location.assign(signInUrl(backUrl(window.location, d)));
+      return;
+    }
+    setPosting(draftKey(d));
+    const r = await postReview(d, token);
     setPosting(null);
+    const q = new URLSearchParams(window.location.search);
+    q.delete("post");
+    window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
     if (r.ok) {
       setDrafts(saveDraft(list, { ...d, posted: new Date().toISOString().slice(0, 10) }));
-      setSaved(r.duplicate ? `You already posted a review of ${what} from this browser, so this one wasn't added.` : `Posted your review of ${what}. A moderator reads it before it shows.`);
-      return true;
+      setSaved(r.duplicate ? `You already posted a review of ${what}, so this one wasn't added.` : `Posted your review of ${what}. It shows once the course has 5 reviews.`);
+      return;
     }
     setDrafts(saveDraft(list, d));
     setMsg(`Couldn't post your review of ${what}: ${r.message} It's saved under Your reviews; post it from there later.`);
-    return false;
   };
 
   const submit = async () => {
@@ -343,9 +369,9 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
         <h2 id={`${id}-h`} className="inline-flex items-center font-display text-xl font-bold text-heading lg:col-span-2">
           Write a review
           <Info label="About reviews">
-            Reviews are anonymous: no name, email or NetID is asked for or sent. Your browser sends a random ID with each review, so it can post one
-            review per course and term; only a keyed hash of that ID is stored. A moderator reads every review before it shows, and a course&apos;s
-            reviews show once it has 5 approved, so no one in a small class can be picked out.
+            Posting asks you to sign in with your Illinois Google account, to show you&apos;re a student. Reviews show no name: the server checks your
+            address ends in @illinois.edu, keeps only a keyed hash of it so you post one review per course and term, and deletes the sign-in. A
+            course&apos;s reviews show once it has 5, so no one in a small class can be picked out.
           </Info>
         </h2>
 
@@ -493,7 +519,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
               <Icon name="check" />
               {posting ? "Posting..." : "Post review"}
             </button>
-            <p className="text-sm text-muted">Anonymous. A moderator reads it before it shows.</p>
+            <p className="text-sm text-muted">{signInOn === false ? "Posting opens once sign-in is set up." : "Sign in with your Illinois Google account. No name is shown."}</p>
           </div>
           {msg && (
             <p className="text-sm" role="alert">

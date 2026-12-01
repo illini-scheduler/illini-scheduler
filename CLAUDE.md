@@ -102,9 +102,9 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
 
 - Everything a student enters stays in their browser and their share link. No page sends it to a server or calls an
   AI API. The one exception is a review the student posts (#132): it goes through `POST /v1/reviews` to
-  `private.reviews` in Supabase, anonymous, with only a keyed hash of a random ID their browser made (never a name,
-  address or NetID), and anyone sees it only through the `course_reviews` views, once a moderator approves it and the
-  course has 5 approved (docs/BACKEND.md, DECISIONS D86, D99).
+  `private.reviews` in Supabase after a Google sign-in with an @illinois.edu address. Only a keyed hash of the address
+  is stored, never the address, the sign-in is deleted after posting, and anyone sees reviews only through the
+  `course_reviews` views, from 5 a course (docs/BACKEND.md, DECISIONS D86, D100).
 - The MCP server and the API keep nothing between requests and never log the arguments of a call.
 
 **Code**
