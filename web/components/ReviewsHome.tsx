@@ -29,6 +29,7 @@ import {
   type PublicReview,
   type ReviewDraft,
 } from "@/lib/reviews";
+import { readSession, saveSession } from "@/lib/session";
 import type { Course, SearchIndex } from "@/lib/types";
 
 type View = { write: boolean; code: string; prof: string };
@@ -83,7 +84,8 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
       const qs = q.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
       if (back && "error" in back) setNotice(`Signing in didn't work: ${back.error}.`);
-      else if (back && reason) setConfirm({ id: report, reason, token: back.token });
+      else if (back) saveSession(back.token);
+      if (back && "token" in back && reason) setConfirm({ id: report, reason, token: back.token });
     }
     setView(readView());
     setDrafts(readDrafts());
@@ -298,8 +300,14 @@ export function PublicCard({ r, profName = null, report = true }: { r: PublicRev
  * Reports from three students hide it until a maintainer looks (D100).
  */
 function Report({ id }: { id: string }) {
-  const [state, setState] = useState<"closed" | "open" | "sending" | "off" | "failed">("closed");
+  const [state, setState] = useState<"closed" | "open" | "sending" | "off" | "failed" | "sent">("closed");
   if (state === "off") return <p className="mt-1 text-sm text-muted">Reporting opens once sign-in is set up.</p>;
+  if (state === "sent")
+    return (
+      <p className="mt-1 text-sm text-muted" role="status">
+        Reported. Thanks.
+      </p>
+    );
   if (state === "closed")
     return (
       <button type="button" className="mt-1 text-sm text-muted underline hover:text-action" onClick={() => setState("open")}>
@@ -308,7 +316,7 @@ function Report({ id }: { id: string }) {
     );
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm" role="group" aria-label="Why report it?">
-      <span className="text-muted">Why? You&apos;ll sign in with your Illinois Google account.</span>
+      <span className="text-muted">{readSession() ? "Why?" : "Why? You'll sign in with your Illinois Google account."}</span>
       {REPORT_REASONS.map((reason) => (
         <button
           key={reason}
@@ -317,6 +325,9 @@ function Report({ id }: { id: string }) {
           className="rounded border border-line px-2 py-0.5 font-semibold text-action hover:bg-action-tint disabled:opacity-60"
           onClick={async () => {
             setState("sending");
+            // signed in already in this tab: the reader picked the reason here, so it's sent without the confirm step (D100.5)
+            const s = readSession();
+            if (s) return setState((await reportReview(id, reason, s.token)) ? "sent" : "failed");
             const on = await googleSignInOn();
             if (on === false) return setState("off");
             if (on === null) return setState("failed");

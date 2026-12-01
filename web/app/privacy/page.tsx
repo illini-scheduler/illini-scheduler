@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import ClearData from "@/components/ClearData";
 import { getMeta } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /** Change this date in the same pull request as any change the page describes (#141). */
-const UPDATED = "2026-11-30";
+const UPDATED = "2026-12-01";
 const LINK = "text-action underline hover:text-action-dark";
 const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 
@@ -33,8 +34,12 @@ export default function PrivacyPage() {
           What&apos;s kept in your browser
         </h2>
         <p className="mt-2">
-          The site saves these in your browser&apos;s storage (localStorage) so they&apos;re there when you come back. They stay on this device and in
-          this browser; the site has no copy.
+          The site saves these in your browser&apos;s storage (localStorage) so they&apos;re there when you come back, apart from your sign-in, which
+          is kept for the open tab only (sessionStorage). They stay on this device and in this browser; the site has no copy. The{" "}
+          <Link className={LINK} href="/your-data/">
+            Your data
+          </Link>{" "}
+          page shows each one and deletes any of them.
         </p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="stored-keys">
@@ -107,13 +112,18 @@ export default function PrivacyPage() {
             watching the section deletes it from the server. Alerts aren&apos;t switched on yet; the button appears when they are.
           </li>
           <li data-testid="posted-reviews">
-            <strong>Reviews you post.</strong> &ldquo;Post review&rdquo; on the Reviews page asks you to sign in with your Illinois Google account
-            (through Supabase), then sends the course, the term, the professor if you picked one, your answers and your comment to the review
-            server. The server reads your address from the sign-in only to check it ends in @illinois.edu, keeps a keyed hash of it so you post
-            one review per course and term, and then deletes the sign-in. Your address and name aren&apos;t stored with the review or shown;
-            Supabase&apos;s sign-in logs may hold the address for up to a day. Like any web host, Supabase sees your IP address; the review
-            server uses it only to count posts for a limit, in memory. Your review shows at once, with its term and professor. Removing a review from this
-            browser doesn&apos;t delete the posted copy: ask in a GitHub issue, naming the course, term and what it said.
+            <strong>Reviews you post, and your sign-in.</strong> &ldquo;Post review&rdquo;, &ldquo;Report&rdquo; and the{" "}
+            <Link className={LINK} href="/your-data/">
+              Your data
+            </Link>{" "}
+            page ask you to sign in with your Illinois Google account (through Supabase). Posting sends the course, the term, the professor if you
+            picked one, your answers and your comment to the review server. The server reads your address from the sign-in only to check it ends in
+            @illinois.edu, and keeps a keyed hash of it so you post one review per course and term. Your address and name aren&apos;t stored with
+            the review or shown. The sign-in itself, which holds your address, stays in Supabase until you sign out (the header&apos;s Sign out
+            deletes it at once) or for two hours at most; Supabase&apos;s sign-in logs may hold the address for up to a day. Like any web host,
+            Supabase sees your IP address; the review server uses it only to count posts for a limit, in memory. Your review shows at once, with
+            its term and professor. Your data shows every row the database holds for you, exactly as stored, and deletes any of them; deleting a
+            review leaves a note of its course and term (not what it said) so limits still hold.
           </li>
           <li>
             <strong>Loading the site.</strong> GitHub hosts the site and the live seat file, so like any web host it sees your IP address and browser

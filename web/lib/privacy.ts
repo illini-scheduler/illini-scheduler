@@ -1,8 +1,10 @@
 // What this site keeps in the browser, for the privacy page (#142). tests/unit/privacy.test.ts fails when the code
 // writes a storage key that isn't listed here, or this lists one the code no longer writes.
 import { loadPushConfig, stopAlerts } from "./push";
+import { readSession, signOut } from "./session";
 
-export type Stored = { key: string; what: string; where: string };
+/** `tab`: kept in sessionStorage, for this tab only, instead of localStorage (the sign-in, lib/session.ts). */
+export type Stored = { key: string; what: string; where: string; tab?: true };
 
 export const STORED: Stored[] = [
   { key: "illini-scheduler:cart:v1", what: "The courses in your schedule and the sections you locked", where: "Schedule builder" },
@@ -19,18 +21,45 @@ export const STORED: Stored[] = [
   { key: "illini-scheduler:watch:v1", what: "The sections you watch (term, course, section, CRN)", where: "Course pages and Just opened" },
   { key: "illini-scheduler:reviews:v1", what: "Your reviews (course, term, answers and comment) and whether each was posted", where: "Reviews" },
   { key: "illini-scheduler:alerts:v1", what: "The watched sections you turned seat alerts on for (term and CRN)", where: "Just opened" },
+  {
+    key: "illini-scheduler:sign-in:v1",
+    what: "Your Illinois sign-in while you're signed in: its token, your address and when it expires. This tab only, gone when you close it",
+    where: "Signing in to post, report or see Your data",
+    tab: true,
+  },
+  {
+    key: "illini-scheduler:sign-in-check:v1",
+    what: "A random check made when you start signing in, so only a sign-in you started is used. Gone once you're back",
+    where: "Signing in",
+    tab: true,
+  },
 ];
+
+/** The storage a key lives in: sessionStorage for the sign-in, localStorage for the rest. */
+export function storageFor(s: Stored): Storage | null {
+  try {
+    return s.tab ? window.sessionStorage : window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Delete everything this site saved in this browser: every key above, a seat-alert subscription (the alert server is
- * told to forget it first), and the service worker. Returns how many keys were there.
+ * told to forget it first), the sign-in (the API deletes it first, lib/session.ts), and the service worker. Returns how
+ * many keys were there.
  */
 export async function clearEverything(): Promise<number> {
   let n = 0;
+  if (readSession()) {
+    n++;
+    await signOut();
+  }
   try {
-    for (const { key } of STORED) {
-      if (window.localStorage.getItem(key) !== null) n++;
-      window.localStorage.removeItem(key);
+    for (const s of STORED) {
+      const store = storageFor(s);
+      if (store?.getItem(s.key) != null) n++;
+      store?.removeItem(s.key);
     }
   } catch {
     /* storage blocked: nothing was saved */

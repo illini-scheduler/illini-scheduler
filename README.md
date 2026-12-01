@@ -41,7 +41,9 @@ The header has five tabs: **Course search**, **Gen-ed finder**, **Degree checkli
 | **Just opened** (`/opened/`) | Sections that just went from closed to open, newest first, updated while the page is open: the CRN to copy, a button that adds that exact section to your schedule, a watch list and an optional browser notification. Linked from the home page, course pages, the schedule builder and the footer. |
 
 Other pages: **Use it from your AI app** (`/ai/`), **Data sources** (`/data-sources/`), **What's new** (`/versions/`),
-**Privacy** (`/privacy/`) and **Terms** (`/terms/`).
+**Privacy** (`/privacy/`), **Your data** (`/your-data/`: after an Illinois sign-in, every row the review database holds
+for you, exactly as stored, beside what everyone sees, plus everything saved in this browser, each with Delete) and
+**Terms** (`/terms/`). Signed in, the header shows your NetID with Your data and Sign out.
 
 **Best pick score.** One score per professor and course from course GPA, the professor's GPA difference, RMP and open
 seats, with small samples pulled toward an average and a breakdown behind every score. Students set the weights.

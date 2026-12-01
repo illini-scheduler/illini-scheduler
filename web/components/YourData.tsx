@@ -1,0 +1,366 @@
+"use client";
+import { useEffect, useId, useState } from "react";
+import ClearData from "./ClearData";
+import CopyButton from "./CopyButton";
+import Icon from "./ui/Icon";
+import useSession from "./useSession";
+import { termLabel } from "@/lib/format";
+import { STORED, storageFor, type Stored } from "@/lib/privacy";
+import { googleSignInOn, signInUrl, takeSignIn } from "@/lib/reviews";
+import {
+  deleteAllMine,
+  deleteMyReview,
+  loadMyData,
+  loadPublicRows,
+  PERSONAL_COLUMN,
+  saveSession,
+  SESSION_KEY,
+  signOut,
+  type MyData,
+  type Row,
+} from "@/lib/session";
+
+const H2 = "font-display text-xl font-bold text-heading";
+const BTN = "rounded border border-action bg-white px-3 py-1.5 font-semibold text-action hover:bg-action-tint disabled:opacity-60";
+const DANGER = "rounded bg-action px-3 py-1.5 font-semibold text-white hover:bg-action-dark";
+
+/** A stored value as it is in the database: text as is, null as null, lists and objects as JSON. */
+const shown = (v: unknown) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : JSON.stringify(v));
+
+/** One row, every column in the table's order, as stored. */
+function RowTable({ row, columns, testid }: { row: Row; columns: string[]; testid?: string }) {
+  const cols = columns.length ? columns : Object.keys(row);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm" data-testid={testid}>
+        <tbody>
+          {cols.map((c) => (
+            <tr key={c} className="border-b border-line align-top">
+              <th scope="row" className="w-40 py-1 pr-3 font-mono text-xs font-normal text-muted">
+                {c}
+              </th>
+              <td className="py-1 font-mono text-xs break-all">{shown(row[c])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Two presses, so one stray click can't delete: the first asks, the second does it. */
+function TwoStep({ label, confirm, onConfirm }: { label: string; confirm: string; onConfirm: () => Promise<void> }) {
+  const [step, setStep] = useState<"idle" | "ask" | "busy">("idle");
+  if (step === "idle")
+    return (
+      <button type="button" className={BTN} onClick={() => setStep("ask")}>
+        {label}
+      </button>
+    );
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="font-semibold">{confirm}</span>
+      <button
+        type="button"
+        className={DANGER}
+        disabled={step === "busy"}
+        onClick={async () => {
+          setStep("busy");
+          await onConfirm();
+          setStep("idle");
+        }}
+      >
+        Yes, delete
+      </button>
+      <button type="button" className="font-semibold text-action underline" onClick={() => setStep("idle")}>
+        Keep it
+      </button>
+    </span>
+  );
+}
+
+function SignIn({ why }: { why: string }) {
+  const [state, setState] = useState<"idle" | "off" | "failed">("idle");
+  return (
+    <div className="space-y-2">
+      <p>{why}</p>
+      <button
+        type="button"
+        className="inline-flex min-h-10 items-center gap-2 rounded bg-action px-4 font-semibold text-white hover:bg-action-dark"
+        onClick={async () => {
+          const on = await googleSignInOn();
+          if (on === false) return setState("off");
+          if (on === null) return setState("failed");
+          window.location.assign(signInUrl(`${window.location.origin}${window.location.pathname}`));
+        }}
+      >
+        <Icon name="user" />
+        Sign in with your Illinois Google account
+      </button>
+      {state === "off" && <p role="status">Sign-in isn&apos;t turned on yet, so nothing has been posted under any account.</p>}
+      {state === "failed" && <p role="alert">The sign-in server couldn&apos;t be reached. Try again in a minute.</p>}
+    </div>
+  );
+}
+
+/** The review database's rows for the signed-in student (GET /v1/me), beside what everyone sees of each review. */
+function ServerData() {
+  const id = useId();
+  const session = useSession();
+  const [data, setData] = useState<MyData | null>(null);
+  const [publicRows, setPublicRows] = useState<Row[] | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    // back from signing in: keep it for this tab
+    const back = takeSignIn(window.location, window.history);
+    if (back && "token" in back) saveSession(back.token);
+    if (back && "error" in back) setMsg(`Signing in didn't work: ${back.error}.`);
+    setLoaded(true);
+  }, []);
+
+  const token = session?.token;
+  const load = async (t: string) => {
+    const r = await loadMyData(t);
+    if (!r.ok) {
+      setData(null);
+      return setMsg(r.message);
+    }
+    setData(r.value);
+    setPublicRows(await loadPublicRows(r.value.reviews.map((x) => String(x.public_id))));
+  };
+  useEffect(() => {
+    if (token) void load(token);
+    else setData(null);
+  }, [token]);
+
+  if (!loaded) return null;
+  if (!session)
+    return (
+      <>
+        {msg && <p role="alert">{msg}</p>}
+        <SignIn why="Reviews and reports are stored under a keyed hash of your Illinois address, not the address itself, so the only way to find yours is to sign in with the same account. Nothing is posted when you sign in here." />
+      </>
+    );
+
+  const del = async (run: () => ReturnType<typeof deleteAllMine>, what: string) => {
+    const r = await run();
+    setMsg(r.ok ? `Deleted ${what}.` : `Couldn't delete it: ${r.message}`);
+    if (session) await load(session.token);
+  };
+  const personal = data ? [...data.columns.reviews, ...data.columns.review_reports, ...data.columns.review_deletions].filter((c) => PERSONAL_COLUMN.test(c)) : [];
+
+  return (
+    <div className="space-y-5">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span>
+          Signed in as <strong>{session.email}</strong>. Signing in keeps your address in Supabase&apos;s sign-in list, not with your rows, until you
+          sign out, or for two hours at most.
+        </span>
+        <button type="button" className={BTN} onClick={() => void signOut()}>
+          Sign out
+        </button>
+      </p>
+      {msg && (
+        <p className="rounded border border-line bg-panel p-3" role="status" data-testid="your-data-msg">
+          {msg}
+        </p>
+      )}
+      {data && (
+        <>
+          <div className="rounded border border-line p-4" data-testid="reviewer-id">
+            <h3 className="font-semibold text-heading">Your reviewer ID</h3>
+            <p className="mt-1 text-sm">
+              HMAC-SHA256 of your address, with a key only the review server has. It&apos;s the only thing linking these rows to you: the same address
+              always gives the same ID, but the ID can&apos;t be turned back into the address. Send it with a request if you ever need us to delete
+              your rows for you.
+            </p>
+            <p className="mt-2 flex flex-wrap items-center gap-2">
+              <code className="rounded bg-panel px-1 font-mono text-xs break-all">{data.reviewer}</code>
+              <CopyButton text={data.reviewer} label="ID" />
+            </p>
+          </div>
+
+          <div className="rounded border border-line p-4" data-testid="columns-check">
+            <h3 className="font-semibold text-heading">Every column the database has</h3>
+            {(
+              [
+                ["private.reviews", data.columns.reviews],
+                ["private.review_reports", data.columns.review_reports],
+                ["private.review_deletions", data.columns.review_deletions],
+              ] as const
+            ).map(([t, cols]) => (
+              <p key={t} className="mt-1 text-sm">
+                <code className="font-mono text-xs">{t}</code>: {cols.join(", ")}
+              </p>
+            ))}
+            <p className="mt-2 text-sm font-semibold" data-testid="personal-columns">
+              {personal.length ? `These could hold who you are: ${personal.join(", ")}.` : "None of these is a name, an email address, a NetID or an IP address."}
+            </p>
+          </div>
+
+          <section aria-labelledby={`${id}-reviews`} className="space-y-3">
+            <h3 id={`${id}-reviews`} className="font-semibold text-heading">
+              Your reviews ({data.reviews.length})
+            </h3>
+            {!data.reviews.length && <p>No reviews are stored under your ID.</p>}
+            {data.reviews.map((r) => {
+              const pub = publicRows?.find((p) => p.id === r.public_id) ?? null;
+              const hiddenCols = pub ? data.columns.reviews.filter((c) => !(c in pub) && c !== "public_id") : [];
+              return (
+                <article key={String(r.public_id)} className="space-y-3 rounded border border-line p-4" data-testid="my-review">
+                  <h4 className="font-semibold">
+                    {String(r.subject)} {String(r.number)}, {termLabel(String(r.term))}
+                  </h4>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <p className="text-sm font-semibold">What the database holds</p>
+                      <RowTable row={r} columns={data.columns.reviews} testid="stored-row" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">What everyone sees (course_reviews)</p>
+                      {publicRows === null ? (
+                        <p className="text-sm">The public view couldn&apos;t be reached.</p>
+                      ) : pub ? (
+                        <>
+                          <RowTable row={pub} columns={Object.keys(pub)} testid="public-row" />
+                          <p className="mt-2 text-sm" data-testid="not-public">
+                            Not shown to anyone: {hiddenCols.join(", ")}.
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-sm">Nobody sees it: its status is {shown(r.status)}.</p>
+                      )}
+                    </div>
+                  </div>
+                  <TwoStep
+                    label="Delete this review"
+                    confirm="It's gone for good."
+                    onConfirm={() => del(() => deleteMyReview(session.token, String(r.public_id)), `your review of ${String(r.subject)} ${String(r.number)}`)}
+                  />
+                </article>
+              );
+            })}
+          </section>
+
+          <section aria-labelledby={`${id}-reports`} className="space-y-2">
+            <h3 id={`${id}-reports`} className="font-semibold text-heading">
+              Reviews you reported ({data.reports.length})
+            </h3>
+            {data.reports.map((p) => (
+              <RowTable key={String(p.id)} row={p} columns={data.columns.review_reports} />
+            ))}
+          </section>
+
+          <section aria-labelledby={`${id}-deleted`} className="space-y-2">
+            <h3 id={`${id}-deleted`} className="font-semibold text-heading">
+              Notes of reviews you deleted ({data.deletions.length})
+            </h3>
+            <p className="text-sm">
+              A deleted review leaves its course, term and whether reports had hidden it, never what it said, so deleting can&apos;t get around the 10
+              reviews a day or bring back a hidden review. Notes go after a day, except for hidden reviews.
+            </p>
+            {data.deletions.map((d) => (
+              <RowTable key={String(d.id)} row={d} columns={data.columns.review_deletions} />
+            ))}
+          </section>
+
+          {(data.reviews.length > 0 || data.reports.length > 0) && (
+            <TwoStep
+              label="Delete all my reviews and reports"
+              confirm={`All ${data.reviews.length} reviews and ${data.reports.length} reports will be gone.`}
+              onConfirm={() => del(() => deleteAllMine(session.token), "your reviews and reports")}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One thing this site saved in the browser: what it is, what's there now, and Delete. */
+function BrowserItem({ s, value, onDelete }: { s: Stored; value: string | null; onDelete: () => void }) {
+  let pretty = value;
+  try {
+    if (value) pretty = JSON.stringify(JSON.parse(value), null, 2);
+  } catch {
+    /* not JSON: show as is */
+  }
+  return (
+    <li className="space-y-1 border-b border-line py-3" data-testid="browser-item" data-key={s.key}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-semibold">{s.what}</p>
+          <p className="text-sm text-muted">
+            {s.where} · <code className="font-mono text-xs">{s.key}</code>
+            {s.tab && " (this tab only)"}
+          </p>
+        </div>
+        {value !== null ? (
+          <button type="button" className={BTN} onClick={onDelete}>
+            Delete
+          </button>
+        ) : (
+          <span className="text-sm text-muted">Nothing saved</span>
+        )}
+      </div>
+      {value !== null && (
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold text-action">Show what&apos;s saved ({value.length.toLocaleString()} characters)</summary>
+          <pre className="mt-1 max-h-64 overflow-auto rounded bg-panel p-2 text-xs">{pretty}</pre>
+        </details>
+      )}
+    </li>
+  );
+}
+
+function BrowserData() {
+  const [values, setValues] = useState<Record<string, string | null> | null>(null);
+  const read = () => setValues(Object.fromEntries(STORED.map((s) => [s.key, storageFor(s)?.getItem(s.key) ?? null])));
+  useEffect(read, []);
+  if (!values) return null;
+  return (
+    <>
+      <ul>
+        {STORED.map((s) => (
+          <BrowserItem
+            key={s.key}
+            s={s}
+            value={values[s.key]}
+            onDelete={() => {
+              if (s.key === SESSION_KEY) void signOut();
+              else storageFor(s)?.removeItem(s.key);
+              read();
+            }}
+          />
+        ))}
+      </ul>
+      <div className="mt-4">
+        <ClearData />
+      </div>
+      <p className="mt-2 text-sm text-muted">Reload any other open tab of this site after deleting, so it forgets what it had loaded.</p>
+    </>
+  );
+}
+
+export default function YourData() {
+  return (
+    <>
+      <section aria-labelledby="server-h" className="space-y-3" data-testid="server-data">
+        <h2 id="server-h" className={H2}>
+          On the review server
+        </h2>
+        <ServerData />
+      </section>
+      <section aria-labelledby="browser-h" className="space-y-3" data-testid="browser-data">
+        <h2 id="browser-h" className={H2}>
+          In this browser
+        </h2>
+        <p>Saved on this device only. The site has no copy.</p>
+        <BrowserData />
+      </section>
+    </>
+  );
+}
+

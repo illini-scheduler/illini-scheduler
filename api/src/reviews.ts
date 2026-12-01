@@ -1,8 +1,8 @@
 // POST /v1/reviews (#132, DECISIONS D100): a course review from the Reviews page, by a student signed in with their
 // Illinois Google account. The API reads the address from the sign-in, accepts only @illinois.edu, and stores an
 // HMAC-SHA256 of it keyed with the function secret REVIEWER_HASH_KEY, never the address, so a student gets one review
-// per course and term and the review shows no name. Then it deletes the sign-in (Supabase Auth's user), so the address
-// isn't kept there either. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
+// per course and term and the review shows no name. The sign-in (Supabase Auth's user) is kept until the student signs
+// out or for two hours at most (D105), so one sign-in can post, report and see Your data. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
 // which needs the same sign-in, so one person can't hide a review alone).
 import { postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
 
@@ -16,6 +16,15 @@ export type ReportResult = "reported" | "hidden" | "not_found";
 /** The signed-in student, from their access token: Supabase Auth's user id and their verified address. */
 export type Student = { id: string; email: string };
 
+/** What public.my_rows answers (#378): the student's rows as stored, and both tables' column names. */
+export type MyRows = {
+  reviews: Record<string, unknown>[];
+  reports: Record<string, unknown>[];
+  /** notes of deleted reviews, without their content (private.review_deletions) */
+  deletions: Record<string, unknown>[];
+  columns: { reviews: string[]; review_reports: string[]; review_deletions: string[] };
+};
+
 export type ReviewConfig = {
   store: (row: ReviewRow) => Promise<StoreResult>;
   report: (id: string, reason: string, reporter: string) => Promise<ReportResult>;
@@ -23,6 +32,10 @@ export type ReviewConfig = {
   student: (token: string) => Promise<Student | null>;
   /** delete a sign-in once it has been used */
   forget: (id: string) => Promise<void>;
+  /** the rows whose reviewer (or reporter) is this hash, as stored (Your data, #378) */
+  mine: (reviewer: string) => Promise<MyRows>;
+  /** delete one of them by its public id, or all of them with null; how many rows went */
+  deleteMine: (reviewer: string, id: string | null) => Promise<number>;
   /** REVIEWER_HASH_KEY: the key for the addresses' HMAC */
   hashKey: string;
   /** false when this address has posted or reported too often (limit.ts); no limit when left out */
@@ -51,13 +64,30 @@ function serviceHeaders(serviceKey: string): Record<string, string> {
 const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid"]);
 const REPORT = new Set<string>(["reported", "hidden", "not_found"]);
 
+const isRows = (x: unknown): x is MyRows => {
+  const r = x as MyRows | null;
+  return (
+    !!r &&
+    Array.isArray(r.reviews) &&
+    Array.isArray(r.reports) &&
+    Array.isArray(r.deletions) &&
+    !!r.columns &&
+    Array.isArray(r.columns.reviews) &&
+    Array.isArray(r.columns.review_reports) &&
+    Array.isArray(r.columns.review_deletions)
+  );
+};
+
 /** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */
 export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> {
   const base = projectUrl.replace(/\/+$/, "");
-  const rpc = async (fn: string, args: unknown, ok: Set<string>) => {
+  const call = async (fn: string, args: unknown): Promise<unknown> => {
     const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
     if (!res.ok) throw new Error(`${fn} answered ${res.status}`);
-    const out: unknown = await res.json();
+    return res.json();
+  };
+  const rpc = async (fn: string, args: unknown, ok: Set<string>) => {
+    const out = await call(fn, args);
     if (typeof out === "string" && ok.has(out)) return out;
     throw new Error(`${fn} gave an unexpected answer`);
   };
@@ -70,6 +100,16 @@ export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher:
       if (!res.ok) throw new Error(`auth answered ${res.status}`);
       const u = (await res.json()) as { id?: unknown; email?: unknown; email_confirmed_at?: unknown };
       return typeof u.id === "string" && typeof u.email === "string" && u.email_confirmed_at ? { id: u.id, email: u.email } : null;
+    },
+    mine: async (reviewer) => {
+      const out = await call("my_rows", { who: reviewer });
+      if (isRows(out)) return out;
+      throw new Error("my_rows gave an unexpected answer");
+    },
+    deleteMine: async (reviewer, id) => {
+      const out = await call("delete_my_rows", { who: reviewer, one: id });
+      if (typeof out === "number" && Number.isInteger(out)) return out;
+      throw new Error("delete_my_rows gave an unexpected answer");
     },
     forget: async (id) => {
       const res = await fetcher(`${base}/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: "DELETE", headers: serviceHeaders(serviceKey) });

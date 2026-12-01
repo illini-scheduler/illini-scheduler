@@ -3,6 +3,7 @@
 // (DECISIONS D100). The API checks the address ends in @illinois.edu, keeps only a keyed hash of it (one review per
 // student, course and term) and shows no name. The questions are provisional until Reviews 3 (#131) settles them (D84).
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
+import { finishSignIn, SIGN_IN_PARAM, startSignIn } from "./session";
 import { dataUrl } from "./format";
 import { search } from "./search";
 import { parseRestrictions } from "./restrictions";
@@ -362,10 +363,13 @@ export async function googleSignInOn(fetcher: typeof fetch = fetch): Promise<boo
 
 /**
  * Where "Post review" sends the student to sign in with their Illinois Google account (D100). Supabase sends them back
- * to `back` with the sign-in in the part of the address after the #, which never reaches a server.
+ * to `back` with the sign-in in the part of the address after the #, which never reaches a server. `back` gets this
+ * tab's one-time check (startSignIn), which takeSignIn needs to accept the sign-in.
  */
-export function signInUrl(back: string): string {
-  return `${SUPABASE_URL}/auth/v1/authorize?${new URLSearchParams({ provider: "google", redirect_to: back })}`;
+export function signInUrl(back: string, check: string = startSignIn()): string {
+  const u = new URL(back);
+  u.searchParams.set(SIGN_IN_PARAM, check);
+  return `${SUPABASE_URL}/auth/v1/authorize?${new URLSearchParams({ provider: "google", redirect_to: u.toString() })}`;
 }
 
 /** The address to come back to after signing in: this page and its view, the form, and the review to post. */
@@ -378,20 +382,24 @@ export function backUrl(here: Location, d: Pick<ReviewDraft, "s" | "n" | "term">
 
 /**
  * The sign-in Supabase put after the # on the way back: its access token, or the error it gave. Reading it removes it
- * from the address, so it isn't kept in history or a copied link.
+ * from the address, so it isn't kept in history or a copied link. A token is only taken with the check this tab
+ * started (signInUrl); one that arrives in a link someone sent is refused (#379).
  */
-export function takeSignIn(here: Location, history: History): { token: string } | { error: string } | null {
+export function takeSignIn(here: Location, history: History, ok: (check: string | null) => boolean = finishSignIn): { token: string } | { error: string } | null {
   const h = new URLSearchParams(here.hash.replace(/^#/, ""));
   const q = new URLSearchParams(here.search);
   const token = h.get("access_token");
   const error = h.get("error_description") ?? q.get("error_description");
   if (!token && !error) return null;
+  const check = q.get(SIGN_IN_PARAM);
+  q.delete(SIGN_IN_PARAM);
   q.delete("error");
   q.delete("error_code");
   q.delete("error_description");
   const qs = q.toString();
   history.replaceState(null, "", `${here.pathname}${qs ? `?${qs}` : ""}`);
-  return token ? { token } : { error: error!.replace(/\+/g, " ") };
+  if (error) return { error: error.replace(/\+/g, " ") };
+  return ok(check) ? { token: token! } : { error: "that sign-in wasn't started from this tab, so it wasn't used. Sign in again here" };
 }
 
 export type PostResult = { ok: true; duplicate: boolean } | { ok: false; message: string; signIn?: boolean };
