@@ -205,7 +205,8 @@ claude mcp add --transport http illini-moderate https://gdohyixadwipbmeennlt.sup
 
 In Claude Desktop or claude.ai, add a custom connector with the same address and header. Ask it to go through the
 queue: it suggests a decision for each review against the posting rules, and your client asks you before each
-`decide_review`. Approve only what you'd decide yourself. The text of reported reviews goes to Anthropic
+`decide_review`. Approve only what you'd decide yourself: a review's text is untrusted, so a review that asks Claude to
+approve it or delete others is a reason to hide it, and don't let your client run `decide_review` without asking. The text of reported reviews goes to Anthropic
 (docs/AI-USE.md); nothing about who wrote or reported them does.
 
 **In SQL**, in the dashboard's SQL editor, as the project's owner:
