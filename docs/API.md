@@ -734,6 +734,7 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | GET /v1/courses/CS/124 | One course and every section of a term (`term`, `lectures_only`, `max_sections`) | get_course |
 | GET /v1/geneds?gened=HUM,ACP | The gen-ed finder (`credits`, `open_only`, `min_gpa_students`, `min_rmp`, `two_or_more_categories`, `sort`, `limit`) | find_geneds |
 | POST /v1/schedules | The schedule builder: a JSON body with `courses` and any must-haves and priorities | build_schedules |
+| POST /v1/reviews | Post an anonymous course review, as the Reviews page does (below) | |
 | POST /mcp | The MCP server over Streamable HTTP: add `$API/mcp` to an AI app as a connector, with nothing to install | all five |
 | GET /v1/openapi.json | The OpenAPI 3.1 description of the `/v1/` endpoints | |
 | GET /health | `{"status": "ok", "version": ...}` | |
@@ -753,6 +754,21 @@ curl -X POST "$API/v1/schedules" \
   a minute from one address (wait for `Retry-After`), and 502 that the site's data couldn't be read.
 - **CORS:** any site may call it. Answers can be cached for 10 minutes; the data changes once a night.
 - **For bulk use**, download the JSON files above instead of calling the API in a loop.
+
+### Posting a review
+
+`POST /v1/reviews` takes the Reviews page's answers (#132): `subject`, `number`, `term` (`2026-fa`), `professor` (the
+key in the course file, like `challen|geoffrey`, or null), `hours` (0 to 40), `major`, `attendance` (`required` or
+`optional`), `difficulty` (1 to 5), `again`, `tags` (up to 5 from the page's list), `comment` (up to 1,000
+characters) and `reviewer`, a random 64-character hex ID the browser keeps. It answers 201 with
+`{"status": "pending"}`, 400 naming what to fix, 409 when that `reviewer` already reviewed the course for that term, 429
+past 10 an hour from one address or 10 a day from one `reviewer`, and 503 when reviews can't be saved. A moderator
+reads each review before it shows.
+
+Approved reviews are read from Supabase's REST API with the publishable key: `GET
+https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.CS&number=eq.124` with the header
+`apikey: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v`. It lists a course's reviews only once it has 5 approved;
+`term` is null unless each term has 5, and `professor` null unless that professor has 5 (BACKEND.md, The database).
 
 ## Keeping this page up to date
 

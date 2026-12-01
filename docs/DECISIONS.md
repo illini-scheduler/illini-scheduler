@@ -2112,3 +2112,32 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   so search by CRN still lands on the highlighted row. "Not offered" and the summer and winter lines stay visible.
 - **D98.2 Grades over time is gone.** The per-term table (`GpaChart`) repeated what the all-time grade bar under
   Professors and each professor's row already show, so it was removed with its "Grades" link in the page bar.
+
+## Posting reviews, anonymously (2026-11-30, #132)
+
+- **D99.1 No email, no sign-in.** #132 planned a one-time link to an `@illinois.edu` address. The maintainer chose
+  anonymous reviews instead. A link needs an email sender: Supabase's built-in one only sends to the project's own
+  team, about 2 an hour, so students' addresses would need an outside SMTP account. It would also tie a review to an
+  address, even hashed. Nothing proves the writer took the class, so moderation is the check (D99.4), and LIMITATIONS.md
+  says so.
+- **D99.2 A random ID per browser, hashed.** The browser makes 32 random bytes once (`reviewerId`, kept as
+  `illini-scheduler:reviewer:v1`) and sends them with each review. The API stores HMAC-SHA256 of them keyed with
+  `REVIEWER_HASH_KEY` in the existing `reviewer` column, so the one-per-course-and-term rule (D86.2) still holds per
+  browser, and the stored hash can't be matched to a browser without the key. A cleared browser can post again; the
+  limits below and moderation cover that.
+- **D99.3 Limits.** 10 reviews an hour per address, counted in the function's memory (the address isn't stored), and
+  10 a day per browser, counted by `post_review`. A review of a course or professor that isn't in the site's data is
+  refused (400), using the same `postProblems` check the form uses.
+- **D99.4 Moderation first, then the thresholds.** Every review is `pending` until approved in the dashboard (BACKEND.md,
+  Moderating reviews). The 5-a-course and 5-a-term rules (D86) are unchanged. The professor a student picked is stored
+  and shown only once that professor has 5 approved reviews of the course, for the same reason as terms: one review
+  of a professor in a small class could point to the student.
+- **D99.5 The API writes through a function.** `private` isn't served by the REST API, so the API calls
+  `public.post_review(jsonb)`, a security definer function only the service role may run. It answers `duplicate`,
+  `too_many` or `invalid` instead of raising, so the API can tell the student what happened without logging the review.
+- **D99.6 The site keeps a copy.** A posted review stays in the browser, marked posted, so the student sees what they
+  wrote. One that couldn't be posted stays unposted and can be posted later. Removing it from the browser doesn't
+  delete the posted copy; a student asks in an issue (the privacy page says so).
+- **D99.7 The secret is made by the deploy.** `api.yml` sets `REVIEWER_HASH_KEY` to `openssl rand -hex 32` only when
+  the project doesn't have it, so no one has to paste a key, and an existing key is never replaced.
+

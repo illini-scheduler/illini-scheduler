@@ -7,9 +7,11 @@ import { trimTrailingSlashes } from "../../web/lib/format";
 import * as answers from "../../mcp/src/answers";
 import { handleMcp, toolsCalled } from "../../mcp/src/http";
 import { BUILD_ARGS, check, COURSE_OPTIONS, GENED_ARGS, jsonSchema, SEARCH_ARGS } from "../../mcp/src/schemas";
-import { remoteSource, SITE_URL, type DataSource } from "../../mcp/src/source";
+import { NotFound, remoteSource, SITE_URL, type DataSource } from "../../mcp/src/source";
+import type { Course } from "../../web/lib/types";
 import { openApi } from "./openapi";
 import { fromQuery } from "./query";
+import { checkReview, reviewerHash, type ReviewConfig } from "./reviews";
 
 export type ApiOptions = {
   /** a prefix every path has, like Supabase's function name ("/api"); it's removed before routing */
@@ -20,6 +22,8 @@ export type ApiOptions = {
   limit?: (key: string) => boolean;
   /** where each MCP tool call is counted, by tool name only (default: one JSON line on the console, which Supabase keeps) */
   log?: (event: { mcp_tool: string }) => void;
+  /** where POST /v1/reviews saves; without it, posting answers 503 */
+  reviews?: ReviewConfig;
 };
 
 const SEARCH = "GET /v1/courses?q=";
@@ -88,7 +92,15 @@ async function checked<S extends Shape>(shape: S, input: unknown, run: (args: Ex
   return c.ok ? reply(await run(c.value)) : error(400, c.message);
 }
 
-type Ctx = { request: Request; url: URL; base: string; asker: answers.Asker; match: RegExpMatchArray; log: NonNullable<ApiOptions["log"]> };
+type Ctx = {
+  request: Request;
+  url: URL;
+  base: string;
+  asker: answers.Asker;
+  match: RegExpMatchArray;
+  log: NonNullable<ApiOptions["log"]>;
+  reviews?: ReviewConfig;
+};
 type Route = { method: "GET" | "POST"; path: RegExp; limited: boolean; run: (c: Ctx) => Response | Promise<Response> };
 
 let query: { search: ReturnType<typeof jsonSchema>; course: ReturnType<typeof jsonSchema>; geneds: ReturnType<typeof jsonSchema> } | null = null;
@@ -107,7 +119,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "POST /v1/reviews", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -149,6 +161,43 @@ const ROUTES: Route[] = [
   },
   {
     method: "POST",
+    path: /^\/v1\/reviews$/,
+    limited: true,
+    run: async ({ request, asker, reviews }) => {
+      if (!reviews) return error(503, "Posting reviews isn't set up on this server yet.");
+      const body = await readBody(request);
+      if (!body.ok) return body.res;
+      const value = parse(body.text);
+      if (value === undefined) return error(400, `The body must be a review as JSON. ${DOCS}`);
+      const c = checkReview(value);
+      if (!c.ok) return error(400, c.message);
+      const r = c.value;
+      // the course, and the professor when one is named, must be in the site's data
+      let course: Course;
+      try {
+        course = await asker.src.read<Course>(`course/${r.subject}/${r.number}.json`);
+      } catch (e) {
+        if (e instanceof NotFound) return error(400, `${r.subject} ${r.number} isn't in the course data.`);
+        return error(502, "The course data couldn't be read. Try again in a minute.");
+      }
+      if (r.professor && !course.instructors[r.professor]) return error(400, `That professor isn't listed for ${r.subject} ${r.number}.`);
+      if (reviews.limit && !reviews.limit(caller(request))) return error(429, "Too many reviews from this address. Try again in an hour.", { "Retry-After": "3600" });
+      let saved;
+      try {
+        saved = await reviews.store({ ...r, reviewer: await reviewerHash(reviews.hashKey, r.reviewer) });
+      } catch {
+        // nothing about the review itself is logged, only that saving failed
+        console.error(JSON.stringify({ reviews: "store failed" }));
+        return error(503, "The review couldn't be saved right now. Try again later.");
+      }
+      if (saved === "duplicate") return error(409, `This browser already posted a review of ${r.subject} ${r.number} for that term.`);
+      if (saved === "too_many") return error(429, "Too many reviews from this browser today. Try again tomorrow.");
+      if (saved === "invalid") return error(400, "The review doesn't fit what the database takes. Check the tags and the comment's length.");
+      return json({ status: "pending", message: "Posted. A moderator reads every review before it shows." }, 201, { "Cache-Control": "no-store" });
+    },
+  },
+  {
+    method: "POST",
     path: /^\/mcp$/,
     limited: true,
     run: async ({ request, asker, log }) => {
@@ -177,7 +226,7 @@ function caller(request: Request): string {
 }
 
 /** The API's fetch handler over `sourceFor()`'s data (tests pass the MCP fixtures). */
-export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)) }: ApiOptions = {}) {
+export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews }: ApiOptions = {}) {
   return {
     async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url);
@@ -201,7 +250,7 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
       if (!route) return error(405, `${url.pathname} takes ${at.map((r) => r.method).join(" or ")}.`, { Allow: [...at.map((r) => r.method), "OPTIONS"].join(", ") });
       if (route.limited && limit && !limit(caller(request)))
         return error(429, "Too many requests: each address gets 60 a minute. Wait a minute, or download the JSON files for bulk use (docs/API.md).", { "Retry-After": "60" });
-      return route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH }, match: path.match(route.path)!, log });
+      return route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH }, match: path.match(route.path)!, log, reviews });
     },
   };
 }

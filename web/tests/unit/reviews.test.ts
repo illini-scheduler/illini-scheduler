@@ -1,5 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { courseOptions, courseProfs, matchProfs, deleteDraft, draftKey, MAX_COMMENT, missing, parseCode, readDrafts, recentSince, recentTerms, rmpReviewsFor, saveDraft, sortTags, TAGS, type ReviewDraft } from "@/lib/reviews";
+import {
+  courseOptions,
+  courseProfs,
+  matchProfs,
+  deleteDraft,
+  draftKey,
+  loadPublicReviews,
+  MAX_COMMENT,
+  missing,
+  parseCode,
+  postProblems,
+  postReview,
+  readDrafts,
+  recentSince,
+  recentTerms,
+  reviewerId,
+  rmpReviewsFor,
+  saveDraft,
+  sortTags,
+  TAGS,
+  toPost,
+  type ReviewDraft,
+} from "@/lib/reviews";
 import type { Course, Instructor, Rmp, SearchCourse, SearchIndex } from "@/lib/types";
 
 const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, tags: [], comment: "", saved: "2026-11-29", ...p });
@@ -188,5 +210,83 @@ describe("drafts in this browser", () => {
     expect(readDrafts()).toEqual([draft()]);
     store["illini-scheduler:reviews:v1"] = "{not json";
     expect(readDrafts()).toEqual([]);
+  });
+});
+
+describe("posting a review (#132)", () => {
+  let store: Record<string, string> = {};
+  beforeEach(() => {
+    store = {};
+    vi.stubGlobal("window", { localStorage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => (store[k] = v) } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const ID = "b".repeat(64);
+  const body = (p: Record<string, unknown> = {}) => ({ ...toPost(draft({ prof: "challen|geoffrey", tags: ["Hard exams", "Clear lectures"], comment: "  ok  " }), ID), ...p });
+
+  it("sends the answers, the professor's key and the browser ID, and nothing else", () => {
+    expect(body()).toEqual({
+      subject: "CS",
+      number: "124",
+      term: "2026-sp",
+      professor: "challen|geoffrey",
+      hours: 8,
+      major: true,
+      attendance: "optional",
+      difficulty: 3,
+      again: true,
+      tags: ["Clear lectures", "Hard exams"],
+      comment: "ok",
+      reviewer: ID,
+    });
+    expect(postProblems(body())).toEqual([]);
+  });
+
+  it("names what's wrong with a body", () => {
+    expect(postProblems(null)).toEqual(["the review, as a JSON object"]);
+    expect(postProblems(body({ reviewer: "someone@illinois.edu" }))).toEqual(["the reviewer ID, 64 hex characters"]);
+    expect(postProblems(body({ professor: "no key" }))).toEqual(["the professor's key from the course file, or null"]);
+    expect(postProblems(body({ professor: null }))).toEqual([]);
+    expect(postProblems(body({ difficulty: 2.5 }))).toEqual(["difficulty"]);
+    expect(postProblems(body({ hours: 41 }))).toEqual(["hours a week (0 to 40)"]);
+    expect(postProblems(body({ tags: ["Mean"] }))).toEqual(["at most 5 of the listed tags"]);
+  });
+
+  it("makes one random reviewer ID per browser and keeps it", () => {
+    const a = reviewerId();
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(reviewerId()).toBe(a);
+    store = {};
+    expect(reviewerId()).not.toBe(a);
+  });
+
+  it("postReview: 201 is posted, 409 is already posted, anything else says why", async () => {
+    const answer = (status: number, json: unknown) => vi.fn(async () => new Response(JSON.stringify(json), { status }));
+    const ok = answer(201, { status: "pending" });
+    expect(await postReview(draft(), ok as unknown as typeof fetch)).toEqual({ ok: true, duplicate: false });
+    const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/v1/reviews");
+    expect(JSON.parse(init.body as string).reviewer).toBe(reviewerId());
+    expect(await postReview(draft(), answer(409, {}) as unknown as typeof fetch)).toEqual({ ok: true, duplicate: true });
+    expect(await postReview(draft(), answer(400, { error: { message: "Add difficulty." } }) as unknown as typeof fetch)).toEqual({ ok: false, message: "Add difficulty." });
+    const down = vi.fn(async () => {
+      throw new TypeError("offline");
+    });
+    expect(await postReview(draft(), down as unknown as typeof fetch)).toEqual({ ok: false, message: "The review server couldn't be reached." });
+  });
+
+  it("loadPublicReviews reads the course's approved reviews with the publishable key, and retries after a failure", async () => {
+    const fail = vi.fn(async () => new Response("", { status: 500 }));
+    expect(await loadPublicReviews("STAT", "107", fail as unknown as typeof fetch)).toBeNull();
+    const ok = vi.fn(async () => new Response(JSON.stringify([{ id: "x" }])));
+    expect(await loadPublicReviews("STAT", "107", ok as unknown as typeof fetch)).toEqual([{ id: "x" }]);
+    const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.STAT&number=eq.107&select=*");
+    expect(init.headers).toEqual({ apikey: expect.stringMatching(/^sb_publishable_/) });
+  });
+
+  it("a posted review is still a valid saved review", () => {
+    const list = saveDraft([], draft({ posted: "2026-12-01" }));
+    expect(readDrafts()).toEqual(list);
   });
 });

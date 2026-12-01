@@ -12,6 +12,10 @@ history).
 
 ### Added
 
+- Reviews can be posted. **Post review** on the Reviews page sends your review anonymously: no name, email or NetID,
+  only a random ID from your browser so it posts one review per course and term. A moderator reads each one first,
+  and a course's reviews show under Find reviews once it has 5 approved (#132).
+
 - An **Online** filter in the gen-ed finder, under Category: only gen-eds with an online section next term.
 - The HTTP API is live at https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api, for scripts and AI tools: course search, one course's sections, the
   gen-ed finder and the schedule builder, with no key. AI apps that add a connector by URL can use the MCP server at
@@ -34,7 +38,7 @@ history).
   bar at the top, opens it straight away.
 - The gen-ed finder's table and term row have no scrollbar: drag them sideways with the mouse, swipe, or use the
   arrow keys.
-- Reviews you save are listed under **Your reviews** instead of "Your drafts".
+- Reviews you save are listed under **Your reviews** instead of "Your drafts", each marked posted or not posted.
 - Just opened and the home page say live seat updates are under development. GitHub runs the live check only a few
   times a day, not every 10 minutes, so most changes show up with the daily check until the backend does it (#160).
 - The project moved into the **illini-scheduler** GitHub organization. The site is now at

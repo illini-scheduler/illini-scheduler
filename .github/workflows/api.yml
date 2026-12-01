@@ -60,6 +60,19 @@ jobs:
       - run: cd api && npm ci --prefer-offline && npm run bundle
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with: { version: 3.4.0 }
+      # POST /v1/reviews hashes each browser's random ID with this key (docs/BACKEND.md, D99). It's made once and never
+      # replaced: a new key would let every browser review the same course and term again. The value is never printed.
+      - name: Make sure the function secret REVIEWER_HASH_KEY exists
+        run: |
+          list=$(supabase secrets list --remote="$REF") || { echo "::error::Couldn't list the function secrets"; exit 1; }
+          if grep -q REVIEWER_HASH_KEY <<<"$list"; then
+            echo "REVIEWER_HASH_KEY is set"
+          else
+            supabase secrets set --remote="$REF" "REVIEWER_HASH_KEY=$(openssl rand -hex 32)" > /dev/null
+            echo "::notice::REVIEWER_HASH_KEY was missing and has been set"
+          fi
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       - name: Deploy the api function, public so callers need no Supabase key
         run: supabase functions deploy api --remote="$REF" --no-verify-jwt --yes
         env:
@@ -69,4 +82,7 @@ jobs:
           url="https://$REF.supabase.co/functions/v1/api"
           curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$url/health"
           curl --fail --silent --show-error --retry 3 --retry-delay 5 "$url/v1/terms" -o /dev/null
+          # an empty review is refused with 400, not 503: posting has its secret and the service key
+          code=$(curl --silent -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$url/v1/reviews")
+          [ "$code" = 400 ] || { echo "::error::POST /v1/reviews answered $code, not 400: posting reviews isn't set up"; exit 1; }
           echo "::notice::API live at $url"
