@@ -472,7 +472,10 @@ export function safeReturn(value: string | null, origin: string): string | null 
     return null;
   }
   if (u.origin !== origin) return null;
-  return value.startsWith("/") ? `${u.pathname}${u.search}${u.hash}` : u.href;
+  if (!value.startsWith("/")) return u.href;
+  // check what comes out, not only what went in: "/.//evil.test" resolves to the path "//evil.test", another site
+  const path = `${u.pathname}${u.search}${u.hash}`;
+  return path.startsWith("//") ? null : path;
 }
 
 /** The address to come back to after signing in: this page and its view, the form, and the review to post. */
