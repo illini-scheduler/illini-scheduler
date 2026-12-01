@@ -1,7 +1,7 @@
 -- pgTAP tests for the review tables (supabase/migrations/20261130000000_reviews.sql, #318).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(45);
 
 -- Who can reach what
 select ok(not has_schema_privilege('anon', 'private', 'usage'), 'the public key cannot use the private schema');
@@ -124,6 +124,97 @@ select throws_ok(
 );
 select throws_ok($$ select pg_temp.bad('reviewer', '"someone@illinois.edu"') $$, '23514', null,
   'an email address cannot be stored as the reviewer');
+
+-- Posting (supabase/migrations/20261201000000_review_posting.sql, #132): only the service role, through post_review
+select ok(not has_function_privilege('anon', 'public.post_review(jsonb)', 'execute'),
+  'the public key cannot post a review');
+select ok(not has_function_privilege('authenticated', 'public.post_review(jsonb)', 'execute'),
+  'a signed-in user cannot post a review');
+select ok(has_function_privilege('service_role', 'public.post_review(jsonb)', 'execute'),
+  'the service role (the API) can post a review');
+
+set local role service_role;
+select is(
+  public.post_review(jsonb_build_object(
+    'subject', 'PSYC', 'number', '100', 'term', '2026-fa', 'professor', 'smith|jo', 'hours', 6, 'major', false,
+    'attendance', 'optional', 'difficulty', 2, 'again', true, 'tags', jsonb_build_array('Engaging', 'Organized'),
+    'comment', 'Good intro.', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+  'posted', 'post_review saves a complete review'
+);
+select is(
+  public.post_review(jsonb_build_object(
+    'subject', 'PSYC', 'number', '100', 'term', '2026-fa', 'hours', 9, 'major', false, 'attendance', 'optional',
+    'difficulty', 4, 'again', false, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+  'duplicate', 'the same browser cannot post a second review of the course for that term'
+);
+select is(
+  public.post_review(jsonb_build_object(
+    'subject', 'PSYC', 'number', '100', 'term', '2026-sp', 'hours', 41, 'major', false, 'attendance', 'optional',
+    'difficulty', 4, 'again', false, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+  'invalid', 'a review that breaks a check is refused, not an error'
+);
+select is(
+  public.post_review(jsonb_build_object(
+    'subject', 'PSYC', 'number', '100', 'term', '2026-sp', 'hours', 4, 'major', false, 'attendance', 'optional',
+    'difficulty', 4, 'again', false, 'tags', '"Engaging"'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+  'invalid', 'tags that are not a list are refused'
+);
+select is(
+  public.post_review(jsonb_build_object(
+    'subject', 'PSYC', 'number', '100', 'term', '2026-sp', 'professor', 'no pipe', 'hours', 4, 'major', false,
+    'attendance', 'optional', 'difficulty', 4, 'again', false, 'tags', '[]'::jsonb, 'comment', '',
+    'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+  'invalid', 'a professor that is not a course-file key is refused'
+);
+do $$
+begin
+  for i in 1..9 loop
+    perform public.post_review(jsonb_build_object(
+      'subject', 'ECON', 'number', (100 + i)::text, 'term', '2026-fa', 'hours', 5, 'major', true,
+      'attendance', 'required', 'difficulty', 3, 'again', true, 'tags', '[]'::jsonb, 'comment', '',
+      'reviewer', encode(sha256('p1'::bytea), 'hex')));
+  end loop;
+end $$;
+select is(
+  public.post_review(jsonb_build_object(
+    'subject', 'ECON', 'number', '200', 'term', '2026-fa', 'hours', 5, 'major', true, 'attendance', 'required',
+    'difficulty', 3, 'again', true, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+  'too_many', 'an eleventh review from one browser in a day is refused'
+);
+reset role;
+select is(
+  (select status from private.reviews where subject = 'PSYC' and reviewer = encode(sha256('p1'::bytea), 'hex')),
+  'pending', 'a posted review waits for a moderator'
+);
+select is(
+  (select professor from private.reviews where subject = 'PSYC' and reviewer = encode(sha256('p1'::bytea), 'hex')),
+  'smith|jo', 'the professor is kept'
+);
+select is(
+  (select tags from private.reviews where subject = 'PSYC' and reviewer = encode(sha256('p1'::bytea), 'hex')),
+  array['Engaging', 'Organized'], 'the tags are kept'
+);
+
+-- The professor shows only once they have 5 approved reviews of the course: STAT 100 has 5 for smith|jo, 1 for doe|al
+insert into private.reviews (subject, number, term, professor, hours, major, attendance, difficulty, again, reviewer,
+                             status)
+select 'STAT', '100', '2026-fa', case when i <= 5 then 'smith|jo' else 'doe|al' end, 5, true, 'required', 3, true,
+       encode(sha256(('s' || i)::bytea), 'hex'), 'approved'
+from generate_series(1, 6) i;
+set local role anon;
+select is(
+  (select count(*)::int from public.course_reviews where subject = 'STAT' and professor = 'smith|jo'), 5,
+  'a professor with 5 approved reviews of the course is shown'
+);
+select is(
+  (select count(*)::int from public.course_reviews where subject = 'STAT' and professor is null), 1,
+  'a professor with fewer than 5 is not'
+);
+select is(
+  (select count(*)::int from public.course_reviews where subject = 'PSYC'), 0,
+  'a pending review is not shown'
+);
+reset role;
 
 select * from finish();
 rollback;

@@ -6,7 +6,23 @@ import { loadIndex } from "./SearchBox";
 import RmpMeters from "./course/RmpMeters";
 import Icon from "./ui/Icon";
 import { courseHref, fmtDate, fmtInt, termLabel } from "@/lib/format";
-import { courseProfs, deleteDraft, matchProfs, PROF_SEARCH_MIN, recentSince, draftKey, parseCode, readDrafts, rmpReviewsFor, type CourseProf, type ReviewDraft } from "@/lib/reviews";
+import {
+  courseProfs,
+  deleteDraft,
+  draftKey,
+  isGoodTag,
+  loadPublicReviews,
+  matchProfs,
+  parseCode,
+  PROF_SEARCH_MIN,
+  readDrafts,
+  recentSince,
+  rmpReviewsFor,
+  sortTags,
+  type CourseProf,
+  type PublicReview,
+  type ReviewDraft,
+} from "@/lib/reviews";
 import type { Course, SearchIndex } from "@/lib/types";
 
 type View = { write: boolean; code: string; prof: string };
@@ -33,7 +49,7 @@ const taught = (p: CourseProf) =>
 
 /**
  * The Reviews page (#128): first, both options, finding reviews and writing one. Finding goes course, then professor,
- * then their reviews: ours (none can be posted yet), your own drafts, and Rate My Professors, kept apart (#128).
+ * then their reviews: students' approved reviews posted here (#132), your own, and Rate My Professors, kept apart.
  */
 export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
   const id = useId();
@@ -173,7 +189,7 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
                           <span className="block text-sm text-muted">
                             {taught(p)}
                             {p.rmp?.rating != null && `, RMP ${p.rmp.rating.toFixed(1)} from ${fmtInt(p.rmp.num_ratings)}`}
-                            {mine > 0 && `, ${mine} draft${mine === 1 ? "" : "s"}`}
+                            {mine > 0 && `, ${mine} of yours`}
                           </span>
                         </button>
                       </li>
@@ -200,12 +216,53 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
   );
 }
 
-/** One professor's reviews for a course, by source: ours, your drafts, then Rate My Professors. */
+/** One approved review from the public view: its tags first, then the answers and the comment. */
+function PublicCard({ r }: { r: PublicReview }) {
+  return (
+    <li className="rounded border border-line bg-white p-3" data-testid="public-review">
+      {r.tags.length > 0 && (
+        <ul className="flex flex-wrap gap-1" aria-label="The professor">
+          {sortTags(r.tags).map((t) => (
+            <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
+              {t}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-1 text-sm">
+        {r.hours} hours a week, difficulty {r.difficulty} of 5, {r.again ? "would take it again" : "wouldn't take it again"}. {r.major ? "For their major" : "Not for their major"}, attendance{" "}
+        {r.attendance === "required" ? "required" : "not required"}.
+      </p>
+      {r.comment && <p className="mt-1 text-sm whitespace-pre-line">{r.comment}</p>}
+      {r.term && <p className="mt-1 text-sm text-muted">Took it {termLabel(r.term)}</p>}
+    </li>
+  );
+}
+
+/** A course's approved reviews from Supabase: undefined while loading, null when they can't be read. */
+function usePublicReviews(s: string, n: string): PublicReview[] | null | undefined {
+  const [list, setList] = useState<PublicReview[] | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    setList(undefined);
+    loadPublicReviews(s, n).then((x) => live && setList(x));
+    return () => {
+      live = false;
+    };
+  }, [s, n]);
+  return list;
+}
+
+/** One professor's reviews for a course, by source: students' reviews here, your own, then Rate My Professors. */
 function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Course; prof: CourseProf; drafts: ReviewDraft[]; onDelete: (key: string) => void; onWrite: () => void }) {
   const here = `${course.subject} ${course.number}`;
   const { reviews, others } = useMemo(() => rmpReviewsFor(prof.rmp, course), [prof.rmp, course]);
   const [all, setAll] = useState(false);
   const shown = all ? reviews : reviews.slice(0, 4);
+  const ours = usePublicReviews(course.subject, course.number);
+  const forProf = (ours ?? []).filter((r) => r.professor === prof.key);
+  const rest = (ours ?? []).filter((r) => r.professor !== prof.key);
+  const [showRest, setShowRest] = useState(false);
   return (
     <section aria-label={`Reviews of ${prof.name}`} className="min-w-0 space-y-5" data-testid="prof-reviews">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -218,11 +275,43 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
         </button>
       </div>
 
-      <div>
+      <div data-testid="our-reviews">
         <h4 className="font-semibold">Illini Scheduler reviews</h4>
-        <p className="text-sm text-muted" data-testid="our-reviews">
-          None yet. Reviews can&apos;t be posted until the review server is ready; for now they&apos;re saved as drafts in your browser.
-        </p>
+        {ours === undefined ? (
+          <p className="text-sm text-muted">Loading students&apos; reviews...</p>
+        ) : ours === null ? (
+          <p className="text-sm text-muted">Students&apos; reviews couldn&apos;t be loaded right now. Try again later.</p>
+        ) : !ours.length ? (
+          <p className="text-sm text-muted">
+            None shown for {here} yet. A course&apos;s reviews show once a moderator has approved 5, so no one in a small class can be picked out.
+          </p>
+        ) : (
+          <>
+            {forProf.length ? (
+              <ul className="mt-1 grid grid-cols-1 gap-2 xl:grid-cols-2">
+                {forProf.map((r) => (
+                  <PublicCard key={r.id} r={r} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">None that name {prof.name} yet. A professor is shown once they have 5 approved reviews of the course.</p>
+            )}
+            {rest.length > 0 && (
+              <div className="mt-2">
+                <button type="button" className="font-semibold text-action hover:underline" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
+                  {showRest ? "Hide" : "Show"} {rest.length} other {rest.length === 1 ? "review" : "reviews"} of {here}
+                </button>
+                {showRest && (
+                  <ul className="mt-1 grid grid-cols-1 gap-2 xl:grid-cols-2">
+                    {rest.map((r) => (
+                      <PublicCard key={r.id} r={r} />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {drafts.length > 0 && (

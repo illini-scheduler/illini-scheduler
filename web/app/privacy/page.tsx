@@ -23,7 +23,8 @@ export default function PrivacyPage() {
         <p className="mt-1 text-muted">Last updated {fmtDate(UPDATED)}</p>
         <p className="mt-3">
           The short version: everything you enter stays in your browser. There are no accounts, no analytics, no ads and no trackers. The only things
-          that leave your browser are what you put in a link you share, and, if you turn on seat alerts, the sections you want alerts for.
+          that leave your browser are what you put in a link you share, the reviews you post, and, if you turn on seat alerts, the sections you
+          want alerts for.
         </p>
       </header>
 
@@ -105,6 +106,15 @@ export default function PrivacyPage() {
             encrypt messages to it) and the term and CRN of each section. Nothing else. Turning the alert off, stopping all alerts or no longer
             watching the section deletes it from the server. Alerts aren&apos;t switched on yet; the button appears when they are.
           </li>
+          <li data-testid="posted-reviews">
+            <strong>Reviews you post.</strong> &ldquo;Post review&rdquo; on the Reviews page sends the course, the term, the professor if you picked
+            one, your answers and your comment to the review server (Supabase), with a random ID this browser made. It never asks for or sends your
+            name, email or NetID. The server keeps only a keyed hash of the ID, so one browser posts one review per course and term, and the database
+            can&apos;t tell who wrote a review. Like any web host, Supabase sees your IP address; the review server uses it only to count posts
+            for a limit, in memory, and doesn&apos;t save it with the review. A moderator reads each review before it shows, and a
+            course&apos;s reviews show once it has 5 approved. Removing a review from this browser doesn&apos;t delete the posted copy: ask in a
+            GitHub issue, naming the course, term and what it said.
+          </li>
           <li>
             <strong>Loading the site.</strong> GitHub hosts the site and the live seat file, so like any web host it sees your IP address and browser
             when pages load, under{" "}
@@ -123,8 +133,8 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p className="mt-3">
-          Accounts and course reviews are planned. Before either goes live, this page will say exactly what they store, and you&apos;ll be able to
-          download or delete it.
+          Accounts are planned. Before they go live, this page will say exactly what they store, and you&apos;ll be able to download or delete
+          it.
         </p>
       </section>
 

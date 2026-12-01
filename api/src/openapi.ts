@@ -80,6 +80,44 @@ export function openApi(version: string, origin: string) {
           responses: { "200": answer("The top schedules, each with its CRNs, sections, warnings and a link that opens it on the site"), ...errors },
         },
       },
+      "/v1/reviews": {
+        post: {
+          operationId: "postReview",
+          summary: "Post an anonymous course review, as the site's Reviews page does. It waits for a moderator; approved reviews are read from Supabase's course_reviews view",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["subject", "number", "term", "hours", "major", "attendance", "difficulty", "again", "tags", "comment", "reviewer"],
+                  properties: {
+                    subject: { type: "string", pattern: "^[A-Z]{2,5}$" },
+                    number: { type: "string", pattern: "^[0-9]{3}$" },
+                    term: { type: "string", pattern: "^[0-9]{4}-(sp|su|fa|wi)$", description: "The term the student took it" },
+                    professor: { type: ["string", "null"], description: "The professor's key in the course file, like challen|geoffrey" },
+                    hours: { type: "integer", minimum: 0, maximum: 40, description: "Hours a week on the class, lectures included" },
+                    major: { type: "boolean" },
+                    attendance: { enum: ["required", "optional"] },
+                    difficulty: { type: "integer", minimum: 1, maximum: 5 },
+                    again: { type: "boolean", description: "Would take it again" },
+                    tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "From the Reviews page's list" },
+                    comment: { type: "string", maxLength: 1000 },
+                    reviewer: { type: "string", pattern: "^[0-9a-f]{64}$", description: "A random ID the browser keeps; only a keyed hash of it is stored" },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "201": { description: "Posted, waiting for a moderator" },
+            "400": { $ref: "#/components/responses/BadRequest" },
+            "409": { description: "This browser already posted a review of that course for that term" },
+            "429": { $ref: "#/components/responses/TooMany" },
+            "503": { description: "Reviews can't be saved right now" },
+          },
+        },
+      },
     },
     components: {
       schemas: {

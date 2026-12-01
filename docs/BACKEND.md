@@ -19,15 +19,17 @@ under Deploying.
 | `GET /v1/courses/{subject}/{number}` | One course and its sections (MCP `get_course`) |
 | `GET /v1/geneds` | The gen-ed finder (MCP `find_geneds`) |
 | `POST /v1/schedules` | The schedule builder, up to 10 courses (MCP `build_schedules`) |
+| `POST /v1/reviews` | An anonymous course review from the Reviews page, saved as pending (#132) |
 | `POST /mcp` | The MCP server over Streamable HTTP |
 
 Arguments and answers: [API.md](API.md#http-api) and `/v1/openapi.json`.
 
-**The API needs no database.** It reads the site's public JSON from GitHub Pages, which GitHub Actions rebuilds every
+**The API reads no database.** It reads the site's public JSON from GitHub Pages, which GitHub Actions rebuilds every
 night, and answers with the MCP server's code: `mcp/src/schemas.ts` has the arguments and `mcp/src/answers.ts` the
 answers. So the API, the MCP server and the site agree, and `api/test/api.test.ts` asks each endpoint and the
-matching MCP tool the same question. Supabase is only where the code runs. Its database is for what students write
-later: accounts (#151), push subscriptions (#91) and reviews (#128).
+matching MCP tool the same question. The one write is `POST /v1/reviews`, which saves a review through the database
+function `post_review` (below). The database is also for what students may write later: accounts (#151) and push
+subscriptions (#91).
 
 ## The code
 
@@ -44,8 +46,15 @@ later: accounts (#151), push subscriptions (#91) and reviews (#128).
   2026-11-29), else `X-Real-IP`. `X-Forwarded-For` isn't used: its first entry is whatever the caller sent (#275).
   When 10,000 addresses are counted, expired ones go first, then the half with the fewest requests, so a flood of new
   addresses can't reset the count of one that's calling a lot.
-- POST bodies (`/v1/schedules`, `/mcp`) are read up to 20,000 bytes and answered 413 past that, whether or not the
+- POST bodies (`/v1/schedules`, `/v1/reviews`, `/mcp`) are read up to 20,000 bytes and answered 413 past that, whether or not the
   request says its length (#275). The MCP transport gets the body already parsed, so it's read once.
+- `api/src/reviews.ts`: `POST /v1/reviews` (#132, D99). It checks the body with `postProblems` from
+  `web/lib/reviews.ts`, the same check the form makes, checks that the course and the professor are in the site's
+  data, hashes the browser's random `reviewer` ID with HMAC-SHA256 keyed with `REVIEWER_HASH_KEY`, and calls
+  `public.post_review` over Supabase's REST API with the service key Supabase gives every Edge Function
+  (`SUPABASE_SERVICE_ROLE_KEY`, else the default key in `SUPABASE_SECRET_KEYS`). 10 reviews an hour per address are
+  counted in memory, like `limit.ts`; the database allows 10 a day per browser. Without the secret or the service key
+  it answers 503. A failed save logs only `{"reviews": "store failed"}`, never the review.
 - `api/src/subscriptions.ts`: what the alert server (#91) will accept at `POST /subscriptions`: an endpoint on a
   browser's push service, the subscription's keys and at most 40 sections (docs/PUSH.md, #277). Nothing serves it yet.
 - `npm run bundle` builds all of it, zod and `web/lib` included, into one file with no imports,
@@ -106,6 +115,10 @@ The deploy job needs, once, from an admin of the repository (Settings, Secrets a
    An admin sets both with `gh secret set NAME` and pastes the value at the prompt; never in an issue or a chat.
 2. The Actions variable `SUPABASE_PROJECT_REF` = `gdohyixadwipbmeennlt`. The deploy job is skipped until it's set.
 
+The deploy job also makes sure the function secret `REVIEWER_HASH_KEY` exists, and sets it to 32 random bytes from
+`openssl rand -hex 32` the first time. The value is never printed and never in the repository. Don't change it once
+reviews are posted: the same browser would then get a new hash, and could review a course and term again.
+
 ## Limits
 
 Supabase's free plan gives an Edge Function at most 2 s of CPU, 256 MB of memory and 150 s of wall-clock time per
@@ -129,8 +142,7 @@ error, and the caller can try fewer courses.
 ## The database
 
 The schema is in `supabase/migrations/`, one SQL file per change, applied in name order and never edited in the
-dashboard (#149, #311). Nothing a student writes is stored yet; the review tables are ready for when posting opens
-(#132):
+dashboard (#149, #311). The only thing students write to it is reviews (#132):
 
 - An event trigger, `rls_auto_enable`, turns on row-level security for every table created in `public`, so a new
   table answers nothing to the public key until a migration adds its policies.
@@ -138,14 +150,35 @@ dashboard (#149, #311). Nothing a student writes is stored yet; the review table
 - `private.reviews` and `private.review_reports` (#318): anonymous course reviews, with the Reviews page's questions
   (`web/lib/reviews.ts`) and the same limits as check constraints, and reports for moderation (#134). The schema
   `private` isn't served by the REST API and the public key can't use it; only the service role reads or writes it.
-  A review keeps `reviewer`, an HMAC-SHA256 of the student's `@illinois.edu` address keyed with the function secret
-  `REVIEWER_HASH_KEY` (set on the project, 32 random bytes),
-  never the address, and one student gets one review per course and term. It's `pending` until a maintainer approves
-  it.
+  A review keeps `reviewer`, an HMAC-SHA256 of a random ID the student's browser made, keyed with the function secret
+  `REVIEWER_HASH_KEY` (32 random bytes, set on the project), so one browser gets one review per course and term and
+  nothing says who wrote it (D99). `professor` is the course-file key of the professor the student picked, or null.
+  It's `pending` until a maintainer approves it.
+- `public.post_review(review jsonb)` saves one review and answers `posted`, `duplicate`, `too_many` (10 in a day from
+  one browser) or `invalid`. Only the service role may call it, so only the API posts.
 - `public.course_reviews` and `public.course_review_summaries`: what anyone can read, at
   `https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
   without the reviewer, the status or when it was posted, and only for a course with at least 5 approved reviews. A
-  course's reviews show their terms only when every term they're from has 5 approved reviews, and `id` is random.
+  course's reviews show their terms only when every term they're from has 5 approved reviews, a review's professor
+  only when that professor has 5 approved reviews of the course, and `id` is random. The Reviews page reads
+  `course_reviews` with the publishable key (`web/lib/backend.ts`).
+
+### Moderating reviews
+
+Every posted review waits as `pending`. In the dashboard's SQL editor, as the project's owner:
+
+```sql
+-- what's waiting, oldest first
+select id, subject, number, term, professor, difficulty, tags, comment, created_at
+from private.reviews where status = 'pending' order by created_at;
+
+-- approve one, or hide it with a reason
+update private.reviews set status = 'approved', moderated_at = now() where id = 123;
+update private.reviews set status = 'hidden', status_reason = 'Names a student', moderated_at = now() where id = 124;
+```
+
+To delete a review a student asks about, find it by course, term and what it said, and `delete` it; nothing links a
+review to a person, so there's no other way to find it.
 
 `.github/workflows/database.yml` applies every migration to a fresh local database and runs the pgTAP tests in
 `supabase/tests/database/` on each pull request that touches them. On `main` it runs `supabase db push` to the project,
@@ -177,7 +210,8 @@ and a paused project can be resumed for a year with its data.
 
 - Put a new endpoint's arguments in `mcp/src/schemas.ts` and its answer in `mcp/src/answers.ts` when the MCP server
   should offer it too. Otherwise keep it in `api/src/`.
-- Nothing behind a NetID login, ever, and nothing about the person asking is stored.
+- Nothing behind a NetID login, ever, and nothing about the person asking is stored. A review stores only what the
+  student wrote and the keyed hash of their browser's random ID.
 - Secrets the function needs go in Supabase with `supabase secrets set`, never in the repository.
 - Every table gets policies in the migration that creates it, and a pgTAP test that one user can't read another's
   rows.

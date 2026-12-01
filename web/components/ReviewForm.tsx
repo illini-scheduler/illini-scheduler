@@ -18,6 +18,7 @@ import {
   MAX_TAGS,
   missing,
   parseCode,
+  postReview,
   readDrafts,
   recentTerms,
   saveDraft,
@@ -188,8 +189,8 @@ export function useCourse(code: string): Course | null {
   return course && `${course.subject} ${course.number}` === k ? course : null;
 }
 
-/** A saved draft: the course, term and professor, then its tags first so the gist comes before the details. */
-export function DraftCard({ d, onEdit, onDelete }: { d: ReviewDraft; onEdit?: () => void; onDelete: () => void }) {
+/** One of your reviews: the course, term and professor, then its tags first so the gist comes before the details. */
+export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d: ReviewDraft; onEdit?: () => void; onDelete: () => void; onPost?: () => void; posting?: boolean }) {
   return (
     <li className="rounded border border-line bg-white p-3">
       <div className="flex items-start justify-between gap-2">
@@ -198,7 +199,7 @@ export function DraftCard({ d, onEdit, onDelete }: { d: ReviewDraft; onEdit?: ()
           {d.profName && <span className="block font-normal">{d.profName}</span>}
         </span>
         <span className="flex shrink-0 gap-1">
-          {onEdit && (
+          {onEdit && !d.posted && (
             <button type="button" className="rounded px-2 text-sm font-semibold text-action hover:underline" onClick={onEdit}>
               Edit
             </button>
@@ -206,7 +207,8 @@ export function DraftCard({ d, onEdit, onDelete }: { d: ReviewDraft; onEdit?: ()
           <button
             type="button"
             className="inline-flex size-8 items-center justify-center rounded text-muted hover:text-action"
-            aria-label={`Delete the draft for ${d.s} ${d.n}, ${termLabel(d.term)}`}
+            aria-label={d.posted ? `Remove your review of ${d.s} ${d.n}, ${termLabel(d.term)}, from this browser` : `Delete the draft for ${d.s} ${d.n}, ${termLabel(d.term)}`}
+            title={d.posted ? "Removes it from this browser only. The posted review stays." : undefined}
             onClick={onDelete}
           >
             <Icon name="x" />
@@ -227,15 +229,28 @@ export function DraftCard({ d, onEdit, onDelete }: { d: ReviewDraft; onEdit?: ()
         {d.attendance === "required" ? "required" : "not required"}.
       </p>
       {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
-      <p className="mt-1 text-sm text-muted">Saved {fmtDate(d.saved)}</p>
+      {d.posted ? (
+        <p className="mt-1 text-sm text-muted" data-testid="review-status">
+          Posted {fmtDate(d.posted)}. Waiting for a moderator.
+        </p>
+      ) : (
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted" data-testid="review-status">
+          Saved {fmtDate(d.saved)}, not posted.
+          {onPost && (
+            <button type="button" className="font-semibold text-action underline disabled:opacity-60" onClick={onPost} disabled={posting}>
+              {posting ? "Posting..." : "Post it"}
+            </button>
+          )}
+        </p>
+      )}
     </li>
   );
 }
 
 /**
  * The Reviews page (#128): a course, the term it was taken, a few one-tap questions, tags for the professor's teaching
- * and a comment, laid out to fit one screen at 1280px. Posting needs the review backend (#89, #132), so for now a review
- * is saved as a draft in this browser and nothing is sent anywhere.
+ * and a comment, laid out to fit one screen at 1280px. "Post review" posts it anonymously (#132, D99) and keeps a copy
+ * in this browser; one that couldn't be posted stays here to post again.
  */
 export default function ReviewForm({ currentTerm, initialCode = "", initialProf = "" }: { currentTerm: string; initialCode?: string; initialProf?: string }) {
   const id = useId();
@@ -244,6 +259,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
   const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [posting, setPosting] = useState<string | null>(null);
   const terms = recentTerms(currentTerm, 9);
 
   useEffect(() => {
@@ -259,7 +275,25 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
   };
   const toggleTag = (t: string) => set({ tags: form.tags.includes(t) ? form.tags.filter((x) => x !== t) : form.tags.length < MAX_TAGS ? [...form.tags, t] : form.tags });
 
-  const submit = () => {
+  /** Posts a complete review and keeps it here, marked posted, or unposted with why. */
+  const send = async (d: ReviewDraft, list: ReviewDraft[]) => {
+    const what = `${d.s} ${d.n}, ${termLabel(d.term)}`;
+    setPosting(draftKey(d));
+    setMsg(null);
+    setSaved(null);
+    const r = await postReview(d);
+    setPosting(null);
+    if (r.ok) {
+      setDrafts(saveDraft(list, { ...d, posted: new Date().toISOString().slice(0, 10) }));
+      setSaved(r.duplicate ? `You already posted a review of ${what} from this browser, so this one wasn't added.` : `Posted your review of ${what}. A moderator reads it before it shows.`);
+      return true;
+    }
+    setDrafts(saveDraft(list, d));
+    setMsg(`Couldn't post your review of ${what}: ${r.message} It's saved under Your reviews; post it from there later.`);
+    return false;
+  };
+
+  const submit = async () => {
     const code = parseCode(form.code);
     if (!code) return setMsg("Type a course code like CS 124, or pick one from the list.");
     if (index && !index.courses.some((c) => c.s === code[0] && c.n === code[1])) return setMsg(`${code[0]} ${code[1]} isn't in the course data this site has. Check the code.`);
@@ -281,9 +315,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     };
     const gaps = missing(d);
     if (gaps.length) return setMsg(`Add ${gaps.join(", ")}.`);
-    setDrafts(saveDraft(drafts, d));
-    setMsg(null);
-    setSaved(`${d.s} ${d.n}, ${termLabel(d.term)}`);
+    if (drafts.some((x) => x.posted && draftKey(x) === draftKey(d))) return setMsg(`You already posted a review of ${d.s} ${d.n} for ${termLabel(d.term)}. Pick another term.`);
+    await send(d, drafts);
     setForm(EMPTY);
   };
 
@@ -304,14 +337,15 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          submit();
+          void submit();
         }}
       >
         <h2 id={`${id}-h`} className="inline-flex items-center font-display text-xl font-bold text-heading lg:col-span-2">
           Write a review
           <Info label="About reviews">
-            Reviews can&apos;t be posted yet: posting needs the review server, which isn&apos;t built. Until then, what you write is saved as a draft in
-            this browser only. Nothing is sent anywhere. The questions may change before posting opens.
+            Reviews are anonymous: no name, email or NetID is asked for or sent. Your browser sends a random ID with each review, so it can post one
+            review per course and term; only a keyed hash of that ID is stored. A moderator reads every review before it shows, and a course&apos;s
+            reviews show once it has 5 approved, so no one in a small class can be picked out.
           </Info>
         </h2>
 
@@ -451,11 +485,15 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <button type="submit" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-action px-4 font-semibold text-white hover:bg-action-dark">
+            <button
+              type="submit"
+              disabled={posting !== null}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded bg-action px-4 font-semibold text-white hover:bg-action-dark disabled:opacity-60"
+            >
               <Icon name="check" />
-              Save draft
+              {posting ? "Posting..." : "Post review"}
             </button>
-            <p className="text-sm text-muted">Posting opens once the review server is ready. Your reviews stay in this browser until then.</p>
+            <p className="text-sm text-muted">Anonymous. A moderator reads it before it shows.</p>
           </div>
           {msg && (
             <p className="text-sm" role="alert">
@@ -464,7 +502,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
           )}
           {saved && (
             <p className="text-sm" role="status">
-              Saved your draft for {saved}.
+              {saved}
             </p>
           )}
         </div>
@@ -475,11 +513,18 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
           Your reviews
         </h2>
         {!drafts.length ? (
-          <p className="mt-2 text-muted">None yet. A review you save shows here.</p>
+          <p className="mt-2 text-muted">None yet. A review you post shows here, in this browser only.</p>
         ) : (
           <ul className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
             {drafts.map((d) => (
-              <DraftCard key={draftKey(d)} d={d} onEdit={() => edit(d)} onDelete={() => setDrafts(deleteDraft(drafts, draftKey(d)))} />
+              <DraftCard
+                key={draftKey(d)}
+                d={d}
+                onEdit={() => edit(d)}
+                onDelete={() => setDrafts(deleteDraft(drafts, draftKey(d)))}
+                onPost={() => void send(d, drafts)}
+                posting={posting === draftKey(d)}
+              />
             ))}
           </ul>
         )}

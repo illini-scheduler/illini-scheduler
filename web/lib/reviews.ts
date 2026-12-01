@@ -1,6 +1,8 @@
-// Course reviews (#128), first step: the Reviews page's form. There's no backend for reviews yet (#89, #132), so a
-// review is a draft kept in this browser (localStorage) and nothing is sent anywhere. The questions are provisional
-// until Reviews 3 (#131) settles them (DECISIONS D84).
+// Course reviews (#128): the Reviews page's form, what it posts and what it shows. A review is kept in this browser
+// (localStorage) and posted, anonymously, to POST /v1/reviews (#132, DECISIONS D99): it carries no name, address or
+// NetID, only a random ID this browser makes, so one browser posts one review per course and term. The questions are
+// provisional until Reviews 3 (#131) settles them (DECISIONS D84).
+import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
 import { dataUrl } from "./format";
 import { search } from "./search";
 import { normCourse } from "./sections";
@@ -28,6 +30,8 @@ export type ReviewDraft = {
   comment: string;
   /** when it was last saved, an ISO date */
   saved: string;
+  /** when it was posted, an ISO date; left out until then */
+  posted?: string;
 };
 
 export type Attendance = "required" | "optional";
@@ -122,6 +126,7 @@ const valid = (d: unknown): d is ReviewDraft => {
     (r.again === null || typeof r.again === "boolean") &&
     (r.major === null || typeof r.major === "boolean") &&
     (r.attendance === null || typeof r.attendance === "string") &&
+    (r.posted === undefined || typeof r.posted === "string") &&
     Array.isArray(r.tags) &&
     missing(r as ReviewDraft).length === 0
   );
@@ -248,6 +253,153 @@ export function loadCourse(s: string, n: string): Promise<Course | null> {
       .then((r) => (r.ok ? (r.json() as Promise<Course>) : null))
       .catch(() => null);
     courseFiles.set(k, p);
+  }
+  return p;
+}
+
+/** What the site sends to POST /v1/reviews: the answers, the professor's key, and this browser's random ID. */
+export type ReviewPost = {
+  subject: string;
+  number: string;
+  term: string;
+  professor: string | null;
+  hours: number;
+  major: boolean;
+  attendance: Attendance;
+  difficulty: number;
+  again: boolean;
+  tags: string[];
+  comment: string;
+  reviewer: string;
+};
+
+/** A reviewer ID: 32 random bytes in hex. */
+export const REVIEWER_RE = /^[0-9a-f]{64}$/;
+/** A professor's key in a course file: "challen|geoffrey". */
+const PROF_RE = /^[^|]{1,60}\|[^|]{0,60}$/;
+
+/** A complete review as the body of POST /v1/reviews. */
+export function toPost(d: ReviewDraft, reviewer: string): ReviewPost {
+  return {
+    subject: d.s,
+    number: d.n,
+    term: d.term,
+    professor: d.prof,
+    hours: d.hours ?? -1,
+    major: d.major ?? false,
+    attendance: d.attendance ?? "optional",
+    difficulty: d.difficulty ?? 0,
+    again: d.again ?? false,
+    tags: sortTags(d.tags),
+    comment: d.comment.trim(),
+    reviewer,
+  };
+}
+
+/**
+ * What's wrong with a POST /v1/reviews body, [] when it can be stored: the form's own checks (`missing`) and the shapes
+ * the database takes (supabase/migrations). The site and the API both use it, so they agree.
+ */
+export function postProblems(x: unknown): string[] {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return ["the review, as a JSON object"];
+  const r = x as Record<string, unknown>;
+  const out: string[] = [];
+  if (typeof r.subject !== "string" || !/^[A-Z]{2,5}$/.test(r.subject) || typeof r.number !== "string" || !/^\d{3}$/.test(r.number)) out.push("the course, as subject and number");
+  if (typeof r.term !== "string" || !/^\d{4}-(sp|su|fa|wi)$/.test(r.term)) out.push("the term you took it, like 2026-fa");
+  if (r.professor != null && (typeof r.professor !== "string" || !PROF_RE.test(r.professor))) out.push("the professor's key from the course file, or null");
+  if (typeof r.major !== "boolean") out.push("whether it's for your major");
+  if (typeof r.again !== "boolean") out.push("whether you'd take it again");
+  if (typeof r.difficulty !== "number" || !Number.isInteger(r.difficulty)) out.push("difficulty");
+  if (typeof r.comment !== "string") out.push("a comment, as text");
+  if (!Array.isArray(r.tags) || r.tags.some((t) => typeof t !== "string")) out.push("tags, as a list");
+  if (typeof r.reviewer !== "string" || !REVIEWER_RE.test(r.reviewer)) out.push("the reviewer ID, 64 hex characters");
+  if (out.length) return out;
+  return missing({
+    s: r.subject as string,
+    n: r.number as string,
+    term: r.term as string,
+    hours: typeof r.hours === "number" ? r.hours : null,
+    major: r.major as boolean,
+    attendance: typeof r.attendance === "string" ? (r.attendance as Attendance) : null,
+    difficulty: r.difficulty as number,
+    again: r.again as boolean,
+    tags: r.tags as string[],
+    comment: r.comment as string,
+  });
+}
+
+const REVIEWER_KEY = "illini-scheduler:reviewer:v1";
+
+/**
+ * This browser's reviewer ID: 32 random bytes, made once and kept in localStorage. It's sent with each review so one
+ * browser posts one review per course and term; the database keeps only a keyed hash of it (D99).
+ */
+export function reviewerId(): string {
+  try {
+    const kept = window.localStorage.getItem(REVIEWER_KEY);
+    if (kept && REVIEWER_RE.test(kept)) return kept;
+  } catch {
+    /* storage unavailable: a new ID for this page */
+  }
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    window.localStorage.setItem(REVIEWER_KEY, id);
+  } catch {
+    /* not kept: the next page makes another */
+  }
+  return id;
+}
+
+export type PostResult = { ok: true; duplicate: boolean } | { ok: false; message: string };
+
+/** Posts a complete review. One this browser already posted for that course and term counts as posted. */
+export async function postReview(d: ReviewDraft, fetcher: typeof fetch = fetch): Promise<PostResult> {
+  try {
+    const res = await fetcher(`${API_URL}/v1/reviews`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(toPost(d, reviewerId())),
+    });
+    if (res.ok) return { ok: true, duplicate: false };
+    if (res.status === 409) return { ok: true, duplicate: true };
+    const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    return { ok: false, message: body?.error?.message ?? `The server answered ${res.status}.` };
+  } catch {
+    return { ok: false, message: "The review server couldn't be reached." };
+  }
+}
+
+/** An approved review, as anyone can read it (the public.course_reviews view). */
+export type PublicReview = {
+  id: string;
+  subject: string;
+  number: string;
+  /** null unless every term of this course's reviews has 5 */
+  term: string | null;
+  hours: number;
+  major: boolean;
+  attendance: Attendance;
+  difficulty: number;
+  again: boolean;
+  tags: string[];
+  comment: string;
+  /** the professor's key, only once that professor has 5 approved reviews of the course; null otherwise */
+  professor?: string | null;
+};
+
+const publicReviews = new Map<string, Promise<PublicReview[] | null>>();
+/** A course's approved reviews, read once per page: [] before it has 5, null when they can't be read. */
+export function loadPublicReviews(s: string, n: string, fetcher: typeof fetch = fetch): Promise<PublicReview[] | null> {
+  const k = `${s} ${n}`;
+  let p = publicReviews.get(k);
+  if (!p) {
+    const q = new URLSearchParams({ subject: `eq.${s}`, number: `eq.${n}`, select: "*" });
+    p = fetcher(`${SUPABASE_URL}/rest/v1/course_reviews?${q}`, { headers: { apikey: PUBLISHABLE_KEY } })
+      .then((r) => (r.ok ? (r.json() as Promise<PublicReview[]>) : null))
+      .catch(() => null);
+    publicReviews.set(k, p);
+    // a failed read is tried again next time
+    void p.then((x) => x === null && publicReviews.delete(k));
   }
   return p;
 }

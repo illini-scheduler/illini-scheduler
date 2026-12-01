@@ -101,9 +101,10 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
 **Students' data and AI**
 
 - Everything a student enters stays in their browser and their share link. No page sends it to a server or calls an
-  AI API. The one exception is a review the student posts (#132): it goes to `private.reviews` in Supabase with a
-  keyed hash of their address, never the address, and anyone sees it only through the `course_reviews` views, from 5
-  approved reviews a course (docs/BACKEND.md, DECISIONS D86).
+  AI API. The one exception is a review the student posts (#132): it goes through `POST /v1/reviews` to
+  `private.reviews` in Supabase, anonymous, with only a keyed hash of a random ID their browser made (never a name,
+  address or NetID), and anyone sees it only through the `course_reviews` views, once a moderator approves it and the
+  course has 5 approved (docs/BACKEND.md, DECISIONS D86, D99).
 - The MCP server and the API keep nothing between requests and never log the arguments of a call.
 
 **Code**
