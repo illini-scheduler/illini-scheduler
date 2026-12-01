@@ -18,12 +18,13 @@ you change something listed here, change this page in the same pull request.
 - **Reviews prove a student, not the class.** Posting needs a Google sign-in with an `@illinois.edu` address (#132,
   D100), so only Illinois accounts post, one review per course and term, but nothing proves the writer took that
   class. Reviews show at once; three reports hide one until a maintainer looks, in SQL in the Supabase dashboard
-  (BACKEND.md, Moderating reviews; #134). Each sign-in posts one review. Reviews show at once with their term and
-  professor (D101), so in a small class a review may point to who wrote it. A student can't edit or delete a posted
-  review from the site. The
+  (BACKEND.md, Moderating reviews; #134). Reviews show at once with their term and
+  professor (D101), so in a small class a review may point to who wrote it. A student can't edit a posted review, but can
+  delete it on the Your data page (#379); deleting leaves a note of its course and term so limits still hold (D105.4).
+  The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
   questions may still change (D84, #131). A comment with an email address or a phone number written with separators
   (217-555-0123) is refused (D104); a number written as ten digits in a row, or an address spelled out ("at illinois
-  dot edu"), isn't caught, and a slur is left to reports.
+  dot edu"), isn't caught, and a slur is left to reports (#376).
 - **The old address forwards, and brings saved data for a while.** Links to `kamransingri.github.io/illini-scheduler/`
   open the same page here through the 404 page of the owner's own site on that origin (`tools/old-address.js`, D92).
   Until 2027-06-01 they also carry what the student saved there, and the page offers to bring it over: only keys that

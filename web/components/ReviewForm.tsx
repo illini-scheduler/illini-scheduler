@@ -32,6 +32,7 @@ import {
   type Attendance,
   type ReviewDraft,
 } from "@/lib/reviews";
+import { clearSession, readSession, saveSession } from "@/lib/session";
 import type { Course, SearchCourse, SearchIndex } from "@/lib/types";
 
 const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
@@ -278,6 +279,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     const back = takeSignIn(window.location, window.history);
     const want = new URLSearchParams(window.location.search).get("post");
     if (back && "error" in back) setMsg(`Signing in didn't work: ${back.error}. Your review is saved under Your reviews.`);
+    // keep the sign-in for this tab, so the header shows it and the next post doesn't ask again (#379)
+    if (back && "token" in back) saveSession(back.token);
     const d = want ? list.find((x) => draftKey(x) === want && !x.posted) : undefined;
     if (back && "token" in back && d) void send(d, list, back.token);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -292,10 +295,11 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
   const toggleTag = (t: string) => set({ tags: form.tags.includes(t) ? form.tags.filter((x) => x !== t) : form.tags.length < MAX_TAGS ? [...form.tags, t] : form.tags });
 
   /**
-   * Posts a complete review and keeps it here, marked posted, or unposted with why. Without a sign-in token it's saved
-   * and the student goes to sign in, coming back to post it.
+   * Posts a complete review and keeps it here, marked posted, or unposted with why. It uses the sign-in this tab already
+   * has (#379); without one it's saved and the student goes to sign in, coming back to post it.
    */
-  const send = async (d: ReviewDraft, list: ReviewDraft[], token?: string) => {
+  const send = async (d: ReviewDraft, list: ReviewDraft[], given?: string) => {
+    const token = given ?? readSession()?.token;
     const what = `${d.s} ${d.n}, ${termLabel(d.term)}`;
     setMsg(null);
     setSaved(null);
@@ -322,6 +326,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
       return;
     }
     setDrafts(saveDraft(list, d));
+    if (r.signIn) clearSession();
     setMsg(`Couldn't post your review of ${what}: ${r.message} It's saved under Your reviews; post it from there later.`);
   };
 

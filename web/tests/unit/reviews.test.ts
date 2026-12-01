@@ -307,18 +307,24 @@ describe("posting a review (#132, D100)", () => {
     const here = { origin: "https://site.test", pathname: "/reviews/", search: "?course=CS124" } as Location;
     const back = backUrl(here, { s: "CS", n: "124", term: "2026-sp" });
     expect(back).toBe("https://site.test/reviews/?course=CS124&write=1&post=CS+124%7C2026-sp");
-    const url = new URL(signInUrl(back));
+    const url = new URL(signInUrl(back, "c1"));
     expect(url.origin + url.pathname).toBe("https://gdohyixadwipbmeennlt.supabase.co/auth/v1/authorize");
     expect(url.searchParams.get("provider")).toBe("google");
-    expect(url.searchParams.get("redirect_to")).toBe(back);
+    // the way back carries this tab's one-time check (#379)
+    expect(url.searchParams.get("redirect_to")).toBe(`${back}&signin=c1`);
   });
 
   it("takeSignIn reads the token or the error and removes it from the address", () => {
     const replaced: string[] = [];
     const history = { replaceState: (_: unknown, __: string, u: string) => replaced.push(u) } as unknown as History;
     const at = (search: string, hash: string) => ({ pathname: "/reviews/", search, hash }) as Location;
-    expect(takeSignIn(at("?write=1&post=x", "#access_token=abc&expires_in=3600"), history)).toEqual({ token: "abc" });
+    const mine = (c: string | null) => c === "c1";
+    expect(takeSignIn(at("?write=1&post=x&signin=c1", "#access_token=abc&expires_in=3600"), history, mine)).toEqual({ token: "abc" });
     expect(replaced.pop()).toBe("/reviews/?write=1&post=x");
+    // a token in a link someone sent, without this tab's check, isn't used
+    expect(takeSignIn(at("?write=1&post=x", "#access_token=theirs"), history, mine)).toEqual({ error: expect.stringMatching(/wasn't started from this tab/) });
+    expect(takeSignIn(at("?signin=guess", "#access_token=theirs"), history, mine)).toEqual({ error: expect.stringMatching(/wasn't started from this tab/) });
+    expect(replaced.pop()).toBe("/reviews/");
     expect(takeSignIn(at("?write=1&error=access_denied&error_description=Signups+not+allowed", ""), history)).toEqual({ error: "Signups not allowed" });
     expect(replaced.pop()).toBe("/reviews/?write=1");
     expect(takeSignIn(at("?write=1", ""), history)).toBeNull();

@@ -12,7 +12,7 @@ import type { Course } from "../../web/lib/types";
 import { openApi } from "./openapi";
 import { fromQuery } from "./query";
 import { REPORT_REASONS } from "../../web/lib/reviews";
-import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig } from "./reviews";
+import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
 
 export type ApiOptions = {
   /** a prefix every path has, like Supabase's function name ("/api"); it's removed before routing */
@@ -102,10 +102,38 @@ type Ctx = {
   log: NonNullable<ApiOptions["log"]>;
   reviews?: ReviewConfig;
 };
-type Route = { method: "GET" | "POST"; path: RegExp; limited: boolean; run: (c: Ctx) => Response | Promise<Response> };
+type Route = { method: "GET" | "POST" | "DELETE"; path: RegExp; limited: boolean; run: (c: Ctx) => Response | Promise<Response> };
 
 let query: { search: ReturnType<typeof jsonSchema>; course: ReturnType<typeof jsonSchema>; geneds: ReturnType<typeof jsonSchema> } | null = null;
 const queryOf = () => (query ??= { search: jsonSchema(SEARCH_ARGS), course: jsonSchema(COURSE_OPTIONS), geneds: jsonSchema(GENED_ARGS) });
+
+/**
+ * Your data (#378, D105): the signed-in student and the keyed hash their rows are under, or the response that says
+ * why not. The sign-in is kept, so one sign-in can look, delete and sign out; POST /v1/me/signout deletes it, and the
+ * database deletes any older than two hours. Nothing about the student is logged, only which step failed.
+ */
+async function me(request: Request, reviews: ReviewConfig | undefined): Promise<{ who: Student; reviewer: string } | Response> {
+  if (!reviews) return error(503, "Your data isn't set up on this server yet.");
+  const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+  if (!token) return error(401, "Sign in with your @illinois.edu Google account to see your data.");
+  let who;
+  try {
+    who = await reviews.student(token);
+  } catch {
+    return meFailed("sign-in check");
+  }
+  if (!who) return error(401, "Your sign-in has expired. Sign in again.");
+  if (!ILLINOIS.test(who.email)) {
+    await reviews.forget(who.id).catch(() => {});
+    return error(403, "Only @illinois.edu accounts have reviews here. Sign in with your Illinois Google account.");
+  }
+  return { who, reviewer: await reviewerHash(reviews.hashKey, who.email) };
+}
+function meFailed(step: string): Response {
+  console.error(JSON.stringify({ me: `${step} failed` }));
+  return error(503, "Your data couldn't be reached right now. Try again later.");
+}
+const NO_STORE = { "Cache-Control": "no-store" };
 
 const ROUTES: Route[] = [
   {
@@ -120,7 +148,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -207,8 +235,7 @@ const ROUTES: Route[] = [
       } catch {
         return failed("store");
       }
-      // the sign-in has done its job: delete it, so the address isn't kept in Supabase Auth either
-      await reviews.forget(who.id).catch(() => failed("forget"));
+      // the sign-in stays until the student signs out (POST /v1/me/signout) or for two hours at most (D105)
       if (saved === "duplicate") return error(409, `You already posted a review of ${r.subject} ${r.number} for that term.`);
       if (saved === "too_many") return error(429, "Too many reviews from you today. Try again tomorrow.");
       if (saved === "invalid") return error(400, "The review doesn't fit what the database takes. Check the tags and the comment's length.");
@@ -239,8 +266,10 @@ const ROUTES: Route[] = [
         return failed("sign-in check");
       }
       if (!who) return error(401, "Your sign-in has expired. Sign in again to report.");
-      await reviews.forget(who.id).catch(() => failed("forget"));
-      if (!ILLINOIS.test(who.email)) return error(403, "Only @illinois.edu accounts can report. Sign in with your Illinois Google account.");
+      if (!ILLINOIS.test(who.email)) {
+        await reviews.forget(who.id).catch(() => {});
+        return error(403, "Only @illinois.edu accounts can report. Sign in with your Illinois Google account.");
+      }
       let out;
       try {
         out = await reviews.report(match[1], reason, await reviewerHash(reviews.hashKey, who.email));
@@ -249,6 +278,90 @@ const ROUTES: Route[] = [
       }
       if (out === "not_found") return error(404, "There's no such review, or it's already hidden.");
       return json({ status: out }, 200, { "Cache-Control": "no-store" });
+    },
+  },
+  {
+    method: "GET",
+    path: /^\/v1\/me$/,
+    limited: true,
+    run: async ({ request, reviews }) => {
+      const m = await me(request, reviews);
+      if (m instanceof Response) return m;
+      let rows;
+      try {
+        rows = await reviews!.mine(m.reviewer);
+      } catch {
+        return meFailed("read");
+      }
+      return json(
+        {
+          email: m.who.email,
+          reviewer: m.reviewer,
+          reviews: rows.reviews,
+          reports: rows.reports,
+          deletions: rows.deletions,
+          columns: rows.columns,
+          note: "Every row the database holds under your reviewer ID, as stored. The reviewer ID is a keyed hash of your address; the address itself isn't stored, and course_reviews never shows the reviewer.",
+        },
+        200,
+        NO_STORE,
+      );
+    },
+  },
+  {
+    method: "DELETE",
+    path: /^\/v1\/me$/,
+    limited: true,
+    run: async ({ request, reviews }) => {
+      const m = await me(request, reviews);
+      if (m instanceof Response) return m;
+      try {
+        return json({ deleted: await reviews!.deleteMine(m.reviewer, null) }, 200, NO_STORE);
+      } catch {
+        return meFailed("delete");
+      }
+    },
+  },
+  {
+    method: "DELETE",
+    path: /^\/v1\/me\/reviews\/([0-9a-f-]{36})$/,
+    limited: true,
+    run: async ({ request, reviews, match }) => {
+      const m = await me(request, reviews);
+      if (m instanceof Response) return m;
+      let n;
+      try {
+        n = await reviews!.deleteMine(m.reviewer, match[1]);
+      } catch {
+        return meFailed("delete");
+      }
+      return n ? json({ deleted: n }, 200, NO_STORE) : error(404, "You have no review with that id.");
+    },
+  },
+  {
+    method: "POST",
+    path: /^\/v1\/me\/signout$/,
+    limited: true,
+    run: async ({ request, reviews }) => {
+      if (!reviews) return error(503, "Your data isn't set up on this server yet.");
+      const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+      let who = null;
+      if (token) {
+        try {
+          who = await reviews.student(token);
+        } catch {
+          return meFailed("sign-in check");
+        }
+      }
+      // signing out twice, or with an expired sign-in, is still signed out
+      if (who) {
+        try {
+          await reviews.forget(who.id);
+        } catch {
+          return meFailed("sign-out");
+        }
+      }
+      return json({ status: "signed_out" }, 200, NO_STORE);
     },
   },
   {
@@ -293,7 +406,7 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
           status: 204,
           headers: {
             ...CORS,
-            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
             "Access-Control-Max-Age": "86400",
           },
