@@ -2141,3 +2141,21 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D99.7 The secret is made by the deploy.** `api.yml` sets `REVIEWER_HASH_KEY` to `openssl rand -hex 32` only when
   the project doesn't have it, so no one has to paste a key, and an existing key is never replaced.
 
+## Reviews: verified by Google sign-in, shown at once (2026-12-01, #132)
+
+- **D100.1 Sign in with Google, at @illinois.edu.** Replaces D99's random browser ID, at the maintainer's request:
+  reviews should come from students and go up without waiting. Illinois accounts can sign in to Google, so Supabase
+  Auth's Google provider proves the address without sending email (D99.1's blocker). The API accepts only a confirmed
+  address ending in `@illinois.edu` and refuses `uillinois.edu` and look-alikes.
+- **D100.2 The address is hashed, the sign-in deleted.** `reviewer` is HMAC-SHA256 of the lower-case address (D86.2),
+  so one student gets one review per course and term. After a post, or a refused address, the API deletes the Supabase
+  Auth user, so the address isn't kept there; Supabase's sign-in logs may hold it for up to a day. Each sign-in posts
+  one review.
+- **D100.3 Shown at once, hidden by reports.** `post_review` saves a review as approved. Moderating every review would
+  be picking which ones go up; reports catch the ones that break the rules instead. Three reports (`report_review`)
+  hide a review until a maintainer puts it back or deletes it. Reports go through the API, 10 an hour per address, with
+  one of four reasons (`REPORT_REASONS`). The 5-a-course, 5-a-term and 5-a-professor rules (D86, D99.4) stay.
+- **D100.4 The token never leaves the page.** Supabase sends the student back with the token after the #, which never
+  reaches a server; the page reads it, removes it from the address, posts the review named in `?post=`, and drops it.
+  Until Google sign-in is turned on (BACKEND.md), Post review keeps the review and says posting opens soon.
+

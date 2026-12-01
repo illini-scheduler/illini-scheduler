@@ -17,6 +17,8 @@ import {
   PROF_SEARCH_MIN,
   readDrafts,
   recentSince,
+  REPORT_REASONS,
+  reportReview,
   rmpReviewsFor,
   sortTags,
   type CourseProf,
@@ -235,7 +237,43 @@ function PublicCard({ r }: { r: PublicReview }) {
       </p>
       {r.comment && <p className="mt-1 text-sm whitespace-pre-line">{r.comment}</p>}
       {r.term && <p className="mt-1 text-sm text-muted">Took it {termLabel(r.term)}</p>}
+      <Report id={r.id} />
     </li>
+  );
+}
+
+/** Report a review: pick a reason, and three reports hide it until a maintainer looks (D100). */
+function Report({ id }: { id: string }) {
+  const [state, setState] = useState<"closed" | "open" | "sending" | "done" | "failed">("closed");
+  if (state === "done") return <p className="mt-1 text-sm text-muted">Reported. Thanks.</p>;
+  if (state === "closed")
+    return (
+      <button type="button" className="mt-1 text-sm text-muted underline hover:text-action" onClick={() => setState("open")}>
+        Report
+      </button>
+    );
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm" role="group" aria-label="Why report it?">
+      <span className="text-muted">Why?</span>
+      {REPORT_REASONS.map((reason) => (
+        <button
+          key={reason}
+          type="button"
+          disabled={state === "sending"}
+          className="rounded border border-line px-2 py-0.5 font-semibold text-action hover:bg-action-tint disabled:opacity-60"
+          onClick={async () => {
+            setState("sending");
+            setState((await reportReview(id, reason)) ? "done" : "failed");
+          }}
+        >
+          {reason}
+        </button>
+      ))}
+      <button type="button" className="text-muted underline" onClick={() => setState("closed")}>
+        Cancel
+      </button>
+      {state === "failed" && <span role="alert">Couldn&apos;t send it. Try again.</span>}
+    </div>
   );
 }
 
@@ -283,7 +321,7 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
           <p className="text-sm text-muted">Students&apos; reviews couldn&apos;t be loaded right now. Try again later.</p>
         ) : !ours.length ? (
           <p className="text-sm text-muted">
-            None shown for {here} yet. A course&apos;s reviews show once a moderator has approved 5, so no one in a small class can be picked out.
+            None shown for {here} yet. A course&apos;s reviews show once it has 5, so no one in a small class can be picked out.
           </p>
         ) : (
           <>
@@ -294,7 +332,7 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted">None that name {prof.name} yet. A professor is shown once they have 5 approved reviews of the course.</p>
+              <p className="text-sm text-muted">None that name {prof.name} yet. A professor is shown once they have 5 reviews of the course.</p>
             )}
             {rest.length > 0 && (
               <div className="mt-2">

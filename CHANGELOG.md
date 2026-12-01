@@ -12,9 +12,9 @@ history).
 
 ### Added
 
-- Reviews can be posted. **Post review** on the Reviews page sends your review anonymously: no name, email or NetID,
-  only a random ID from your browser so it posts one review per course and term. A moderator reads each one first,
-  and a course's reviews show under Find reviews once it has 5 approved (#132).
+- Reviews can be posted. **Post review** asks you to sign in with your Illinois Google account, so only students
+  post, one review per course and term. Reviews show no name, and a course's reviews show under Find reviews once it
+  has 5. Anyone can report a review; three reports hide it (#132).
 
 - An **Online** filter in the gen-ed finder, under Category: only gen-eds with an online section next term.
 - The HTTP API is live at https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api, for scripts and AI tools: course search, one course's sections, the

@@ -14,7 +14,11 @@ import {
   readDrafts,
   recentSince,
   recentTerms,
-  reviewerId,
+  backUrl,
+  googleSignInOn,
+  reportReview,
+  signInUrl,
+  takeSignIn,
   rmpReviewsFor,
   saveDraft,
   sortTags,
@@ -213,7 +217,7 @@ describe("drafts in this browser", () => {
   });
 });
 
-describe("posting a review (#132)", () => {
+describe("posting a review (#132, D100)", () => {
   let store: Record<string, string> = {};
   beforeEach(() => {
     store = {};
@@ -221,10 +225,10 @@ describe("posting a review (#132)", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  const ID = "b".repeat(64);
-  const body = (p: Record<string, unknown> = {}) => ({ ...toPost(draft({ prof: "challen|geoffrey", tags: ["Hard exams", "Clear lectures"], comment: "  ok  " }), ID), ...p });
+  const body = (p: Record<string, unknown> = {}) => ({ ...toPost(draft({ prof: "challen|geoffrey", tags: ["Hard exams", "Clear lectures"], comment: "  ok  " })), ...p });
+  const answer = (status: number, json: unknown) => vi.fn(async () => new Response(JSON.stringify(json), { status }));
 
-  it("sends the answers, the professor's key and the browser ID, and nothing else", () => {
+  it("sends the answers and the professor's key, and nothing about the student", () => {
     expect(body()).toEqual({
       subject: "CS",
       number: "124",
@@ -237,14 +241,12 @@ describe("posting a review (#132)", () => {
       again: true,
       tags: ["Clear lectures", "Hard exams"],
       comment: "ok",
-      reviewer: ID,
     });
     expect(postProblems(body())).toEqual([]);
   });
 
   it("names what's wrong with a body", () => {
     expect(postProblems(null)).toEqual(["the review, as a JSON object"]);
-    expect(postProblems(body({ reviewer: "someone@illinois.edu" }))).toEqual(["the reviewer ID, 64 hex characters"]);
     expect(postProblems(body({ professor: "no key" }))).toEqual(["the professor's key from the course file, or null"]);
     expect(postProblems(body({ professor: null }))).toEqual([]);
     expect(postProblems(body({ difficulty: 2.5 }))).toEqual(["difficulty"]);
@@ -252,30 +254,61 @@ describe("posting a review (#132)", () => {
     expect(postProblems(body({ tags: ["Mean"] }))).toEqual(["at most 5 of the listed tags"]);
   });
 
-  it("makes one random reviewer ID per browser and keeps it", () => {
-    const a = reviewerId();
-    expect(a).toMatch(/^[0-9a-f]{64}$/);
-    expect(reviewerId()).toBe(a);
-    store = {};
-    expect(reviewerId()).not.toBe(a);
+  it("signs in with Google and comes back to post the review named in the address", () => {
+    const here = { origin: "https://site.test", pathname: "/reviews/", search: "?course=CS124" } as Location;
+    const back = backUrl(here, { s: "CS", n: "124", term: "2026-sp" });
+    expect(back).toBe("https://site.test/reviews/?course=CS124&write=1&post=CS+124%7C2026-sp");
+    const url = new URL(signInUrl(back));
+    expect(url.origin + url.pathname).toBe("https://gdohyixadwipbmeennlt.supabase.co/auth/v1/authorize");
+    expect(url.searchParams.get("provider")).toBe("google");
+    expect(url.searchParams.get("redirect_to")).toBe(back);
   });
 
-  it("postReview: 201 is posted, 409 is already posted, anything else says why", async () => {
-    const answer = (status: number, json: unknown) => vi.fn(async () => new Response(JSON.stringify(json), { status }));
-    const ok = answer(201, { status: "pending" });
-    expect(await postReview(draft(), ok as unknown as typeof fetch)).toEqual({ ok: true, duplicate: false });
+  it("takeSignIn reads the token or the error and removes it from the address", () => {
+    const replaced: string[] = [];
+    const history = { replaceState: (_: unknown, __: string, u: string) => replaced.push(u) } as unknown as History;
+    const at = (search: string, hash: string) => ({ pathname: "/reviews/", search, hash }) as Location;
+    expect(takeSignIn(at("?write=1&post=x", "#access_token=abc&expires_in=3600"), history)).toEqual({ token: "abc" });
+    expect(replaced.pop()).toBe("/reviews/?write=1&post=x");
+    expect(takeSignIn(at("?write=1&error=access_denied&error_description=Signups+not+allowed", ""), history)).toEqual({ error: "Signups not allowed" });
+    expect(replaced.pop()).toBe("/reviews/?write=1");
+    expect(takeSignIn(at("?write=1", ""), history)).toBeNull();
+  });
+
+  it("googleSignInOn reads Supabase Auth's public settings", async () => {
+    expect(await googleSignInOn(answer(200, { external: { google: true } }) as unknown as typeof fetch)).toBe(true);
+    expect(await googleSignInOn(answer(200, { external: { google: false } }) as unknown as typeof fetch)).toBe(false);
+    expect(await googleSignInOn(answer(500, {}) as unknown as typeof fetch)).toBeNull();
+  });
+
+  it("postReview sends the token: 201 is posted, 409 already posted, 401 and 403 ask to sign in", async () => {
+    const ok = answer(201, { status: "posted" });
+    expect(await postReview(draft(), "tok", ok as unknown as typeof fetch)).toEqual({ ok: true, duplicate: false });
     const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/v1/reviews");
-    expect(JSON.parse(init.body as string).reviewer).toBe(reviewerId());
-    expect(await postReview(draft(), answer(409, {}) as unknown as typeof fetch)).toEqual({ ok: true, duplicate: true });
-    expect(await postReview(draft(), answer(400, { error: { message: "Add difficulty." } }) as unknown as typeof fetch)).toEqual({ ok: false, message: "Add difficulty." });
+    expect(init.headers).toMatchObject({ Authorization: "Bearer tok" });
+    expect(await postReview(draft(), "tok", answer(409, {}) as unknown as typeof fetch)).toEqual({ ok: true, duplicate: true });
+    expect(await postReview(draft(), "tok", answer(403, { error: { message: "Only @illinois.edu accounts can post." } }) as unknown as typeof fetch)).toEqual({
+      ok: false,
+      message: "Only @illinois.edu accounts can post.",
+      signIn: true,
+    });
     const down = vi.fn(async () => {
       throw new TypeError("offline");
     });
-    expect(await postReview(draft(), down as unknown as typeof fetch)).toEqual({ ok: false, message: "The review server couldn't be reached." });
+    expect(await postReview(draft(), "tok", down as unknown as typeof fetch)).toEqual({ ok: false, message: "The review server couldn't be reached." });
   });
 
-  it("loadPublicReviews reads the course's approved reviews with the publishable key, and retries after a failure", async () => {
+  it("reportReview posts a reason for a review id", async () => {
+    const ok = answer(200, { status: "reported" });
+    expect(await reportReview("6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11", "Spam or fake", ok as unknown as typeof fetch)).toBe(true);
+    const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/v1/reviews/6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11/report");
+    expect(JSON.parse(init.body as string)).toEqual({ reason: "Spam or fake" });
+    expect(await reportReview("x", "Spam or fake", answer(404, {}) as unknown as typeof fetch)).toBe(false);
+  });
+
+  it("loadPublicReviews reads the course's reviews with the publishable key, and retries after a failure", async () => {
     const fail = vi.fn(async () => new Response("", { status: 500 }));
     expect(await loadPublicReviews("STAT", "107", fail as unknown as typeof fetch)).toBeNull();
     const ok = vi.fn(async () => new Response(JSON.stringify([{ id: "x" }])));

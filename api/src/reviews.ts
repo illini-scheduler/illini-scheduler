@@ -1,46 +1,79 @@
-// POST /v1/reviews (#132, DECISIONS D99): an anonymous course review from the Reviews page. The body is the form's
-// answers and a random ID the student's browser made (web/lib/reviews.ts); there's no name, address or NetID. The ID
-// is stored only as an HMAC-SHA256 keyed with the function secret REVIEWER_HASH_KEY, so one browser gets one review per
-// course and term, and the database can't be used to tell who wrote what. Every review waits for a moderator.
-import { postProblems, type ReviewPost } from "../../web/lib/reviews";
+// POST /v1/reviews (#132, DECISIONS D100): a course review from the Reviews page, by a student signed in with their
+// Illinois Google account. The API reads the address from the sign-in, accepts only @illinois.edu, and stores an
+// HMAC-SHA256 of it keyed with the function secret REVIEWER_HASH_KEY, never the address, so a student gets one review
+// per course and term and the review shows no name. Then it deletes the sign-in (Supabase Auth's user), so the address
+// isn't kept there either. A review shows at once; three reports hide it (POST /v1/reviews/{id}/report).
+import { postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
 
-/** What public.post_review answers (supabase/migrations/20261201000000_review_posting.sql). */
+/** A review as the database takes it: the answers and the keyed hash of who wrote it. */
+export type ReviewRow = ReviewPost & { reviewer: string };
+/** What public.post_review answers (supabase/migrations). */
 export type StoreResult = "posted" | "duplicate" | "too_many" | "invalid";
-/** Saves one checked review, its reviewer already hashed. */
-export type ReviewStore = (row: ReviewPost) => Promise<StoreResult>;
+/** What public.report_review answers. */
+export type ReportResult = "reported" | "hidden" | "not_found";
+
+/** The signed-in student, from their access token: Supabase Auth's user id and their verified address. */
+export type Student = { id: string; email: string };
 
 export type ReviewConfig = {
-  store: ReviewStore;
-  /** REVIEWER_HASH_KEY: the key for the reviewer IDs' HMAC */
+  store: (row: ReviewRow) => Promise<StoreResult>;
+  report: (id: string, reason: string) => Promise<ReportResult>;
+  /** the student a token belongs to, or null when it isn't a valid sign-in */
+  student: (token: string) => Promise<Student | null>;
+  /** delete a sign-in once it has been used */
+  forget: (id: string) => Promise<void>;
+  /** REVIEWER_HASH_KEY: the key for the addresses' HMAC */
   hashKey: string;
-  /** false when this address has posted too often (limit.ts); no limit when left out */
+  /** false when this address has posted or reported too often (limit.ts); no limit when left out */
   limit?: (key: string) => boolean;
 };
 
+/** Only addresses at the university count. */
+export const ILLINOIS = /^[^@\s]+@illinois\.edu$/i;
+
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
 
-/** HMAC-SHA256 of a reviewer ID with `key`, in hex: what `reviewer` holds. */
-export async function reviewerHash(key: string, id: string): Promise<string> {
+/** HMAC-SHA256 of an address (lower case) with `key`, in hex: what `reviewer` holds. */
+export async function reviewerHash(key: string, email: string): Promise<string> {
   const enc = new TextEncoder();
   const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex(await crypto.subtle.sign("HMAC", k, enc.encode(id)));
+  return hex(await crypto.subtle.sign("HMAC", k, enc.encode(email.trim().toLowerCase())));
 }
 
-const RESULTS = new Set<StoreResult>(["posted", "duplicate", "too_many", "invalid"]);
+/** Headers for the service key: a legacy service-role key is a JWT and goes in Authorization too; a new secret key only in `apikey`. */
+function serviceHeaders(serviceKey: string): Record<string, string> {
+  const h: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json" };
+  if (serviceKey.startsWith("eyJ")) h.Authorization = `Bearer ${serviceKey}`;
+  return h;
+}
 
-/**
- * Saves through public.post_review, which only the service role may call, over Supabase's REST API. A legacy
- * service-role key is a JWT and goes in Authorization too; a new secret key (sb_secret_...) only in `apikey`.
- */
-export function supabaseStore(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): ReviewStore {
-  return async (row) => {
-    const headers: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json" };
-    if (serviceKey.startsWith("eyJ")) headers.Authorization = `Bearer ${serviceKey}`;
-    const res = await fetcher(`${projectUrl.replace(/\/+$/, "")}/rest/v1/rpc/post_review`, { method: "POST", headers, body: JSON.stringify({ review: row }) });
-    if (!res.ok) throw new Error(`post_review answered ${res.status}`);
+const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid"]);
+const REPORT = new Set<string>(["reported", "hidden", "not_found"]);
+
+/** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */
+export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> {
+  const base = projectUrl.replace(/\/+$/, "");
+  const rpc = async (fn: string, args: unknown, ok: Set<string>) => {
+    const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
+    if (!res.ok) throw new Error(`${fn} answered ${res.status}`);
     const out: unknown = await res.json();
-    if (typeof out === "string" && RESULTS.has(out as StoreResult)) return out as StoreResult;
-    throw new Error("post_review gave an unexpected answer");
+    if (typeof out === "string" && ok.has(out)) return out;
+    throw new Error(`${fn} gave an unexpected answer`);
+  };
+  return {
+    store: async (row) => (await rpc("post_review", { review: row }, STORE)) as StoreResult,
+    report: async (id, reason) => (await rpc("report_review", { review_id: id, reason }, REPORT)) as ReportResult,
+    student: async (token) => {
+      const res = await fetcher(`${base}/auth/v1/user`, { headers: { apikey: serviceKey, Authorization: `Bearer ${token}` } });
+      if (res.status === 401 || res.status === 403 || res.status === 404) return null;
+      if (!res.ok) throw new Error(`auth answered ${res.status}`);
+      const u = (await res.json()) as { id?: unknown; email?: unknown; email_confirmed_at?: unknown };
+      return typeof u.id === "string" && typeof u.email === "string" && u.email_confirmed_at ? { id: u.id, email: u.email } : null;
+    },
+    forget: async (id) => {
+      const res = await fetcher(`${base}/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: "DELETE", headers: serviceHeaders(serviceKey) });
+      if (!res.ok && res.status !== 404) throw new Error(`deleting the sign-in answered ${res.status}`);
+    },
   };
 }
 
@@ -77,7 +110,12 @@ export function checkReview(body: unknown): Checked {
       again: r.again,
       tags: r.tags,
       comment: r.comment.trim(),
-      reviewer: r.reviewer,
     },
   };
+}
+
+/** A report's reason: one of the site's, or null. */
+export function reportReason(body: unknown): string | null {
+  const r = body && typeof body === "object" ? (body as { reason?: unknown }).reason : undefined;
+  return typeof r === "string" && (REPORT_REASONS as readonly string[]).includes(r) ? r : null;
 }

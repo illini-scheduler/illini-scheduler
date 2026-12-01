@@ -59,7 +59,7 @@ export default function PrivacyPage() {
           </table>
         </div>
         <p className="mt-3">
-          Nothing in this list is your name, email or student ID: the site never asks for them. If your browser blocks storage (some private windows
+          Nothing in this list is your name, email or student ID. If your browser blocks storage (some private windows
           do), it all lasts only until you close the tab.
         </p>
         <p className="mt-3" data-testid="shared-origin">
@@ -107,13 +107,13 @@ export default function PrivacyPage() {
             watching the section deletes it from the server. Alerts aren&apos;t switched on yet; the button appears when they are.
           </li>
           <li data-testid="posted-reviews">
-            <strong>Reviews you post.</strong> &ldquo;Post review&rdquo; on the Reviews page sends the course, the term, the professor if you picked
-            one, your answers and your comment to the review server (Supabase), with a random ID this browser made. It never asks for or sends your
-            name, email or NetID. The server keeps only a keyed hash of the ID, so one browser posts one review per course and term, and the database
-            can&apos;t tell who wrote a review. Like any web host, Supabase sees your IP address; the review server uses it only to count posts
-            for a limit, in memory, and doesn&apos;t save it with the review. A moderator reads each review before it shows, and a
-            course&apos;s reviews show once it has 5 approved. Removing a review from this browser doesn&apos;t delete the posted copy: ask in a
-            GitHub issue, naming the course, term and what it said.
+            <strong>Reviews you post.</strong> &ldquo;Post review&rdquo; on the Reviews page asks you to sign in with your Illinois Google account
+            (through Supabase), then sends the course, the term, the professor if you picked one, your answers and your comment to the review
+            server. The server reads your address from the sign-in only to check it ends in @illinois.edu, keeps a keyed hash of it so you post
+            one review per course and term, and then deletes the sign-in. Your address and name aren&apos;t stored with the review or shown;
+            Supabase&apos;s sign-in logs may hold the address for up to a day. Like any web host, Supabase sees your IP address; the review
+            server uses it only to count posts for a limit, in memory. A course&apos;s reviews show once it has 5. Removing a review from this
+            browser doesn&apos;t delete the posted copy: ask in a GitHub issue, naming the course, term and what it said.
           </li>
           <li>
             <strong>Loading the site.</strong> GitHub hosts the site and the live seat file, so like any web host it sees your IP address and browser
