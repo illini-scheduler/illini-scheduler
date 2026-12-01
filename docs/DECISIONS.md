@@ -2251,7 +2251,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D105.5 Every user is a review sign-in.** The hourly job deletes all users past two hours because the project has
   no other kind (D100.2). Accounts (#151) would need it to skip them.
 
-## Reviews: bare phone numbers, spelled-out addresses, and a secret slur list (2026-12-01, #376)
+## Reviews: bare phone numbers, spelled-out addresses, and curse words starred out (2026-12-01, #376)
 
 - **D106.1 Ten digits count when they can't be an ISBN-10.** D104.2 let `2175550123` through because ten digits in a
   row may be an ISBN-10. `contactProblem` now refuses ten digits (or `+1` and ten) when they are shaped like a US
@@ -2261,12 +2261,14 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   with a spelled "dot" ending in edu, com, org, net, gov, io or us ("netid at illinois dot edu"), or before a mail
   domain on its own ("netid at illinois.edu", gmail.com and four others), so "look at courses.illinois.edu" passes.
   Both run in the form and the API, as D104.1.
-- **D106.3 Slurs: a short list in a function secret, checked by the API only.** D104.3 left slurs to reports. The list
-  now lives in the function secret `REVIEW_BLOCKED_WORDS` (comma or line separated), never in the repository, and
-  `POST /v1/reviews` answers 400 for a comment that uses one (`blockedWord` in `web/lib/reviews.ts`). Matching is by
-  whole word after lower case, accents and look-alike digits (`z0rb0` reads as `zorbo`); an entry ending in `*`
-  matches words that start with it, and one with spaces matches those words in a row. Nothing fuzzier, so a word
-  that only contains one (or a country's name) isn't refused, and a misspelling is left to reports. The answer
-  doesn't name the word. The form can't check it, since the list isn't in the site, so a student learns only after
-  Post; the review stays saved in the browser. A moderation API was turned down: it would send every comment to a
-  third party (docs/AI-USE.md). Without the secret there's no check, and reports still hide a review.
+- **D106.3 Curse words and slurs are starred out, not refused.** Every review still posts at once (D100.3). Replaces
+  D104.3: `filterComment` in `web/lib/wordfilter.ts` stars out curse words keeping the first two letters and the last
+  ("sh*t", "fu****g") and slurs keeping only the first letter, in the form (which says so under the comment) and again
+  in the API before saving, so the database never holds the word. The lists are in the repository, so the form can
+  show what will post before sign-in; the slurs are ROT13-encoded so the file doesn't read as a list of them.
+  Matching is by whole word after lower case, accents and look-alike digits ("sh1t"), letters stretched three or more
+  times ("shiiit"), a few roots that can start a longer word ("fucking", "shitty") and three that are caught anywhere
+  in one ("clusterfuck"). Words with an everyday meaning ("Moby Dick", "poof", "cracker") and words that only start
+  like one ("assignment", "Dickinson", "Scunthorpe") are left alone. A misspelling the list doesn't have gets
+  through and is left to reports. A secret list the API checks alone was turned down: the student would find out
+  only after signing in, and a refused review is lost work for a word that starring handles.

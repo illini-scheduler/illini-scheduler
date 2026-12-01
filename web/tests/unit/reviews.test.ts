@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  blockedWord,
   contactProblem,
   isIsbn10,
-  parseBlockedWords,
-  wordsOf,
   courseOptions,
   restrictedTerms,
   courseProfs,
@@ -135,24 +132,6 @@ describe("contactProblem", () => {
     ]) {
       expect(contactProblem(c), c).toBeNull();
     }
-  });
-});
-
-// made-up words stand in for the real list, which is a function secret and never in the repository
-describe("blockedWord", () => {
-  const list = ["zorbo", "quax*", "blip blop"];
-  it("matches whole words in any case, with accents or look-alike digits", () => {
-    for (const c of ["a zorbo", "ZORBO!", "z0rb0", "zórbo", "quaxing", "Quax", "you blip, blop"]) expect(blockedWord(c, list), c).toBe(true);
-  });
-  it("leaves words that only contain one, and an empty list", () => {
-    for (const c of ["zorbonian", "squax", "blip", "blop blip"]) expect(blockedWord(c, list), c).toBe(false);
-    expect(blockedWord("zorbo", [])).toBe(false);
-    expect(blockedWord("zorbo", ["", "  "])).toBe(false);
-  });
-  it("reads the secret as a comma or line separated list", () => {
-    expect(parseBlockedWords(" zorbo, quax*\nblip blop \n")).toEqual(["zorbo", "quax*", "blip blop"]);
-    expect(parseBlockedWords(undefined)).toEqual([]);
-    expect(wordsOf("Z0rb0's 4ss3t")).toEqual(["zorbo", "s", "asset"]);
   });
 });
 

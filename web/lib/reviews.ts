@@ -150,52 +150,6 @@ export function contactProblem(comment: string): string | null {
   return `Take the ${found.join(" and ")} out of your comment: reviews can't include contact details.`;
 }
 
-/** What the API answers for a comment with a word on the blocked list (blockedWord). It never names the word. */
-export const BLOCKED_WORD_MESSAGE = "Take out the slur in your comment: the posting rules on the terms page don't allow them.";
-
-const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "@": "a", "5": "s", $: "s", "7": "t", "8": "b" };
-/** Lower case, accents off, look-alike digits and symbols read as letters, and anything else a space. */
-export function wordsOf(text: string): string[] {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[0134@5$78]/g, (c) => LEET[c])
-    .split(/[^a-z]+/)
-    .filter(Boolean);
-}
-
-/**
- * Whether a comment uses a word on the blocked list (#376, D106.2). The list isn't in the repository: the API reads it
- * from the function secret REVIEW_BLOCKED_WORDS. An entry matches a whole word (or, with spaces, the same words in a
- * row), after `wordsOf`; one word ending in `*` also matches words that start with it. Nothing fuzzier: stretching or squeezing letters would turn ordinary words (a
- * country's name) into matches, so a misspelling gets through and is left to reports.
- */
-export function blockedWord(comment: string, list: readonly string[]): boolean {
-  const exact = new Set<string>();
-  const prefixes: string[] = [];
-  const phrases: string[] = [];
-  for (const raw of list) {
-    const e = raw.trim();
-    const words = wordsOf(e.endsWith("*") ? e.slice(0, -1) : e);
-    if (words.length > 1) phrases.push(` ${words.join(" ")} `);
-    else if (words.length === 1 && e.endsWith("*")) prefixes.push(words[0]);
-    else if (words.length === 1) exact.add(words[0]);
-  }
-  if (!exact.size && !prefixes.length && !phrases.length) return false;
-  const words = wordsOf(comment);
-  const joined = ` ${words.join(" ")} `;
-  return words.some((w) => exact.has(w) || prefixes.some((p) => w.startsWith(p))) || phrases.some((p) => joined.includes(p));
-}
-
-/** The function secret's list: entries split on commas or new lines. */
-export function parseBlockedWords(secret: string | undefined): string[] {
-  return (secret ?? "")
-    .split(/[,\n]/)
-    .map((w) => w.trim())
-    .filter(Boolean);
-}
-
 /** What's missing before a draft can be saved, in the order the form asks; [] when it's complete. */
 export function missing(d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "major" | "attendance" | "difficulty" | "again" | "tags" | "comment">): string[] {
   const out: string[] = [];

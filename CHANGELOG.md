@@ -16,8 +16,9 @@ history).
   database holds for you, exactly as stored, next to what everyone else sees, with the tables' column names so you
   can check there's no name or address. Delete one review or all of them. It also lists everything this site saved
   in your browser, shows each one, and deletes any of it (#379).
-- Reviews also refuse a phone number written as ten digits in a row (unless it's a book's ISBN), an email address
-  written out ("netid at illinois dot edu"), and slurs (#376).
+- Reviews also refuse a phone number written as ten digits in a row (unless it's a book's ISBN) and an email address
+  written out ("netid at illinois dot edu"). Curse words and slurs in a review show starred out, like "sh*t"; the
+  form says so before you post (#376).
 - Signed in, the header shows your NetID, with **Your data** and **Sign out**. Posting and reporting reuse the
   sign-in instead of asking again; signing out deletes it at once, and it ends on its own after two hours (#379).
 - Reviews can be posted. **Post review** asks you to sign in with your Illinois Google account, so only students

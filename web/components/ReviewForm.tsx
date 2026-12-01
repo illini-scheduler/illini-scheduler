@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { loadIndex } from "./SearchBox";
 import Icon from "./ui/Icon";
 import Info from "./ui/Info";
+import { filterComment } from "@/lib/wordfilter";
 import { courseHref, fmtDate, termLabel } from "@/lib/format";
 import {
   ATTENDANCE,
@@ -262,6 +263,10 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
   const id = useId();
   const [index, setIndex] = useState<SearchIndex | null>(null);
   const [form, setForm] = useState<Form>({ ...EMPTY, code: initialCode, prof: initialProf });
+  const starred = useMemo(() => {
+    const f = filterComment(form.comment);
+    return f.curses + f.slurs;
+  }, [form.comment]);
   const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -347,7 +352,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
       difficulty: form.difficulty,
       again: form.again,
       tags: sortTags(form.tags),
-      comment: form.comment.trim(),
+      // curse words and slurs are starred out here and again by the API (#376), so the draft matches what's posted
+      comment: filterComment(form.comment.trim()).text,
       saved: new Date().toISOString().slice(0, 10),
     };
     const gaps = missing(d);
@@ -519,8 +525,13 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                 aria-describedby={`${id}-count`}
               />
             </div>
-            <p id={`${id}-count`} className="text-right text-sm text-muted">
-              {form.comment.length} / {MAX_COMMENT}
+            <p id={`${id}-count`} className="flex justify-between gap-3 text-sm text-muted">
+              <span data-testid="starred-note" aria-live="polite">
+                {starred > 0 && <>Curse words and slurs will show starred out, like &ldquo;sh*t&rdquo;.</>}
+              </span>
+              <span>
+                {form.comment.length} / {MAX_COMMENT}
+              </span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
