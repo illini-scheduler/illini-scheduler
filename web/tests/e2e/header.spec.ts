@@ -74,7 +74,7 @@ test("after Add to schedule, the course page links straight to the builder", asy
 });
 
 test("the header slides away on the way down and comes back on the way up, above the course page's sticky bar", async ({ page }) => {
-  await page.goto("./course/CS/124/");
+  await page.goto("./course/CS/124/#sections"); // open the section dropdown, so the page is long enough to scroll back up within
   const header = page.locator("header.site-header");
   // keep scrolling until it hides: a scroll that lands before the page hydrates has no listener to see it
   await expect
