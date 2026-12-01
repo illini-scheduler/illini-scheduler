@@ -107,9 +107,9 @@ export default function TermsPage() {
             phone numbers or other contact details; spam, ads, or a review of a course you didn&apos;t take; anything not about this course.
           </li>
           <li>
-            <strong>Reports.</strong> Anyone signed in with an Illinois account can report a review for one of these reasons. Reports from three
-            different people hide it until a maintainer looks; a maintainer then puts it back or deletes it, and may hide or delete a review that breaks
-            these rules without any report.
+            <strong>Reports.</strong> Anyone signed in with an Illinois account can report a review for one of these reasons. A maintainer checks
+            every reported review, and reports from three different people hide it until then; a maintainer then puts it back, hides it or deletes
+            it, and may hide or delete a review that breaks these rules without any report.
           </li>
           <li>
             <strong>Asking for a review to come down.</strong> A professor, or anyone a review names, can report it, or ask in a{" "}

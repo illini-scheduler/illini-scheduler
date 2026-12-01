@@ -123,7 +123,8 @@ export default function PrivacyPage() {
             deletes it at once) or for two hours at most; Supabase&apos;s sign-in logs may hold the address for up to a day. Like any web host,
             Supabase sees your IP address; the review server uses it only to count posts for a limit, in memory. Your review shows at once, with
             its term and professor. Your data shows every row the database holds for you, exactly as stored, and deletes any of them; deleting a
-            review leaves a note of its course and term (not what it said) so limits still hold.
+            review leaves a note of its course and term (not what it said) so limits still hold. A maintainer checks every review someone
+            reports, and may do it through Claude, so a reported review&apos;s text (never who wrote or reported it) can go to Anthropic.
           </li>
           <li>
             <strong>Loading the site.</strong> GitHub hosts the site and the live seat file, so like any web host it sees your IP address and browser

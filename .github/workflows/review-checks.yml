@@ -1,0 +1,59 @@
+# Tells maintainers when reported reviews wait for a check (#383, DECISIONS D107). Twice a day it asks the database
+# how many reviews have a report nobody has checked (public.unchecked_report_count(), through the Supabase Management
+# API with the deploy job's access token), and keeps one issue up to date: opened or retitled with the number while any
+# wait, closed when none do. The repository is public, so the issue holds only the number: never a review, a reason
+# or anything about who reported it. Maintainers check them through POST /mcp/moderate or SQL (docs/BACKEND.md).
+name: Review checks
+
+on:
+  schedule:
+    - cron: "23 2,14 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  count:
+    if: vars.SUPABASE_PROJECT_REF != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Reviews waiting for a check
+    steps:
+      - name: Count reviews waiting for a check
+        id: count
+        run: |
+          body=$(curl --fail-with-body --silent --show-error --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d '{"query": "select public.unchecked_report_count() as n"}')
+          n=$(jq -er '.[0].n' <<<"$body") || { echo "::error::The count wasn't a number"; exit 1; }
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+          echo "$n reviews wait for a check"
+        env:
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Open, update or close the issue
+        run: |
+          issue=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq "map(select(.title | startswith(\"$TITLE\"))) | .[0].number // empty")
+          if [ "$N" -eq 0 ]; then
+            if [ -n "$issue" ]; then gh issue close "$issue" --comment "None wait now."; fi
+            exit 0
+          fi
+          title="$TITLE: $N"
+          body=$(printf '%s\n\n%s\n\n%s\n' \
+            "$N reported reviews have a report nobody has checked yet. Check each within 2 days." \
+            "Use the moderators' MCP endpoint or the SQL in [docs/BACKEND.md, Moderating reviews](https://github.com/$GH_REPO/blob/main/docs/BACKEND.md#moderating-reviews)." \
+            "This issue only ever holds the number: no review, reason or reporter. It's updated by review-checks.yml and closes when none wait.")
+          if [ -z "$issue" ]; then
+            gh issue create --title "$title" --body "$body" --label "maintenance,rmp,priority: high" --milestone "Course reviews"
+          elif [ "$(gh issue view "$issue" --json title --jq .title)" != "$title" ]; then
+            gh issue edit "$issue" --title "$title" --body "$body"
+            gh issue comment "$issue" --body "$N reviews wait for a check now."
+          fi
+        env:
+          N: ${{ steps.count.outputs.n }}

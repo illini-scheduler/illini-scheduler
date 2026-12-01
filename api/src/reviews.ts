@@ -4,6 +4,7 @@
 // per course and term and the review shows no name. The sign-in (Supabase Auth's user) is kept until the student signs
 // out or for two hours at most (D105), so one sign-in can post, report and see Your data. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
 // which needs the same sign-in, so one person can't hide a review alone).
+import type { DecideResult, Moderation, ReportedReview } from "../../mcp/src/moderate";
 import { contactProblem, postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
 
 /** A review as the database takes it: the answers and the keyed hash of who wrote it. */
@@ -38,6 +39,10 @@ export type ReviewConfig = {
   deleteMine: (reviewer: string, id: string | null) => Promise<number>;
   /** REVIEWER_HASH_KEY: the key for the addresses' HMAC */
   hashKey: string;
+  /** the queue of reported reviews and a maintainer's decision on one (#383): POST /mcp/moderate */
+  moderation?: Moderation;
+  /** MODERATOR_TOKENS: each maintainer's token and name (parseModerators); without it, /mcp/moderate lets nobody in */
+  moderators?: ReadonlyMap<string, string>;
   /** false when this address has posted or reported too often (limit.ts); no limit when left out */
   limit?: (key: string) => boolean;
 };
@@ -62,6 +67,7 @@ function serviceHeaders(serviceKey: string): Record<string, string> {
 }
 
 const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid"]);
+const DECIDED = new Set<string>(["approved", "hidden", "deleted", "not_found", "invalid"]);
 const REPORT = new Set<string>(["reported", "hidden", "not_found"]);
 
 const isRows = (x: unknown): x is MyRows => {
@@ -79,7 +85,7 @@ const isRows = (x: unknown): x is MyRows => {
 };
 
 /** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */
-export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> {
+export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit" | "moderators"> {
   const base = projectUrl.replace(/\/+$/, "");
   const call = async (fn: string, args: unknown): Promise<unknown> => {
     const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
@@ -110,6 +116,15 @@ export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher:
       const out = await call("delete_my_rows", { who: reviewer, one: id });
       if (typeof out === "number" && Number.isInteger(out)) return out;
       throw new Error("delete_my_rows gave an unexpected answer");
+    },
+    moderation: {
+      queue: async () => {
+        const out = await call("reported_reviews", {});
+        if (Array.isArray(out)) return out as ReportedReview[];
+        throw new Error("reported_reviews gave an unexpected answer");
+      },
+      decide: async (id, decision, reason, moderator) =>
+        (await rpc("decide_review", { review_id: id, decision, reason, moderator }, DECIDED)) as DecideResult,
     },
     forget: async (id) => {
       const res = await fetcher(`${base}/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: "DELETE", headers: serviceHeaders(serviceKey) });
@@ -161,4 +176,40 @@ export function checkReview(body: unknown): Checked {
 export function reportReason(body: unknown): string | null {
   const r = body && typeof body === "object" ? (body as { reason?: unknown }).reason : undefined;
   return typeof r === "string" && (REPORT_REASONS as readonly string[]).includes(r) ? r : null;
+}
+
+/** A maintainer's name: what decisions are kept under (private.review_decisions.moderator). */
+const MODERATOR_NAME = /^[A-Za-z0-9_-]{1,40}$/;
+/** Tokens shorter than this are ignored, so a guessable one can't open the endpoint. */
+export const MIN_TOKEN = 32;
+
+/**
+ * The function secret MODERATOR_TOKENS (#383): `name:token` pairs separated by commas or new lines, one per maintainer,
+ * as a map from token to name. Pairs with a bad name or a token under MIN_TOKEN characters are left out.
+ */
+export function parseModerators(secret: string | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const pair of (secret ?? "").split(/[,\n]/)) {
+    const i = pair.indexOf(":");
+    const name = pair.slice(0, i).trim();
+    const token = pair.slice(i + 1).trim();
+    if (i > 0 && MODERATOR_NAME.test(name) && token.length >= MIN_TOKEN) out.set(token, name);
+  }
+  return out;
+}
+
+/** Equal strings in time that doesn't depend on where they differ. */
+function same(a: string, b: string): boolean {
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+
+/** The maintainer an `Authorization: Bearer` header belongs to, or null. Every token is compared, so timing says nothing. */
+export function moderatorFor(header: string | null, moderators: ReadonlyMap<string, string> | undefined): string | null {
+  const token = /^Bearer (\S+)$/.exec(header ?? "")?.[1];
+  if (!token || !moderators) return null;
+  let who: string | null = null;
+  for (const [t, name] of moderators) if (same(t, token)) who = name;
+  return who;
 }

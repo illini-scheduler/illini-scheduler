@@ -175,25 +175,51 @@ opens soon (it reads `GET /auth/v1/settings`).
    credentials, OAuth client ID, Web application, with the authorized redirect URI
    `https://gdohyixadwipbmeennlt.supabase.co/auth/v1/callback`.
 2. In the Supabase dashboard, Authentication, Sign In / Providers, Google: turn it on and paste the client ID and secret.
-3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**` and
-   `https://illini-scheduler.github.io/illini-scheduler/your-data/**` (#379) to the redirect URLs (and `http://localhost:3000/**` for `make dev`).
+3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**`,
+   `https://illini-scheduler.github.io/illini-scheduler/your-data/**` (#379) and
+   `https://illini-scheduler.github.io/illini-scheduler/course/**` (reporting from a course page, #383) to the redirect URLs (and `http://localhost:3000/**` for `make dev`).
 
 ### Moderating reviews
 
-Reviews show as soon as they're posted. Reporting needs the same Illinois sign-in, and reports from three different
-students (counted by the keyed hash of each address, `review_reports.reporter`) hide one (`status = 'hidden'`, `status_reason = 'Hidden after
-3 reports'`). In the dashboard's SQL editor, as the project's owner:
+Reviews show as soon as they're posted. Reporting needs the same Illinois sign-in, on the Reviews page or a course
+page. Every reported review waits in a queue until a maintainer decides (#383, D107); reports from three different
+students (counted by the keyed hash of each address, `review_reports.reporter`) also hide it at once
+(`status = 'hidden'`, `status_reason = 'Hidden after 3 reports'`).
+
+**Who and how often.** Every contributor with access to the Supabase project checks reports. The target is every
+report checked within 2 days. `review-checks.yml` keeps one issue, "Reviews waiting for a check: N", open while any
+wait (it holds only the number) and closes it when none do. Whoever sees it first takes the queue.
+
+**Through Claude.** `POST /mcp/moderate` on the API is an MCP server with two tools: `list_reported_reviews` (the
+queue, with the posting rules, never a hash) and `decide_review` (an id, `approve`, `hide` or `delete`, and a reason).
+Each maintainer has their own token: make one with `openssl rand -hex 32`, and an owner adds `name:token` to the
+function secret `MODERATOR_TOKENS` (pairs separated by commas or new lines;
+`supabase secrets set --remote=gdohyixadwipbmeennlt MODERATOR_TOKENS="..."`, or the dashboard, Edge Functions,
+Secrets). Decisions are kept under that name. To stop someone moderating, remove their pair. Never put a token in an
+issue, a chat or the repository. Then add the endpoint to Claude:
+
+```sh
+# Claude Code
+claude mcp add --transport http illini-moderate https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp/moderate --header "Authorization: Bearer <your token>"
+```
+
+In Claude Desktop or claude.ai, add a custom connector with the same address and header. Ask it to go through the
+queue: it suggests a decision for each review against the posting rules, and your client asks you before each
+`decide_review`. Approve only what you'd decide yourself. The text of reported reviews goes to Anthropic
+(docs/AI-USE.md); nothing about who wrote or reported them does.
+
+**In SQL**, in the dashboard's SQL editor, as the project's owner:
 
 ```sql
--- reviews hidden by reports, with why they were reported
-select r.id, r.subject, r.number, r.comment, array_agg(p.reason) as reasons
-from private.reviews r join private.review_reports p on p.review_id = r.id
-where r.status = 'hidden' group by r.id order by r.id;
+-- the queue: reviews with a report nobody has checked, oldest first (no hashes)
+select * from public.reported_reviews();
+select public.unchecked_report_count();
 
--- put one back (and clear its reports), or hide one yourself
-update private.reviews set status = 'approved', status_reason = null, moderated_at = now() where id = 123;
-delete from private.review_reports where review_id = 123;
-update private.reviews set status = 'hidden', status_reason = 'Names a student', moderated_at = now() where id = 124;
+-- record a decision: 'approve' shows it again, 'hide' hides it with the reason, 'delete' deletes it
+select public.decide_review('6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11', 'approve', 'Criticism of the course', 'sql');
+
+-- every decision, newest first
+select * from private.review_decisions order by decided_at desc limit 20;
 ```
 
 To delete a review a student asks about, find it by course, term and what it said, and `delete` it. Only the keyed

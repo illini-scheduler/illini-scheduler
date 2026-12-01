@@ -2250,3 +2250,33 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   check, once, and otherwise says to sign in again.
 - **D105.5 Every user is a review sign-in.** The hourly job deletes all users past two hours because the project has
   no other kind (D100.2). Accounts (#151) would need it to skip them.
+
+## Reviews: a person checks every report, through Claude or SQL (2026-12-01, #383)
+
+- **D107.1 One report is enough to queue.** Three reports from different students still hide a review at once
+  (D100.3), so one person can't hide one alone, but every reported review now waits in a queue until a maintainer
+  decides: approve, hide or delete (`public.decide_review`). A report is checked when that decision is made
+  (`review_reports.checked_at`). Only unchecked reports count toward the three, so a review a maintainer put back needs
+  three new reports to hide again, and the students who reported it can't report it twice.
+- **D107.2 Every decision is kept.** `private.review_decisions` records the review, its course and term, the decision,
+  the reason, the maintainer's name and how many reports it checked, and stays after the review is deleted. It holds no
+  comment and no hash. Deleting also leaves a hidden-review note in `private.review_deletions` (D105.4), so the
+  student can't post that course and term again.
+- **D107.3 Told by a count in a public issue.** `review-checks.yml` asks the database twice a day for
+  `public.unchecked_report_count()` through the Supabase Management API, with the access token the deploy job already
+  has, and keeps one issue ("Reviews waiting for a check: 3") open while any wait, closing it at zero. The repository
+  is public, so the issue holds only the number. The target is every report checked within 2 days, by every
+  contributor with access to the Supabase project (docs/BACKEND.md, Moderating reviews).
+- **D107.4 Checking through Claude, on a separate endpoint.** `POST /mcp/moderate` is an MCP server of its own
+  (`mcp/src/moderate.ts`) with two tools, `list_reported_reviews` and `decide_review`, so a maintainer can work
+  through the queue in Claude Code, Claude Desktop or claude.ai. It isn't part of the public `/mcp`, which stays open
+  and stateless. Each maintainer has their own token in the function secret `MODERATOR_TOKENS` (`name:token`, at
+  least 32 characters); without one it answers 401, and removing a maintainer means removing their token. Decisions
+  are kept under the token's name. The queue never returns a reviewer's or reporter's hash (`public.reported_reviews`
+  doesn't select them, and `reportedReview` keeps only named fields), and the endpoint logs only which tool was
+  called. Claude may suggest a decision against the posting rules, but the client asks the maintainer before each
+  `decide_review` call. Supabase's own MCP server was turned down: it would give Claude the whole database,
+  reviewer hashes included.
+- **D107.5 Reported reviews go to Anthropic.** A maintainer who checks reports through Claude sends the text of
+  reported reviews, hidden ones included, to Anthropic. docs/AI-USE.md and the privacy page say so. Nothing about who
+  wrote or reported them is sent.

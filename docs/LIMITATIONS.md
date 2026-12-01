@@ -17,8 +17,9 @@ you change something listed here, change this page in the same pull request.
   until the site has its own domain (#276, D82). The privacy page says so.
 - **Reviews prove a student, not the class.** Posting needs a Google sign-in with an `@illinois.edu` address (#132,
   D100), so only Illinois accounts post, one review per course and term, but nothing proves the writer took that
-  class. Reviews show at once; three reports hide one until a maintainer looks, in SQL in the Supabase dashboard
-  (BACKEND.md, Moderating reviews; #134). Reviews show at once with their term and
+  class. Reviews show at once; every reported review waits for a maintainer, and three reports hide it until then
+  (BACKEND.md, Moderating reviews; #383). The target is a check within 2 days, kept by volunteers, so it can take
+  longer. Reviews show at once with their term and
   professor (D101), so in a small class a review may point to who wrote it. A student can't edit a posted review, but can
   delete it on the Your data page (#379); deleting leaves a note of its course and term so limits still hold (D105.4).
   The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
