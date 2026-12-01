@@ -14,7 +14,8 @@ test("the footer links to the privacy page, which lists what's stored and delete
   await expect(page).toHaveURL(/\/privacy\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
   const table = page.getByTestId("stored-keys");
-  await expect(table.locator("tbody tr")).toHaveCount(10);
+  await expect(table.locator("tbody tr")).toHaveCount(11);
+  await expect(table).toContainText("illini-scheduler:sign-in:v1"); // the sign-in, this tab only (#379)
   await expect(table).toContainText("illini-scheduler:mycourses:v1");
   await expect(table).toContainText("illini-scheduler:reviews:v1"); // your reviews (#128)
   await expect(page.getByTestId("shared-origin")).toContainText("illini-scheduler.github.io"); // #276

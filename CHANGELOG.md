@@ -12,6 +12,12 @@ history).
 
 ### Added
 
+- A **Your data** page, linked from the footer: sign in with your Illinois Google account to see every row the review
+  database holds for you, exactly as stored, next to what everyone else sees, with the tables' column names so you
+  can check there's no name or address. Delete one review or all of them. It also lists everything this site saved
+  in your browser, shows each one, and deletes any of it (#379).
+- Signed in, the header shows your NetID, with **Your data** and **Sign out**. Posting and reporting reuse the
+  sign-in instead of asking again; signing out deletes it at once, and it ends on its own after two hours (#379).
 - Reviews can be posted. **Post review** asks you to sign in with your Illinois Google account, so only students
   post, one review per course and term. Reviews show no name, and appear at once under Find reviews and in a new
   **Student reviews** section on each course page. Anyone can report a review; three reports hide it (#132).

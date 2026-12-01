@@ -51,7 +51,13 @@ describe("the privacy page's list of what's stored", () => {
     expect(OLD_SITE_KEYS).not.toContain("illini-scheduler:alerts:v1");
   });
 
-  it("never uses sessionStorage or IndexedDB, which the page doesn't mention", () => {
-    for (const { p, text } of files) expect(/sessionStorage|indexedDB/.test(text), path.relative(ROOT, p)).toBe(false);
+  it("never uses IndexedDB, and sessionStorage only for the sign-in, which the page lists as this tab only", () => {
+    // the code that uses it, and the privacy page, which says so
+    const allowed = [path.join("lib", "session.ts"), path.join("lib", "privacy.ts"), path.join("app", "privacy", "page.tsx")];
+    for (const { p, text } of files) {
+      expect(/indexedDB/.test(text), path.relative(ROOT, p)).toBe(false);
+      if (!allowed.includes(path.relative(ROOT, p))) expect(/sessionStorage/.test(text), path.relative(ROOT, p)).toBe(false);
+    }
+    expect(STORED.filter((s) => s.tab).map((s) => s.key)).toEqual(["illini-scheduler:sign-in:v1"]);
   });
 });

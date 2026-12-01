@@ -1,0 +1,132 @@
+// The Illinois sign-in, kept for this tab only (#379, DECISIONS D105). Supabase sends the student back with an access
+// token after the # (takeSignIn in lib/reviews.ts); it's kept in sessionStorage, so it goes when the tab closes, and
+// never in localStorage. The address shown in the header is read from the token in the browser. Sign out asks the API
+// to delete the sign-in (POST /v1/me/signout), and the database deletes any sign-in older than two hours anyway.
+import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
+
+export const SESSION_KEY = "illini-scheduler:sign-in:v1";
+/** Fired on window whenever the sign-in starts or ends, so the header and pages update in the same tab. */
+export const SESSION_EVENT = "illini-scheduler:sign-in";
+
+export type Session = { token: string; email: string; expires: number };
+
+/** The `email` and `exp` claims of a Supabase access token (a JWT), read without checking it: the API checks it. */
+export function readToken(token: string): { email: string; expires: number } | null {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
+    const c = JSON.parse(json) as { email?: unknown; exp?: unknown };
+    if (typeof c.email !== "string" || typeof c.exp !== "number") return null;
+    return { email: c.email, expires: c.exp * 1000 };
+  } catch {
+    return null;
+  }
+}
+
+function store(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+const announce = () => window.dispatchEvent(new Event(SESSION_EVENT));
+
+/** The active sign-in, or null when there's none or it has expired. */
+export function readSession(now = Date.now()): Session | null {
+  const raw = store()?.getItem(SESSION_KEY);
+  if (!raw) return null;
+  try {
+    const s = JSON.parse(raw) as Session;
+    if (typeof s.token === "string" && typeof s.email === "string" && typeof s.expires === "number" && s.expires > now) return s;
+  } catch {
+    /* not ours */
+  }
+  store()?.removeItem(SESSION_KEY);
+  return null;
+}
+
+/** Keep a sign-in from Supabase for this tab; null when the token can't be read. */
+export function saveSession(token: string): Session | null {
+  const t = readToken(token);
+  if (!t) return null;
+  const s: Session = { token, ...t };
+  store()?.setItem(SESSION_KEY, JSON.stringify(s));
+  announce();
+  return s;
+}
+
+/** Forget the sign-in in this tab (the API's copy is deleted by signOut). */
+export function clearSession(): void {
+  store()?.removeItem(SESSION_KEY);
+  announce();
+}
+
+/** Sign out: the API deletes the sign-in, then this tab forgets it. The tab forgets it even if the API can't be reached. */
+export async function signOut(fetcher: typeof fetch = fetch): Promise<boolean> {
+  const s = readSession();
+  let ok = true;
+  if (s) {
+    try {
+      ok = (await fetcher(`${API_URL}/v1/me/signout`, { method: "POST", headers: { Authorization: `Bearer ${s.token}` } })).ok;
+    } catch {
+      ok = false;
+    }
+  }
+  clearSession();
+  return ok;
+}
+
+export type Row = Record<string, unknown>;
+/** What GET /v1/me answers: every row stored under the student's reviewer ID, as stored. */
+export type MyData = {
+  email: string;
+  reviewer: string;
+  reviews: Row[];
+  reports: Row[];
+  deletions: Row[];
+  columns: { reviews: string[]; review_reports: string[]; review_deletions: string[] };
+};
+
+export type Answer<T> = { ok: true; value: T } | { ok: false; message: string; signIn: boolean };
+
+async function call<T>(method: string, path: string, token: string, fetcher: typeof fetch): Promise<Answer<T>> {
+  try {
+    const res = await fetcher(`${API_URL}${path}`, { method, headers: { Authorization: `Bearer ${token}` } });
+    const body = (await res.json().catch(() => null)) as (T & { error?: { message?: string } }) | null;
+    if (res.ok && body) return { ok: true, value: body };
+    const signIn = res.status === 401 || res.status === 403;
+    if (signIn) clearSession();
+    return { ok: false, message: body?.error?.message ?? `The server answered ${res.status}.`, signIn };
+  } catch {
+    return { ok: false, message: "The server couldn't be reached. Try again later.", signIn: false };
+  }
+}
+
+/** Every row the database holds under this sign-in's reviewer ID. */
+export const loadMyData = (token: string, fetcher: typeof fetch = fetch) => call<MyData>("GET", "/v1/me", token, fetcher);
+/** Delete one of the student's reviews by its id (`public_id`). */
+export const deleteMyReview = (token: string, id: string, fetcher: typeof fetch = fetch) =>
+  call<{ deleted: number }>("DELETE", `/v1/me/reviews/${encodeURIComponent(id)}`, token, fetcher);
+/** Delete every review and report of the student's. */
+export const deleteAllMine = (token: string, fetcher: typeof fetch = fetch) => call<{ deleted: number }>("DELETE", "/v1/me", token, fetcher);
+
+/**
+ * The same reviews as everyone reads them, from the public course_reviews view with the publishable key, by their ids:
+ * what the page compares with the stored rows. A hidden review isn't there. Null when the view can't be reached.
+ */
+export async function loadPublicRows(ids: string[], fetcher: typeof fetch = fetch): Promise<Row[] | null> {
+  if (!ids.length) return [];
+  try {
+    const q = new URLSearchParams({ id: `in.(${ids.join(",")})` });
+    const res = await fetcher(`${SUPABASE_URL}/rest/v1/course_reviews?${q}`, { headers: { apikey: PUBLISHABLE_KEY } });
+    return res.ok ? ((await res.json()) as Row[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Column names that would hold who someone is. The page checks the tables' columns against it and says what it found. */
+export const PERSONAL_COLUMN = /(^|_)(email|name|address|netid|ip|phone)($|_)/i;

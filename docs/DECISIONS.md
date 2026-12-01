@@ -2195,8 +2195,8 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   that they're signed in, list their rows and let them delete some, `GET /v1/me` and the `DELETE /v1/me` endpoints
   keep it. `POST /v1/me/signout` deletes it at once, and `private.forget_old_sign_ins()` runs every hour (pg_cron, at
   17 past) and deletes every Supabase Auth user whose last sign-in is more than two hours old. So an address is kept in
-  Supabase Auth for two hours at most, where before it was gone after one request. Posting and reporting still delete
-  the sign-in until the Your data page (#379) reuses it.
+  Supabase Auth for two hours at most, where before it was gone after one request. Posting and reporting keep it too
+  (#379), so a student signs in once per visit; an address that isn't @illinois.edu is still deleted at once.
 - **D105.2 Rows as stored, not a summary.** `public.my_rows` returns every column of the student's rows with
   `to_jsonb`, including `reviewer`, `status` and `created_at`, and both tables' column names from
   `information_schema`. A student can check for themselves that the hash is all that links a row to them and that

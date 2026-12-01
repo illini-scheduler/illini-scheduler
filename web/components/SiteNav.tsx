@@ -7,6 +7,8 @@ import Logo from "./Logo";
 import SearchBox from "./SearchBox";
 import { NAV } from "@/lib/nav";
 import Icon from "./ui/Icon";
+import useSession from "./useSession";
+import { signOut } from "@/lib/session";
 
 function isCurrent(path: string, href: string): boolean {
   const p = path.endsWith("/") ? path : `${path}/`;
@@ -14,7 +16,7 @@ function isCurrent(path: string, href: string): boolean {
   return p.startsWith(href);
 }
 
-type Panel = "menu" | "search" | null;
+type Panel = "menu" | "search" | "account" | null;
 
 /** Typing in a field, a select or an editable area: the "/" shortcut leaves those alone. */
 const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (el as HTMLElement).isContentEditable);
@@ -27,6 +29,8 @@ const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test
  * it publishes its visible height as `--site-header` so sticky bars below it (the course page's "On this page") sit
  * underneath instead of being covered. Escape or a tap outside closes the menu or the search and returns focus to the
  * button that opened it; "/" opens the search from anywhere that isn't a text field.
+ * Signed in with an Illinois account (#379), the header shows it: the NetID opens a row with the full address, Your data
+ * and Sign out (in the menu on phones). Signed out, nothing extra shows.
  */
 export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string; winter?: boolean }) {
   const path = usePathname() ?? "/";
@@ -37,6 +41,12 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
   const header = useRef<HTMLElement>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const deskSearchTab = useRef<HTMLAnchorElement>(null);
+  const session = useSession();
+  const netid = session?.email.split("@")[0] ?? "";
+  const leave = async () => {
+    setPanel(null);
+    await signOut();
+  };
 
   useEffect(() => setPanel(null), [path]);
 
@@ -153,6 +163,21 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
               ))}
             </ul>
           </nav>
+          {session && (
+            <button
+              type="button"
+              className="flex items-center gap-2 border-r border-white/25 px-3 font-semibold whitespace-nowrap hover:bg-white/5"
+              aria-expanded={panel === "account"}
+              aria-controls="account-panel"
+              aria-label={`Signed in as ${session.email}`}
+              title={`Signed in as ${session.email}`}
+              data-testid="account-button"
+              onClick={() => toggle("account")}
+            >
+              <Icon name={panel === "account" ? "x" : "user"} className="text-white/70" />
+              {netid}
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-2 lg:hidden">
           <button ref={menuBtn} type="button" className={btn} aria-expanded={panel === "menu"} aria-controls="mobile-nav" onClick={() => toggle("menu")}>
@@ -167,8 +192,37 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
           {NAV.map((n) => (
             <li key={n.href}>{item(n, true)}</li>
           ))}
+          {session && (
+            <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="account-mobile">
+              <span className="flex min-w-0 items-center gap-3">
+                <Icon name="user" className="text-white/70" />
+                <span className="break-all">Signed in as {session.email}</span>
+              </span>
+              <Link href="/your-data/" className="font-semibold underline">
+                Your data
+              </Link>
+              <button type="button" className="font-semibold underline" onClick={leave}>
+                Sign out
+              </button>
+            </li>
+          )}
         </ul>
       </nav>
+      {session && (
+        <div id="account-panel" hidden={panel !== "account"} className="hidden border-t border-white/25 lg:block" data-testid="account-panel">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-x-5 gap-y-2 px-4 py-2">
+            <span>
+              Signed in as <strong>{session.email}</strong>
+            </span>
+            <Link href="/your-data/" className="font-semibold underline">
+              Your data
+            </Link>
+            <button type="button" className="rounded border border-white/40 px-3 py-1 font-semibold hover:bg-white/10" onClick={leave}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
       {!home && (
         <div id="site-search" role="search" aria-label="Search the site" hidden={panel !== "search"} className="border-t border-white/25 bg-panel text-ink">
           <div className="mx-auto max-w-3xl px-4 py-3">
