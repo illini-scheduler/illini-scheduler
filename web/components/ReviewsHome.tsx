@@ -50,6 +50,11 @@ function viewHref(v: View): string {
   return `${window.location.pathname}${qs ? `?${qs}` : ""}`;
 }
 
+/** "EL1", "EL1 and EL2", "A, B and C" */
+const andList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+/** The professor's restricted sections, every term together (#371). */
+const restrictedCodes = (p: CourseProf) => [...new Set(p.restricted.flatMap((r) => r.codes))];
+
 const taught = (p: CourseProf) =>
   p.teaching.length ? `Teaching ${p.teaching.map(termLabel).join(" and ")}` : p.lastTerm ? `Last taught ${termLabel(p.lastTerm)}` : "Taught it before";
 
@@ -234,6 +239,7 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
                           <span className="block font-semibold text-heading">{p.name}</span>
                           <span className="block text-sm text-muted">
                             {taught(p)}
+                            {p.restricted.length > 0 && `, restricted section${restrictedCodes(p).length === 1 ? "" : "s"} ${andList(restrictedCodes(p))}`}
                             {p.rmp?.rating != null && `, RMP ${p.rmp.rating.toFixed(1)} from ${fmtInt(p.rmp.num_ratings)}`}
                             {mine > 0 && `, ${mine} of yours`}
                           </span>
@@ -363,6 +369,26 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
           Review {prof.name}
         </button>
       </div>
+
+      {prof.restricted.length > 0 && (
+        <div className="flex gap-2 rounded border border-line bg-panel p-3 text-sm" data-testid="prof-restricted">
+          <Icon name="info" className="mt-0.5 shrink-0 text-muted" />
+          <div className="space-y-1">
+            {prof.restricted.map((r) => (
+              <p key={r.term}>
+                In {termLabel(r.term)}, {prof.name} teaches only {here} {andList(r.codes)}, which Course Explorer says are:{" "}
+                {r.notes.map((n, i) => (
+                  <span key={i}>
+                    {i > 0 && " "}
+                    <q className="italic">{n}</q>
+                  </span>
+                ))}
+              </p>
+            ))}
+            <p className="text-muted">Other sections of {here} have no such restriction, so reviews of {prof.name} may come mostly from those students.</p>
+          </div>
+        </div>
+      )}
 
       <div data-testid="our-reviews">
         <h4 className="font-semibold">Illini Scheduler reviews</h4>

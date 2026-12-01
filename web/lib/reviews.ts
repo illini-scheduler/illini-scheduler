@@ -5,6 +5,7 @@
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
 import { dataUrl } from "./format";
 import { search } from "./search";
+import { parseRestrictions } from "./restrictions";
 import { normCourse } from "./sections";
 import type { Course, Rmp, SearchCourse, SearchIndex } from "./types";
 
@@ -168,7 +169,30 @@ export function deleteDraft(drafts: ReviewDraft[], key: string): ReviewDraft[] {
   return next;
 }
 
-export type CourseProf = { key: string; name: string; teaching: string[]; lastTerm: string | null; rmp: Rmp | null };
+/** A term in which a professor teaches only restricted sections of a class: their codes and Course Explorer's
+ * "Restricted to ..." and "Not intended for ..." sentences, word for word (#371). */
+export type RestrictedTerm = { term: string; codes: string[]; notes: string[] };
+
+export type CourseProf = { key: string; name: string; teaching: string[]; lastTerm: string | null; rmp: Rmp | null; restricted: RestrictedTerm[] };
+
+/**
+ * The terms in which a professor teaches only restricted sections while the class has open ones (#371): every primary
+ * section they teach has a "Restricted to" or "Not intended for" sentence (`parseRestrictions`), and another primary
+ * section has none. MATH 231's EL1 and EL2 are for new engineering freshmen, AL1 to BL1 are open. When every primary
+ * section is restricted, it applies to everyone in the class, so it isn't listed. Oldest term first.
+ */
+export function restrictedTerms(course: Pick<Course, "terms">, key: string): RestrictedTerm[] {
+  const out: RestrictedTerm[] = [];
+  for (const [term, block] of Object.entries(course.terms ?? {})) {
+    const primary = (block?.sections ?? []).filter((x) => x.component === "primary");
+    const notes = new Map(primary.map((x) => [x, parseRestrictions(x.text).map((c) => c.text)]));
+    const mine = primary.filter((x) => x.instructors.includes(key));
+    if (!mine.length || !mine.every((x) => notes.get(x)!.length)) continue;
+    if (!primary.some((x) => !x.instructors.includes(key) && !notes.get(x)!.length)) continue;
+    out.push({ term, codes: [...new Set(mine.map((x) => x.code))], notes: [...new Set(mine.flatMap((x) => notes.get(x)!))] });
+  }
+  return out.sort((x, y) => (termRank(x.term) ?? 0) - (termRank(y.term) ?? 0));
+}
 
 /** How far back a professor who isn't teaching the class now still counts: 3 years of terms (D96). */
 export const RECENT_YEARS = 3;
@@ -204,6 +228,7 @@ export function courseProfs(course: Course, current: string, keep = ""): CourseP
     teaching: [...i.teaching].sort((x, y) => (termRank(x) ?? 0) - (termRank(y) ?? 0)),
     lastTerm: i.gpa?.last_term ?? null,
     rmp: i.rmp,
+    restricted: restrictedTerms(course, key),
   }));
   const latest = (p: CourseProf) => termRank(p.teaching[p.teaching.length - 1] ?? p.lastTerm ?? "") ?? -1;
   return list.sort((a, b) => Number(b.teaching.length > 0) - Number(a.teaching.length > 0) || latest(b) - latest(a) || a.name.localeCompare(b.name));

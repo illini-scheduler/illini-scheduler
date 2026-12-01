@@ -179,6 +179,27 @@ test("reviews show under their professor, the course's others behind a button, a
   expect(page.url()).not.toMatch(/report=|access_token/);
 });
 
+test("a professor who teaches only restricted sections says so, quoting Course Explorer (#371)", async ({ page }) => {
+  await page.route("**/data/course/CS/124.json", async (route) => {
+    const res = await route.fetch();
+    const course = await res.json();
+    const lewis = Object.keys(course.instructors).find((k) => k.startsWith("lewis|"))!;
+    const sec = (code: string, prof: string, text: string) => ({ code, component: "primary", type: "LEC", instructors: [prof], instructors_raw: [], text, meetings: [] });
+    course.terms = { "2026-fa": { ...(course.terms?.["2026-fa"] ?? {}), sections: [sec("EL1", "challen|geoffrey", "Restricted to new freshmen in the College of Engineering. Add three CRNs."), sec("EL2", "challen|geoffrey", "Restricted to new freshmen in the College of Engineering."), sec("AL1", lewis, "")] } };
+    await route.fulfill({ response: res, json: course });
+  });
+  await page.goto("./reviews/?course=CS124");
+  const profs = page.getByTestId("review-profs").getByRole("button");
+  await expect(profs.filter({ hasText: "Geoffrey Challen" })).toContainText("restricted sections EL1 and EL2");
+  await expect(profs.filter({ hasText: /Lewis/ })).not.toContainText("restricted");
+  await profs.filter({ hasText: "Geoffrey Challen" }).click();
+  const note = page.getByTestId("prof-restricted");
+  await expect(note).toContainText("In Fall 2026, Geoffrey Challen teaches only CS 124 EL1 and EL2, which Course Explorer says are:");
+  await expect(note.locator("q")).toHaveText(["Restricted to new freshmen in the College of Engineering."]);
+  await profs.filter({ hasText: /Lewis/ }).click();
+  await expect(page.getByTestId("prof-restricted")).toHaveCount(0);
+});
+
 test("a class with few professors has no search box", async ({ page }) => {
   await page.goto("./reviews/?course=CS124");
   await expect(page.getByTestId("review-profs").getByRole("button")).toHaveCount(2);

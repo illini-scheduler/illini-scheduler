@@ -2175,3 +2175,16 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   (`components/course/StudentReviews.tsx`), reading the same view: up to 4 reviews, then Show all, with links to write
   one and to the Reviews page, where readers report a review (the report sign-in returns there).
 
+## Find reviews notes professors who teach only restricted sections (2026-12-01, #371)
+
+- **D102.1 Only restricted sections, while others are open.** A professor is marked for a term when every primary
+  section they teach (`component` "primary") has a "Restricted to" or "Not intended for" sentence
+  (`parseRestrictions`, D38) and another primary section of the class has none (`restrictedTerms` in
+  `web/lib/reviews.ts`). In this term's data that is 240 classes, from MATH 231 EL1 and EL2 (new engineering
+  freshmen) to STAT 578's online MCS-DS section. When every primary section is restricted, the restriction applies to
+  everyone who takes the class, so nothing is said.
+- **D102.2 Quoted, not summarized.** The list adds the section codes ("restricted sections EL1 and EL2"), and the
+  professor's reviews start with Course Explorer's sentences word for word, with the term, and a line saying their
+  reviews may come mostly from those students. A sentence Course Explorer cuts short stays cut short.
+- **D102.3 Current terms only.** The course file holds this term's and the coming term's sections, so a professor
+  who isn't teaching the class now gets no note.
