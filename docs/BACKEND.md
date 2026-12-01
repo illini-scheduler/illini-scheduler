@@ -175,8 +175,8 @@ opens soon (it reads `GET /auth/v1/settings`).
    credentials, OAuth client ID, Web application, with the authorized redirect URI
    `https://gdohyixadwipbmeennlt.supabase.co/auth/v1/callback`.
 2. In the Supabase dashboard, Authentication, Sign In / Providers, Google: turn it on and paste the client ID and secret.
-3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**` to the
-   redirect URLs (and `http://localhost:3000/**` for `make dev`).
+3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**` and
+   `https://illini-scheduler.github.io/illini-scheduler/your-data/**` (#379) to the redirect URLs (and `http://localhost:3000/**` for `make dev`).
 
 ### Moderating reviews
 
@@ -198,6 +198,14 @@ update private.reviews set status = 'hidden', status_reason = 'Names a student',
 
 To delete a review a student asks about, find it by course, term and what it said, and `delete` it. Only the keyed
 hash links a review to an address.
+
+### Your data and sign-ins
+
+A signed-in student reads their own rows with `GET /v1/me` and deletes them with `DELETE /v1/me` or
+`DELETE /v1/me/reviews/{id}` (#378, D105), through `public.my_rows(who)` and `public.delete_my_rows(who, one)`, which
+only the service role runs. Those keep the sign-in until `POST /v1/me/signout`. The pg_cron job `forget-old-sign-ins`
+runs `private.forget_old_sign_ins()` at 17 past each hour and deletes every Supabase Auth user whose last sign-in is
+over two hours old. To check it ran: `select * from cron.job_run_details order by start_time desc limit 5;`.
 
 `.github/workflows/database.yml` applies every migration to a fresh local database and runs the pgTAP tests in
 `supabase/tests/database/` on each pull request that touches them. On `main` it runs `supabase db push` to the project,

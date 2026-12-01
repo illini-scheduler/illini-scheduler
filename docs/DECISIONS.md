@@ -2202,3 +2202,33 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   Maintainers may hide or delete a review that breaks the rules without a report (BACKEND.md, Moderating reviews).
 - **D103.4 The small-class warning.** D101.1 shows the term and professor on every review, so the rules tell the
   student to leave out anything only they would know.
+
+## Your data: a sign-in kept until sign-out, and your rows as stored (2026-12-01, #378)
+
+- **D105.1 One sign-in, several requests.** D100.2 deletes the sign-in after each post or report. To show a student
+  that they're signed in, list their rows and let them delete some, `GET /v1/me` and the `DELETE /v1/me` endpoints
+  keep it. `POST /v1/me/signout` deletes it at once, and `private.forget_old_sign_ins()` runs every hour (pg_cron, at
+  17 past) and deletes every Supabase Auth user whose last sign-in is more than two hours old. So an address is kept in
+  Supabase Auth for two hours at most, where before it was gone after one request. Posting and reporting keep it too
+  (#379), so a student signs in once per visit; an address that isn't @illinois.edu is still deleted at once.
+- **D105.2 Rows as stored, not a summary.** `public.my_rows` returns every column of the student's rows with
+  `to_jsonb`, including `reviewer`, `status` and `created_at`, and both tables' column names from
+  `information_schema`. A student can check for themselves that the hash is all that links a row to them and that
+  there's no column for a name or an address, rather than take the privacy page's word for it.
+- **D105.3 Found by the hash, never by the address.** The API computes the keyed hash from the sign-in and passes only
+  that to `my_rows` and `delete_my_rows` (service role only), so they can't be pointed at another student's rows
+  without that student's sign-in. `delete_my_rows` with no id also deletes the student's reports; other students'
+  reports of a deleted review go with it (on delete cascade).
+- **D105.4 Deleting leaves a note.** Without one, deleting would reset the 10-a-day limit (post, delete, post again)
+  and let a review that reports hid come straight back. `delete_my_rows` writes a row to `private.review_deletions` per
+  deleted review: the hash, course, term, whether it was hidden and when, and nothing it said. `post_review` counts
+  the last day's notes toward the limit and answers `duplicate` for a course and term whose review was hidden. Notes of
+  reviews that weren't hidden go after a day (the hourly job); notes of hidden ones stay until a maintainer clears
+  them (#380). The student sees their notes in `GET /v1/me`, so "delete everything" is honest about what's left.
+- **D105.5 Only a sign-in this tab started.** Once a sign-in is kept for the tab (#379), a link ending in
+  `#access_token=` with someone else's token would sign the reader in as them, and their next review would be posted,
+  and readable, under that account. `signInUrl` adds a random check to the address Supabase returns to (`?signin=`)
+  and keeps it in sessionStorage (`illini-scheduler:sign-in-check:v1`); `takeSignIn` takes a token only with the same
+  check, once, and otherwise says to sign in again.
+- **D105.5 Every user is a review sign-in.** The hourly job deletes all users past two hours because the project has
+  no other kind (D100.2). Accounts (#151) would need it to skip them.
