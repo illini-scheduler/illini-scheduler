@@ -34,18 +34,15 @@ apps that add connectors by URL can use that address; it needs no key. Apps that
 below. The site's [Use it from your AI app](https://illini-scheduler.github.io/illini-scheduler/ai/)
 page has the same steps with copy buttons.
 
-You need [Node.js](https://nodejs.org) 20 or newer. Every release of the site comes with the server as a package, and
-`npx` (part of Node.js) downloads and starts it, so there's nothing else to install. The link below always points to
-the newest release:
-
-```text
-https://github.com/illini-scheduler/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz
-```
+You need [Node.js](https://nodejs.org) 20 or newer. Every release of the site publishes the server to npm as
+[`illini-scheduler-mcp`](https://www.npmjs.com/package/illini-scheduler-mcp), with provenance, and `npx` (part of
+Node.js) downloads and starts it, so there's nothing else to install. `npx -y illini-scheduler-mcp` starts the newest
+version.
 
 **Claude Code**
 
 ```sh
-claude mcp add illini-scheduler -- npx -y https://github.com/illini-scheduler/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz
+claude mcp add illini-scheduler -- npx -y illini-scheduler-mcp
 claude mcp get illini-scheduler     # should say "Connected"
 ```
 
@@ -60,19 +57,24 @@ current folder.
   "mcpServers": {
     "illini-scheduler": {
       "command": "npx",
-      "args": ["-y", "https://github.com/illini-scheduler/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz"]
+      "args": ["-y", "illini-scheduler-mcp"]
     }
   }
 }
 ```
 
-**Other apps** (Cursor, VS Code, ...) take the same command, `npx -y` and the link, in their MCP settings. Apps that
-only accept a URL use `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp`.
+**Other apps** (Cursor, VS Code, ...) take the same command, `npx -y illini-scheduler-mcp`, in their MCP settings.
+Apps that only accept a URL use `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp`.
 
-**A fixed version.** Each release on the [releases page](https://github.com/illini-scheduler/illini-scheduler/releases)
-also has `illini-scheduler-mcp-X.Y.Z.tgz`; use its link instead to stay on that version. npx keeps the copy it
-downloaded, so if the server misbehaves after the site changes, delete npx's folder (`~/.npm/_npx`, or
-`%LocalAppData%\npm-cache\_npx` on Windows) and restart your app to get the newest one.
+**A fixed version.** Use `illini-scheduler-mcp@X.Y.Z` (for example `illini-scheduler-mcp@0.18.0`) to stay on that
+version.
+
+**Without npm.** Each release on the [releases page](https://github.com/illini-scheduler/illini-scheduler/releases)
+also has the package as a file: `npx -y` with
+`https://github.com/illini-scheduler/illini-scheduler/releases/latest/download/illini-scheduler-mcp.tgz` starts the
+newest one, and `illini-scheduler-mcp-X.Y.Z.tgz` a fixed version. npx keeps a copy it downloaded from a link and
+doesn't update it: to get a newer one, delete npx's folder (`~/.npm/_npx`, or `%LocalAppData%\npm-cache\_npx` on
+Windows) and restart your app. The npm name doesn't have this problem.
 
 **From a copy of the repository**, to try changes before they're released:
 
@@ -83,13 +85,12 @@ npm ci
 npm run build        # writes dist/index.js
 ```
 
-Then use `node /full/path/to/illini-scheduler/mcp/dist/index.js` as the command instead of `npx -y` and the link.
+Then use `node /full/path/to/illini-scheduler/mcp/dist/index.js` as the command instead of `npx -y illini-scheduler-mcp`.
 On Windows, write the path in Claude Desktop's config with forward slashes (`C:/Users/you/illini-scheduler/mcp/dist/index.js`)
 or doubled backslashes.
 
 **From GitHub Packages.** Each release is also published as `@illini-scheduler/illini-scheduler-mcp` on GitHub's npm
-registry. GitHub asks for a token to install from it, even though the package is public, so the link above is
-simpler. To use it, make a [personal access token (classic)](https://github.com/settings/tokens) with only
+registry. GitHub asks for a token to install from it, even though the package is public, so npm is simpler. To use it, make a [personal access token (classic)](https://github.com/settings/tokens) with only
 `read:packages`, and add these two lines to `~/.npmrc`:
 
 ```text

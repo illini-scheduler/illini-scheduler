@@ -532,7 +532,12 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
               <Icon name="check" />
               {posting ? "Posting..." : "Post review"}
             </button>
-            <p className="text-sm text-muted">{signInOn === false ? "Posting opens once sign-in is set up." : "Sign in with your Illinois Google account. No name is shown."}</p>
+            <p className="text-sm text-muted">
+              {signInOn === false ? "Posting opens once sign-in is set up." : "Sign in with your Illinois Google account. No name is shown."}{" "}
+              <Link className="text-action underline hover:text-action-dark" href="/terms/#reviews">
+                Rules for reviews
+              </Link>
+            </p>
           </div>
           {msg && (
             <p className="text-sm" role="alert">

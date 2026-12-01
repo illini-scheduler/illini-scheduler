@@ -2189,6 +2189,20 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D102.3 Current terms only.** The course file holds this term's and the coming term's sections, so a professor
   who isn't teaching the class now gets no note.
 
+## The rules for posting a review (2026-12-01, #131)
+
+- **D103.1 One list, on the terms page.** The rules are under Course reviews on `/terms/#reviews`, and the review
+  form links to them next to Post review. Who can post and what's shown repeat D100 and D101, so a student reads them
+  before signing in, not only in this file.
+- **D103.2 What isn't allowed follows the report reasons.** Personal attacks, slurs and threats; naming or describing
+  another student or a TA; contact details; spam or a course you didn't take; anything not about the course. Each one
+  maps to a reason in `REPORT_REASONS`, so a reader can report what the rules forbid.
+- **D103.3 Taking a review down.** A professor, or anyone a review names, reports it or asks in a GitHub issue, the
+  same path as deleting your own review (D99.6). A private way to ask is #283; until then the issue is the only one.
+  Maintainers may hide or delete a review that breaks the rules without a report (BACKEND.md, Moderating reviews).
+- **D103.4 The small-class warning.** D101.1 shows the term and professor on every review, so the rules tell the
+  student to leave out anything only they would know.
+
 ## Reviews refuse contact details, and leave slurs to reports (2026-12-01, #134)
 
 - **D104.1 Contact details are refused, not held.** #134 planned automatic holds for slurs, phone numbers and email
