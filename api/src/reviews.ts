@@ -4,7 +4,7 @@
 // per course and term and the review shows no name. Then it deletes the sign-in (Supabase Auth's user), so the address
 // isn't kept there either. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
 // which needs the same sign-in, so one person can't hide a review alone).
-import { postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
+import { contactProblem, postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
 
 /** A review as the database takes it: the answers and the keyed hash of who wrote it. */
 export type ReviewRow = ReviewPost & { reviewer: string };
@@ -97,6 +97,8 @@ export function checkReview(body: unknown): Checked {
   const gaps = postProblems(body);
   if (gaps.length) return { ok: false, message: `Add ${gaps.join(", ")}.` };
   const r = body as ReviewPost;
+  const contact = contactProblem(r.comment);
+  if (contact) return { ok: false, message: contact };
   return {
     ok: true,
     value: {

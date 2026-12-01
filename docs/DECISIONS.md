@@ -2188,3 +2188,21 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   reviews may come mostly from those students. A sentence Course Explorer cuts short stays cut short.
 - **D102.3 Current terms only.** The course file holds this term's and the coming term's sections, so a professor
   who isn't teaching the class now gets no note.
+
+## Reviews refuse contact details, and leave slurs to reports (2026-12-01, #134)
+
+- **D104.1 Contact details are refused, not held.** #134 planned automatic holds for slurs, phone numbers and email
+  addresses. Reviews show at once (D100.3), so a hold would mean a maintainer picks which go up. Refusing is clearer:
+  `contactProblem` in `web/lib/reviews.ts` finds an email address or a US phone number written with separators
+  (217-555-0123, (217) 555-0123, 217.555.0123, +1 217 555 0123), the form says "Take the email address out of your
+  comment" before signing in, and the API answers 400 with the same words, so neither reaches the database.
+- **D104.2 Ten digits in a row aren't a phone number.** A bare `0134685997` is as likely an ISBN-10 as a phone number,
+  so only numbers with separators count. Course codes, CRNs, scores, years, times and hyphenated ISBN-13s pass
+  (`web/tests/unit/reviews.test.ts`). An address spelled out ("at illinois dot edu") isn't caught (LIMITATIONS.md).
+- **D104.3 No slur list.** A word list blocks quotes and reclaimed or academic uses, misses misspellings, and would put
+  the list itself in the repository. Slurs are a "Personal attack" report (`REPORT_REASONS`): three reports hide the
+  review, and a maintainer deletes it (BACKEND.md, Moderating reviews).
+- **D104.4 Moderation stays in SQL.** #134's moderation page would need a maintainer sign-in on the site; the
+  dashboard's SQL editor already shows hidden reviews with their reasons and puts them back or deletes them, as the
+  project's owner. Report, hide and put back are tested in `supabase/tests/database/reviews.test.sql` and
+  `api/test/reviews.test.ts`.

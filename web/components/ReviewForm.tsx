@@ -7,6 +7,7 @@ import Info from "./ui/Info";
 import { courseHref, fmtDate, termLabel } from "@/lib/format";
 import {
   ATTENDANCE,
+  contactProblem,
   courseOptions,
   courseProfs,
   deleteDraft,
@@ -298,6 +299,11 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     const what = `${d.s} ${d.n}, ${termLabel(d.term)}`;
     setMsg(null);
     setSaved(null);
+    const contact = contactProblem(d.comment);
+    if (contact) {
+      setDrafts(saveDraft(list, d));
+      return setMsg(`${contact} Your review of ${what} is saved under Your reviews; edit it there, then post it.`);
+    }
     if (!token) {
       setDrafts(saveDraft(list, d));
       if (signInOn === false) return setMsg(`Posting opens once sign-in is set up. Your review of ${what} is saved under Your reviews.`);
@@ -341,6 +347,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     };
     const gaps = missing(d);
     if (gaps.length) return setMsg(`Add ${gaps.join(", ")}.`);
+    const contact = contactProblem(d.comment);
+    if (contact) return setMsg(contact);
     if (drafts.some((x) => x.posted && draftKey(x) === draftKey(d))) return setMsg(`You already posted a review of ${d.s} ${d.n} for ${termLabel(d.term)}. Pick another term.`);
     await send(d, drafts);
     setForm(EMPTY);

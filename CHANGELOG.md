@@ -37,6 +37,8 @@ history).
 
 ### Changed
 
+- A review whose comment has an email address or a phone number isn't posted: the form says to take it out first
+  (#134).
 - A course page's sections are in a dropdown: **Show N sections** opens the list. A CRN link, or **Sections** in the
   bar at the top, opens it straight away. Each group of sections (a lecture and its labs) can be hidden and shown again.
 - The gen-ed finder's table and term row have no scrollbar: drag them sideways with the mouse, swipe, or use the
