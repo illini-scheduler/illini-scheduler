@@ -28,6 +28,8 @@ history).
   `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp` (#247).
 - The AI-app package is also on GitHub Packages as `@illini-scheduler/illini-scheduler-mcp`, one more place to
   install it from (#167).
+- The AI-app package is on npm: **Use it from your AI app** now sets it up with `npx -y illini-scheduler-mcp`, which
+  starts the newest version each time (#167).
 - A **Reviews** tab with two options. **Find reviews**: search a class, pick a professor teaching it or who taught
   it in the last 3 years (a box finds one by name when there are many), and see their Rate My Professors ratings and
   reviews for that class, and your own drafts. **Write a review**: type a subject or course code and pick the course

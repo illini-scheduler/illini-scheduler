@@ -37,7 +37,7 @@ function Command({ text, label }: { text: string; label: string }) {
 
 export default function AiPage() {
   const repo = getMeta()?.repo_url ?? REPO;
-  const pkg = `${repo}/releases/latest/download/illini-scheduler-mcp.tgz`;
+  const pkg = "illini-scheduler-mcp";
   const guide = `${repo}/blob/main/mcp/README.md`;
   const desktop = JSON.stringify({ mcpServers: { "illini-scheduler": { command: "npx", args: ["-y", pkg] } } }, null, 2);
   return (
