@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { dataSource } from "../../mcp/src/data";
 import { createApi } from "../src/index";
 import { memoryLimiter } from "../src/limit";
-import { checkReview, reportReason, reviewerHash, serviceKeyFrom, supabaseReviews, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
+import { checkReview, reportReason, reviewerHash, serviceKeyFrom, supabaseReviews, type MyRows, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
 import type { ReviewPost } from "../../web/lib/reviews";
 
 // POST /v1/reviews (#132, D100) on the MCP server's test data: CS 124 is taught by challen|geoffrey and lewis|colleen.
@@ -26,10 +26,11 @@ const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   ...p,
 });
 
-function setup({ answer = "posted" as StoreResult | Error, who = STUDENT as Student | null, limit = undefined as ((k: string) => boolean) | undefined, reported = "reported" as ReportResult } = {}) {
+function setup({ rows = [] as { reviewer: string; public_id: string; comment: string }[], answer = "posted" as StoreResult | Error, who = STUDENT as Student | null, limit = undefined as ((k: string) => boolean) | undefined, reported = "reported" as ReportResult } = {}) {
   const saved: ReviewRow[] = [];
   const forgot: string[] = [];
   const reports: [string, string, string][] = [];
+  const table = [...rows];
   const cfg = {
     store: vi.fn(async (row: ReviewRow) => {
       if (answer instanceof Error) throw answer;
@@ -42,6 +43,17 @@ function setup({ answer = "posted" as StoreResult | Error, who = STUDENT as Stud
     }),
     student: vi.fn(async (token: string) => (token === "good" ? who : null)),
     forget: vi.fn(async (id: string) => void forgot.push(id)),
+    // Your data (#378): a table of rows by reviewer hash
+    mine: vi.fn(async (reviewer: string): Promise<MyRows> => ({
+      reviews: table.filter((r) => r.reviewer === reviewer),
+      reports: [],
+      columns: { reviews: ["id", "public_id", "comment", "reviewer"], review_reports: ["id", "review_id", "reason", "reporter"] },
+    })),
+    deleteMine: vi.fn(async (reviewer: string, id: string | null) => {
+      const gone = table.filter((r) => r.reviewer === reviewer && (id === null || r.public_id === id));
+      table.splice(0, table.length, ...table.filter((r) => !gone.includes(r)));
+      return gone.length;
+    }),
     hashKey: KEY,
     limit,
   };
@@ -50,7 +62,9 @@ function setup({ answer = "posted" as StoreResult | Error, who = STUDENT as Stud
     api.fetch(new Request(`https://api.test${p}`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) }));
   const post = (body: unknown, token: string | null = "good", headers: Record<string, string> = {}) => send("/v1/reviews", body, token ? { Authorization: `Bearer ${token}`, ...headers } : headers);
   const report = (id: string, body: unknown, token: string | null = "good") => send(`/v1/reviews/${id}/report`, body, token ? { Authorization: `Bearer ${token}` } : {});
-  return { saved, forgot, reports, cfg, post, send, report };
+  const call = (method: string, p: string, token: string | null = "good") =>
+    api.fetch(new Request(`https://api.test${p}`, { method, headers: token ? { Authorization: `Bearer ${token}` } : {} }));
+  return { saved, forgot, reports, cfg, post, send, report, call, table };
 }
 const message = async (res: Response) => ((await res.json()) as { error: { message: string } }).error.message;
 
@@ -172,6 +186,73 @@ describe("POST /v1/reviews/{id}/report", () => {
   });
 });
 
+describe("Your data: /v1/me (#378)", () => {
+  const rowsFor = async () => {
+    const mine = await reviewerHash(KEY, STUDENT.email);
+    return {
+      mine,
+      rows: [
+        { reviewer: mine, public_id: ID, comment: "Mine." },
+        { reviewer: mine, public_id: "0a1b2c3d-0000-4000-8000-000000000001", comment: "Also mine." },
+        { reviewer: "e".repeat(64), public_id: "0a1b2c3d-0000-4000-8000-000000000002", comment: "Someone else's." },
+      ],
+    };
+  };
+
+  it("shows a signed-in student their rows as stored, with the hash and the column names, and keeps the sign-in", async () => {
+    const { mine, rows } = await rowsFor();
+    const { call, forgot } = setup({ rows });
+    const res = await call("GET", "/v1/me");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    const body = (await res.json()) as { email: string; reviewer: string; reviews: { comment: string; reviewer: string }[]; columns: MyRows["columns"] };
+    expect(body.email).toBe(STUDENT.email);
+    expect(body.reviewer).toBe(mine);
+    expect(body.reviews.map((r) => r.comment)).toEqual(["Mine.", "Also mine."]);
+    expect(body.reviews.every((r) => r.reviewer === mine)).toBe(true);
+    expect(body.columns.reviews).not.toContain("email");
+    expect(forgot).toEqual([]);
+  });
+
+  it("needs an Illinois sign-in", async () => {
+    expect((await setup().call("GET", "/v1/me", null)).status).toBe(401);
+    expect((await setup({ who: null }).call("GET", "/v1/me")).status).toBe(401);
+    const other = setup({ who: { id: "user-9", email: "someone@gmail.com" } });
+    expect((await other.call("GET", "/v1/me")).status).toBe(403);
+    expect(other.forgot).toEqual(["user-9"]);
+    expect(other.cfg.mine).not.toHaveBeenCalled();
+  });
+
+  it("deletes one of the student's reviews, never another student's, then all of theirs", async () => {
+    const { rows } = await rowsFor();
+    const { call, table } = setup({ rows });
+    expect((await call("DELETE", "/v1/me/reviews/0a1b2c3d-0000-4000-8000-000000000002")).status).toBe(404);
+    const one = await call("DELETE", `/v1/me/reviews/${ID}`);
+    expect(one.status).toBe(200);
+    expect(await one.json()).toEqual({ deleted: 1 });
+    expect(await (await call("DELETE", "/v1/me")).json()).toEqual({ deleted: 1 });
+    expect(table.map((r) => r.comment)).toEqual(["Someone else's."]);
+  });
+
+  it("signs out by deleting the sign-in, and says signed out even when it's already gone", async () => {
+    const { call, forgot } = setup();
+    expect(await (await call("POST", "/v1/me/signout")).json()).toEqual({ status: "signed_out" });
+    expect(forgot).toEqual(["user-1"]);
+    expect((await setup({ who: null }).call("POST", "/v1/me/signout")).status).toBe(200);
+  });
+
+  it("says 503 when the database can't be reached, and logs nothing about the student", async () => {
+    const { rows } = await rowsFor();
+    const { call, cfg } = setup({ rows });
+    cfg.mine.mockRejectedValueOnce(new Error("down"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await call("GET", "/v1/me");
+    expect(res.status).toBe(503);
+    expect(JSON.stringify(logged.mock.calls)).not.toMatch(/illinois|netid|[0-9a-f]{64}/i);
+    logged.mockRestore();
+  });
+});
+
 describe("the review helpers", () => {
   it("hashes the address in lower case with HMAC-SHA256", async () => {
     const h = await reviewerHash(KEY, "a@illinois.edu");
@@ -186,6 +267,22 @@ describe("the review helpers", () => {
     expect(reportReason({ reason: "Names a student or TA" })).toBe("Names a student or TA");
     expect(reportReason({ reason: "x" })).toBeNull();
     expect(reportReason(null)).toBeNull();
+  });
+
+  it("supabaseReviews reads and deletes a student's rows through my_rows and delete_my_rows", async () => {
+    const bodies: [string, unknown][] = [];
+    const fetcher = vi.fn(async (url: string, init: RequestInit = {}) => {
+      bodies.push([url.replace(/^.*\/rpc\//, ""), JSON.parse(String(init.body))]);
+      if (url.endsWith("/rpc/my_rows")) return new Response(JSON.stringify({ reviews: [], reports: [], columns: { reviews: ["id"], review_reports: ["id"] } }));
+      return new Response("2");
+    });
+    const s = supabaseReviews("https://x.supabase.co", "sb_secret_x", fetcher as unknown as typeof fetch);
+    expect((await s.mine("a".repeat(64))).columns.reviews).toEqual(["id"]);
+    expect(await s.deleteMine("a".repeat(64), null)).toBe(2);
+    expect(bodies).toEqual([
+      ["my_rows", { who: "a".repeat(64) }],
+      ["delete_my_rows", { who: "a".repeat(64), one: null }],
+    ]);
   });
 
   it("supabaseReviews calls the RPCs and the Auth API with the service key", async () => {

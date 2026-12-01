@@ -736,6 +736,9 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | POST /v1/schedules | The schedule builder: a JSON body with `courses` and any must-haves and priorities | build_schedules |
 | POST /v1/reviews | Post a course review, as the Reviews page does (below) | |
 | POST /v1/reviews/{id}/report | Report a review: `{"reason": "Spam or fake"}` | |
+| GET /v1/me | Your data: every row stored under your reviewer ID, as stored, and the tables' column names (below) | |
+| DELETE /v1/me, DELETE /v1/me/reviews/{id} | Delete all your reviews and reports, or one review | |
+| POST /v1/me/signout | Delete your sign-in at once | |
 | POST /mcp | The MCP server over Streamable HTTP: add `$API/mcp` to an AI app as a connector, with nothing to install | all five |
 | GET /v1/openapi.json | The OpenAPI 3.1 description of the `/v1/` endpoints | |
 | GET /health | `{"status": "ok", "version": ...}` | |
@@ -766,6 +769,13 @@ answers 201 with `{"status": "posted"}`, 400 naming what to fix, 401 without a v
 409 when that student already reviewed the course for that term, 429 past 10 an hour from one address or 10 a day from
 one student, and 503 when reviews can't be saved. `POST /v1/reviews/{id}/report` takes one of the Reviews page's
 reasons (`REPORT_REASONS`) and the same sign-in; reports from three different students hide the review.
+
+`GET /v1/me` (#378) takes the same sign-in and answers `email` (the sign-in's address, which isn't stored), `reviewer`
+(the keyed hash your rows are under), `reviews` and `reports` (every column of your rows in `private.reviews` and
+`private.review_reports`, as stored) and `columns` (both tables' column names). `DELETE /v1/me/reviews/{id}` deletes one
+review by the id `course_reviews` shows, `DELETE /v1/me` deletes every review and report of yours, and each answers
+`{"deleted": n}`. These keep the sign-in; `POST /v1/me/signout` deletes it, and any sign-in older than two hours is
+deleted every hour (D105).
 
 Approved reviews are read from Supabase's REST API with the publishable key: `GET
 https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.CS&number=eq.124` with the header

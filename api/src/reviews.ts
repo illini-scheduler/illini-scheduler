@@ -16,6 +16,13 @@ export type ReportResult = "reported" | "hidden" | "not_found";
 /** The signed-in student, from their access token: Supabase Auth's user id and their verified address. */
 export type Student = { id: string; email: string };
 
+/** What public.my_rows answers (#378): the student's rows as stored, and both tables' column names. */
+export type MyRows = {
+  reviews: Record<string, unknown>[];
+  reports: Record<string, unknown>[];
+  columns: { reviews: string[]; review_reports: string[] };
+};
+
 export type ReviewConfig = {
   store: (row: ReviewRow) => Promise<StoreResult>;
   report: (id: string, reason: string, reporter: string) => Promise<ReportResult>;
@@ -23,6 +30,10 @@ export type ReviewConfig = {
   student: (token: string) => Promise<Student | null>;
   /** delete a sign-in once it has been used */
   forget: (id: string) => Promise<void>;
+  /** the rows whose reviewer (or reporter) is this hash, as stored (Your data, #378) */
+  mine: (reviewer: string) => Promise<MyRows>;
+  /** delete one of them by its public id, or all of them with null; how many rows went */
+  deleteMine: (reviewer: string, id: string | null) => Promise<number>;
   /** REVIEWER_HASH_KEY: the key for the addresses' HMAC */
   hashKey: string;
   /** false when this address has posted or reported too often (limit.ts); no limit when left out */
@@ -51,13 +62,21 @@ function serviceHeaders(serviceKey: string): Record<string, string> {
 const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid"]);
 const REPORT = new Set<string>(["reported", "hidden", "not_found"]);
 
+const isRows = (x: unknown): x is MyRows => {
+  const r = x as MyRows | null;
+  return !!r && Array.isArray(r.reviews) && Array.isArray(r.reports) && !!r.columns && Array.isArray(r.columns.reviews) && Array.isArray(r.columns.review_reports);
+};
+
 /** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */
 export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> {
   const base = projectUrl.replace(/\/+$/, "");
-  const rpc = async (fn: string, args: unknown, ok: Set<string>) => {
+  const call = async (fn: string, args: unknown): Promise<unknown> => {
     const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
     if (!res.ok) throw new Error(`${fn} answered ${res.status}`);
-    const out: unknown = await res.json();
+    return res.json();
+  };
+  const rpc = async (fn: string, args: unknown, ok: Set<string>) => {
+    const out = await call(fn, args);
     if (typeof out === "string" && ok.has(out)) return out;
     throw new Error(`${fn} gave an unexpected answer`);
   };
@@ -70,6 +89,16 @@ export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher:
       if (!res.ok) throw new Error(`auth answered ${res.status}`);
       const u = (await res.json()) as { id?: unknown; email?: unknown; email_confirmed_at?: unknown };
       return typeof u.id === "string" && typeof u.email === "string" && u.email_confirmed_at ? { id: u.id, email: u.email } : null;
+    },
+    mine: async (reviewer) => {
+      const out = await call("my_rows", { who: reviewer });
+      if (isRows(out)) return out;
+      throw new Error("my_rows gave an unexpected answer");
+    },
+    deleteMine: async (reviewer, id) => {
+      const out = await call("delete_my_rows", { who: reviewer, one: id });
+      if (typeof out === "number" && Number.isInteger(out)) return out;
+      throw new Error("delete_my_rows gave an unexpected answer");
     },
     forget: async (id) => {
       const res = await fetcher(`${base}/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: "DELETE", headers: serviceHeaders(serviceKey) });
