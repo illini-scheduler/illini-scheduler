@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 /** Change this date in the same pull request as any change the page describes (#141). */
-const UPDATED = "2026-11-20";
+const UPDATED = "2026-12-01";
 const LINK = "text-action underline hover:text-action-dark";
 const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 const H2 = "font-display text-xl font-bold text-heading";
@@ -86,14 +86,40 @@ export default function TermsPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="reviews-h">
+      <section id="reviews" aria-labelledby="reviews-h" data-testid="review-rules">
         <h2 id="reviews-h" className={H2}>
           Course reviews
         </h2>
-        <p className="mt-2">
-          Reviews aren&apos;t open yet. Before they open, this page will link the rules for posting one. Reviews posted here may not be used to
-          train AI models.
-        </p>
+        <p className="mt-2">The rules for posting a review on the Reviews page:</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            <strong>Who can post.</strong> Students, signed in with an Illinois Google account (@illinois.edu). One review per course and term.
+          </li>
+          <li>
+            <strong>What&apos;s shown.</strong> Your answers, your comment, the term and the professor if you picked one. Never your name or address. In a
+            small class the term and professor may still point to you, so leave out anything that only you would know.
+          </li>
+          <li>
+            <strong>Write about the course and the teaching:</strong> the workload, the exams, how it&apos;s graded, what you wish you&apos;d known.
+          </li>
+          <li>
+            <strong>Not allowed:</strong> personal attacks on anyone, slurs or threats; naming or describing another student or a TA; email addresses,
+            phone numbers or other contact details; spam, ads, or a review of a course you didn&apos;t take; anything not about this course.
+          </li>
+          <li>
+            <strong>Reports.</strong> Anyone signed in with an Illinois account can report a review for one of these reasons. Reports from three
+            different people hide it until a maintainer looks; a maintainer then puts it back or deletes it, and may hide or delete a review that breaks
+            these rules without any report.
+          </li>
+          <li>
+            <strong>Asking for a review to come down.</strong> A professor, or anyone a review names, can report it, or ask in a{" "}
+            <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/issues`}>
+              GitHub issue
+            </a>{" "}
+            naming the course, the term and what it said. The same goes for deleting a review you posted.
+          </li>
+        </ul>
+        <p className="mt-2">Reviews are students&apos; opinions, not the site&apos;s. Reviews posted here may not be used to train AI models.</p>
       </section>
 
       <section aria-labelledby="more-h">

@@ -45,6 +45,8 @@ history).
 
 ### Changed
 
+- The terms page lists the rules for posting a review, and the review form links to them: who can post, what's
+  shown, what isn't allowed, how reports work and how to ask for a review to come down (#131).
 - A course page's sections are in a dropdown: **Show N sections** opens the list. A CRN link, or **Sections** in the
   bar at the top, opens it straight away. Each group of sections (a lecture and its labs) can be hidden and shown again.
 - The gen-ed finder's table and term row have no scrollbar: drag them sideways with the mouse, swipe, or use the
