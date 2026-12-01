@@ -200,7 +200,7 @@ const ROUTES: Route[] = [
       if (!body.ok) return body.res;
       const value = parse(body.text);
       if (value === undefined) return error(400, `The body must be a review as JSON. ${DOCS}`);
-      const c = checkReview(value);
+      const c = checkReview(value, reviews.blockedWords);
       if (!c.ok) return error(400, c.message);
       const r = c.value;
       // the course, and the professor when one is named, must be in the site's data

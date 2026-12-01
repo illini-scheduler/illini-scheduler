@@ -764,7 +764,8 @@ curl -X POST "$API/v1/schedules" \
 `POST /v1/reviews` takes the Reviews page's answers (#132): `subject`, `number`, `term` (`2026-fa`), `professor` (the
 key in the course file, like `challen|geoffrey`, or null), `hours` (0 to 40), `major`, `attendance` (`required` or
 `optional`), `difficulty` (1 to 5), `again`, `tags` (up to 5 from the page's list), `comment` (up to 1,000
-characters, with no email address or phone number), with `Authorization: Bearer <token>` from a Supabase sign-in with an `@illinois.edu` Google account. It
+characters, with no email address or phone number, written out or not, and none of the words in the function
+secret `REVIEW_BLOCKED_WORDS`), with `Authorization: Bearer <token>` from a Supabase sign-in with an `@illinois.edu` Google account. It
 answers 201 with `{"status": "posted"}`, 400 naming what to fix, 401 without a valid sign-in, 403 for another domain,
 409 when that student already reviewed the course for that term, 429 past 10 an hour from one address or 10 a day from
 one student, and 503 when reviews can't be saved. `POST /v1/reviews/{id}/report` takes one of the Reviews page's

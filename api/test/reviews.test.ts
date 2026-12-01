@@ -26,7 +26,7 @@ const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   ...p,
 });
 
-function setup({ rows = [] as { reviewer: string; public_id: string; comment: string }[], answer = "posted" as StoreResult | Error, who = STUDENT as Student | null, limit = undefined as ((k: string) => boolean) | undefined, reported = "reported" as ReportResult } = {}) {
+function setup({ rows = [] as { reviewer: string; public_id: string; comment: string }[], answer = "posted" as StoreResult | Error, who = STUDENT as Student | null, limit = undefined as ((k: string) => boolean) | undefined, reported = "reported" as ReportResult, blockedWords = undefined as string[] | undefined } = {}) {
   const saved: ReviewRow[] = [];
   const forgot: string[] = [];
   const reports: [string, string, string][] = [];
@@ -56,6 +56,7 @@ function setup({ rows = [] as { reviewer: string; public_id: string; comment: st
       return gone.length;
     }),
     hashKey: KEY,
+    blockedWords,
     limit,
   };
   const api = createApi(() => dataSource(DATA), { reviews: cfg });
@@ -135,7 +136,25 @@ describe("POST /v1/reviews", () => {
     expect(email.status).toBe(400);
     expect(await message(email)).toBe("Take the email address out of your comment: reviews can't include contact details.");
     expect(await message(await post(review({ comment: "Text (217) 555-0123 for the study group." })))).toMatch(/Take the phone number out/);
+    expect(await message(await post(review({ comment: "Text 2175550123 for the study group." })))).toMatch(/Take the phone number out/);
+    expect(await message(await post(review({ comment: "Mail netid2 at illinois dot edu." })))).toMatch(/Take the email address out/);
     expect(cfg.store).not.toHaveBeenCalled();
+  });
+
+  // the real list is a function secret, never in the repository: these are made-up words standing in for it
+  it("refuses a comment with a word from REVIEW_BLOCKED_WORDS, without naming it (#376)", async () => {
+    const { cfg, post } = setup({ blockedWords: ["zorbo", "quax*"] });
+    for (const comment of ["The TA is a zorbo.", "Total Z0RB0 behavior", "quaxes everywhere"]) {
+      const res = await post(review({ comment }));
+      expect(res.status, comment).toBe(400);
+      expect(await message(res)).toBe("Take out the slur in your comment: the posting rules on the terms page don't allow them.");
+    }
+    expect(cfg.store).not.toHaveBeenCalled();
+    expect((await post(review({ comment: "Zorbonian history was fun." }))).status).toBe(201);
+  });
+
+  it("posts anything when REVIEW_BLOCKED_WORDS isn't set", async () => {
+    expect((await setup().post(review({ comment: "The TA is a zorbo." }))).status).toBe(201);
   });
 
   it("says 409 when the student already reviewed the course for that term", async () => {

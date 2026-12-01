@@ -100,15 +100,100 @@ export function recentTerms(current: string, count: number): string[] {
 const EMAIL_RE = /[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/i;
 /** A US phone number written with separators: 217-555-0123, (217) 555-0123, 217.555.0123, +1 217 555 0123. */
 const PHONE_RE = /(?<![\d-])(?:\+?1[\s.-])?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]\d{4}(?![\d-])/;
+/**
+ * Ten digits in a row shaped like a US number (area code and exchange start 2 to 9), alone or after +1 (#376). Only a
+ * phone number when it isn't also a valid ISBN-10 (D106.1).
+ */
+const BARE_PHONE_RE = /(?<![\d-])(?:\+?1)?([2-9]\d{2}[2-9]\d{6})(?![\d-])/g;
+
+/** Whether ten digits are a valid ISBN-10: the digits times 10, 9, ... 1 add up to a multiple of 11. */
+export function isIsbn10(digits: string): boolean {
+  if (!/^\d{10}$/.test(digits)) return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i++) sum += (10 - i) * Number(digits[i]);
+  return sum % 11 === 0;
+}
 
 /**
- * Why a comment can't be posted because it holds contact details (#134), or null. The form checks before posting and
- * the API refuses the same comments, so an email address or phone number never reaches the database.
+ * An address written out to get past the @ check: "netid [at] illinois [dot] edu", "netid (at) gmail.com",
+ * "netid at illinois dot edu", "netid at illinois.edu" (#376). Group 1 is the "at", group 2 the domain.
+ */
+const SPELLED_EMAIL_RE = /[\w.+-]+\s*([[({]\s*at\s*[\])}]|\s+at\s+)\s*([\w-]+(?:\s*(?:[[({]\s*dot\s*[\])}]|\s+dot\s+|\.)\s*[\w-]+)+)/gi;
+/** "dot" spelled out, in brackets or between spaces. */
+const DOT_WORD = /[[({]\s*dot\s*[\])}]|\s+dot\s+/i;
+const TLDS = /(?:^|[\s.\])}])(?:edu|com|org|net|gov|io|us)$/i;
+/** Mail domains that plain "at illinois.edu" names; "look at courses.illinois.edu" is a link, not an address. */
+const MAIL_DOMAINS = new Set(["illinois.edu", "gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com"]);
+
+function spelledEmail(comment: string): boolean {
+  for (const m of comment.matchAll(SPELLED_EMAIL_RE)) {
+    const [, at, domain] = m;
+    if (!TLDS.test(domain)) continue;
+    // [at] or (at) is only ever an address; a plain "at" needs a spelled "dot" or a mail domain after it
+    if (/[\[({]/.test(at) || DOT_WORD.test(domain) || MAIL_DOMAINS.has(domain.toLowerCase().replace(/\s+/g, ""))) return true;
+  }
+  return false;
+}
+
+function barePhone(comment: string): boolean {
+  for (const m of comment.matchAll(BARE_PHONE_RE)) if (!isIsbn10(m[1])) return true;
+  return false;
+}
+
+/**
+ * Why a comment can't be posted because it holds contact details (#134, #376), or null. The form checks before posting
+ * and the API refuses the same comments, so an email address or phone number never reaches the database.
  */
 export function contactProblem(comment: string): string | null {
-  const found = [EMAIL_RE.test(comment) && "email address", PHONE_RE.test(comment) && "phone number"].filter(Boolean);
+  const found = [(EMAIL_RE.test(comment) || spelledEmail(comment)) && "email address", (PHONE_RE.test(comment) || barePhone(comment)) && "phone number"].filter(Boolean);
   if (!found.length) return null;
   return `Take the ${found.join(" and ")} out of your comment: reviews can't include contact details.`;
+}
+
+/** What the API answers for a comment with a word on the blocked list (blockedWord). It never names the word. */
+export const BLOCKED_WORD_MESSAGE = "Take out the slur in your comment: the posting rules on the terms page don't allow them.";
+
+const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "@": "a", "5": "s", $: "s", "7": "t", "8": "b" };
+/** Lower case, accents off, look-alike digits and symbols read as letters, and anything else a space. */
+export function wordsOf(text: string): string[] {
+  return text
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[0134@5$78]/g, (c) => LEET[c])
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+}
+
+/**
+ * Whether a comment uses a word on the blocked list (#376, D106.2). The list isn't in the repository: the API reads it
+ * from the function secret REVIEW_BLOCKED_WORDS. An entry matches a whole word (or, with spaces, the same words in a
+ * row), after `wordsOf`; one word ending in `*` also matches words that start with it. Nothing fuzzier: stretching or squeezing letters would turn ordinary words (a
+ * country's name) into matches, so a misspelling gets through and is left to reports.
+ */
+export function blockedWord(comment: string, list: readonly string[]): boolean {
+  const exact = new Set<string>();
+  const prefixes: string[] = [];
+  const phrases: string[] = [];
+  for (const raw of list) {
+    const e = raw.trim();
+    const words = wordsOf(e.endsWith("*") ? e.slice(0, -1) : e);
+    if (words.length > 1) phrases.push(` ${words.join(" ")} `);
+    else if (words.length === 1 && e.endsWith("*")) prefixes.push(words[0]);
+    else if (words.length === 1) exact.add(words[0]);
+  }
+  if (!exact.size && !prefixes.length && !phrases.length) return false;
+  const words = wordsOf(comment);
+  const joined = ` ${words.join(" ")} `;
+  return words.some((w) => exact.has(w) || prefixes.some((p) => w.startsWith(p))) || phrases.some((p) => joined.includes(p));
+}
+
+/** The function secret's list: entries split on commas or new lines. */
+export function parseBlockedWords(secret: string | undefined): string[] {
+  return (secret ?? "")
+    .split(/[,\n]/)
+    .map((w) => w.trim())
+    .filter(Boolean);
 }
 
 /** What's missing before a draft can be saved, in the order the form asks; [] when it's complete. */

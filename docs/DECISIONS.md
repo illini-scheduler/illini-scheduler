@@ -2250,3 +2250,23 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   check, once, and otherwise says to sign in again.
 - **D105.5 Every user is a review sign-in.** The hourly job deletes all users past two hours because the project has
   no other kind (D100.2). Accounts (#151) would need it to skip them.
+
+## Reviews: bare phone numbers, spelled-out addresses, and a secret slur list (2026-12-01, #376)
+
+- **D106.1 Ten digits count when they can't be an ISBN-10.** D104.2 let `2175550123` through because ten digits in a
+  row may be an ISBN-10. `contactProblem` now refuses ten digits (or `+1` and ten) when they are shaped like a US
+  number (area code and exchange start 2 to 9) and fail the ISBN-10 checksum (`isIsbn10`). About 1 in 11 phone numbers
+  is also a valid ISBN-10 and still gets through; a book number that starts with 0 or 1 never looks like a phone.
+- **D106.2 Spelled-out addresses.** `[at]`, `(at)` or `{at}` before a domain is refused. A plain "at" is refused only
+  with a spelled "dot" ending in edu, com, org, net, gov, io or us ("netid at illinois dot edu"), or before a mail
+  domain on its own ("netid at illinois.edu", gmail.com and four others), so "look at courses.illinois.edu" passes.
+  Both run in the form and the API, as D104.1.
+- **D106.3 Slurs: a short list in a function secret, checked by the API only.** D104.3 left slurs to reports. The list
+  now lives in the function secret `REVIEW_BLOCKED_WORDS` (comma or line separated), never in the repository, and
+  `POST /v1/reviews` answers 400 for a comment that uses one (`blockedWord` in `web/lib/reviews.ts`). Matching is by
+  whole word after lower case, accents and look-alike digits (`z0rb0` reads as `zorbo`); an entry ending in `*`
+  matches words that start with it, and one with spaces matches those words in a row. Nothing fuzzier, so a word
+  that only contains one (or a country's name) isn't refused, and a misspelling is left to reports. The answer
+  doesn't name the word. The form can't check it, since the list isn't in the site, so a student learns only after
+  Post; the review stays saved in the browser. A moderation API was turned down: it would send every comment to a
+  third party (docs/AI-USE.md). Without the secret there's no check, and reports still hide a review.

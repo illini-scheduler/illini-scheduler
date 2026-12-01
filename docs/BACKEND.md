@@ -122,6 +122,13 @@ The deploy job also makes sure the function secret `REVIEWER_HASH_KEY` exists, a
 `openssl rand -hex 32` the first time. The value is never printed and never in the repository. Don't change it once
 reviews are posted: every student would then get a new hash, and could review a course and term again.
 
+The optional function secret `REVIEW_BLOCKED_WORDS` is the list of slurs `POST /v1/reviews` refuses (#376, D106.3):
+words separated by commas or new lines, `word*` for every word that starts with it, `two words` for both in a row. It
+is never in the repository, an issue or a chat. A maintainer sets it with
+`supabase secrets set --remote=gdohyixadwipbmeennlt REVIEW_BLOCKED_WORDS="..."` (or in the dashboard, Edge Functions,
+Secrets); the function reads it on its next start. Keep it to words with no ordinary use: a match is refused outright,
+and `blockedWord` doesn't look inside longer words. Without it there's no check.
+
 ## Limits
 
 Supabase's free plan gives an Edge Function at most 2 s of CPU, 256 MB of memory and 150 s of wall-clock time per
