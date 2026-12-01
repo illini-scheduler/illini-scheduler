@@ -18,8 +18,8 @@ function isCurrent(path: string, href: string): boolean {
 
 type Panel = "menu" | "search" | "account" | null;
 
-/** Where the header's Sign in goes: the Your data page explains the sign-in and has its button (#384). */
-const SIGN_IN_HREF = "/your-data/";
+/** The sign-in page (#390), which comes back to the page you were on. */
+const SIGN_IN_PATH = "/sign-in/";
 
 /** Typing in a field, a select or an editable area: the "/" shortcut leaves those alone. */
 const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (el as HTMLElement).isContentEditable);
@@ -33,8 +33,8 @@ const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test
  * underneath instead of being covered. Escape or a tap outside closes the menu or the search and returns focus to the
  * button that opened it; "/" opens the search from anywhere that isn't a text field.
  * Signed in with an Illinois account (#379), the header shows it: the NetID opens a row with the full address, Your data
- * and Sign out (in the menu on phones). Signed out, the same spot is a Sign in link to the Your data page (#384), which
- * has the Google sign-in button; it shows until the page has loaded, so the header doesn't change width when signed out.
+ * and Sign out (in the menu on phones). Signed out, the same spot is a Sign in link to the sign-in page (#384, #390),
+ * which comes back here; it shows until the page has loaded, so the header doesn't change width when signed out.
  */
 export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string; winter?: boolean }) {
   const path = usePathname() ?? "/";
@@ -47,7 +47,8 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
   const deskSearchTab = useRef<HTMLAnchorElement>(null);
   const session = useSession();
   const netid = session?.email.split("@")[0] ?? "";
-  const signInHere = isCurrent(path, SIGN_IN_HREF);
+  const signInHere = isCurrent(path, SIGN_IN_PATH);
+  const signInHref = signInHere ? SIGN_IN_PATH : `${SIGN_IN_PATH}?${new URLSearchParams({ back: path })}`;
   const leave = async () => {
     setPanel(null);
     await signOut();
@@ -184,7 +185,7 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
             </button>
           ) : (
             <Link
-              href={SIGN_IN_HREF}
+              href={signInHref}
               aria-current={signInHere ? "page" : undefined}
               className={`flex items-center gap-2 border-r border-white/25 px-3 whitespace-nowrap xl:px-4 ${signInHere ? "bg-white/10 font-semibold shadow-[inset_0_-4px_0_var(--color-orange)]" : "hover:bg-white/5 hover:underline"}`}
               data-testid="sign-in-link"
@@ -223,7 +224,7 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
           ) : (
             <li>
               <Link
-                href={SIGN_IN_HREF}
+                href={signInHref}
                 aria-current={signInHere ? "page" : undefined}
                 className={`flex min-h-12 items-center gap-3 px-4 py-3 ${signInHere ? "bg-white/10 font-semibold shadow-[inset_4px_0_0_var(--color-orange)]" : "hover:bg-white/5"}`}
                 data-testid="sign-in-mobile"

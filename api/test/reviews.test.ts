@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { dataSource } from "../../mcp/src/data";
 import { createApi } from "../src/index";
 import { memoryLimiter } from "../src/limit";
-import { checkReview, reportReason, reviewerHash, serviceKeyFrom, supabaseReviews, type MyRows, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
+import { checkReview, fromIllinoisTenant, ILLINOIS_TENANT, reportReason, reviewerHash, serviceKeyFrom, supabaseReviews, type MyRows, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
 import type { ReviewPost } from "../../web/lib/reviews";
 import { rot13 } from "../../web/lib/wordfilter";
 
@@ -291,6 +291,17 @@ describe("the review helpers", () => {
     expect(await reviewerHash("other", "a@illinois.edu")).not.toBe(h);
   });
 
+  it("fromIllinoisTenant: only Microsoft sign-ins from the university's directory count; Google ones always pass", () => {
+    const azure = (identity_data: unknown) => ({ identities: [{ provider: "azure", identity_data }] });
+    expect(fromIllinoisTenant(azure({ custom_claims: { tid: ILLINOIS_TENANT } }))).toBe(true);
+    expect(fromIllinoisTenant(azure({ iss: `https://login.microsoftonline.com/${ILLINOIS_TENANT}/v2.0` }))).toBe(true);
+    expect(fromIllinoisTenant(azure({ iss: "https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0" }))).toBe(false);
+    expect(fromIllinoisTenant(azure({ iss: `https://login.microsoftonline.com/${ILLINOIS_TENANT}x/v2.0` }))).toBe(false);
+    expect(fromIllinoisTenant(azure({}))).toBe(false);
+    expect(fromIllinoisTenant({ identities: [{ provider: "google", identity_data: {} }] })).toBe(true);
+    expect(fromIllinoisTenant({})).toBe(true);
+  });
+
   it("checkReview and reportReason", () => {
     const c = checkReview({});
     expect(c.ok).toBe(false);
@@ -343,6 +354,10 @@ describe("the review helpers", () => {
   it("supabaseReviews: a bad token is no student, an unconfirmed address isn't either, and errors throw", async () => {
     const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
     expect(await supabaseReviews("https://x", "k", answer(401, {})).student("t")).toBeNull();
+    // a Microsoft sign-in from another directory, even with an @illinois.edu address, isn't a student (#390, D108.4)
+    const azure = (identity_data: unknown) => ({ id: "u", email: "a@illinois.edu", email_confirmed_at: "2026-12-01", identities: [{ provider: "azure", identity_data }] });
+    expect(await supabaseReviews("https://x", "k", answer(200, azure({ custom_claims: { tid: "11111111-1111-1111-1111-111111111111" } }))).student("t")).toBeNull();
+    expect(await supabaseReviews("https://x", "k", answer(200, azure({ custom_claims: { tid: ILLINOIS_TENANT } }))).student("t")).toEqual({ id: "u", email: "a@illinois.edu" });
     expect(await supabaseReviews("https://x", "k", answer(200, { id: "u", email: "a@illinois.edu" })).student("t")).toBeNull();
     await expect(supabaseReviews("https://x", "k", answer(500, {})).store({ ...review(), reviewer: "a".repeat(64) })).rejects.toThrow(/500/);
     await expect(supabaseReviews("https://x", "k", answer(200, "approved")).store({ ...review(), reviewer: "a".repeat(64) })).rejects.toThrow(/unexpected/);

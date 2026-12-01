@@ -82,6 +82,32 @@ const isRows = (x: unknown): x is MyRows => {
   );
 };
 
+/** The parts of Supabase Auth's user (GET /auth/v1/user) the API reads. */
+type AuthUser = {
+  id?: unknown;
+  email?: unknown;
+  email_confirmed_at?: unknown;
+  identities?: { provider?: unknown; identity_data?: unknown }[];
+};
+
+/** The University of Illinois' Microsoft directory (Entra tenant), from login.microsoftonline.com/illinois.edu. */
+export const ILLINOIS_TENANT = "44467e6f-462c-4ea2-823f-7800de5434e3";
+
+/**
+ * Whether every Microsoft sign-in on the user came from the university's own directory (#390, D108.4). Anyone can make
+ * a Microsoft directory and give an account any address, so a Microsoft sign-in counts only when its tenant (the
+ * token's `tid`, or the tenant in its issuer) is Illinois'. A user with no Microsoft sign-in (Google) passes.
+ */
+export function fromIllinoisTenant(u: AuthUser): boolean {
+  return (u.identities ?? [])
+    .filter((i) => i.provider === "azure")
+    .every((i) => {
+      const d = (i.identity_data ?? {}) as { iss?: unknown; custom_claims?: { tid?: unknown } };
+      const tid = d.custom_claims?.tid;
+      return tid === ILLINOIS_TENANT || (typeof d.iss === "string" && d.iss.startsWith(`https://login.microsoftonline.com/${ILLINOIS_TENANT}/`));
+    });
+}
+
 /** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */
 export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> {
   const base = projectUrl.replace(/\/+$/, "");
@@ -102,7 +128,8 @@ export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher:
       const res = await fetcher(`${base}/auth/v1/user`, { headers: { apikey: serviceKey, Authorization: `Bearer ${token}` } });
       if (res.status === 401 || res.status === 403 || res.status === 404) return null;
       if (!res.ok) throw new Error(`auth answered ${res.status}`);
-      const u = (await res.json()) as { id?: unknown; email?: unknown; email_confirmed_at?: unknown };
+      const u = (await res.json()) as AuthUser;
+      if (!fromIllinoisTenant(u)) return null;
       return typeof u.id === "string" && typeof u.email === "string" && u.email_confirmed_at ? { id: u.id, email: u.email } : null;
     },
     mine: async (reviewer) => {

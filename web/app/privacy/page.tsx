@@ -116,7 +116,7 @@ export default function PrivacyPage() {
             <Link className={LINK} href="/your-data/">
               Your data
             </Link>{" "}
-            page ask you to sign in with your Illinois Google account (through Supabase). Posting sends the course, the term, the professor if you
+            page ask you to sign in with your Illinois account, through Google or Microsoft (whichever you pick) and Supabase. Posting sends the course, the term, the professor if you
             picked one, your answers and your comment to the review server. The server reads your address from the sign-in only to check it ends in
             @illinois.edu, and keeps a keyed hash of it so you post one review per course and term. Your address and name aren&apos;t stored with
             the review or shown. The sign-in itself, which holds your address, stays in Supabase until you sign out (the header&apos;s Sign out

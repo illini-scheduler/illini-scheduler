@@ -17,11 +17,10 @@ import {
   PROF_SEARCH_MIN,
   readDrafts,
   recentSince,
-  googleSignInOn,
+  beginSignIn,
   REPORT_REASONS,
   reportBackUrl,
   reportReview,
-  signInUrl,
   takeSignIn,
   rmpReviewsFor,
   sortTags,
@@ -315,7 +314,7 @@ export function PublicCard({ r, profName = null }: { r: PublicReview; profName?:
 }
 
 /**
- * Report a review: pick a reason, sign in with an Illinois Google account, and the report is sent on the way back.
+ * Report a review: pick a reason, sign in with an Illinois account, and the report is sent on the way back.
  * Every report goes to a maintainer's queue; reports from three students also hide it until then (D100, D107).
  */
 function Report({ id }: { id: string }) {
@@ -335,7 +334,7 @@ function Report({ id }: { id: string }) {
     );
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm" role="group" aria-label="Why report it?">
-      <span className="text-muted">{readSession() ? "Why?" : "Why? You'll sign in with your Illinois Google account."}</span>
+      <span className="text-muted">{readSession() ? "Why?" : "Why? You'll sign in with your Illinois account."}</span>
       {REPORT_REASONS.map((reason) => (
         <button
           key={reason}
@@ -347,10 +346,8 @@ function Report({ id }: { id: string }) {
             // signed in already in this tab: the reader picked the reason here, so it's sent without the confirm step (D100.5)
             const s = readSession();
             if (s) return setState((await reportReview(id, reason, s.token)) ? "sent" : "failed");
-            const on = await googleSignInOn();
-            if (on === false) return setState("off");
-            if (on === null) return setState("failed");
-            window.location.assign(signInUrl(reportBackUrl(window.location, id, reason)));
+            const r = await beginSignIn(reportBackUrl(window.location, id, reason));
+            if (r !== "left") setState(r);
           }}
         >
           {reason}

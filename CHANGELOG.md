@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- A **Sign in** page (`/sign-in/`): the header's Sign in opens it and brings you back to the page you were on.
+  It has **Sign in with Google**, and **Sign in with Microsoft** marked coming soon until it's turned on. Signed in, it says so, with Your data and Sign out (#390).
+
 ## [0.19.0] - 2026-12-01
 
 ### Added

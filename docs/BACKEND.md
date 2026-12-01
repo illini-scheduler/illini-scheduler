@@ -177,8 +177,33 @@ opens soon (it reads `GET /auth/v1/settings`).
    `https://gdohyixadwipbmeennlt.supabase.co/auth/v1/callback`.
 2. In the Supabase dashboard, Authentication, Sign In / Providers, Google: turn it on and paste the client ID and secret.
 3. Authentication, URL Configuration: add `https://illini-scheduler.github.io/illini-scheduler/reviews/**`,
-   `https://illini-scheduler.github.io/illini-scheduler/your-data/**` (#379) and
-   `https://illini-scheduler.github.io/illini-scheduler/course/**` (reporting from a course page, #383) to the redirect URLs (and `http://localhost:3000/**` for `make dev`).
+   `https://illini-scheduler.github.io/illini-scheduler/your-data/**` (#379),
+   `https://illini-scheduler.github.io/illini-scheduler/course/**` (reporting from a course page, #383) and
+   `https://illini-scheduler.github.io/illini-scheduler/sign-in/**` (the sign-in page, #390) to the redirect URLs (and `http://localhost:3000/**` for `make dev`).
+
+### Microsoft sign-in (set up once, #390)
+
+The sign-in page shows "Continue with Microsoft" as soon as Supabase's Azure provider is on (D108). Illinois accounts
+are Microsoft 365 accounts, so students can use the same @illinois.edu address as with Google and get the same reviews.
+
+1. Sign in to the Azure portal (portal.azure.com) with an account the project controls, not an @illinois.edu one:
+   the university's directory decides who may register apps in it. Microsoft Entra ID, App registrations, New
+   registration: name Illini Scheduler; supported account types "Accounts in any organizational directory
+   (multitenant)"; redirect URI, Web, `https://gdohyixadwipbmeennlt.supabase.co/auth/v1/callback`.
+2. Certificates and secrets, New client secret. Copy its Value (shown once) and write down when it expires (24
+   months at most): sign-in with Microsoft stops working that day unless a new secret is pasted into Supabase.
+3. Token configuration, Add optional claim, ID: `email` and `xms_edov`. Supabase needs to know the address is
+   verified, and `xms_edov` says so.
+4. In the Supabase dashboard, Authentication, Sign In / Providers, Azure: turn it on and paste the Application
+   (client) ID and the secret's Value. Azure Tenant URL:
+   `https://login.microsoftonline.com/44467e6f-462c-4ea2-823f-7800de5434e3`, the university's own directory, so
+   only Illinois accounts can sign in. Not `common` or `organizations`: anyone can make a Microsoft directory and give
+   an account an @illinois.edu address there. The API refuses a Microsoft sign-in from any other directory anyway
+   (`fromIllinoisTenant`, D108.4).
+5. Try it from `/sign-in/` with an @illinois.edu account. If Microsoft says the app needs an administrator's approval,
+   the university's directory doesn't let students consent to new apps themselves: ask Technology Services
+   (help.illinois.edu) to approve "Illini Scheduler" for the `openid`, `email` and `profile` permissions. Until then,
+   turn the provider off again so students only see Google.
 
 ### Moderating reviews
 
