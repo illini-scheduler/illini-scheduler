@@ -64,6 +64,8 @@ jobs:
           cd "$RUNNER_TEMP/release/mcp"
           [ -d node_modules ] || npm ci --no-audit --no-fund
           case "$v" in *-*) tag=next ;; *) tag=latest ;; esac
+          # npm checks provenance against this repository; a tag from before the org move names the old one
+          npm pkg set repository.url="git+https://github.com/$GITHUB_REPOSITORY.git"
           npm publish --access public --provenance --tag "$tag"
       - name: Publish the MCP server to GitHub Packages
         # GitHub's npm registry only takes scoped names, so the copy published there is
