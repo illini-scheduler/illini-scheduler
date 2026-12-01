@@ -2198,7 +2198,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   another student or a TA; contact details; spam or a course you didn't take; anything not about the course. Each one
   maps to a reason in `REPORT_REASONS`, so a reader can report what the rules forbid.
 - **D103.3 Taking a review down.** A professor, or anyone a review names, reports it or asks in a GitHub issue, the
-  same path as deleting your own review (D99.6). A private way to ask is #283; until then the issue is the only one.
+  path a student used to delete their own review (D99.6) before Your data (#379) let them do it themselves. A private way to ask is #283; until then the issue is the only one.
   Maintainers may hide or delete a review that breaks the rules without a report (BACKEND.md, Moderating reviews).
 - **D103.4 The small-class warning.** D101.1 shows the term and professor on every review, so the rules tell the
   student to leave out anything only they would know.
