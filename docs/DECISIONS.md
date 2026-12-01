@@ -2305,8 +2305,8 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 ## A sign-in page, and more than one provider (2026-12-01, #390)
 
 - **D108.1 One page for signing in.** The header's Sign in opens `/sign-in/?back=<path>`, which explains what signing
-  in is for and has a "Continue with ..." button per provider that Supabase reports as on (`signInProviders`, from
-  `GET /auth/v1/settings`). The provider returns to the sign-in page, which keeps the sign-in for the tab and goes
+  in is for and has a "Sign in with ..." button per provider (`PROVIDERS`); one Supabase doesn't report as on
+  (`signInProviders`, from `GET /auth/v1/settings`) shows greyed out as "Coming soon", so students know it's planned. The provider returns to the sign-in page, which keeps the sign-in for the tab and goes
   back to the path. Before, it opened the Your data page, which isn't what a student signing in to post expects.
 - **D108.2 Straight to the provider when there's only one.** Post review, Report and Your data call `beginSignIn`:
   with one provider on, it goes straight there and back to the same page, as before, so posting doesn't gain a

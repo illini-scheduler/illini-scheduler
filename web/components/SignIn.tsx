@@ -64,27 +64,38 @@ export default function SignIn() {
     );
 
   return (
-    <div className="space-y-4" data-testid="sign-in">
+    <div className="max-w-sm space-y-4 rounded border border-line bg-panel p-5" data-testid="sign-in">
+      <h2 className="font-display text-lg font-bold text-heading">Sign in with your Illinois account</h2>
       {msg && <p role="alert">{msg}</p>}
-      {providers === undefined ? (
-        <p className="text-muted">Checking which sign-ins are on...</p>
-      ) : providers === null ? (
-        <p role="alert">The sign-in server couldn&apos;t be reached. Try again in a minute.</p>
-      ) : !providers.length ? (
-        <p role="status">Sign-in isn&apos;t turned on yet.</p>
-      ) : (
-        <ul className="flex flex-col gap-2 sm:flex-row" aria-label="Sign in with">
-          {PROVIDERS.filter((p) => providers.includes(p.id)).map((p) => (
+      {providers === null && <p role="alert">The sign-in server couldn&apos;t be reached. Try again in a minute.</p>}
+      <ul className="flex flex-col gap-2" aria-label="Sign in with">
+        {PROVIDERS.map((p) => {
+          // a provider that isn't turned on in Supabase yet shows as coming soon, so students know it's planned
+          const on = !!providers?.includes(p.id);
+          const soon = providers !== undefined && providers !== null && !on;
+          return (
             <li key={p.id}>
-              <button type="button" className={BTN} onClick={() => window.location.assign(signInUrl(target(), undefined, p.id))}>
+              <button
+                type="button"
+                disabled={!on}
+                className={`${BTN} w-full justify-center whitespace-nowrap text-sm sm:text-base disabled:cursor-not-allowed disabled:bg-white disabled:text-muted disabled:ring-1 disabled:ring-line`}
+                onClick={() => window.location.assign(signInUrl(target(), undefined, p.id))}
+              >
                 <Icon name="user" />
-                Continue with {p.label}
+                Sign in with {p.label}
+                {soon && (
+                  <>
+                    {" "}
+                    <span className="rounded-full border border-line px-2 text-xs font-semibold whitespace-nowrap">Coming soon</span>
+                  </>
+                )}
               </button>
             </li>
-          ))}
-        </ul>
-      )}
-      <p className="text-sm text-muted">Use your @illinois.edu account. Other addresses can&apos;t post or report, and their sign-in is deleted at once.</p>
+          );
+        })}
+      </ul>
+      {providers === undefined && <p className="text-sm text-muted">Checking which sign-ins are on...</p>}
+      <p className="text-sm text-muted">Use your @illinois.edu address. Other addresses can&apos;t post or report, and their sign-in is deleted at once.</p>
     </div>
   );
 }

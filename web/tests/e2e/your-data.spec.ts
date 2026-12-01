@@ -146,9 +146,11 @@ test("375px: signed out, the menu ends with Sign in; the sign-in page signs you 
   await link.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   const box = page.getByTestId("sign-in");
-  await expect(box.getByRole("button")).toHaveText(["Continue with Google"]);
+  // Google now; Microsoft shows as coming soon until it's turned on
+  await expect(box.getByRole("button")).toHaveText(["Sign in with Google", "Sign in with Microsoft Coming soon"]);
+  await expect(box.getByRole("button", { name: /Microsoft/ })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await box.getByRole("button", { name: "Continue with Google" }).click();
+  await box.getByRole("button", { name: "Sign in with Google" }).click();
   // back from Google to the sign-in page, which keeps the sign-in and returns to the gen-ed finder
   await expect(page).toHaveURL(/\/geneds\/$/);
   await page.getByRole("button", { name: "Menu" }).click();
@@ -164,8 +166,8 @@ test("with Microsoft on too, the sign-in page offers both, and Your data goes th
   await page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois account" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   const box = page.getByTestId("sign-in");
-  await expect(box.getByRole("button")).toHaveText(["Continue with Google", "Continue with Microsoft"]);
-  await box.getByRole("button", { name: "Continue with Microsoft" }).click();
+  await expect(box.getByRole("button")).toHaveText(["Sign in with Google", "Sign in with Microsoft"]);
+  await box.getByRole("button", { name: "Sign in with Microsoft" }).click();
   // Microsoft (Supabase's azure) asks for the address, and comes straight back to Your data
   expect(b.authorized[0].searchParams.get("provider")).toBe("azure");
   expect(b.authorized[0].searchParams.get("scopes")).toBe("email");
@@ -178,7 +180,7 @@ test("with Microsoft on too, the sign-in page offers both, and Your data goes th
 test("the sign-in page won't send you to another site", async ({ page }) => {
   await backend(page);
   await page.goto("./sign-in/?next=https%3A%2F%2Fevil.test%2F");
-  await page.getByTestId("sign-in").getByRole("button", { name: "Continue with Google" }).click();
+  await page.getByTestId("sign-in").getByRole("button", { name: "Sign in with Google" }).click();
   await expect(page).toHaveURL(/\/sign-in\/$/);
 });
 
