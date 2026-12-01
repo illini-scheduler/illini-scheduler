@@ -68,7 +68,7 @@ jobs:
           if grep -q REVIEWER_HASH_KEY <<<"$list"; then
             echo "REVIEWER_HASH_KEY is set"
           else
-            supabase secrets set --remote="$REF" "REVIEWER_HASH_KEY=$(openssl rand -hex 32)" > /dev/null
+            supabase secrets set --remote="$REF" --yes "REVIEWER_HASH_KEY=$(openssl rand -hex 32)" > /dev/null
             echo "::notice::REVIEWER_HASH_KEY was missing and has been set"
           fi
         env:

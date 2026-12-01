@@ -35,6 +35,14 @@ export default function SectionsList({
   const flat = groups.flatMap((g) => g.sections);
   const focusAt = focusCrn ? flat.findIndex((s) => s.crn === focusCrn) : -1;
   const [showAll, setShowAll] = useState(focusAt >= 40);
+  // groups the student folded away; every group starts open
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const fold = (k: string) =>
+    setFolded((f) => {
+      const n = new Set(f);
+      if (!n.delete(k)) n.add(k);
+      return n;
+    });
   const total = block.sections.length;
   useEffect(() => {
     if (focusAt < 0) return;
@@ -71,15 +79,22 @@ export default function SectionsList({
           if (budget <= 0) return null;
           const secs = g.sections.slice(0, budget);
           budget -= secs.length;
+          const shut = !!g.title && folded.has(g.key);
           return (
-            <section key={g.key} aria-label={g.title ?? "Sections"} className={g.title ? "mt-3" : ""}>
+            <section key={g.key} aria-label={g.title ?? "Sections"} className={g.title ? "mt-3" : ""} data-testid="section-group">
               {g.title && (
                 <div className="flex flex-wrap items-baseline gap-x-3 pt-2">
-                  <h3 className="font-semibold text-heading">{g.title}</h3>
+                  <h3 className="font-semibold text-heading">
+                    <button type="button" className="inline-flex items-center gap-1.5 text-left hover:underline" aria-expanded={!shut} onClick={() => fold(g.key)}>
+                      <Icon name="chevronDown" className={`shrink-0 transition-transform motion-reduce:transition-none ${shut ? "-rotate-90" : ""}`} />
+                      {g.title}
+                      {shut && <span className="font-normal text-muted">({secs.length} hidden)</span>}
+                    </button>
+                  </h3>
                   {g.hint && <p className="text-sm text-muted">{g.hint}</p>}
                 </div>
               )}
-              <ul className={g.title ? "mt-1 border-l-2 border-action/40 pl-3" : ""}>
+              <ul className={g.title ? "mt-1 border-l-2 border-action/40 pl-3" : ""} hidden={shut}>
                 {secs.map((s) => (
                   <li
                     key={s.crn}
