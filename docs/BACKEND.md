@@ -195,8 +195,11 @@ are Microsoft 365 accounts, so students can use the same @illinois.edu address a
 3. Token configuration, Add optional claim, ID: `email` and `xms_edov`. Supabase needs to know the address is
    verified, and `xms_edov` says so.
 4. In the Supabase dashboard, Authentication, Sign In / Providers, Azure: turn it on and paste the Application
-   (client) ID and the secret's Value. Azure Tenant URL: `https://login.microsoftonline.com/organizations` (work and
-   school accounts only).
+   (client) ID and the secret's Value. Azure Tenant URL:
+   `https://login.microsoftonline.com/44467e6f-462c-4ea2-823f-7800de5434e3`, the university's own directory, so
+   only Illinois accounts can sign in. Not `common` or `organizations`: anyone can make a Microsoft directory and give
+   an account an @illinois.edu address there. The API refuses a Microsoft sign-in from any other directory anyway
+   (`fromIllinoisTenant`, D108.4).
 5. Try it from `/sign-in/` with an @illinois.edu account. If Microsoft says the app needs an administrator's approval,
    the university's directory doesn't let students consent to new apps themselves: ask Technology Services
    (help.illinois.edu) to approve "Illini Scheduler" for the `openid`, `email` and `profile` permissions. Until then,

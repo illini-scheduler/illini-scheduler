@@ -411,7 +411,10 @@ describe("posting a review (#132, D100)", () => {
     const o = "https://site.test";
     expect(safeReturn("/geneds/", o)).toBe("/geneds/");
     expect(safeReturn("https://site.test/reviews/?write=1", o)).toBe("https://site.test/reviews/?write=1");
-    for (const bad of ["//evil.test/", "https://evil.test/", "javascript:alert(1)", "", null]) expect(safeReturn(bad, o), String(bad)).toBeNull();
+    for (const bad of ["//evil.test/", "/\\evil.test/", "/\\/evil.test", "/\tevil", "https://evil.test/", "https://site.test.evil.test/", "javascript:alert(1)", "", null])
+      expect(safeReturn(bad, o), String(bad)).toBeNull();
+    // a path comes back as the path it resolves to, never with a host
+    expect(safeReturn("/a/../geneds/?x=1#y", o)).toBe("/geneds/?x=1#y");
   });
 
   it("postReview sends the token: 201 is posted, 409 already posted, 401 and 403 ask to sign in", async () => {

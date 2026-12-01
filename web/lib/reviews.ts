@@ -463,13 +463,16 @@ export async function beginSignIn(back: string, go: (url: string) => void = (u) 
  * null for anything else, so the page can't be used to send someone to another site.
  */
 export function safeReturn(value: string | null, origin: string): string | null {
-  if (!value) return null;
-  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  // a backslash or a control character can turn "/\evil.test" into another site in a browser
+  if (!value || /[\\\u0000-\u001f\u007f]/.test(value)) return null;
+  let u: URL;
   try {
-    return new URL(value).origin === origin ? value : null;
+    u = new URL(value, origin);
   } catch {
     return null;
   }
+  if (u.origin !== origin) return null;
+  return value.startsWith("/") ? `${u.pathname}${u.search}${u.hash}` : u.href;
 }
 
 /** The address to come back to after signing in: this page and its view, the form, and the review to post. */

@@ -2316,3 +2316,12 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   use those. Supabase's `azure` provider asks for the `email` scope (`signInUrl`). Either way the API sees the same
   @illinois.edu address, so a student gets the same keyed hash, one review per course and term, whichever they use.
   Setting it up is in docs/BACKEND.md; the button shows once it's on, with no code change.
+- **D108.4 Only the university's Microsoft directory.** Anyone can make a Microsoft (Entra) directory and give an
+  account any address, including someone's @illinois.edu one, so a Microsoft sign-in from "any organization" doesn't
+  prove a student. Supabase's Azure tenant URL is the university's directory (`44467e6f-462c-4ea2-823f-7800de5434e3`,
+  from `login.microsoftonline.com/illinois.edu`), and the API checks again: `fromIllinoisTenant` refuses a user whose
+  Microsoft identity has another tenant in its `tid` or issuer, or none. Google sign-ins aren't affected: Google only
+  gives an @illinois.edu address to accounts the university manages.
+- **D108.5 Returning only to this site.** `safeReturn` resolves `back` and `next` against the site's origin, refuses
+  backslashes and control characters (a browser reads `/\evil.test` as another site), and hands back only the
+  resolved path or an address on the site.
