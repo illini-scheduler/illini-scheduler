@@ -43,7 +43,8 @@ The header has five tabs: **Course search**, **Gen-ed finder**, **Degree checkli
 Other pages: **Use it from your AI app** (`/ai/`), **Data sources** (`/data-sources/`), **What's new** (`/versions/`),
 **Privacy** (`/privacy/`), **Your data** (`/your-data/`: after an Illinois sign-in, every row the review database holds
 for you, exactly as stored, beside what everyone sees, plus everything saved in this browser, each with Delete) and
-**Terms** (`/terms/`). Signed in, the header shows your NetID with Your data and Sign out.
+**Terms** (`/terms/`). **Sign in** (`/sign-in/`): a button per way to sign in with an Illinois account (Google, and
+Microsoft once it's on), opened from the header. Signed in, the header shows your NetID with Your data and Sign out.
 
 **Best pick score.** One score per professor and course from course GPA, the professor's GPA difference, RMP and open
 seats, with small samples pulled toward an average and a breakdown behind every score. Students set the weights.

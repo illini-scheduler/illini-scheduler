@@ -262,8 +262,8 @@ picked).
    Just opened opens from the home page, course pages, the builder and the footer. A new page goes in the footer unless
    it replaces one of them. Signed in (#379), the header adds one control after the tabs, the NetID, which opens a row
    with the address, Your data and Sign out; on phones those sit at the end of the menu. Signed out, the same spot is
-   a profile icon and Sign in (#384), a link to Your data, which has the Google sign-in button; on phones it's the last
-   row of the menu.
+   a profile icon and Sign in (#384), a link to the sign-in page (`/sign-in/`, #390), which comes back to the page you
+   were on; on phones it's the last row of the menu.
 7. **Say where it goes.** Every issue that adds to a page names the page, the block it joins, and what it replaces or
    hides ("Where it goes" in the issue templates). Every pull request that changes a page shows it before and after
    at 1280px and 375px.

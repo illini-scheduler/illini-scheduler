@@ -2301,3 +2301,18 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   queue from Claude, was built and taken out: it would have sent reported reviews to Anthropic, needed a token per
   maintainer, and let review text try to instruct the AI. A maintainer runs `public.reported_reviews()` and
   `public.decide_review` in the SQL editor instead.
+
+## A sign-in page, and more than one provider (2026-12-01, #390)
+
+- **D108.1 One page for signing in.** The header's Sign in opens `/sign-in/?back=<path>`, which explains what signing
+  in is for and has a "Continue with ..." button per provider that Supabase reports as on (`signInProviders`, from
+  `GET /auth/v1/settings`). The provider returns to the sign-in page, which keeps the sign-in for the tab and goes
+  back to the path. Before, it opened the Your data page, which isn't what a student signing in to post expects.
+- **D108.2 Straight to the provider when there's only one.** Post review, Report and Your data call `beginSignIn`:
+  with one provider on, it goes straight there and back to the same page, as before, so posting doesn't gain a
+  click; with two, it opens the sign-in page with `?next=<that page>`, and the provider returns straight to it.
+  `safeReturn` only accepts a path or an address on the site, so the page can't send anyone elsewhere.
+- **D108.3 Microsoft as well as Google.** Illinois accounts are Microsoft 365 accounts too, and some students only
+  use those. Supabase's `azure` provider asks for the `email` scope (`signInUrl`). Either way the API sees the same
+  @illinois.edu address, so a student gets the same keyed hash, one review per course and term, whichever they use.
+  Setting it up is in docs/BACKEND.md; the button shows once it's on, with no code change.
