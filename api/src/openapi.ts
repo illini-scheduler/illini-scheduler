@@ -124,7 +124,7 @@ export function openApi(version: string, origin: string) {
       "/v1/reviews/{id}/report": {
         post: {
           operationId: "reportReview",
-          summary: "Report a review (its id from course_reviews); three reports hide it until a maintainer looks",
+          summary: "Report a review (its id from course_reviews), with the same @illinois.edu sign-in as posting; reports from three students hide it until a maintainer looks",
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
           requestBody: {
             required: true,

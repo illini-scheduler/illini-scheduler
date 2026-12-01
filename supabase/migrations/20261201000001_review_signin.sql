@@ -44,9 +44,16 @@ exception
 end
 $$;
 
--- A reader's report of an approved review, by its public id. The third report hides it. Answers 'reported', 'hidden'
--- or 'not_found' (no such review, or it isn't shown). Only the service role (the API) may call it.
-create function public.report_review(review_id uuid, reason text)
+-- Who reported: the same keyed hash of a signed-in student's address as `reviewer`, once per review, so one student
+-- can't hide a review alone.
+alter table private.review_reports
+  add column reporter text check (reporter ~ '^[0-9a-f]{64}$'),
+  add constraint review_reports_once unique (review_id, reporter);
+
+-- A student's report of an approved review, by its public id. Reports from 3 different students hide it. Answers
+-- 'reported' (a second report from the same student counts once), 'hidden' or 'not_found' (no such review, or it isn't
+-- shown). Only the service role (the API) may call it.
+create function public.report_review(review_id uuid, reason text, reporter text)
 returns text
 language plpgsql
 security definer
@@ -56,12 +63,13 @@ declare
   rid bigint;
   n int;
 begin
-  select id into rid from private.reviews where public_id = review_id and status = 'approved';
+  select r.id into rid from private.reviews r where r.public_id = report_review.review_id and r.status = 'approved';
   if rid is null then
     return 'not_found';
   end if;
-  insert into private.review_reports (review_id, reason) values (rid, left(reason, 500));
-  select count(*) into n from private.review_reports where review_reports.review_id = rid;
+  insert into private.review_reports (review_id, reason, reporter) values (rid, left(report_review.reason, 500), report_review.reporter)
+    on conflict on constraint review_reports_once do nothing;
+  select count(*) into n from private.review_reports p where p.review_id = rid;
   if n >= 3 then
     update private.reviews
       set status = 'hidden', status_reason = 'Hidden after 3 reports', moderated_at = now()
@@ -74,5 +82,5 @@ $$;
 
 revoke all on function public.post_review(jsonb) from public, anon, authenticated;
 grant execute on function public.post_review(jsonb) to service_role;
-revoke all on function public.report_review(uuid, text) from public, anon, authenticated;
-grant execute on function public.report_review(uuid, text) to service_role;
+revoke all on function public.report_review(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.report_review(uuid, text, text) to service_role;

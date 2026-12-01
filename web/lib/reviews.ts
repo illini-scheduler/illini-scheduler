@@ -391,12 +391,20 @@ export async function postReview(d: ReviewDraft, token: string, fetcher: typeof 
 /** Why a reader reports a review (D100). */
 export const REPORT_REASONS = ["Personal attack", "Names a student or TA", "Spam or fake", "Not about this course"] as const;
 
-/** Reports an approved review; three reports hide it until a maintainer looks. */
-export async function reportReview(id: string, reason: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+/** The address to come back to after signing in to report a review: this page and its view, and the report. */
+export function reportBackUrl(here: Location, id: string, reason: string): string {
+  const q = new URLSearchParams(here.search);
+  q.set("report", id);
+  q.set("reason", reason);
+  return `${here.origin}${here.pathname}?${q}`;
+}
+
+/** Reports a review with a sign-in token; reports from three students hide it until a maintainer looks. */
+export async function reportReview(id: string, reason: string, token: string, fetcher: typeof fetch = fetch): Promise<boolean> {
   try {
     const res = await fetcher(`${API_URL}/v1/reviews/${encodeURIComponent(id)}/report`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ reason }),
     });
     return res.ok;

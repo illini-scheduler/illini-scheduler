@@ -17,8 +17,12 @@ import {
   PROF_SEARCH_MIN,
   readDrafts,
   recentSince,
+  googleSignInOn,
   REPORT_REASONS,
+  reportBackUrl,
   reportReview,
+  signInUrl,
+  takeSignIn,
   rmpReviewsFor,
   sortTags,
   type CourseProf,
@@ -58,8 +62,22 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
   const [view, setView] = useState<View | null>(null);
   const [index, setIndex] = useState<SearchIndex | null>(null);
   const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    // back from signing in to report a review: send it with the token Supabase put after the #
+    const q = new URLSearchParams(window.location.search);
+    const [report, reason] = [q.get("report"), q.get("reason")];
+    if (report) {
+      // only for a report: a sign-in for posting is the form's to read
+      const back = takeSignIn(window.location, window.history);
+      q.delete("report");
+      q.delete("reason");
+      const qs = q.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+      if (back && "error" in back) setNotice(`Signing in didn't work: ${back.error}.`);
+      else if (back && reason) void reportReview(report, reason, back.token).then((ok) => setNotice(ok ? "Reported. Thanks." : "Couldn't send the report. Try again later."));
+    }
     setView(readView());
     setDrafts(readDrafts());
     loadIndex().then(setIndex).catch(() => setIndex(null));
@@ -106,6 +124,11 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
 
   return (
     <div className="space-y-6">
+      {notice && (
+        <p className="rounded border border-line bg-panel p-3" role="status" data-testid="review-notice">
+          {notice}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-labelledby={`${id}-find`} className="rounded bg-panel p-4">
           <h2 id={`${id}-find`} className="font-display text-xl font-bold text-heading">
@@ -242,10 +265,13 @@ function PublicCard({ r }: { r: PublicReview }) {
   );
 }
 
-/** Report a review: pick a reason, and three reports hide it until a maintainer looks (D100). */
+/**
+ * Report a review: pick a reason, sign in with an Illinois Google account, and the report is sent on the way back.
+ * Reports from three students hide it until a maintainer looks (D100).
+ */
 function Report({ id }: { id: string }) {
-  const [state, setState] = useState<"closed" | "open" | "sending" | "done" | "failed">("closed");
-  if (state === "done") return <p className="mt-1 text-sm text-muted">Reported. Thanks.</p>;
+  const [state, setState] = useState<"closed" | "open" | "sending" | "off" | "failed">("closed");
+  if (state === "off") return <p className="mt-1 text-sm text-muted">Reporting opens once sign-in is set up.</p>;
   if (state === "closed")
     return (
       <button type="button" className="mt-1 text-sm text-muted underline hover:text-action" onClick={() => setState("open")}>
@@ -254,7 +280,7 @@ function Report({ id }: { id: string }) {
     );
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm" role="group" aria-label="Why report it?">
-      <span className="text-muted">Why?</span>
+      <span className="text-muted">Why? You&apos;ll sign in with your Illinois Google account.</span>
       {REPORT_REASONS.map((reason) => (
         <button
           key={reason}
@@ -263,7 +289,10 @@ function Report({ id }: { id: string }) {
           className="rounded border border-line px-2 py-0.5 font-semibold text-action hover:bg-action-tint disabled:opacity-60"
           onClick={async () => {
             setState("sending");
-            setState((await reportReview(id, reason)) ? "done" : "failed");
+            const on = await googleSignInOn();
+            if (on === false) return setState("off");
+            if (on === null) return setState("failed");
+            window.location.assign(signInUrl(reportBackUrl(window.location, id, reason)));
           }}
         >
           {reason}

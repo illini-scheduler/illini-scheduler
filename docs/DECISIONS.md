@@ -2152,9 +2152,10 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   Auth user, so the address isn't kept there; Supabase's sign-in logs may hold it for up to a day. Each sign-in posts
   one review.
 - **D100.3 Shown at once, hidden by reports.** `post_review` saves a review as approved. Moderating every review would
-  be picking which ones go up; reports catch the ones that break the rules instead. Three reports (`report_review`)
-  hide a review until a maintainer puts it back or deletes it. Reports go through the API, 10 an hour per address, with
-  one of four reasons (`REPORT_REASONS`). The 5-a-course, 5-a-term and 5-a-professor rules (D86, D99.4) stay.
+  be picking which ones go up; reports catch the ones that break the rules instead. Reporting needs the same Illinois
+  sign-in, and `report_review` counts each student once (a keyed hash in `review_reports.reporter`), so reports from
+  three different students hide a review until a maintainer puts it back or deletes it; one person can't hide a
+  review alone. Reports go through the API, 10 an hour per address, with one of four reasons (`REPORT_REASONS`). The 5-a-course, 5-a-term and 5-a-professor rules (D86, D99.4) stay.
 - **D100.4 The token never leaves the page.** Supabase sends the student back with the token after the #, which never
   reaches a server; the page reads it, removes it from the address, posts the review named in `?post=`, and drops it.
   Until Google sign-in is turned on (BACKEND.md), Post review keeps the review and says posting opens soon.

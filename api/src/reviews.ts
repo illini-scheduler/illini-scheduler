@@ -2,7 +2,8 @@
 // Illinois Google account. The API reads the address from the sign-in, accepts only @illinois.edu, and stores an
 // HMAC-SHA256 of it keyed with the function secret REVIEWER_HASH_KEY, never the address, so a student gets one review
 // per course and term and the review shows no name. Then it deletes the sign-in (Supabase Auth's user), so the address
-// isn't kept there either. A review shows at once; three reports hide it (POST /v1/reviews/{id}/report).
+// isn't kept there either. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
+// which needs the same sign-in, so one person can't hide a review alone).
 import { postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
 
 /** A review as the database takes it: the answers and the keyed hash of who wrote it. */
@@ -17,7 +18,7 @@ export type Student = { id: string; email: string };
 
 export type ReviewConfig = {
   store: (row: ReviewRow) => Promise<StoreResult>;
-  report: (id: string, reason: string) => Promise<ReportResult>;
+  report: (id: string, reason: string, reporter: string) => Promise<ReportResult>;
   /** the student a token belongs to, or null when it isn't a valid sign-in */
   student: (token: string) => Promise<Student | null>;
   /** delete a sign-in once it has been used */
@@ -62,7 +63,7 @@ export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher:
   };
   return {
     store: async (row) => (await rpc("post_review", { review: row }, STORE)) as StoreResult,
-    report: async (id, reason) => (await rpc("report_review", { review_id: id, reason }, REPORT)) as ReportResult,
+    report: async (id, reason, reporter) => (await rpc("report_review", { review_id: id, reason, reporter }, REPORT)) as ReportResult,
     student: async (token) => {
       const res = await fetcher(`${base}/auth/v1/user`, { headers: { apikey: serviceKey, Authorization: `Bearer ${token}` } });
       if (res.status === 401 || res.status === 403 || res.status === 404) return null;

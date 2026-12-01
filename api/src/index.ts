@@ -221,17 +221,31 @@ const ROUTES: Route[] = [
     limited: true,
     run: async ({ request, reviews, match }) => {
       if (!reviews) return error(503, "Reporting reviews isn't set up on this server yet.");
+      const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+      if (!token) return error(401, "Sign in with your @illinois.edu Google account to report a review.");
       const body = await readBody(request);
       if (!body.ok) return body.res;
       const reason = reportReason(parse(body.text));
       if (!reason) return error(400, `Give a reason: one of ${REPORT_REASONS.join(", ")}.`);
       if (reviews.limit && !reviews.limit(caller(request))) return error(429, "Too many reports from this address. Try again in an hour.", { "Retry-After": "3600" });
+      const failed = (step: string) => {
+        console.error(JSON.stringify({ reviews: `${step} failed` }));
+        return error(503, "The report couldn't be saved right now. Try again later.");
+      };
+      let who;
+      try {
+        who = await reviews.student(token);
+      } catch {
+        return failed("sign-in check");
+      }
+      if (!who) return error(401, "Your sign-in has expired. Sign in again to report.");
+      await reviews.forget(who.id).catch(() => failed("forget"));
+      if (!ILLINOIS.test(who.email)) return error(403, "Only @illinois.edu accounts can report. Sign in with your Illinois Google account.");
       let out;
       try {
-        out = await reviews.report(match[1], reason);
+        out = await reviews.report(match[1], reason, await reviewerHash(reviews.hashKey, who.email));
       } catch {
-        console.error(JSON.stringify({ reviews: "report failed" }));
-        return error(503, "The report couldn't be saved right now. Try again later.");
+        return failed("report");
       }
       if (out === "not_found") return error(404, "There's no such review, or it's already hidden.");
       return json({ status: out }, 200, { "Cache-Control": "no-store" });

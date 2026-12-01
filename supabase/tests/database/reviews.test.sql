@@ -1,7 +1,7 @@
 -- pgTAP tests for the review tables (supabase/migrations/20261130000000_reviews.sql, #318).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(53);
 
 -- Who can reach what
 select ok(not has_schema_privilege('anon', 'private', 'usage'), 'the public key cannot use the private schema');
@@ -217,9 +217,9 @@ select is(
 reset role;
 
 -- Reports (D100): only the service role, and the third report hides the review
-select ok(not has_function_privilege('anon', 'public.report_review(uuid, text)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.report_review(uuid, text, text)', 'execute'),
   'the public key cannot report directly');
-select ok(has_function_privilege('service_role', 'public.report_review(uuid, text)', 'execute'),
+select ok(has_function_privilege('service_role', 'public.report_review(uuid, text, text)', 'execute'),
   'the service role (the API) can report');
 do $$
 begin
@@ -227,10 +227,11 @@ begin
     (select public_id::text from private.reviews where subject = 'MATH' and status = 'approved' order by id limit 1), true);
 end $$;
 set local role service_role;
-select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake'), 'reported', 'a first report is recorded');
-select is(public.report_review(current_setting('test.target')::uuid, 'Personal attack'), 'reported', 'a second report is recorded');
-select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake'), 'hidden', 'the third report hides it');
-select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake'), 'not_found', 'a hidden review cannot be reported');
+select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake', repeat('a', 64)), 'reported', 'a first report is recorded');
+select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake', repeat('a', 64)), 'reported', 'the same student reporting again counts once');
+select is(public.report_review(current_setting('test.target')::uuid, 'Personal attack', repeat('b', 64)), 'reported', 'a second student''s report is recorded');
+select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake', repeat('c', 64)), 'hidden', 'a third student''s report hides it');
+select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake', repeat('d', 64)), 'not_found', 'a hidden review cannot be reported');
 reset role;
 set local role anon;
 select is((select count(*)::int from public.course_reviews where subject = 'MATH'), 5,

@@ -765,7 +765,7 @@ characters), with `Authorization: Bearer <token>` from a Supabase sign-in with a
 answers 201 with `{"status": "posted"}`, 400 naming what to fix, 401 without a valid sign-in, 403 for another domain,
 409 when that student already reviewed the course for that term, 429 past 10 an hour from one address or 10 a day from
 one student, and 503 when reviews can't be saved. `POST /v1/reviews/{id}/report` takes one of the Reviews page's
-reasons (`REPORT_REASONS`); the third report hides the review.
+reasons (`REPORT_REASONS`) and the same sign-in; reports from three different students hide the review.
 
 Approved reviews are read from Supabase's REST API with the publishable key: `GET
 https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.CS&number=eq.124` with the header

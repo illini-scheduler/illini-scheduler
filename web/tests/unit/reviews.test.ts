@@ -299,13 +299,14 @@ describe("posting a review (#132, D100)", () => {
     expect(await postReview(draft(), "tok", down as unknown as typeof fetch)).toEqual({ ok: false, message: "The review server couldn't be reached." });
   });
 
-  it("reportReview posts a reason for a review id", async () => {
+  it("reportReview posts a reason for a review id, with the sign-in", async () => {
     const ok = answer(200, { status: "reported" });
-    expect(await reportReview("6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11", "Spam or fake", ok as unknown as typeof fetch)).toBe(true);
+    expect(await reportReview("6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11", "Spam or fake", "tok", ok as unknown as typeof fetch)).toBe(true);
     const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toMatchObject({ Authorization: "Bearer tok" });
     expect(url).toBe("https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/v1/reviews/6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11/report");
     expect(JSON.parse(init.body as string)).toEqual({ reason: "Spam or fake" });
-    expect(await reportReview("x", "Spam or fake", answer(404, {}) as unknown as typeof fetch)).toBe(false);
+    expect(await reportReview("x", "Spam or fake", "tok", answer(404, {}) as unknown as typeof fetch)).toBe(false);
   });
 
   it("loadPublicReviews reads the course's reviews with the publishable key, and retries after a failure", async () => {

@@ -181,7 +181,8 @@ opens soon (it reads `GET /auth/v1/settings`).
 
 ### Moderating reviews
 
-Reviews show as soon as they're posted. Three reports hide one (`status = 'hidden'`, `status_reason = 'Hidden after
+Reviews show as soon as they're posted. Reporting needs the same Illinois sign-in, and reports from three different
+students (counted by the keyed hash of each address, `review_reports.reporter`) hide one (`status = 'hidden'`, `status_reason = 'Hidden after
 3 reports'`). In the dashboard's SQL editor, as the project's owner:
 
 ```sql

@@ -9,7 +9,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 const sends = (r: Request, base: string | undefined) => !["GET", "HEAD"].includes(r.method()) || new URL(r.url()).host !== new URL(base!).host;
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
-const SUPABASE = "https://gdohyixadwipbmeennlt.supabase.co";
+const SUPABASE_HOST = "gdohyixadwipbmeennlt.supabase.co";
 
 /**
  * A stub backend. Google sign-in (Supabase's /authorize) sends the browser straight back with a token after the #, and
@@ -34,12 +34,12 @@ async function backend(page: Page, baseURL: string | undefined, reviews: unknown
   });
   await page.route("**/functions/v1/api/v1/reviews/*/report", async (route) => {
     if (await preflight(route)) return;
-    b.reports.push(route.request().postDataJSON().reason);
+    b.reports.push(`${route.request().postDataJSON().reason} ${route.request().headers()["authorization"]}`);
     await route.fulfill({ json: { status: "reported" }, headers: CORS });
   });
   await page.route("**/rest/v1/course_reviews*", async (route) => (await preflight(route)) || route.fulfill({ json: reviews, headers: CORS }));
   page.on("request", (r) => {
-    if (sends(r, baseURL) && !r.url().startsWith(SUPABASE)) b.other.push(`${r.method()} ${r.url()}`);
+    if (sends(r, baseURL) && new URL(r.url()).host !== SUPABASE_HOST) b.other.push(`${r.method()} ${r.url()}`);
   });
   return b;
 }
@@ -115,7 +115,7 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
   const panel = page.getByTestId("prof-reviews");
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
-  await expect(page.getByTestId("our-reviews")).toContainText("None shown for CS 124 yet. A course's reviews show once a moderator has approved 5");
+  await expect(page.getByTestId("our-reviews")).toContainText("None shown for CS 124 yet. A course's reviews show once it has 5");
   const rmp = page.getByTestId("prof-rmp");
   await expect(rmp).toContainText("31 ratings (all courses)");
   await expect(rmp.getByRole("link", { name: "Their Rate My Professors page" })).toHaveAttribute("href", RMP.url);
@@ -169,8 +169,10 @@ test("reviews show under their professor, the course's others behind a button, a
   const first = ours.getByTestId("public-review").first();
   await first.getByRole("button", { name: "Report" }).click();
   await first.getByRole("button", { name: "Spam or fake" }).click();
-  await expect(first).toContainText("Reported. Thanks.");
-  expect(b.reports).toEqual(["Spam or fake"]);
+  // it signs in with Google, comes back, and sends the report
+  await expect(page.getByTestId("review-notice")).toHaveText("Reported. Thanks.");
+  expect(b.reports).toEqual(["Spam or fake Bearer test-token"]);
+  expect(page.url()).not.toMatch(/report=|access_token/);
 });
 
 test("a class with few professors has no search box", async ({ page }) => {
