@@ -14,6 +14,8 @@ history).
 
 - A **Sign in** page (`/sign-in/`): the header's Sign in opens it and brings you back to the page you were on.
   It has **Sign in with Google**, and **Sign in with Microsoft** marked coming soon until it's turned on. Signed in, it says so, with Your data and Sign out (#390).
+- The gen-ed finder has a **Student reviews** column: for a course students have reviewed on the Reviews page, the
+  average hours a week and difficulty out of 5, and how many reviews they come from (#133).
 
 ## [0.19.0] - 2026-12-01
 
