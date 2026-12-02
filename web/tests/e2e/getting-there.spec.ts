@@ -53,6 +53,8 @@ test("pick where you live, see the bus to class, and keep it after a reload, nev
   await expect(first).toHaveAttribute("data-bus", "1");
   await expect(first).toContainText("22 Illini");
   await expect(first).toContainText("Test Hall stop");
+  // a trip that long on foot also says how long it is by bike (#392)
+  await expect(first.getByTestId("trip-bike")).toContainText(/By bike: about \d+ min, locking up included\./);
   await expect(there).toContainText("Data provided by Champaign-Urbana Mass Transit District");
   await expect(page.locator("body")).not.toContainText(/NaN|undefined/);
 

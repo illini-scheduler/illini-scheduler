@@ -14,6 +14,8 @@ history).
 
 - A **Sign in** page (`/sign-in/`): the header's Sign in opens it and brings you back to the page you were on.
   It has **Sign in with Google**, and **Sign in with Microsoft** marked coming soon until it's turned on. Signed in, it says so, with Your data and Sign out (#390).
+- **Getting there** in the schedule builder also says how long each trip of 8 minutes' walk or more takes by bike,
+  and between classes whether biking makes it in time when walking won't (#392).
 
 ## [0.19.0] - 2026-12-01
 

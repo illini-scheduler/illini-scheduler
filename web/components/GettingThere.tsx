@@ -4,6 +4,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import {
+  BIKE_FROM,
   homeChoices,
   planDay,
   decodePin,
@@ -74,6 +75,18 @@ function BusSteps({ ride, to }: { ride: Ride; to: string }) {
   );
 }
 
+/** How long the trip takes by bike (#392); between classes, whether that makes it when walking won't. */
+function BikeLine({ leg }: { leg: Leg }) {
+  // late = walk - gap, so the gap between the classes is walk - late
+  const onTime = leg.kind === "between" && leg.late > 0 && !leg.ride ? leg.bike <= leg.walk - leg.late : null;
+  return (
+    <span className="block text-sm text-muted" data-testid="trip-bike">
+      <Icon name="bike" className="mr-1 inline align-[-2px]" />
+      By bike: about {leg.bike} min, locking up included{onTime === null ? "." : onTime ? ", in time for class." : ", still late."}
+    </span>
+  );
+}
+
 function LegItem({ leg }: { leg: Leg }) {
   const there = <span className="tnum">{fmtTime(leg.arrive)}</span>;
   let body: React.ReactNode;
@@ -116,7 +129,10 @@ function LegItem({ leg }: { leg: Leg }) {
   return (
     <li className="flex gap-2" data-testid="trip-leg" data-kind={leg.kind} data-bus={leg.ride ? "1" : "0"}>
       <Icon name={leg.ride ? "bus" : "chevronRight"} className="mt-1 shrink-0 text-muted" />
-      <span>{body}</span>
+      <span>
+        {body}
+        {leg.walk >= BIKE_FROM && <BikeLine leg={leg} />}
+      </span>
     </li>
   );
 }
@@ -254,7 +270,7 @@ export default function GettingThere({ schedule, termName }: { schedule: Schedul
 
       <div className="space-y-1 border-t border-line pt-3 text-sm text-muted">
         <p>
-          Estimates. Walking is the straight-line distance plus 30% at 4.8 km/h; buses are one ride, no transfers, from MTD&rsquo;s published timetable
+          Estimates. Walking is the straight-line distance plus 30% at 4.8 km/h, biking the same at 15 km/h plus 2 minutes to lock up; buses are one ride, no transfers, from MTD&rsquo;s published timetable
           {t?.feed.start && t.feed.end ? ` for ${fmtDate(t.feed.start)} to ${fmtDate(t.feed.end)}` : ""}. {termName} times can change once MTD publishes
           them, and buses run late. Check MTD&rsquo;s trip planner before you rely on one.
           {noBuses && <strong className="ml-1 text-heading">Bus times couldn&rsquo;t be loaded this time, so only walking is shown.</strong>}

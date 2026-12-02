@@ -2325,3 +2325,16 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D108.5 Returning only to this site.** `safeReturn` resolves `back` and `next` against the site's origin, refuses
   backslashes and control characters (a browser reads `/\evil.test` as another site), and hands back only the
   resolved path or an address on the site.
+
+## Getting there: bike times, and no driving (2026-12-02, #392)
+
+- **D109.1 Bike times from the walking estimate.** #392 asked for commute times by walking, biking, driving and bus.
+  Walking and one-bus trips with the stop and route were already in Getting there (D50). A trip now also gives its
+  time by bike: the same straight-line distance times 1.3 (D50.4), at 250 meters a minute (15 km/h, an easy pace on
+  campus streets), plus 2 minutes to lock and unlock at a rack (`bikeMinutes`, `BIKE_M_PER_MIN`, `BIKE_PARK`).
+- **D109.2 Only for longer trips.** The bike line shows on trips of 8 minutes' walk or more (`BIKE_FROM`), where it
+  saves real time; shorter ones would only add noise. Between classes that walking won't make, it says whether the
+  bike does.
+- **D109.3 No driving.** Driving times would mostly be finding parking, which on campus needs a permit or a paid
+  spot, and the site has no parking data. LIMITATIONS.md says so. The map's lines stay straight (D50); routing along
+  streets and paths would need a routing service.

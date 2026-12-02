@@ -85,7 +85,9 @@ you change something listed here, change this page in the same pull request.
   centre, not its entrances.
 - **Getting there** (#96) uses MTD's published timetable, one bus and no transfers. MTD publishes one term at a time, so
   next term's trips use this term's times until MTD publishes the next. Walking times are straight-line estimates.
-  Buses run late, and the tab can't see detours or cancellations (live departures are #97).
+  Buses run late, and the tab can't see detours or cancellations (live departures are #97). Bike times use the same
+  straight-line estimate at 15 km/h plus 2 minutes to lock up, so hills, lights and finding a rack aren't counted.
+  Driving isn't shown: campus parking needs a permit or a paid spot, and the time is mostly finding one (D109).
 - **The map of each day** needs WebGL and OpenFreeMap's tile servers. Without either, the list of stops still shows.
   Walking lines are straight lines between buildings, not the path you'd walk.
 - **Only the renumberings in `data/renumbered.csv` are linked** (33 in 2026-11, including the 2026-2027 French,
