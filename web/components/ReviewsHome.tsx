@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import ReviewForm, { CoursePicker, DraftCard, useCourse } from "./ReviewForm";
+import CoursePicker from "./CoursePicker";
+import ReviewForm, { DraftCard, useCourse } from "./ReviewForm";
 import { loadIndex } from "./SearchBox";
 import RmpMeters from "./course/RmpMeters";
 import Icon from "./ui/Icon";

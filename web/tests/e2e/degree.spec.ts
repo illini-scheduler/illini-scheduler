@@ -86,6 +86,28 @@ test("keyboard: type a course code and press Enter to add it", async ({ page }) 
   await expect(req(page, "business-core")).toHaveAttribute("data-status", "partial");
 });
 
+test("typing part of a course offers matching courses to pick, then Add adds it (#393)", async ({ page }) => {
+  await page.goto("./degree/?p=finance-data-science");
+  await expect(page.getByTestId("degree-progress")).toBeVisible(); // course data loaded
+  const box = page.getByRole("combobox", { name: "Course code" });
+  await box.fill("stat");
+  const options = page.getByTestId("course-options").getByRole("option");
+  await expect(options.first()).toBeVisible();
+  await page.getByTestId("course-options").getByRole("option", { name: /^STAT 107 / }).click();
+  await expect(box).toHaveValue("STAT 107");
+  await expect(page.getByTestId("course-options")).toHaveCount(0); // a whole code closes the list
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByTestId("my-courses")).toContainText("STAT 107");
+  // the arrow keys and Enter pick from the list, a second Enter adds
+  await box.fill("cmn 1");
+  await box.press("ArrowDown");
+  await box.press("Enter");
+  await expect(box).toHaveValue(/^CMN 1\d\d$/);
+  const picked = await box.inputValue();
+  await box.press("Enter");
+  await expect(page.getByTestId("my-courses")).toContainText(picked);
+});
+
 test("programs imported from the catalog say so and show prose rules in the catalog's words", async ({ page }) => {
   await page.goto("./degree/?p=computer-engineering-bs");
   await expect(page.getByTestId("generated-note")).toContainText("Read automatically from the catalog page");

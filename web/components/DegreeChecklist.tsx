@@ -14,6 +14,7 @@ import { useWeights } from "@/lib/weights";
 import AboutYouFields from "./AboutYouFields";
 import AddToCart from "./AddToCart";
 import CopyButton from "./CopyButton";
+import CoursePicker from "./CoursePicker";
 import FourYearPlan from "./FourYearPlan";
 import ScoreBreakdown from "./course/ScoreBreakdown";
 import { NextCourses, PrereqLine } from "./Prereq";
@@ -613,7 +614,7 @@ function AddCourse({ st, update, deg, index }: MineProps) {
   const [msg, setMsg] = useState<string | null>(null);
   const add = () => {
     const m = /^\s*([A-Za-z]{2,5})\s*-?\s*(\d{3})\s*$/.exec(text);
-    if (!m) return setMsg("Type a course code like STAT 107.");
+    if (!m) return setMsg("Type a course code like STAT 107, or pick one from the list.");
     const code = `${m[1].toUpperCase()} ${m[2]}`;
     if (!titleIn(deg, index, code)) return setMsg(`${code} isn't in the course data this site has. Check the code.`);
     const rest = st.courses.filter((c) => `${c.s} ${c.n}` !== code);
@@ -633,14 +634,7 @@ function AddCourse({ st, update, deg, index }: MineProps) {
       <h4 id="add-h" className="sr-only">
         Add a course you&apos;ve taken
       </h4>
-      <input
-        className="w-full rounded border border-line bg-white px-3 py-2 placeholder:text-muted"
-        placeholder="Course code, e.g. STAT 107"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label="Course code"
-        autoComplete="off"
-      />
+      <CoursePicker id="add-course" index={index} value={text} onChange={setText} label="Course code" closeOnExact />
       <div className="flex gap-2">
         <select className="min-w-0 flex-1 rounded border border-line bg-white px-2 py-1.5" value={status} onChange={(e) => setStatus(e.target.value as CourseStatus)} aria-label="Status">
           {STATUSES.map((s) => (
