@@ -14,6 +14,9 @@ history).
 
 - A **Sign in** page (`/sign-in/`): the header's Sign in opens it and brings you back to the page you were on.
   It has **Sign in with Google**, and **Sign in with Microsoft** marked coming soon until it's turned on. Signed in, it says so, with Your data and Sign out (#390).
+- A professor's details on a course page start with **Students on this site**: from the reviews posted here that
+  name them for that course, how many would take it again, the difficulty, hours a week and the tags picked most,
+  with a link to read them. Rate My Professors stays below it, apart (#155).
 
 ## [0.19.0] - 2026-12-01
 

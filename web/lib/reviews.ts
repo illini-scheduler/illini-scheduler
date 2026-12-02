@@ -586,3 +586,25 @@ export function loadPublicReviews(s: string, n: string, fetcher: typeof fetch = 
   }
   return p;
 }
+
+/** What students said about one professor in a course, from the reviews that name them (#155). */
+export type ProfSummary = { reviews: number; againPercent: number; difficulty: number; hours: number; tags: string[] };
+
+/** Averages over a course's public reviews that picked professor `key`; null when none did. Tags are the ones picked
+ * most, at most 3, ties in TAGS order. */
+export function profSummary(list: PublicReview[], key: string): ProfSummary | null {
+  const mine = list.filter((r) => r.professor === key);
+  if (!mine.length) return null;
+  const avg = (f: (r: PublicReview) => number) => Math.round((10 * mine.reduce((n, r) => n + f(r), 0)) / mine.length) / 10;
+  const count = new Map<string, number>();
+  for (const r of mine) for (const t of r.tags ?? []) count.set(t, (count.get(t) ?? 0) + 1);
+  const order = sortTags([...count.keys()]);
+  const tags = [...order].sort((a, b) => count.get(b)! - count.get(a)! || order.indexOf(a) - order.indexOf(b)).slice(0, 3);
+  return {
+    reviews: mine.length,
+    againPercent: Math.round((100 * mine.filter((r) => r.again).length) / mine.length),
+    difficulty: avg((r) => r.difficulty),
+    hours: avg((r) => r.hours),
+    tags,
+  };
+}

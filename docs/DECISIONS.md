@@ -2325,3 +2325,17 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D108.5 Returning only to this site.** `safeReturn` resolves `back` and `next` against the site's origin, refuses
   backslashes and control characters (a browser reads `/\evil.test` as another site), and hands back only the
   resolved path or an address on the site.
+
+## Rating professors: from the reviews, not a second form (2026-12-02, #155)
+
+- **D110.1 No separate professor questions.** #155 planned its own questions about the professor (clear
+  explanations, help outside class, fair grading). Since #131 and #357 the review form already asks for the
+  professor, would you take it again, difficulty, hours a week and up to 5 green or red tags about the professor's
+  teaching (clear lectures, fair grading, helpful office hours...). A second set of questions would ask the same
+  things twice, so a professor's rating is the reviews that name them. No migration: `course_reviews` already
+  has `professor`.
+- **D110.2 On the professor's panel, per course.** A course page's professor details start with "Students on this
+  site" (`HereSummary`, `profSummary`): % would take again, average difficulty and hours, and the 3 tags picked most,
+  from the course's reviews that name that professor. It stays apart from Rate My Professors, under its own heading.
+  No threshold, as D101 decided for reviews. Not in the collapsed row: the row's columns are RMP's, and a few
+  reviews would sit beside hundreds of ratings as if they weighed the same.
