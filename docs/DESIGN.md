@@ -217,6 +217,7 @@ badge in the seat-status Open colours only when the feed is fresh. Nothing else:
 | `JustOpened` `Freshness` | "Live" or "Daily" and how old the data is, in words |
 | `OldSiteImport` (#334) | The one-time "Bring over what you saved on the old address?" for a link from kamransingri.github.io: at the top of `main` on whichever page the link opens, in the builder's banner style (`bg-panel`, one main and one outlined button), then a one-line "Done" |
 | `ProgramPicker` (v0.5.0) | A searchable list for one choice among many: type to filter (best match first, college underneath), or browse everything grouped under sticky headings. Same input style as the other fields, a chevron to say it opens, the current choice ticked |
+| `CoursePicker` | A box for one course: type a subject (`CS`), a code (`CS 124`) or words from a title, and pick from the list that opens under it, by mouse or the arrow keys and Enter. The course's title shows under the box once the code is whole. Used by the Reviews page and the degree checklist's Type a course tab (#393), where a whole code closes the list so Enter adds it |
 
 The schedule builder's left column uses numbered blocks under a navy rule: each block (Your courses,
 Must-haves, What matters to you) sits under a 4px navy rule, and the two rule blocks fold with a one-line summary of
