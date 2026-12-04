@@ -51,6 +51,19 @@ const COLLEGES: [RegExp, RegExp][] = [
   [/^division of exploratory ?studies$|^general studies$/i, /^$/], // no catalog program belongs to it
 ];
 
+const ORDER: Standing[] = ["freshman", "sophomore", "junior", "senior", "graduate"];
+
+/**
+ * The standings a phrase names: "Junior or Senior" -> junior, senior; "Junior, Senior, or Graduate"; "Sophomore or above"
+ * (and "and above", "or higher", "or beyond") -> sophomore and every standing after it. [] when it names none.
+ */
+export function readStandings(phrase: string): Standing[] {
+  const named = STANDINGS.filter(([re]) => re.test(phrase)).map(([, s]) => s);
+  if (!named.length) return [];
+  if (/\b(?:or|and) (?:above|higher|beyond)\b/i.test(phrase)) return ORDER.slice(ORDER.indexOf(named[0]));
+  return named;
+}
+
 function splitNames(s: string): string[] {
   return s
     .split(/\s*,\s*(?:or\s+)?|\s+or\s+/)
@@ -65,8 +78,9 @@ function readBody(body: string): Omit<Clause, "not" | "text"> {
   if (/^grad(uate)?( - urbana-champaign| students only)?$/i.test(b)) return { kind: "level", levels: ["graduate"] };
   if (/^(medicine|vetmed|law) - urbana-champaign$/i.test(b)) return { kind: "level", levels: ["professional"] };
   // class standing: "students with Junior or Senior class standing"
-  const st = /^students with (.+) class standing$/i.exec(b);
-  if (st) return { kind: "standing", standings: STANDINGS.filter(([re]) => re.test(st[1])).map(([, s]) => s) };
+  // also without "students with" ("Junior, Senior, or Graduate class standing") and open-ended ("Sophomore or above")
+  const st = /^(?:students with )?(.+) class standing$/i.exec(b);
+  if (st && readStandings(st[1]).length) return { kind: "standing", standings: readStandings(st[1]) };
   if (/^first time freshman students$/i.test(b)) return { kind: "first-time" };
   // departments: "students in the Music department"
   const dep = /^students in the (.+) department$/i.exec(b);
@@ -144,9 +158,10 @@ function deptFits(dept: string, mine: string): boolean {
   return a.some((x) => b.some((y) => tokMatch(x, y)));
 }
 
-type V = "ok" | "no" | "maybe";
+export type V = "ok" | "no" | "maybe";
 
-function judge(c: Clause, me: AboutYou): V {
+/** One rule against the student: "ok" they fit it, "no" a clear mismatch, "maybe" we can't tell (prerequisites use it too, #401). */
+export function judge(c: Clause, me: AboutYou): V {
   const level: Level | "" = me.level || (me.standing === "graduate" ? "graduate" : me.standing ? "undergrad" : "");
   switch (c.kind) {
     case "level":

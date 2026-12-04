@@ -2,10 +2,14 @@
 // Prerequisites in the degree checklist (#21): a course option's status next to the catalog's own words, and the
 // courses you can take next.
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { options, rankCourse, type Degree, type DegreeCourse, type GroupResult } from "@/lib/degree";
 import { courseHref, termLabel } from "@/lib/format";
 import { checkPrereq, prereqOf, type PreCheck } from "@/lib/prereq";
+import { NOBODY, type AboutYou } from "@/lib/restrictions";
+
+/** About you (level, standing, the major and minors picked) for class standing and "Restricted to" rules (#401). */
+export const PrereqMe = createContext<AboutYou>(NOBODY);
 import type { ScorePriors } from "@/lib/score";
 import type { useWeights } from "@/lib/weights";
 
@@ -15,15 +19,19 @@ export function prereqLabel(c: PreCheck): string {
   if (c.status === "met") return "Prerequisites met";
   if (c.status === "with") return `Prerequisites met if you take ${list(c.alongside)} at the same time`;
   if (c.status === "no") return `Prerequisites not met: needs ${c.missing}`;
-  return `Prerequisites: can't tell${c.consent ? " (consent of the instructor may do)" : ""}`;
+  // name what it needs when the reader knows ("Senior class standing"), not only that it can't tell
+  const named = c.missing && c.missing !== "something the site can't check" && c.missing !== "consent of the instructor";
+  const why = named ? `: needs ${c.missing}` : "";
+  return `Prerequisites: can't tell${why}${c.standing ? " (set your class standing in step 1)" : c.consent && !named ? " (consent of the instructor may do)" : ""}`;
 }
 
 /** The status, then the catalog's sentence, always. */
 export function PrereqLine({ text, taken }: { text: string | undefined; taken: Set<string> }) {
+  const me = useContext(PrereqMe);
   const t = (text ?? "").trim();
   if (!t) return null;
   const p = prereqOf(t);
-  const c = checkPrereq(p, taken);
+  const c = checkPrereq(p, taken, me);
   return (
     <span className="block" data-prereq={c.status}>
       <span className={`font-semibold ${c.status === "no" ? "text-ink" : "text-heading"}`}>{prereqLabel(c)}.</span> <span className="text-muted">Catalog:</span> {t}
@@ -55,6 +63,7 @@ export function NextCourses({
   weights: ReturnType<typeof useWeights>;
 }) {
   const [all, setAll] = useState(false);
+  const me = useContext(PrereqMe);
   const { ready, unclear, scheduled } = useMemo(() => {
     const by = new Map<string, Next>();
     for (const r of results) {
@@ -68,7 +77,7 @@ export function NextCourses({
           continue;
         }
         const score = rankCourse(code, course, priors, weights).score?.score ?? -1;
-        by.set(code, { code, course, groups: [r.group.name], check: checkPrereq(prereqOf(course.pre), taken), score });
+        by.set(code, { code, course, groups: [r.group.name], check: checkPrereq(prereqOf(course.pre), taken, me), score });
       }
     }
     const xs = [...by.values()];
@@ -79,7 +88,7 @@ export function NextCourses({
       unclear: offered.filter((x) => x.check.status === "unclear").length,
       scheduled,
     };
-  }, [results, deg, taken, priors, weights]);
+  }, [results, deg, taken, priors, weights, me]);
 
   const shown = all ? ready : ready.slice(0, SHOW);
   return (
