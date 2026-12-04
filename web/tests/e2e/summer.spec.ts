@@ -90,12 +90,11 @@ test("the header has four tabs, with Reviews in the account menu, and no Summer 
   await expect(page.getByRole("link", { name: "Summer courses" })).toHaveCount(0);
 });
 
-test("the home page is the search, often-searched courses and Just opened", async ({ page }) => {
+test("the home page is the search and often-searched courses, with no Just opened panel (#409)", async ({ page }) => {
   await page.goto("./");
   await expect(page.getByLabel(/Search courses/)).toBeVisible();
   await expect(page.getByTestId("home-popular").getByRole("link", { name: "CS 124" })).toBeVisible();
-  await expect(page.getByTestId("home-live")).toBeVisible();
-  await expect(page.getByTestId("home-live-under-development")).toContainText("under development");
+  await expect(page.getByTestId("home-live")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "How it works" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Everything you need before registration" })).toHaveCount(0);
 });

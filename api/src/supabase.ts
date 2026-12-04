@@ -2,7 +2,9 @@
 // it imports into one file, supabase/functions/api/bundle.js, which supabase/functions/api/index.ts serves. Supabase
 // puts the function's name in front of every path (/api/v1/terms) and sets SUPABASE_URL to the project's address and
 // the service key; POST /v1/reviews also needs the function secret REVIEWER_HASH_KEY (docs/BACKEND.md).
+import { version } from "../../mcp/package.json";
 import { trimTrailingSlashes } from "../../web/lib/format";
+import { seatChecker } from "../../web/lib/seats";
 import { createApi, liveSource } from "./index";
 import { memoryLimiter } from "./limit";
 import { serviceKeyFrom, supabaseReviews } from "./reviews";
@@ -19,4 +21,6 @@ export default createApi(() => liveSource(env("DATA_URL")), {
   limit: memoryLimiter(),
   // 10 reviews or reports an hour per address, on top of the database's 10 reviews a day per student
   reviews: project && serviceKey && hashKey ? { ...supabaseReviews(project, serviceKey), hashKey, limit: memoryLimiter(10, 3_600_000) } : undefined,
+  // GET /v1/seats and check_seats: one course's Course Explorer page when asked, cached 2 minutes per instance (#410)
+  seats: seatChecker({ userAgent: `illini-scheduler-api/${version} (one course's seats when a student asks; +https://github.com/illini-scheduler/illini-scheduler)` }),
 });

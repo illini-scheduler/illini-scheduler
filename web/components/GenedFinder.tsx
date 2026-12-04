@@ -38,7 +38,7 @@ const PAGE = 50;
 // The term row: this many terms in order from the first one with data, filling the width; the rest scroll (D64)
 const TERM_ROW = 9;
 // Why a course doesn't fit the schedule builder's must-haves (lib/geneds.ts timesFit)
-const NO_FIT: Record<Exclude<Fit, "fits">, string> = { times: "Outside your times", special: "Only special sections", closed: "No open section" };
+const NO_FIT: Record<Exclude<Fit, "fits">, string> = { times: "Outside your times", special: "Only special sections" };
 // Table cells: hairline row and column dividers (the first column has no left rule).
 const TH = "border-l border-line px-2.5 py-2 align-bottom font-semibold first:border-l-0";
 const TD = "border-l border-line px-2.5 py-2.5 first:border-l-0";

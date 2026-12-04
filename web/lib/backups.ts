@@ -38,9 +38,9 @@ export type SectionBackups = {
   none: string | null;
 };
 
-/** Status to trust for a section: the live feed's when it has one (#77), else the last snapshot's. */
-export type StatusOf = (crn: string) => string | undefined;
-const closed = (s: Section, statusOf?: StatusOf) => /closed/i.test(statusOf?.(s.crn) ?? s.status);
+/** Closed in the section data. Seat status isn't tracked since #409, so this only rules out a section when a term's
+ * data still carries one. */
+const closed = (s: Section) => /closed/i.test(s.status);
 
 const timed = (ms: Mtg[]) => ms.filter((m) => m.s !== null && m.e !== null);
 const sig = (ms: Mtg[]) =>
@@ -70,7 +70,7 @@ const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0
  * sections come first (a full lab is replaced by another lab of the same lecture), then by the schedule's score.
  * Locks don't stop backups: a locked section can fill too.
  */
-export function backupsFor(schedule: Schedule, inputs: CourseInput[], term: string, prefs: Prefs, opts: { n?: number; statusOf?: StatusOf } = {}): SectionBackups[] {
+export function backupsFor(schedule: Schedule, inputs: CourseInput[], term: string, prefs: Prefs, opts: { n?: number } = {}): SectionBackups[] {
   const n = opts.n ?? 3;
   const credits = schedule.bundles.map((b) => inputs.find((i) => i.key === b.course)?.credits || 3);
   const scoreOf = (bundles: Bundle[]) => scoreSchedule(scheduleStats(bundles, credits), bundles, prefs);
@@ -88,7 +88,7 @@ export function backupsFor(schedule: Schedule, inputs: CourseInput[], term: stri
     const cands = buildBundles(block.sections, input.key, prefs.includeSpecial, []).map((secs) => {
       const b = makeBundle(input, secs);
       let why: string | null = null;
-      if (secs.some((s) => closed(s, opts.statusOf))) why = "closed";
+      if (secs.some((s) => closed(s))) why = "closed";
       else if (prefs.eligibleOnly && secs.some((s) => input.cannot?.includes(s.crn))) why = "restricted";
       else {
         const rule = brokenRule(b.meetings, prefs);

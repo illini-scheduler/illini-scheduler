@@ -4,8 +4,8 @@ import ClearData from "./ClearData";
 import CopyButton from "./CopyButton";
 import Icon from "./ui/Icon";
 import useSession from "./useSession";
-import { termLabel } from "@/lib/format";
-import { STORED, storageFor, type Stored } from "@/lib/privacy";
+import { fmtDate, termLabel } from "@/lib/format";
+import { RETIRED, STORED, storageFor, type Stored } from "@/lib/privacy";
 import { beginSignIn, takeSignIn } from "@/lib/reviews";
 import {
   deleteAllMine,
@@ -334,6 +334,10 @@ function BrowserData() {
           />
         ))}
       </ul>
+      <p className="mt-3 text-sm text-muted" data-testid="retired-keys">
+        No longer saved, and deleted from this browser when you open the site: {RETIRED.map((s) => s.what.toLowerCase()).join("; ")}. They went with Just
+        opened on {fmtDate(RETIRED[0].removed)}.
+      </p>
       <div className="mt-4">
         <ClearData />
       </div>

@@ -14,7 +14,10 @@ test("the footer links to the privacy page, which lists what's stored and delete
   await expect(page).toHaveURL(/\/privacy\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
   const table = page.getByTestId("stored-keys");
-  await expect(table.locator("tbody tr")).toHaveCount(12);
+  await expect(table.locator("tbody tr")).toHaveCount(10);
+  // the watch list went with Just opened (#409): listed as no longer saved, and already deleted on the first page
+  await expect(page.getByTestId("retired-keys")).toContainText("illini-scheduler:watch:v1");
+  expect(await page.evaluate(() => localStorage.getItem("illini-scheduler:watch:v1"))).toBeNull();
   await expect(table).toContainText("illini-scheduler:sign-in:v1"); // the sign-in, this tab only (#379)
   await expect(table).toContainText("illini-scheduler:mycourses:v1");
   await expect(table).toContainText("illini-scheduler:reviews:v1"); // your reviews (#128)
@@ -25,7 +28,7 @@ test("the footer links to the privacy page, which lists what's stored and delete
   expect(await page.evaluate(() => localStorage.getItem("illini-scheduler:cart:v1"))).toBe("CS124");
   await page.getByRole("button", { name: "Delete everything this site saved in this browser" }).click();
   await page.getByRole("button", { name: "Yes, delete it all" }).click();
-  await expect(page.getByTestId("cleared")).toContainText("2 saved items deleted");
+  await expect(page.getByTestId("cleared")).toContainText("1 saved item deleted");
   expect(await page.evaluate(() => [localStorage.getItem("illini-scheduler:cart:v1"), localStorage.getItem("illini-scheduler:watch:v1"), localStorage.getItem("someone-else")])).toEqual([null, null, "kept"]);
   await expect(page.locator("body")).not.toContainText(/undefined|NaN/);
 });

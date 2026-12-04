@@ -94,12 +94,13 @@ describe("registration backups (#75)", () => {
     expect(backupsFor(s, [a], TERM, DEFAULT_PREFS)[0].backups[0].changed[0].code).toBe("A1");
   });
 
-  it("a live status that says Closed drops the backup (#77)", () => {
+  it("a section the data says is Closed isn't a backup", () => {
     const a = course("101", [sec("A1", "primary", "*", M | W | F, 600), sec("A2", "primary", "*", T | R, 600, 75), sec("A3", "primary", "*", T | R, 840, 75)]);
     const s = first([a]);
     const res = backupsFor(s, [a], TERM, DEFAULT_PREFS);
     const top = res[0].backups[0].changed[0];
-    const after = backupsFor(s, [a], TERM, DEFAULT_PREFS, { statusOf: (c) => (c === top.crn ? "Closed" : undefined) });
+    top.status = "Closed";
+    const after = backupsFor(s, [a], TERM, DEFAULT_PREFS);
     expect(after[0].backups.map((bk) => bk.changed[0].crn)).not.toContain(top.crn);
     expect(after[0].backups).toHaveLength(res[0].backups.length - 1);
   });

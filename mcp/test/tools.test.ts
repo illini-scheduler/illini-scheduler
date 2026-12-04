@@ -213,7 +213,6 @@ describe("build_schedules (#100)", () => {
       days_off: ["F", "Monday"],
       lunch_break: { from: "11:30am", to: "1:30pm", minutes: 60 },
       blocked_times: [{ days: "TR", from: "5pm", to: "7pm" }],
-      open_sections_only: true,
       what_matters: { preset: "sleep", gpa: 3, too_early_before: "11am" },
     });
     expect(problems).toEqual([]);
@@ -227,7 +226,6 @@ describe("build_schedules (#100)", () => {
       lunchTo: 810,
       lunchMin: 60,
       blocked: [{ d: 10, s: 1020, e: 1140 }],
-      openOnly: true,
       softEarly: 660,
       weights: { gpa: 3, rmp: 1, early: 3, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 1 },
     });
@@ -241,10 +239,10 @@ describe("build_schedules (#100)", () => {
     ["defaults", ["CS 124", "STAT 100"], {}, DEFAULT_PREFS],
     ["no class before 10am, a lunch break", ["CS 124", "STAT 100", "MATH 231"], { no_classes_before: "10am", lunch_break: true }, { ...DEFAULT_PREFS, earliest: 600, lunch: true }],
     [
-      "open sections only, Sleep in",
+      "Sleep in",
       ["PSYC 100", "MATH 231", "ADV 250", "CS 124"],
-      { open_sections_only: true, what_matters: { preset: "sleep" } },
-      { ...DEFAULT_PREFS, openOnly: true, weights: { gpa: 1, rmp: 1, early: 3, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 1 } },
+      { what_matters: { preset: "sleep" } },
+      { ...DEFAULT_PREFS, weights: { gpa: 1, rmp: 1, early: 3, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 1 } },
     ],
   ];
   for (const [name, codes, args, prefs] of samples)

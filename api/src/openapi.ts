@@ -73,6 +73,25 @@ export function openApi(version: string, origin: string) {
           responses: { "200": answer("Ranked gen-ed courses"), ...errors },
         },
       },
+      "/v1/seats/{term}/{subject}/{number}": {
+        get: {
+          operationId: "checkSeats",
+          summary: "One course's seats, read from its Course Explorer page now; the same course is answered from a 2-minute cache",
+          description:
+            "Only for a course a student asked about: Illini Scheduler doesn't track seats, and Course Explorer's owners asked apps not to check many courses (#408). Each section's CRN, code and availability as Course Explorer prints it. 503 with Retry-After when Course Explorer is busy.",
+          parameters: [
+            { name: "term", in: "path", required: true, schema: { type: "string" }, example: "2027-sp" },
+            { name: "subject", in: "path", required: true, schema: { type: "string" }, example: "MATH" },
+            { name: "number", in: "path", required: true, schema: { type: "string" }, example: "220" },
+          ],
+          responses: {
+            "200": answer("Each section's availability, when it was read and the course's Course Explorer link"),
+            "404": { $ref: "#/components/responses/NotFound" },
+            "503": { description: "Course Explorer is busy, or checking seats isn't set up on this server: try again in a minute" },
+            ...errors,
+          },
+        },
+      },
       "/v1/schedules": {
         post: {
           operationId: "buildSchedules",

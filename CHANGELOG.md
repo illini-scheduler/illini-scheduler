@@ -13,6 +13,20 @@ history).
 ### Added
 
 - The footer thanks everyone who has contributed to Illini Scheduler: a row of their GitHub profile pictures under the version, each showing their name on hover and linking to their profile.
+- **Check seats now** on a course page's sections: one press reads that course's Course Explorer page and shows which
+  sections are open, closed or restricted, with the time it was read. AI apps get the same as the MCP tool
+  `check_seats`, and the API as `GET /v1/seats/{term}/{subject}/{number}` (#410).
+
+### Removed
+
+- **Just opened**, the home page's Just opened panel, watching sections and seat alerts. Technology Services, who run
+  Course Explorer, asked outside apps not to keep checking the seat status of thousands of sections, so Illini
+  Scheduler no longer tracks seats. `/opened/` now says so and points you to Course Explorer, which can email you when
+  a section opens (#409).
+- Seat status on course pages, the gen-ed finder and the schedule builder: each section links to its Course Explorer
+  page instead. The course pages' seat feed (RSS), the schedule builder's **Open sections only**, **Sections open
+  right now** and **Can register now**, and the open-seats part of the best pick score go with it. Your saved watch
+  list is deleted from your browser the next time you open the site (#409).
 
 ## [0.20.0] - 2026-12-04
 

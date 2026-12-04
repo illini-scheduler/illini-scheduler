@@ -95,9 +95,6 @@ export type Instructor = {
 
 export type Change = { term: string; field: string; summary: string };
 
-/** `y`: the section type ("Lecture", "Discussion/Recitation"); `i`: its instructors. Both left out when unknown. */
-export type SeatEvent = { term: string; at: string; crn: string; s: string; n: string; code: string; old: string; new: string; t?: string; y?: string; i?: string[] };
-
 export type Course = {
   subject: string;
   number: string;
@@ -122,7 +119,6 @@ export type Course = {
   biggest_change: Change | null;
   exam_course: ExamProfile | null;
   notes: { instructor: string; term: string; text: string; source: string }[];
-  seat_events?: SeatEvent[];
 };
 
 /** `f`: the course's old numbers ("FR 103"), so searching an old number finds it (#29). */
@@ -165,8 +161,6 @@ export type Meta = {
   rmp_status: string;
   match_report: Record<string, unknown>;
   repo_url: string;
-  /** live seat changes between builds (pipeline/live_seats.py); missing in older builds */
-  live_url?: string;
   n_courses: number;
   history_terms: string[];
   /** averages the "best pick" score shrinks small samples toward (pipeline/export.py score_priors) */

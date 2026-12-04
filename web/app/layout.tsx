@@ -3,6 +3,7 @@ import { Source_Sans_3 } from "next/font/google";
 import Link from "next/link";
 import Contributors from "@/components/Contributors";
 import Logo from "@/components/Logo";
+import ForgetRetired from "@/components/ForgetRetired";
 import OldSiteImport from "@/components/OldSiteImport";
 import SiteNav from "@/components/SiteNav";
 import { getMeta, getReleases, getWinter } from "@/lib/data";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteNav nextTerm={nextTerm} winter={getWinter() !== null} />
         <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           <OldSiteImport />
+          <ForgetRetired />
           {children}
         </main>
         <footer className="border-t-4 border-orange bg-navy text-white">

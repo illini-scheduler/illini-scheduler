@@ -11,7 +11,7 @@ export default function ClearData() {
     return (
       <p className="flex items-start gap-2" role="status" data-testid="cleared">
         <Icon name="check" className="mt-1 text-heading" />
-        Done: {count ? `${count} saved item${count === 1 ? "" : "s"} deleted` : "nothing was saved in this browser"}, and seat alerts are off.
+        Done: {count ? `${count} saved item${count === 1 ? "" : "s"} deleted` : "nothing was saved in this browser"}.
         Reload any open tab of this site so it forgets them too.
       </p>
     );
@@ -23,7 +23,7 @@ export default function ClearData() {
         </button>
       ) : (
         <>
-          <span className="font-semibold">Your courses, plans, My courses, watched sections and settings will be gone.</span>
+          <span className="font-semibold">Your courses, plans, My courses and settings will be gone.</span>
           <button
             type="button"
             className="rounded bg-action px-3 py-1.5 font-semibold text-white hover:bg-action-dark"

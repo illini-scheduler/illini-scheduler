@@ -97,25 +97,23 @@ describe("fits the schedule builder's times (#30)", () => {
     expect(fitsTimes(row({ opts: [[-1, -1, 0, 6]] }), rules({ earliest: 720, daysOff: 31 }))).toBe(true);
     expect(fitsTimes(row({ opts: [] }), rules({ earliest: 540 }))).toBe(false);
   });
-  it("special sections count only when allowed, closed ones not when the builder wants open sections", () => {
+  it("special sections count only when allowed; closed ones count, since seat status isn't tracked (#409)", () => {
     const special = row({ opts: [[600, 650, 10, 2]] });
     expect(fitsTimes(special, rules({ earliest: 540 }))).toBe(false);
     expect(fitsTimes(special, rules({ earliest: 540, includeSpecial: true }))).toBe(true);
     const closed = row({ opts: [[600, 650, 10, 7]] });
     expect(fitsTimes(closed, rules({ earliest: 540 }))).toBe(true);
-    expect(fitsTimes(closed, rules({ earliest: 540, openOnly: true }))).toBe(false);
   });
   it("says why a course doesn't fit", () => {
     expect(timesFit(row({}), rules({ earliest: 540 }))).toBe("fits");
     expect(timesFit(row({}), rules({ earliest: 630 }))).toBe("times");
     expect(timesFit(row({ opts: [[600, 650, 10, 2]] }), rules({ earliest: 540 }))).toBe("special");
-    expect(timesFit(row({ opts: [[600, 650, 10, 7]] }), rules({ earliest: 540, openOnly: true }))).toBe("closed");
     expect(timesFit(row({ nSec: 0, opts: [] }), rules({ earliest: 540 }))).toBeNull();
   });
-  it("the filter needs time rules; open-only or lunch alone aren't times", () => {
+  it("the filter needs time rules; lunch alone isn't times", () => {
     const f = { ...DEFAULT_FILTERS, fits: true };
     expect(hasTimeRules(null)).toBe(false);
-    expect(hasTimeRules(rules({ openOnly: true, lunch: true }))).toBe(false);
+    expect(hasTimeRules(rules({ lunch: true }))).toBe(false);
     expect(matches(row({}), f, null)).toBe(true);
     expect(matches(row({}), f, rules({ earliest: 630 }))).toBe(false);
     expect(matches(row({}), { ...f, fits: false }, rules({ earliest: 630 }))).toBe(true);

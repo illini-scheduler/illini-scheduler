@@ -18,6 +18,7 @@ import {
   type CourseInput,
 } from "@/lib/schedule";
 import type { Course, Section } from "@/lib/types";
+import { prefsFromParams } from "@/lib/prefs";
 
 const M = 1, T = 2, W = 4, R = 8, F = 16;
 const mt = (d: number, s: number, e: number, part = "1") => ({ d, s, e, part });
@@ -240,15 +241,9 @@ describe("explanations", () => {
     c.locked = [c.course.terms["2027-sp"].sections[0].crn];
     expect(generate([c], "2027-sp", DEFAULT_PREFS).schedules.length).toBe(1);
   });
-  it("open sections only skips closed ones (unless locked) and says why when nothing is left", () => {
+  it("an old link's open-sections-only rule is ignored: seat status isn't tracked (#409)", () => {
     const c = mk("150", [{ ...fixed("A", "primary", "*", M, 600, 650), status: "Closed" }, { ...fixed("B", "primary", "*", T, 600, 650), status: "Open" }]);
-    const only = { ...DEFAULT_PREFS, openOnly: true };
-    expect(generate([c], "2027-sp", only).schedules.map((x) => x.bundles[0].sections[0].code)).toEqual(["B"]);
-    const closed = mk("151", [{ ...fixed("A", "primary", "*", M, 600, 650), status: "Closed" }]);
-    expect(generate([closed], "2027-sp", only).emptyCourses).toEqual(["X 151"]);
-    expect(explainEmpty(closed, "2027-sp", only)).toMatch(/Closed at the last check/);
-    closed.locked = [closed.course.terms["2027-sp"].sections[0].crn];
-    expect(generate([closed], "2027-sp", only).schedules.length).toBe(1);
+    expect(generate([c], "2027-sp", prefsFromParams(new URLSearchParams("oo=1"))).schedules).toHaveLength(2);
   });
   it("prefers open sections when that weight is on", () => {
     const c = mk("152", [{ ...fixed("A", "primary", "*", M, 600, 650), status: "Closed" }, { ...fixed("B", "primary", "*", T, 600, 650), status: "Open" }]);

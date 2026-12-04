@@ -46,7 +46,6 @@ export type Prefs = {
   lunchFrom: number; // the lunch window (minutes), 11am-2pm unless the student changes it (#56)
   lunchTo: number;
   lunchMin: number; // the shortest free stretch that counts as lunch
-  openOnly: boolean; // hard: skip sections that were Closed at the last check (locked ones are kept)
   includeSpecial: boolean; // allow sections flagged as restricted / special-program
   eligibleOnly: boolean; // hard: skip sections whose restriction clearly excludes the student (About you, #81; locked ones are kept)
   noRushedWalks: boolean; // hard: no class may start before you can walk there from the one before it (#94)
@@ -67,7 +66,6 @@ export const DEFAULT_PREFS: Prefs = {
   lunchFrom: LUNCH.from,
   lunchTo: LUNCH.to,
   lunchMin: LUNCH.min,
-  openOnly: false,
   includeSpecial: false,
   eligibleOnly: true,
   noRushedWalks: false,
@@ -213,7 +211,6 @@ export function prepareBundles(input: CourseInput, term: string, prefs: Prefs): 
     (b) =>
       input.locked.every((crn) => !block.sections.some((s) => s.crn === crn) || b.some((s) => s.crn === crn)) &&
       meetsAt(b, input.at) &&
-      (!prefs.openOnly || b.every((s) => !isClosed(s) || input.locked.includes(s.crn))) &&
       (!prefs.eligibleOnly || b.every((s) => !input.cannot?.includes(s.crn) || input.locked.includes(s.crn))),
   );
   const byKey = new Map<string, Bundle>();
@@ -572,9 +569,7 @@ export function explainEmpty(input: CourseInput, term: string, prefs: Prefs): st
   if (!withLocks.length) return `no section meets at your ${atLabel(input.at!)} lock${locked.length ? ` together with your locked ${lockedCodes(input, block.sections)}` : ""}`;
   const visible = prefs.includeSpecial ? withLocks : withLocks.filter((b) => b.every((s) => !s.special || locked.includes(s.crn)));
   if (!visible.length) return "only special/restricted-looking sections are left (tick “Include special sections” to allow them)";
-  const open = prefs.openOnly ? visible.filter((b) => b.every((s) => !isClosed(s) || locked.includes(s.crn))) : visible;
-  if (!open.length) return "every section was Closed at the last check (turn off “Open sections only” to plan around a waitlist)";
-  const eligible = prefs.eligibleOnly ? open.filter((b) => b.every((s) => !input.cannot?.includes(s.crn) || locked.includes(s.crn))) : open;
+  const eligible = prefs.eligibleOnly ? visible.filter((b) => b.every((s) => !input.cannot?.includes(s.crn) || locked.includes(s.crn))) : visible;
   if (!eligible.length) return "every section is restricted to students you aren't, going by About you (turn off “Only sections I can register for” to see them anyway)";
   for (const crn of locked) {
     const s = block.sections.find((x) => x.crn === crn)!;

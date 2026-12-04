@@ -10,7 +10,8 @@
   if (path !== BASE && path.indexOf(BASE + "/") !== 0) return;
   var to = "https://illini-scheduler.github.io" + (path === BASE ? BASE + "/" : path) + location.search;
   var hash = location.hash;
-  // Every key on the privacy page but seat alerts, whose push subscription can't move (web/lib/oldsite.ts)
+  // Every key on the privacy page but seat alerts, whose push subscription can't move, and the watch list, which the
+  // site dropped with seat tracking (#409; web/lib/oldsite.ts)
   var KEYS = [
     "illini-scheduler:cart:v1",
     "illini-scheduler:prefs:v1",
@@ -19,7 +20,6 @@
     "illini-scheduler:home:v1",
     "illini-score-weights",
     "illini-scheduler:mycourses:v1",
-    "illini-scheduler:watch:v1",
   ];
   var saved = {};
   var n = 0;

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import LiveOpenings from "@/components/home/LiveOpenings";
 import SearchBox from "@/components/SearchBox";
 import { getMeta, getSearchIndex, getWinter } from "@/lib/data";
 import { courseHref, termLabel } from "@/lib/format";
@@ -16,8 +15,8 @@ const POPULAR: [string, string][] = [
 
 const chip = "rounded border border-line px-2 leading-7 font-semibold text-action hover:border-action hover:bg-action-tint";
 
-// The home page is the search, the courses students look up most, and the seats that just opened (DECISIONS D39,
-// D61). The gen-ed finder is its own header tab (D73). Every other page is one click away in the header or from here.
+// The home page is the search and the courses students look up most (DECISIONS D39, D61). Its Just opened panel came
+// down with seat tracking (D114). The gen-ed finder is its own header tab (D73). Every other page is one click away.
 export default function Home() {
   const meta = getMeta();
   if (!meta) {
@@ -31,8 +30,8 @@ export default function Home() {
   const often = POPULAR.filter(([s, n]) => known.has(`${s} ${n}`));
 
   return (
-    <section className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_21rem]" aria-labelledby="home-h">
-      <div className="min-w-0">
+    <section aria-labelledby="home-h">
+      <div className="min-w-0 max-w-3xl">
         <h1 id="home-h" className="font-display text-2xl font-bold text-heading">
           Plan your {termLabel(meta.next_term)} schedule
         </h1>
@@ -49,7 +48,6 @@ export default function Home() {
           ))}
         </div>
       </div>
-      <LiveOpenings nextTerm={meta.next_term} liveUrl={meta.live_url} />
     </section>
   );
 }

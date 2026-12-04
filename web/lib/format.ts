@@ -164,21 +164,6 @@ export function fmtAgo(iso: string | null | undefined, now: Date = new Date()): 
   return fmtDate(iso);
 }
 
-/** Opened / closed / changed, in words. */
-export function seatVerb(oldStatus: string, newStatus: string): "opened" | "closed" | "changed" {
-  const open = (x: string) => x.toLowerCase().includes("open");
-  if (open(newStatus) && !open(oldStatus)) return "opened";
-  if (newStatus.toLowerCase().includes("closed")) return "closed";
-  return "changed";
-}
-
-/** The one wording for a seat change on every page (#242): "Opened", "Opened, restricted", "Closed" or "Changed". */
-export function seatChangeText(oldStatus: string, newStatus: string): string {
-  const verb = seatVerb(oldStatus, newStatus);
-  if (verb === "opened") return newStatus.toLowerCase().includes("restricted") ? "Opened, restricted" : "Opened";
-  return verb === "closed" ? "Closed" : "Changed";
-}
-
 /** Teaching award label: "2024-fa Excellent" -> "Fall 2024, Excellent"; "2025-fa ISG FLEX Award" -> "Fall 2025, ISG FLEX
  * Award" (the Teachers Ranked as Excellent list ended with Summer 2025, #267). */
 export function treLabel(s: string): string {

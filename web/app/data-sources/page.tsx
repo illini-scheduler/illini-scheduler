@@ -40,7 +40,7 @@ export default function DataSourcesPage() {
 
       <Source id="course-explorer" title="Course Explorer">
         <p>
-          Sections, meeting times, instructors, descriptions, gen-ed attributes, final exams and seat status come from the University of Illinois&apos;{" "}
+          Sections, meeting times, instructors, descriptions, gen-ed attributes and final exams come from the University of Illinois&apos;{" "}
           <a href="https://courses.illinois.edu/" className={LINK} target="_blank" rel="noopener noreferrer">
             Course Explorer
           </a>
@@ -48,11 +48,12 @@ export default function DataSourcesPage() {
           <a href={`${WADE}/tree/main/course-catalog`} className={LINK} target="_blank" rel="noopener noreferrer">
             copy of the course catalog
           </a>
-          . The current and next term are read from the live course pages every day, and the busiest courses about every 10 minutes for{" "}
-          <Link href="/opened/" className={LINK}>
-            Just opened
-          </Link>
-          .
+          . The current and next term are read from its XML API once a night, between 3am and 7am Central, one request per course.
+        </p>
+        <p data-testid="no-seat-tracking">
+          The site doesn&apos;t track seats. Technology Services, who run Course Explorer, asked outside apps not to keep checking the seat status of every
+          section. A course page&apos;s Check seats now reads that one course&apos;s public Course Explorer page when you press it, which they said is
+          fine; otherwise a section&apos;s seats are only on its Course Explorer page and in Self-Service.
         </p>
       </Source>
 

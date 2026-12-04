@@ -64,7 +64,7 @@ function TermLoad({ p, term }: { p: ProfEntry; term: string | null }) {
         {n} {kind}
         {n === 1 ? "" : "s"}
       </span>
-      <span className="block text-sm text-muted tnum">{p.tally.known ? `${p.tally.open} open` : "status not published"}</span>
+      {p.tally.known && <span className="block text-sm text-muted tnum">{p.tally.open} open</span>}
     </span>
   );
 }
@@ -189,9 +189,9 @@ function SectionMini({ s, course, term }: { s: Section; course: Course; term: st
           <span className="font-semibold">{s.code}</span> <span className="text-sm text-muted">{s.type_name || s.type}</span>
         </span>
         <span className="inline-flex items-center gap-2">
-          <SeatStatus status={s.status} known={course.terms[term]?.status_known} title={s.status_at ? `Checked ${fmtDate(s.status_at)}` : undefined} />
+          {course.terms[term]?.status_known && <SeatStatus status={s.status} title={s.status_at ? `Checked ${fmtDate(s.status_at)}` : undefined} />}
           <a className="inline-flex items-center gap-1 text-sm text-action underline" href={cisUrl(term, course.subject, course.number, s.crn)} target="_blank" rel="noopener noreferrer">
-            Live seats
+            Seats in Course Explorer
             <Icon name="external" />
           </a>
         </span>

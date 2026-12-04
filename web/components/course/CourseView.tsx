@@ -276,7 +276,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
                   {scored.profs.some((p) => p.score.score !== null) ? " Professors are sorted by best pick score, highest first." : ""}
                 </span>
               ) : (
-                "No grade data for this course, so professors are compared on ratings and seats only."
+                "No grade data for this course, so professors are compared on ratings only."
               )
             }
           />
@@ -338,22 +338,6 @@ export default function CourseView({ subject, number, meta }: { subject: string;
           <SectionHeader
             id="sections-h"
             title={term ? `Sections in ${termLabel(term)}` : "Sections"}
-            actions={
-              <span className="inline-flex items-center">
-                <a
-                  href={dataUrl(`feeds/${course.subject}/${course.number}.xml`)}
-                  className="inline-flex items-center gap-1.5 font-semibold text-action underline"
-                  aria-label={`Seat changes for ${course.subject} ${course.number} (RSS feed)`}
-                >
-                  <Icon name="rss" />
-                  Seat feed (RSS)
-                </a>
-                <Info label="About the seat feed">
-                  Every open or closed change in the last three weeks. Add the feed to any feed reader, or to a Slack or Discord feed bot, to hear when
-                  a section opens or closes. Status is checked about once a day, so confirm in Self-Service.
-                </Info>
-              </span>
-            }
           />
           {term && extra(term) && !block?.sections.length ? (
             <p data-testid={term.endsWith("-wi") ? "winter-tab" : "summer-tab"}>{extra(term)}</p>
@@ -374,7 +358,6 @@ export default function CourseView({ subject, number, meta }: { subject: string;
                 block={block}
                 onPickProf={pickProf}
                 focusCrn={focusCrn}
-                watchable={term === meta.next_term || term === meta.current_term}
               />
             </Expandable>
           )}

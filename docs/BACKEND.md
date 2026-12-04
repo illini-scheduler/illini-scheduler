@@ -20,6 +20,7 @@ under Deploying.
 | `GET /v1/courses/{subject}/{number}` | One course and its sections (MCP `get_course`) |
 | `GET /v1/geneds` | The gen-ed finder (MCP `find_geneds`) |
 | `POST /v1/schedules` | The schedule builder, up to 10 courses (MCP `build_schedules`) |
+| `GET /v1/seats/{term}/{subject}/{number}` | One course's seats, read from its Course Explorer page when asked, cached 2 minutes (MCP `check_seats`, #410) |
 | `POST /v1/reviews` | A course review from the Reviews page, with a Google sign-in at @illinois.edu (#132) |
 | `POST /v1/reviews/{id}/report` | Report a review; the third report hides it |
 | `POST /mcp` | The MCP server over Streamable HTTP |
@@ -29,9 +30,10 @@ Arguments and answers: [API.md](API.md#http-api) and `/v1/openapi.json`.
 **Course data comes from no database.** The API reads the site's public JSON from GitHub Pages, which is rebuilt every
 night, and answers with the MCP server's code: `mcp/src/schemas.ts` has the arguments and `mcp/src/answers.ts` the
 answers. So the API, the MCP server and the site agree, and `api/test/api.test.ts` asks each endpoint and the
-matching MCP tool the same question. Only reviews touch the database: `POST /v1/reviews` saves one through the database
-function `post_review`, and reports and Your data read and delete through it too (below). The database is also for what students may write later: accounts (#151) and push
-subscriptions (#91).
+matching MCP tool the same question. The one exception is `GET /v1/seats/...`, which also reads one course's public
+Course Explorer page when it's called (`web/lib/seats.ts`, D115): each instance keeps the answer in memory for 2
+minutes and answers 503 when Course Explorer is busy. Only reviews touch the database: `POST /v1/reviews` saves one through the database
+function `post_review`, and reports and Your data read and delete through it too (below). The database is also for what students may write later: accounts (#151).
 
 ## The code
 
@@ -59,8 +61,6 @@ subscriptions (#91).
   (`SUPABASE_SERVICE_ROLE_KEY`, else the default key in `SUPABASE_SECRET_KEYS`). 10 posts or reports an hour per
   address are counted in memory; the database allows 10 reviews a day per student. A failure logs only which step
   failed, never the review or the address.
-- `api/src/subscriptions.ts`: what the alert server (#91) will accept at `POST /subscriptions`: an endpoint on a
-  browser's push service, the subscription's keys and at most 40 sections (docs/PUSH.md, #277). Nothing serves it yet.
 - `npm run bundle` builds all of it, zod and `web/lib` included, into one file with no imports,
   `supabase/functions/api/bundle.js` (git ignores it). `supabase/functions/api/index.ts` serves that file, and
   `supabase/config.toml` makes the function public (`verify_jwt = false`).
@@ -136,6 +136,7 @@ Measured on the 2026-11-25 data, once the files are in memory:
 | --- | --- |
 | `/health`, `/v1/openapi.json` | under 1 ms |
 | `/v1/terms`, `/v1/courses/{subject}/{number}` | 3 to 6 ms |
+| `/v1/seats/{term}/{subject}/{number}` | a few ms to parse the page; up to 8 s waiting on Course Explorer, which uses no CPU |
 | `/v1/geneds` | about 13 ms |
 | `/v1/courses?q=` | 30 to 50 ms |
 | `POST /v1/schedules`, 5 courses | about 500 ms; up to about 1.5 s with 6 |

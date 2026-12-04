@@ -4,7 +4,7 @@ import ClearData from "@/components/ClearData";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { getMeta } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
-import { STORED } from "@/lib/privacy";
+import { RETIRED, STORED } from "@/lib/privacy";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -25,8 +25,7 @@ export default function PrivacyPage() {
         <p className="mt-1 text-muted">Last updated {fmtDate(UPDATED)}</p>
         <p className="mt-3">
           The short version: everything you enter stays in your browser. There are no accounts, no analytics, no ads and no trackers. The only things
-          that leave your browser are what you put in a link you share, the reviews you post, and, if you turn on seat alerts, the sections you
-          want alerts for.
+          that leave your browser are what you put in a link you share and the reviews you post.
         </p>
       </header>
 
@@ -64,6 +63,15 @@ export default function PrivacyPage() {
             </tbody>
           </table>
         </div>
+        <p className="mt-3" data-testid="retired-keys">
+          No longer saved: {RETIRED.map((s, i) => (
+            <span key={s.key}>
+              {i ? "; " : ""}
+              {s.what.toLowerCase()} (<code className="rounded bg-panel px-1 text-[0.85em]">{s.key}</code>)
+            </span>
+          ))}
+          . They went with Just opened on {fmtDate(RETIRED[0].removed)}, and the site deletes them from your browser the next time you open it.
+        </p>
         <p className="mt-3">
           Nothing in this list is your name, email or student ID. If your browser blocks storage (some private windows
           do), it all lasts only until you close the tab.
@@ -80,8 +88,8 @@ export default function PrivacyPage() {
         <p className="mt-3" data-testid="old-address">
           Until 2026-11-29 the site was at kamransingri.github.io/illini-scheduler/. A link to that address now opens the same page here and, until
           2027-06-01, carries what you saved there in the part of the address after the #, which your browser never sends to a server. The page
-          asks before it saves any of it here, and only fills in what&apos;s empty, so nothing you saved here is replaced. Seat alerts don&apos;t
-          come along: turn them on again here.
+          asks before it saves any of it here, and only fills in what&apos;s empty, so nothing you saved here is replaced. Seat alerts and
+          watched sections don&apos;t come along: the site no longer has them.
         </p>
       </section>
 
@@ -91,7 +99,7 @@ export default function PrivacyPage() {
         </h2>
         <ul className="mt-2 list-disc space-y-2 pl-5">
           <li>
-            <strong>Share links.</strong> A link you copy (a schedule, a checklist, a watch list) carries what it shows in the address itself: courses,
+            <strong>Share links.</strong> A link you copy (a schedule, a checklist) carries what it shows in the address itself: courses,
             CRNs, your rules, your courses and plan. Anyone you send it to sees that. The site doesn&apos;t store links anywhere.
           </li>
           <li>
@@ -106,11 +114,10 @@ export default function PrivacyPage() {
             which part of the map is on screen. Your courses, schedule and where you live aren&apos;t sent; the pins are drawn in your browser.
             No map is loaded until you open one.
           </li>
-          <li>
-            <strong>Seat alerts, when you turn them on.</strong> &ldquo;Alert me&rdquo; on a watched section sends the alert server your browser&apos;s
-            push address (a link from your browser&apos;s push service, such as Google&apos;s, Mozilla&apos;s or Apple&apos;s, with the keys that
-            encrypt messages to it) and the term and CRN of each section. Nothing else. Turning the alert off, stopping all alerts or no longer
-            watching the section deletes it from the server. Alerts aren&apos;t switched on yet; the button appears when they are.
+          <li data-testid="check-seats-privacy">
+            <strong>The course, for &ldquo;Check seats now&rdquo;.</strong> On a course page, that button sends the course and term (like CS 124,
+            Spring 2027) to Illini Scheduler&apos;s API, which reads the course&apos;s Course Explorer page and answers. Nothing about you is sent,
+            and nothing is saved; Supabase, which runs the API, sees your IP address, as any web host does. Nothing is sent until you press it.
           </li>
           <li data-testid="posted-reviews">
             <strong>Reviews you post, and your sign-in.</strong> &ldquo;Post review&rdquo;, &ldquo;Report&rdquo; and the{" "}
@@ -155,7 +162,7 @@ export default function PrivacyPage() {
           Deleting it
         </h2>
         <p className="mt-2">
-          This deletes everything in the table above from this browser, turns off seat alerts and removes the site&apos;s service worker. Removing the
+          This deletes everything in the table above from this browser, and any service worker left from the seat alerts the site once had. Removing the
           individual pieces works too: the Remove buttons on each page, or your browser&apos;s settings for this site (&ldquo;Clear site data&rdquo;).
         </p>
         <div className="mt-3">

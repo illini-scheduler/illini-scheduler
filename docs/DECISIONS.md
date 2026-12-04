@@ -412,7 +412,8 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   - RMP quality *q*, difficulty and would-take-again, each shrunk toward the UIUC mean over every rated instructor with
     k = 10 ratings: q' = (r·q + 10·mean) / (r + 10); parts = (q' − 1) / 4, (5 − difficulty') / 4, wta' / 100. Three
     ratings of 5.0 become 3.97 with the current mean (3.67).
-  - open seats: share of the professor's (else the course's) lecture sections that are open.
+  - open seats (removed 2026-12-04 with seat tracking, D114.3): share of the professor's (else the course's) lecture
+    sections that are open.
   Score = 100 × Σ wᵢ·partᵢ / Σ wᵢ over the parts that have data; a part with no data (no RMP match, no grade data,
   status not published) is left out and named in the breakdown. Default weights: course GPA 2, professor vs course 2,
   quality 2, difficulty 1, would take again 1, open seats 1; each 0–3, set by the student ("Adjust the best pick
@@ -2404,3 +2405,60 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   GitHub issue for anyone happy to ask in public. The terms page's Corrections and removals section commits to what
   #283 set: a wrong Rate My Professors match fixed within a week with a dated `name_overrides.csv` row, and anything
   not from a public source removed or hidden.
+
+## Seats: what Technology Services said, and what came down (2026-12-04, #408, #409)
+
+- **D114.1 Their answer.** Technology Services, who run Course Explorer, answered the #256 email on 2026-12-04. The
+  Course Explorer XML API is still supported, now documented at https://courses.illinois.edu/cisapp/. Enrollment
+  status was taken out of the API on purpose, because it was being abused, and won't come back. An app that checks
+  one course's open sections when a student asks may read the public Course Explorer page for it. An app that tries to
+  stay in sync with the status of thousands of sections is not OK. `/schedule/*` is rate limited; the most efficient
+  read is `/schedule/{year}/{term}/{subjectCode}/{courseNumber}.xml?mode=detail`, best between 3am and 7am Central,
+  after the midnight to 2am update. Students can already ask Course Explorer to email them when a section goes from
+  closed to open. #256 is answered and closed.
+- **D114.2 What stopped.** `live-seats.yml` (about 240 busy courses every 10 minutes, D14.2, D14.3) and
+  `availability.yml` (every course page once a day) in illini-scheduler/data both did what they said is not OK, and
+  both stop (illini-scheduler/data#9). Until that data change, the site already ignores `live.json`, `seat-events.json`
+  and the course feeds.
+- **D114.3 What came down on the site (#409).** Just opened and its home page panel, watching sections, seat alerts
+  (`web/lib/push.ts`, `public/sw.js`, `public/push.json`, `api/src/subscriptions.ts`, docs/PUSH.md), the course
+  pages' RSS seat feed, the schedule builder's live backups, "Open sections only" and "Sections open right now", the
+  "Can register now" preset, and the open-seats part of the best pick score (D13.18). Issues that needed live polling
+  (#16, #91, #92, #160, #168) close as not planned.
+- **D114.4 The address stays.** `/opened/` is a short page saying why, linking Course Explorer, so old links,
+  bookmarks and search results land somewhere. Nothing links to it.
+- **D114.5 Wording when status isn't tracked.** Every term now has `status_known` false. A section shows no seat badge,
+  only "Seats in Course Explorer", which opens its page there; the course page's lecture count says "Seat status isn't
+  tracked" instead of "not published yet", and the MCP server says `"not tracked"`. Code that shows a status when one
+  is known stays, so a term's data that still carries one is shown as it is.
+- **D114.6 Saved data that's gone.** The watch list (`illini-scheduler:watch:v1`) and seat-alert list
+  (`illini-scheduler:alerts:v1`) are `RETIRED` in `web/lib/privacy.ts`: every page deletes them on load, and the
+  privacy and Your data pages list them as no longer saved. The old address's import drops the watch list it still
+  sends. Old share links with "Open sections only" (`oo=1`) or an "open" weight still open; those parts do nothing.
+- **D114.7 Backups stay.** The schedule builder's backups are kept as the next-best sections that fit, without seat
+  status: they're still the quickest swap when a section turns out to be full in Self-Service.
+
+## Check seats now (2026-12-04, #410)
+
+- **D115.1 One course, when a student asks.** Technology Services said an app may read one course's public Course
+  Explorer page when a student asks about it (D114.1). "Check seats now" on a course page's sections, the API's
+  `GET /v1/seats/{term}/{subject}/{number}` and the MCP tool `check_seats` do exactly that and nothing more: no
+  schedule, no polling, no watch list, no list of courses in one call. A browser can't read Course Explorer itself (no
+  cross-origin headers, D14.2), so the site asks the API, which reads the page.
+- **D115.2 A 2-minute cache.** The API keeps each course's answer for 2 minutes (`SEAT_CACHE_MS` in
+  `web/lib/seats.ts`), and asks for the same course at once share one read. So a busy course costs Course Explorer at
+  most one read per 2 minutes per running instance, however many students press the button. The site's button rests
+  for 2 minutes after a check. The answer is never saved anywhere.
+- **D115.3 A busy answer, never a retry.** Course Explorer rate limits `/schedule/*` and says so with HTTP 202. A 202,
+  a 429, any other status but 200 and 404, or no answer within 8 seconds is "Course Explorer is busy, try again in a
+  minute" (503 with `Retry-After: 60` from the API), kept for 1 minute so the same course isn't asked again at once.
+  Nothing is retried on its own.
+- **D115.4 Only what the data lists.** The API reads Course Explorer only for a course and term the site's data has
+  sections for, so a made-up code or term never reaches it. The API's limit of 60 requests a minute per address applies.
+- **D115.5 The parser is the pipeline's.** `parseAvailability` is a port of illini-scheduler/data's
+  `parse_availability` (`pipeline/availability.py`): each table row's first five-digit div is its CRN and its
+  "Availability:" term is the status, as printed. Its test reads the same saved CS 124 page as the Python test
+  (`web/tests/unit/fixtures/course-explorer-2026-fa_CS124.html`) and expects the same 17 sections.
+- **D115.6 What it shows.** Course Explorer's own words (Open, Closed, Open (Restricted), CrossListOpen...) as the
+  same Open, Restricted and Closed badges sections used before, with the time it was read in Central time. No
+  seat counts: those are only in Self-Service, which is never read.

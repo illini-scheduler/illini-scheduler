@@ -21,5 +21,5 @@ const mcp = await api.fetch(
   }),
 );
 const tools = mcp.status === 200 ? (await mcp.json()).result?.tools?.map((t) => t.name) : null;
-if (tools?.length !== 5) throw new Error(`/api/mcp tools/list answered ${mcp.status} ${JSON.stringify(tools)}`);
+if (tools?.length !== 6) throw new Error(`/api/mcp tools/list answered ${mcp.status} ${JSON.stringify(tools)}`);
 console.log(`ok - bundle.js imports nothing and answers /api/health (version ${body.version}), a 400 and MCP tools/list (${tools.join(", ")})`);

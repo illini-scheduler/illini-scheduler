@@ -177,8 +177,8 @@ for light and dark backgrounds) are in [docs/brand/](brand/README.md).
 
 - Four tabs, in the order students use them: Course search, Gen-ed finder, Degree checklist, Schedule builder, then
   the Sign in menu with Reviews in it (D84). On phones Reviews is the fifth row of the menu. The labels say what the page does, not just its topic ("Degree" told you nothing about what's
-  there). The list lives in `web/lib/nav.ts` and feeds the header, the phone menu and the footer; the footer adds Just
-  opened (D61, D73, D84).
+  there). The list lives in `web/lib/nav.ts` and feeds the header, the phone menu and the footer (D61, D73, D84). Just
+  opened, which the footer used to add, came down with seat tracking (D114).
 - Hairline dividers (white at 25%) between items so each one reads as its own target, and a 16px line icon before
   each label.
 - The current page: light fill, bold, and a 4px orange bar at the bottom that joins the header's orange rule. Orange is
@@ -202,9 +202,8 @@ for light and dark backgrounds) are in [docs/brand/](brand/README.md).
 
 ### Home page
 
-The page title, the search box (codes, titles, professors, CRNs) with often-searched courses as outlined chips, and
-the live Just opened box on the right: no fill, a 2px `action` border, one row per course, CRN to copy, a "Live"
-badge in the seat-status Open colours only when the feed is fresh. Nothing else: every other page is in the header
+The page title and the search box (codes, titles, professors, CRNs) with often-searched courses as outlined chips.
+The Just opened box that sat on the right came down with seat tracking (D114). Nothing else: every other page is in the header
 (DECISIONS D39.1). No hero image, no gradients.
 
 ### Shared pieces added
@@ -214,11 +213,11 @@ badge in the seat-status Open colours only when the feed is fresh. Nothing else:
 | `Logo`, `LogoMark` | Wordmark and mark (header, footer) |
 | `Contributors` | The footer's thank-you under the version: every contributor's avatar in a row, like a GitHub repository's Contributors box. Hover or focus one for a white card with their name and @login (CSS only); each links to their GitHub profile. Avatars are 96px files in `web/public/contributors/`, listed in `web/lib/contributors.ts`, so the footer makes no request to GitHub |
 | `SiteNav` | Header with the divided nav, current-page marker, phone menu, site search and scroll reveal |
-| `home/LiveOpenings` | Newest openings, one row per course, kept fresh by `useSeatFeed` (`web/lib/live.ts`) |
 | `home/YourSchedule` | The saved course list in a sentence, with a link back to the builder |
-| `JustOpened` `Freshness` | "Live" or "Daily" and how old the data is, in words |
+| `ForgetRetired` | Shows nothing: deletes what the site no longer saves (`RETIRED` in `web/lib/privacy.ts`) once per page load |
 | `OldSiteImport` (#334) | The one-time "Bring over what you saved on the old address?" for a link from kamransingri.github.io: at the top of `main` on whichever page the link opens, in the builder's banner style (`bg-panel`, one main and one outlined button), then a one-line "Done" |
 | `ProgramPicker` (v0.5.0) | A searchable list for one choice among many: type to filter (best match first, college underneath), or browse everything grouped under sticky headings. Same input style as the other fields, a chevron to say it opens, the current choice ticked |
+| `CheckSeats` (#410) | The course page's "Check seats now": an outlined button beside the seat-status note, then "Checked in Course Explorer at 3:04 PM" in `role="status"` and an Open, Restricted or Closed badge in each row's Seats column. It rests ("Check again", disabled) for 2 minutes after a check; a busy Course Explorer's message shows in the same place |
 | `CoursePicker` | A box for one course: type a subject (`CS`), a code (`CS 124`) or words from a title, and pick from the list that opens under it, by mouse or the arrow keys and Enter. The course's title shows under the box once the code is whole. Used by the Reviews page and the degree checklist's Type a course tab (#393), where a whole code closes the list so Enter adds it |
 
 The schedule builder's left column uses numbered blocks under a navy rule: each block (Your courses,
@@ -240,11 +239,11 @@ picked).
 
 | Page | Main job | First view at 1280px | First view at 375px |
 | --- | --- | --- | --- |
-| Course search (`/`) | Find a course, a professor or a CRN | The title, the search box, often-searched courses, and Just opened's newest openings beside them | The title, the search box and often-searched courses; Just opened's box comes next |
-| Course page | Decide whether to take the course, and with whom | Code, title, Add to schedule (then "Open schedule builder"), recent GPA, next-term lectures open, the best pick, and "Before you register" | Code, title, Add to schedule and the three numbers, stacked |
+| Course search (`/`) | Find a course, a professor or a CRN | The title, the search box and often-searched courses | The same, stacked |
+| Course page | Decide whether to take the course, and with whom | Code, title, Add to schedule (then "Open schedule builder"), recent GPA, next-term lectures, the best pick, and "Before you register" | Code, title, Add to schedule and the three numbers, stacked |
 | Gen-ed finder | Find courses that fill a gen-ed, best first | The term row (terms in order with years, across the page, greyed out without data; the coming winter sits between fall and spring), the category grid, Double-dips only, sort, then results; the other filters under "More filters" with how many are on | Term, a Filters button with how many are on, then results |
 | Degree checklist | See what's left of my program and what to take next | Three steps, each opening and closing from its heading: 1 Your program (major, an optional second major, minors, level, and standing for undergraduates; the heading names the program), 2 What you've taken (one "Add what you've taken" box), 3 What's left (open requirements first, their options as tables; finished ones one line each) | The same three steps, stacked; the four-year plan closed as "Plan by term" |
-| Just opened | See which sections just opened, and act before they fill | One "Show" control (All, My schedule, Watched), Closings too, the search box, then the newest changes | The same controls on one or two rows, then the changes |
+| Just opened (`/opened/`) | Learn that seats aren't tracked, and where to go instead | A heading and three short paragraphs: why, Course Explorer's closed-to-open email, and the schedule builder link (D114.4) | The same |
 | Reviews | See what students say about a class and its professors, or review one I took | Find reviews (the class box) and Write a review side by side. With a class: its professors on the left (with a box to find one by name above more than 8), the picked professor's reviews by source on the right, after a note when they teach only restricted sections. The form (`?write=1`) fits down to Post review: class, term, professor, hours, major, attendance, take again and difficulty on the left; tags and the comment on the right | Find reviews, then Write a review; then professors, then their reviews |
 | Your data (`/your-data/`) | See everything the site holds about me, as stored, and delete any of it | On the review server: signed out, one Sign in button and why; signed in, the address with Sign out, the reviewer ID, the tables' columns, then each review as stored beside what everyone sees, with Delete. In this browser below: each saved item with Show and Delete, then Delete everything | The same, stacked; each review's two tables one above the other |
 | Schedule builder | Turn my courses into a schedule I can register | Left: Your courses, three must-haves in view (No classes before, Done by, Days off) with "More options", and the priority presets. Right: the summary numbers, the Week / Finals week / Getting there tabs, the calendar and its section rows | Your courses, the must-haves in one line, then the schedule |
@@ -258,12 +257,11 @@ picked).
    the row's details. A row's problem (closed, restricted) may show on the row itself.
 4. **Explanations go in an `Info` popover**, not a paragraph. A paragraph only when the page can't be used without
    reading it first.
-5. **One place per thing.** When two blocks show the same information, keep one and link to it from the other (seat
-   changes live on Just opened; the course page and the builder show one line and link there).
+5. **One place per thing.** When two blocks show the same information, keep one and link to it from the other (a
+   section's seats live in Course Explorer; the course page links each section there).
 6. **Four tabs and a menu.** The header holds Course search, Gen-ed finder, Degree checklist and Schedule builder, then
    the Sign in menu with Reviews (Part 4, D73, D84).
-   Just opened opens from the home page, course pages, the builder and the footer. A new page goes in the footer unless
-   it replaces one of them. After the four tabs the header has one dropdown. Signed out it's Sign in, which opens a
+   A new page goes in the footer unless it replaces one of them. After the four tabs the header has one dropdown. Signed out it's Sign in, which opens a
    link to the sign-in page (`/sign-in/`, #384, #390, which comes back to the page you were on) with Reviews right
    under it. Signed in (#379) it's the NetID, which opens the address, Reviews, Your data and Sign out. On phones
    Reviews is a tab in the menu, and Sign in or the address with Your data and Sign out are at its end.

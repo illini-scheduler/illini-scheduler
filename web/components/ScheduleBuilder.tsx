@@ -2,14 +2,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { decodeCart, encodeCart, onCartChange, parseAt, readCart, writeCart, type CartItem } from "@/lib/cart";
-import { courseHref, dataUrl, daysStr, fmtGpa, fmtTime, seatChangeText, SELF_SERVICE_URL, termLabel } from "@/lib/format";
+import { courseHref, dataUrl, daysStr, fmtGpa, fmtTime, SELF_SERVICE_URL, termLabel } from "@/lib/format";
 import { fmtCredits, hourWarnings, totalHours } from "@/lib/credits";
 import { examConflicts, examDay, examTime, finalsByDay, finalsOf, finalsPending, finalsSummary, STUDENT_CODE_EXAMS } from "@/lib/finals";
 import { backupsFor, type Backup, type SectionBackups } from "@/lib/backups";
 import { buildIcs } from "@/lib/ics";
 import { eligibility, type AboutYou, type Eligibility } from "@/lib/restrictions";
 import { useAboutYou } from "@/lib/useAboutYou";
-import { currentStatus, fmtSince, useNow, useSeatFeed } from "@/lib/live";
 import { courseInput, profScoresFor, type InputContext } from "@/lib/inputs";
 import {
   activePlan,
@@ -31,7 +30,6 @@ import {
 } from "@/lib/plans";
 import { hasPrefParams, loadPrefs, prefsFromParams, prefsToParams, PRESETS, savePrefs, timeRulesSummary } from "@/lib/prefs";
 import {
-  bundleOpen,
   clashingPairs,
   DEFAULT_PREFS,
   explainEmpty,
@@ -61,7 +59,6 @@ import Expandable from "./ui/Expandable";
 import Info from "./ui/Info";
 import Toast from "./ui/Toast";
 import SearchBox from "./SearchBox";
-import WatchButton from "./WatchButton";
 import WeekCalendar, { COURSE_COLORS } from "./WeekCalendar";
 
 type MetaLite = {
@@ -70,9 +67,6 @@ type MetaLite = {
   rmpAvailable: boolean;
   rmpPrior?: number | null;
   scorePriors?: ScorePriors | null;
-  /** live seat feed (#77) and when each term's section data was read, so only newer live statuses override it */
-  liveUrl?: string;
-  checkedAt?: Record<string, string>;
 };
 type W = keyof Prefs["weights"];
 
@@ -160,7 +154,6 @@ function aboutSummary(me: AboutYou): string {
 function mustSummary(p: Prefs): string[] {
   const out = timeRulesSummary(p);
   if (p.lunch) out.push(lunchIsDefault(p) ? "lunch break" : `${p.lunchMin}-minute lunch ${fmtTime(p.lunchFrom)}–${fmtTime(p.lunchTo)}`);
-  if (p.openOnly) out.push("open sections only");
   if (p.noRushedWalks) out.push("no rushed walks");
   if (p.includeSpecial) out.push("special sections allowed");
   if (!p.eligibleOnly) out.push("restricted sections allowed");
@@ -204,8 +197,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   const [blockForm, setBlockForm] = useState({ days: 0, s: "17:00", e: "19:00" });
   const [icsError, setIcsError] = useState<string | null>(null);
   const [view, setView] = useState<"week" | "finals" | "travel">("week");
-  const feed = useSeatFeed(meta.liveUrl);
-  const now = useNow();
   const [icsFinals, setIcsFinals] = useState(true);
   const [panels, setPanels] = useState({ must: true, soft: true });
   const [moreOpen, setMoreOpen] = useState(false); // must-haves beyond the first three (#238)
@@ -416,20 +407,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
     if (e.status === "no") return `${course} ${s.code} (CRN ${s.crn}) ${locked ? "is locked, but its restriction leaves you out" : "is restricted to students you aren't"}: ${e.because.join(" ")}`;
     return `${course} ${s.code} (CRN ${s.crn}) may be restricted: ${e.because.join(" ")}${aboutSummary(me) ? "" : " Fill in About you to check."}`;
   });
-  // live seat statuses newer than this term's section data (#77): a section that closes during registration shows
-  // as closed and its backup moves up, without regenerating the schedules under the student's feet
-  const nEvents = feed.events?.length ?? 0;
-  const live = useMemo(() => {
-    const since = meta.checkedAt?.[term] ?? "";
-    const m = new Map<string, [string, string]>();
-    for (const [k, v] of currentStatus(feed.events ?? [], feed.live)) if (k.startsWith(`${term}|`) && v[1] > since) m.set(k.slice(term.length + 1), v);
-    return m;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- feed.events is rebuilt every render; its length and live.json decide
-  }, [nEvents, feed.live, term, meta.checkedAt]);
-  const backups = useMemo(
-    () => (sched ? backupsFor(sched, inputs, term, prefs, { statusOf: (crn) => live.get(crn)?.[0] }) : []),
-    [sched, inputs, term, prefs, live],
-  );
+  const backups = useMemo(() => (sched ? backupsFor(sched, inputs, term, prefs) : []), [sched, inputs, term, prefs]);
   /** Swap a backup in (#76): lock its sections, and stay on the schedule that has it with everything else unchanged. */
   const swapBackup = (course: string, bk: Backup) => {
     const it = itemOf(course);
@@ -499,7 +477,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   const softChanged = wKeys.some((k) => prefs.weights[k] !== DEFAULT_PREFS.weights[k]) || prefs.softEarly !== DEFAULT_PREFS.softEarly || prefs.softLate !== DEFAULT_PREFS.softLate;
   const mustDefault = must.length === 0;
   // the rules under More options that differ from a fresh visit, so a folded "More options" still says they're on (#238)
-  const moreOn = [prefs.lunch, prefs.blocked.length > 0, prefs.openOnly, prefs.noRushedWalks, prefs.includeSpecial, !prefs.eligibleOnly].filter(Boolean).length;
+  const moreOn = [prefs.lunch, prefs.blocked.length > 0, prefs.noRushedWalks, prefs.includeSpecial, !prefs.eligibleOnly].filter(Boolean).length;
 
   const weightRow = (k: W, label: React.ReactNode, ariaLabel: string, disabled = false, note?: string) => (
     <div key={k} className={`grid grid-cols-[minmax(0,1fr)_6.5rem_3.75rem] items-center gap-x-2 ${disabled ? "opacity-50" : ""}`}>
@@ -936,13 +914,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                 </div>
               </div>
               <label className="flex items-start gap-2">
-                <input type="checkbox" className="mt-1 size-4 accent-action" checked={prefs.openOnly} onChange={(e) => set("openOnly", e.target.checked)} />
-                <span>
-                  Open sections only
-                  <span className="block text-sm text-muted">Skip sections that were Closed at the last check (sections you lock are kept)</span>
-                </span>
-              </label>
-              <label className="flex items-start gap-2">
                 <input type="checkbox" className="mt-1 size-4 accent-action" checked={prefs.noRushedWalks} onChange={(e) => set("noRushedWalks", e.target.checked)} />
                 <span>
                   No rushed walks between classes
@@ -1045,7 +1016,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
               <button
                 type="button"
                 className="font-semibold text-action hover:underline"
-                onClick={() => setPrefs((p) => ({ ...p, earliest: null, latest: null, daysOff: 0, lunch: false, openOnly: false, noRushedWalks: false, includeSpecial: false, blocked: [] }))}
+                onClick={() => setPrefs((p) => ({ ...p, earliest: null, latest: null, daysOff: 0, lunch: false, noRushedWalks: false, includeSpecial: false, blocked: [] }))}
               >
                 Clear must-haves
               </button>
@@ -1097,7 +1068,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                   Best professor
                   <Info label="About Best professor">
                     Prefers each course&apos;s lecture taught by the professor with the highest best-pick score, the same score and order as the
-                    course page (course GPA, the professor&apos;s GPA difference, RMP and open seats, small samples pulled toward an average). A
+                    course page (course GPA, the professor&apos;s GPA difference and RMP, small samples pulled toward an average). A
                     lecture with no scored professor counts as average.
                   </Info>
                 </span>,
@@ -1106,7 +1077,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                 !meta.scorePriors ? "No scores in this build" : undefined,
               )}
               {weightRow("rmp", "Better-rated professors", "Better-rated professors", !meta.rmpAvailable, !meta.rmpAvailable ? "RMP unavailable in this build" : undefined)}
-              {weightRow("open", "Sections open right now", "Sections open right now")}
               {weightRow("daysOff", "More days off", "More days off")}
               {weightRow("compact", "Fewer gaps between classes", "Fewer gaps between classes")}
               {weightRow(
@@ -1336,15 +1306,12 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                 {sched.bundles.flatMap((b) =>
                   b.sections.map((s, si) => {
                     const locked = isLockedSec(b.course, s.crn);
-                    const status = live.get(s.crn)?.[0] ?? s.status;
-                    const closed = /closed/i.test(status);
+                    const status = s.status;
                     const e = elig.get(s.crn);
                     const problem = !!e && (e.status === "no" || e.status === "maybe");
                     const info = backups.find((x) => x.section.crn === s.crn);
-                    const bk = info?.backups[0];
                     const at = atOf(b.course, s);
                     const alts = si === 0 ? b.alternatives.filter((alt) => alt.map((x) => x.crn).join() !== b.crns.join()) : [];
-                    const [subj, num] = b.course.split(" ");
                     return (
                       <li key={s.crn} className="border-b border-line py-2" data-start={Math.min(...s.meetings.map((m) => m.s ?? 9999))} data-testid="schedule-row">
                         {/* the row: course, section, times, seats, Copy CRN and Lock; a closed or restricted section says so here too */}
@@ -1370,26 +1337,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                           </button>
                           {problem && <RestrictionBadge e={e} />}
                         </div>
-                        {closed && (
-                          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="closed-line">
-                            <Icon name="alert" className="text-heading" />
-                            <strong>
-                              {live.has(s.crn) && !/closed/i.test(s.status) ? `${seatChangeText(s.status, status)} (checked ${fmtSince(live.get(s.crn)![1], now)})` : "Closed"}:
-                            </strong>
-                            <WatchButton item={{ t: term, crn: s.crn, s: subj, n: num, code: s.code }} />
-                            {bk ? (
-                              <>
-                                <span>or</span>
-                                <button type="button" className="font-semibold text-action underline" onClick={() => swapBackup(b.course, bk)}>
-                                  use backup {bk.changed.map((x) => x.code).join(" + ")}
-                                </button>
-                                <span className="text-muted">CRN {bk.changed.map((x) => x.crn).join(", ")}</span>
-                              </>
-                            ) : (
-                              <span className="text-muted">{info?.none ?? "No backup fits."}</span>
-                            )}
-                          </p>
-                        )}
                         {/* everything else waits in the row's details (#239) */}
                         <details className="mt-1 text-sm" data-testid="section-details">
                           <summary className="cursor-pointer text-action">Professor, backup and more</summary>
@@ -1429,7 +1376,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                                 <span className="font-semibold text-heading">Same time and area:</span> {alts.map((alt) => alt.map((x) => `${x.code} (${x.crn})`).join(" + ")).join("; ")}
                               </p>
                             )}
-                            <BackupLine info={info} live={live} now={now} onUse={(x) => swapBackup(b.course, x)} />
+                            <BackupLine info={info} onUse={(x) => swapBackup(b.course, x)} />
                           </div>
                         </details>
                       </li>
@@ -1437,18 +1384,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                   }),
                 )}
               </ul>
-              {sched.bundles.some((b) => b.sections.some((s) => /closed/i.test(live.get(s.crn)?.[0] ?? s.status))) && (
-                <p className="text-sm" data-testid="watch-line">
-                  <Link href="/opened/?mine=1" className="font-semibold text-action underline">
-                    Just opened
-                  </Link>{" "}
-                  lists your schedule&apos;s closed sections as soon as a seat opens, with{" "}
-                  <Link href="/opened/?watch=1" className="text-action underline">
-                    the ones you watch
-                  </Link>{" "}
-                  first.
-                </p>
-              )}
               <div className="flex flex-wrap items-center gap-2">
                 <a href={SELF_SERVICE_URL} className="inline-flex items-center gap-1.5 rounded bg-action px-3 font-semibold leading-9 text-white hover:bg-action-dark" target="_blank" rel="noopener noreferrer">
                   Register in Self-Service
@@ -1557,7 +1492,7 @@ function CompareTop({ schedules, idx, onPick }: { schedules: Schedule[]; idx: nu
           </caption>
           <thead className="bg-panel text-heading">
             <tr>
-              {["#", "Expected GPA", "Days off", "Day span", "Gaps a week", "Open now", "What's different"].map((h) => (
+              {["#", "Expected GPA", "Days off", "Day span", "Gaps a week", "What's different"].map((h) => (
                 <th key={h} scope="col" className="px-2 py-1.5 font-semibold whitespace-nowrap">
                   {h}
                 </th>
@@ -1576,9 +1511,6 @@ function CompareTop({ schedules, idx, onPick }: { schedules: Schedule[]; idx: nu
                 <td className="px-2 py-1.5">{s.stats.daysOff.join(", ") || "none"}</td>
                 <td className="px-2 py-1.5 tnum whitespace-nowrap">{span(s)}</td>
                 <td className="px-2 py-1.5 tnum">{fmtHours(s.stats.gapMinutes)}</td>
-                <td className="px-2 py-1.5 tnum">
-                  {s.bundles.filter((b) => bundleOpen(b)).length} of {s.bundles.length}
-                </td>
                 <td className="px-2 py-1.5">{i === 0 ? <span className="text-muted">Top pick</span> : diffFromFirst(schedules[0], s)}</td>
               </tr>
             ))}
@@ -1648,7 +1580,7 @@ function RestrictionBadge({ e }: { e: Eligibility | undefined }) {
 }
 
 /** The backup under one section of the shown schedule (#76): its first choice inline, the others behind "more". */
-function BackupLine({ info, live, now, onUse }: { info: SectionBackups | undefined; live: Map<string, [string, string]>; now: number; onUse: (bk: Backup) => void }) {
+function BackupLine({ info, onUse }: { info: SectionBackups | undefined; onUse: (bk: Backup) => void }) {
   if (!info) return null;
   const desc = (bk: Backup) => {
     const times = bk.changed
@@ -1659,7 +1591,6 @@ function BackupLine({ info, live, now, onUse }: { info: SectionBackups | undefin
   };
   const row = (bk: Backup, first: boolean) => {
     const { times, why } = desc(bk);
-    const status = (x: Section) => live.get(x.crn)?.[0] ?? x.status;
     return (
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid={first ? "backup" : "backup-more"}>
         {first && <span className="font-semibold text-heading">Backup:</span>}
@@ -1669,8 +1600,7 @@ function BackupLine({ info, live, now, onUse }: { info: SectionBackups | undefin
         {bk.changed.map((x) => (
           <CopyButton key={x.crn} text={x.crn} />
         ))}
-        {bk.changed.map((x) => status(x) && <SeatStatus key={`st-${x.crn}`} status={status(x)} />)}
-        {bk.changed.some((x) => live.has(x.crn)) && <span className="text-sm text-muted">checked {fmtSince(live.get(bk.changed.find((x) => live.has(x.crn))!.crn)![1], now)}</span>}
+        {bk.changed.map((x) => x.status && <SeatStatus key={`st-${x.crn}`} status={x.status} />)}
         {why && <span className="text-sm text-muted">{why}</span>}
         <button type="button" className="font-semibold text-action underline" onClick={() => onUse(bk)} aria-label={`Use ${bk.changed.map((x) => x.code).join(" + ")} instead of ${info.section.code} for ${info.course}`}>
           Use this instead
@@ -2004,7 +1934,6 @@ function PlanCompare({
           off: r.best.stats.daysOff.join(", ") || "none",
           span: r.best.stats.earliest === null ? "–" : `${fmtTime(r.best.stats.earliest)}–${fmtTime(r.best.stats.latest)}`.replace(/:00/g, ""),
           gaps: fmtHours(r.best.stats.gapMinutes),
-          open: `${r.best.bundles.filter((b) => bundleOpen(b)).length} of ${r.best.bundles.length}`,
           finals: finalsSummary(r.best),
         }
       : {};
@@ -2014,7 +1943,6 @@ function PlanCompare({
     ["off", "Days off"],
     ["span", "Day span"],
     ["gaps", "Gaps a week"],
-    ["open", "Open now"],
     ["finals", "Finals"],
   ];
   const cell = "px-2 py-1.5 align-top";
