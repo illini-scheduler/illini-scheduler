@@ -99,6 +99,19 @@ test("the home page is the search and often-searched courses, with no Just opene
   await expect(page.getByRole("heading", { name: "Everything you need before registration" })).toHaveCount(0);
 });
 
+test("the home page's Top gen-eds box: one course per category, each linked, then All gen-eds (D116)", async ({ page }) => {
+  await page.goto("./");
+  const box = page.getByTestId("home-top-geneds");
+  await expect(box.getByRole("heading", { name: /^Top gen-eds for / })).toBeVisible();
+  const rows = box.getByRole("listitem");
+  expect(await rows.count()).toBeGreaterThan(0);
+  expect(await rows.count()).toBeLessThanOrEqual(6);
+  await expect(rows.first().getByRole("link")).toHaveAttribute("href", /\/course\/[A-Z]+\/\w+\/?$/);
+  await expect(box).not.toContainText(/open seats/i); // seats aren't tracked (D114)
+  await box.getByRole("link", { name: "All gen-eds" }).click();
+  await expect(page).toHaveURL(/\/geneds\/$/);
+});
+
 test("the home page has no popular gen-eds row; the Gen-ed finder tab opens the finder and is lit there (D73)", async ({ page }) => {
   await page.goto("./");
   await expect(page.getByTestId("home-geneds")).toHaveCount(0);

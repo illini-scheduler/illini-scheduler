@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyFilters, DEFAULT_FILTERS as DF, filtersFromQuery, filtersToQuery, fitsTimes, hasTimeRules, matches, sortRows, timesFit } from "@/lib/geneds";
+import { applyFilters, DEFAULT_FILTERS as DF, filtersFromQuery, filtersToQuery, fitsTimes, hasTimeRules, matches, sortRows, timesFit, topGeneds } from "@/lib/geneds";
 import { timeRulesSummary } from "@/lib/prefs";
 import { DEFAULT_PREFS } from "@/lib/schedule";
 const DEFAULT_FILTERS = { ...DF, minStudents: 0, openNext: false };
@@ -137,5 +137,38 @@ describe("gen-ed URL state", () => {
     expect(filtersToQuery(DF, "score")).toBe(""); // the best-pick score is the default sort
     expect(filtersToQuery(DF, "gpa")).toBe("sort=gpa");
     expect(filtersFromQuery("").sort).toBe("score");
+  });
+});
+
+describe("home page Top gen-eds", () => {
+  const big = { gpaN: 500 }; // over the finder's default floor of 200 students
+  it("one course per category, best GPA first without priors, and only courses with a section next term", () => {
+    const rows = [
+      row({ ...big, s: "A", cats: ["HUM"], gpa: 3.2 }),
+      row({ ...big, s: "B", cats: ["HUM"], gpa: 3.9, nSec: 0 }), // not offered next term
+      row({ ...big, s: "C", cats: ["HUM"], gpa: 3.5 }),
+      row({ ...big, s: "D", codes: ["QR1"], gpa: 3.1 }),
+      row({ s: "E", codes: ["QR1"], gpa: 4.0, gpaN: 50 }), // under the 200-student floor
+    ];
+    expect(topGeneds(rows, null).map((t) => [t.cat, t.row.s])).toEqual([
+      ["HUM", "C"],
+      ["QR", "D"],
+    ]);
+  });
+
+  it("a course that counts for two categories shows once, under the first in GENED_GROUPS", () => {
+    const rows = [
+      row({ ...big, s: "A", codes: ["HP", "US"], gpa: 3.9 }),
+      row({ ...big, s: "B", codes: ["US"], gpa: 3.0 }),
+      row({ ...big, s: "C", codes: ["LA"], gpa: 3.5 }),
+    ];
+    expect(topGeneds(rows, null).map((t) => [t.cat, t.row.s])).toEqual([
+      ["CS", "A"],
+      ["HUM", "C"],
+    ]);
+  });
+
+  it("composition matches its codes, COMP1 and ACP", () => {
+    expect(topGeneds([row({ ...big, s: "R", codes: ["COMP1"], cats: ["COMP1"] })], null).map((t) => [t.cat, t.row.s])).toEqual([["COMP", "R"]]);
   });
 });

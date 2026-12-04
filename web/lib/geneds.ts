@@ -1,4 +1,6 @@
+import { rankCourse } from "./rank";
 import type { Prefs } from "./schedule";
+import { DEFAULT_WEIGHTS, type ScorePriors } from "./score";
 import type { GenedRow } from "./types";
 
 export const GENED_GROUPS: { cat: string; label: string; codes: string[] }[] = [
@@ -144,4 +146,29 @@ export function applyFilters(rows: GenedRow[], f: Filters, key: SortKey, scoreOf
     key,
     scoreOf,
   );
+}
+
+/** A course's best-pick score as the gen-ed finder shows it with the default weights (lib/rank.ts), or null. */
+export function defaultScore(r: GenedRow, priors: ScorePriors | null | undefined): number | null {
+  const course = { gpa: r.gpa, gn: r.gpaN, nSec: r.nSec, nOpen: r.nOpen, known: r.statusKnown, profs: r.profs };
+  return rankCourse(`${r.s} ${r.n}`, course, priors, DEFAULT_WEIGHTS).score?.score ?? null;
+}
+
+/**
+ * The home page's Top gen-eds (D116): for each category in GENED_GROUPS (matched by its gen-ed codes), the first course of the gen-ed finder's
+ * default list (DEFAULT_FILTERS, sorted by the best-pick score with the default weights) that has a section next term.
+ * A course that counts for two categories shows once, under the first; the next one takes the other.
+ */
+export function topGeneds(rows: GenedRow[], priors: ScorePriors | null | undefined): { cat: string; label: string; row: GenedRow }[] {
+  const scores = new Map(rows.map((r) => [r, defaultScore(r, priors)]));
+  const list = applyFilters(rows, DEFAULT_FILTERS, DEFAULT_SORT, (r) => scores.get(r) ?? null);
+  const used = new Set<GenedRow>();
+  const out: { cat: string; label: string; row: GenedRow }[] = [];
+  for (const g of GENED_GROUPS) {
+    const row = list.find((r) => !used.has(r) && r.codes.some((c) => g.codes.includes(c)));
+    if (!row) continue;
+    used.add(row);
+    out.push({ cat: g.cat, label: g.label, row });
+  }
+  return out;
 }
