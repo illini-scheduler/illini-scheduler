@@ -2,7 +2,9 @@
 
 All work on Illini Scheduler is planned in GitHub issues and shipped through pull requests. If every issue and pull
 request has the same shape, anyone can pick up an issue or review a pull request without asking what it means. The
-templates under `.github/` fill in these shapes when you click **New issue** or open a pull request.
+issue forms in `.github/ISSUE_TEMPLATE/` (Bug report, Task, Parent) and the pull request template fill in these shapes
+when you click **New issue** or open a pull request. Blank issues are off; issues made with `gh issue create` or the API
+follow the same shapes by hand.
 [CONTRIBUTING.md](../CONTRIBUTING.md) covers branches, commits, versions and releases.
 
 ## Before you open an issue
@@ -10,7 +12,12 @@ templates under `.github/` fill in these shapes when you click **New issue** or 
 - Search open and closed issues first. If yours is already there, comment on it instead.
 - One issue is one pull request's worth of work. If it needs more than one pull request, write a parent issue with
   sub-issues (below).
-- Questions go on the issue they're about. If there isn't one, open an issue with the `question` label.
+- Questions go on the issue they're about. If there isn't one, ask in
+  [Discussions, Q&A](https://github.com/illini-scheduler/illini-scheduler/discussions/categories/q-a). A feature idea
+  that isn't ready to plan goes in [Discussions, Ideas](https://github.com/illini-scheduler/illini-scheduler/discussions/categories/ideas);
+  a maintainer turns one with support into an issue.
+- A correction someone would rather not post in public (an instructor's own ratings, a review about them) goes to
+  illinischeduler@gmail.com, not an issue (terms page, Corrections and removals).
 
 ## Kinds of issue
 
@@ -42,6 +49,7 @@ notice.
 ### Task
 
 ```markdown
+### Context
 Part of #121. Needs #122. No backend needed.
 
 Why it's needed and where things are today, in one or two sentences (`web/lib/summer.ts`, `web/components/Summer.tsx`).
@@ -66,6 +74,7 @@ The schedule builder's results, in each section row's details; replaces the row'
 ### Parent
 
 ```markdown
+### Goal
 The problem or the goal in a short paragraph: who it's for and what's wrong today.
 
 ### What to do
@@ -122,10 +131,14 @@ Part of #104.
 
 ### What you expected
 
-### Where
-- Page URL (for the schedule builder, the share link)
-- Browser and phone or computer, or the window width
-- Site version, at the bottom of every page
+### Page URL
+The page (for the schedule builder, the share link)
+
+### Browser and device
+Browser and phone or computer, or the window width
+
+### Site version
+At the bottom of every page
 ```
 
 ## Labels, milestones and assignees

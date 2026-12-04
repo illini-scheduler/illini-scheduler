@@ -1,0 +1,18 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask anything about using Illini Scheduler, its data, the HTTP API or the MCP server. Something broken? [Open a bug report](https://github.com/illini-scheduler/illini-scheduler/issues/new?template=1-bug.yml) instead.
+
+        Illini Scheduler is unofficial. For registration rules, holds or your own record, ask your advisor or the Office of the Registrar.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Page or link (optional)
+      placeholder: https://illini-scheduler.github.io/illini-scheduler/...

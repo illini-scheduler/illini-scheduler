@@ -16,7 +16,7 @@ git switch <branch>   # the branch you're working on, if it isn't main
 git merge main        # resolve conflicts here, on the branch
 ```
 
-Don't skip this because the clone looks recent: others merge into `main` every day, and the bots commit data nightly.
+Don't skip this because the clone looks recent: others merge into `main` every day.
 Working from an old copy means your pull request quietly undoes what `main` already changed.
 
 If `git pull` says `refusing to merge unrelated histories` or `Not possible to fast-forward`, the clone is from before
@@ -137,7 +137,8 @@ students; name files, functions and fields; give numbers, not adjectives. No emo
 ## 6. Issues and pull requests
 
 - Issue titles and bodies follow [docs/ISSUES-AND-PRS.md](docs/ISSUES-AND-PRS.md) and the templates in
-  `.github/ISSUE_TEMPLATE/`: Task, Parent (with GitHub sub-issues), Data and Bug, each with "Where it goes".
+  `.github/ISSUE_TEMPLATE/`: Bug report, Task and Parent (with GitHub sub-issues), the last two with "Where it goes".
+  Data issues open in illini-scheduler/data; questions and ideas go to Discussions.
 - Every issue gets a kind label, an area label, a milestone and one priority label: `priority: critical` (site down or
   wrong data students could act on), `priority: high` (blocks a milestone or registration, or a project-wide risk),
   `priority: medium` (normal work) or `priority: low` (nice to have). Work on the highest priority first.

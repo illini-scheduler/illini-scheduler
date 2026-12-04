@@ -1,0 +1,44 @@
+name: Parent
+description: A feature that needs two or more pull requests, split into sub-issues (docs/ISSUES-AND-PRS.md)
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For maintainers and contributors. Add one kind label, an area label, a milestone and one priority label, as [docs/ISSUES-AND-PRS.md](https://github.com/illini-scheduler/illini-scheduler/blob/main/docs/ISSUES-AND-PRS.md#priority) says. Link each sub-issue with "Create sub-issue" or "Add existing issue" in the sidebar.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: The problem or the goal in a short paragraph. Who it's for and what's wrong today.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What to do
+      description: Optionally, what's left out on purpose, and why.
+      value: "- "
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where it goes
+      description: The page, the block it joins, and what it replaces or hides (docs/DESIGN.md Part 5). "No page" for tooling or docs work.
+    validations:
+      required: true
+  - type: textarea
+    id: sub-issues
+    attributes:
+      label: Sub-issues
+      value: "In order: 1 ..., 2 ..., 3 ..."
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      value: "- [ ] "
+    validations:
+      required: true

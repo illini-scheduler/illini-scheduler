@@ -1,0 +1,21 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggest something Illini Scheduler could do. Search [open issues](https://github.com/illini-scheduler/illini-scheduler/issues) and [Ideas](https://github.com/illini-scheduler/illini-scheduler/discussions/categories/ideas) first, and upvote one that's already there. Ideas with support become issues.
+
+        The site only uses public sources and never reads anything behind a NetID login (Self-Service, Canvas, DARS), so ideas that need those can't be built ([docs/LIMITATIONS.md](https://github.com/illini-scheduler/illini-scheduler/blob/main/docs/LIMITATIONS.md)).
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What's hard or missing today, and for whom.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What the site could do about it. Which page would it go on?
+    validations:
+      required: true

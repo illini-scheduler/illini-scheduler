@@ -1,5 +1,14 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
+  - name: Ask a question
+    url: https://github.com/illini-scheduler/illini-scheduler/discussions/categories/q-a
+    about: How to use the site, the data or the MCP server. Answers stay findable for the next person.
+  - name: Suggest an idea
+    url: https://github.com/illini-scheduler/illini-scheduler/discussions/categories/ideas
+    about: A feature you'd like. Ideas that gather support become issues.
+  - name: Private correction or removal
+    url: https://illini-scheduler.github.io/illini-scheduler/terms/#corrections
+    about: Instructors and anyone named in a review can email illinischeduler@gmail.com instead of posting in public.
   - name: Data (a source, a table to copy, a yearly check)
     url: https://github.com/illini-scheduler/data/issues/new?template=data.md
     about: The pipeline and the data files are in illini-scheduler/data, so data issues open there.
