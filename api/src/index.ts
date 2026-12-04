@@ -13,6 +13,7 @@ import { openApi } from "./openapi";
 import { fromQuery } from "./query";
 import { REPORT_REASONS } from "../../web/lib/reviews";
 import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
+import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
 
 export type ApiOptions = {
   /** a prefix every path has, like Supabase's function name ("/api"); it's removed before routing */
@@ -25,6 +26,8 @@ export type ApiOptions = {
   log?: (event: { mcp_tool: string }) => void;
   /** where POST /v1/reviews saves; without it, posting answers 503 */
   reviews?: ReviewConfig;
+  /** reads Course Explorer for GET /v1/seats and the MCP server's check_seats (web/lib/seats.ts); without it, both answer 503 */
+  seats?: SeatChecker;
 };
 
 const SEARCH = "GET /v1/courses?q=";
@@ -101,6 +104,7 @@ type Ctx = {
   match: RegExpMatchArray;
   log: NonNullable<ApiOptions["log"]>;
   reviews?: ReviewConfig;
+  seats?: SeatChecker;
 };
 type Route = { method: "GET" | "POST" | "DELETE"; path: RegExp; limited: boolean; run: (c: Ctx) => Response | Promise<Response> };
 
@@ -148,7 +152,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -175,6 +179,18 @@ const ROUTES: Route[] = [
     path: /^\/v1\/geneds$/,
     limited: true,
     run: ({ url, asker }) => checked(GENED_ARGS, fromQuery(url.searchParams, queryOf().geneds), (args) => answers.geneds(asker, args)),
+  },
+  {
+    // one course's seats, read from Course Explorer when asked (#410, D115); a busy Course Explorer answers 503
+    method: "GET",
+    path: /^\/v1\/seats\/([^/]+)\/([^/]+)\/([^/]+)$/,
+    limited: true,
+    run: async ({ asker, match }) => {
+      const [term, subject, number] = match.slice(1, 4).map((x) => decodeURIComponent(x));
+      const a = await answers.seats(asker, { course: `${subject} ${number}`, term });
+      if (a.ok) return json(a.value, 200, { "Cache-Control": `public, max-age=${SEAT_CACHE_MS / 1000}` });
+      return error(a.status, a.message, a.status === 503 ? { "Retry-After": "60" } : {});
+    },
   },
   {
     method: "POST",
@@ -377,8 +393,8 @@ const ROUTES: Route[] = [
       // the body has been read: the transport gets it parsed, or as text again so it answers bad JSON its own way
       const res =
         value === undefined
-          ? await handleMcp(new Request(request.url, { method: request.method, headers: request.headers, body: body.text }), asker.src, version)
-          : await handleMcp(request, asker.src, version, value);
+          ? await handleMcp(new Request(request.url, { method: request.method, headers: request.headers, body: body.text }), asker.src, version, undefined, asker.seats)
+          : await handleMcp(request, asker.src, version, value, asker.seats);
       const headers = new Headers(res.headers);
       for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
       return new Response(res.body, { status: res.status, headers });
@@ -395,7 +411,7 @@ function caller(request: Request): string {
 }
 
 /** The API's fetch handler over `sourceFor()`'s data (tests pass the MCP fixtures). */
-export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews }: ApiOptions = {}) {
+export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews, seats }: ApiOptions = {}) {
   return {
     async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url);
@@ -419,7 +435,7 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
       if (!route) return error(405, `${url.pathname} takes ${at.map((r) => r.method).join(" or ")}.`, { Allow: [...at.map((r) => r.method), "OPTIONS"].join(", ") });
       if (route.limited && limit && !limit(caller(request)))
         return error(429, "Too many requests: each address gets 60 a minute. Wait a minute, or download the JSON files for bulk use (docs/API.md).", { "Retry-After": "60" });
-      return route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH }, match: path.match(route.path)!, log, reviews });
+      return route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats }, match: path.match(route.path)!, log, reviews });
     },
   };
 }

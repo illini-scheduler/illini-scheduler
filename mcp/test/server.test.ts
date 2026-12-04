@@ -47,9 +47,9 @@ describe("MCP server", () => {
   });
   afterAll(() => client.close());
 
-  it("lists five read-only tools with descriptions", async () => {
+  it("lists six read-only tools with descriptions", async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(["term_info", "search_courses", "get_course", "find_geneds", "build_schedules"]);
+    expect(tools.map((t) => t.name)).toEqual(["term_info", "search_courses", "get_course", "find_geneds", "build_schedules", "check_seats"]);
     for (const t of tools) {
       expect(t.description!.length).toBeGreaterThan(150);
       expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
@@ -110,7 +110,7 @@ describe.runIf(existsSync(path.join(import.meta.dirname, "..", "dist", "index.js
     });
     const client = new Client({ name: "stdio-test", version: "0" });
     await client.connect(transport);
-    expect((await client.listTools()).tools).toHaveLength(5);
+    expect((await client.listTools()).tools).toHaveLength(6);
     expect(json(await client.callTool({ name: "get_course", arguments: { course: "CS 124", lectures_only: true } })).sections).toHaveLength(3);
     await client.close();
   });

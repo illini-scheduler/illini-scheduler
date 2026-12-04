@@ -22,6 +22,7 @@ out of date, so check sections, seats and restrictions in Course Explorer and Se
 | `get_course` | One course: description, prerequisites, gen-eds, GPA, when it's offered, and every section of a term (CRN, times, room, instructors, restrictions, finals; seats aren't tracked) with each professor's GPA and Rate My Professors ratings |
 | `find_geneds` | The site's gen-ed finder: courses that count for the gen-eds you name, ranked by the site's best-pick score |
 | `build_schedules` | The site's schedule builder: the top conflict-free schedules for a list of courses, with locked CRNs, must-haves (earliest start, latest end, days off, lunch break, blocked times) and what matters to you. Each schedule has its CRNs, sections, warnings and a link that opens it in the builder; when nothing fits, it says why |
+| `check_seats` | One course's seats now: reads its Course Explorer page and returns each section's CRN, code and availability (Open, Closed, Open (Restricted)...), with when it was read. Only when you ask about a course; the same course is answered from a 2-minute cache, and a busy Course Explorer says to try again in a minute (#410) |
 
 Every answer includes the term it covers and when the data was built (`data.built_at`). `build_schedules` ranks the
 way the site does for someone who just opened it: default best-pick weights, and no About you, so restrictions are

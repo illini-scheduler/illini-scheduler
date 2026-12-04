@@ -52,7 +52,8 @@ export default function DataSourcesPage() {
         </p>
         <p data-testid="no-seat-tracking">
           The site doesn&apos;t track seats. Technology Services, who run Course Explorer, asked outside apps not to keep checking the seat status of every
-          section, so a section&apos;s seats are only on its Course Explorer page and in Self-Service.
+          section. A course page&apos;s Check seats now reads that one course&apos;s public Course Explorer page when you press it, which they said is
+          fine; otherwise a section&apos;s seats are only on its Course Explorer page and in Self-Service.
         </p>
       </Source>
 

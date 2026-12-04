@@ -2437,3 +2437,28 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   sends. Old share links with "Open sections only" (`oo=1`) or an "open" weight still open; those parts do nothing.
 - **D114.7 Backups stay.** The schedule builder's backups are kept as the next-best sections that fit, without seat
   status: they're still the quickest swap when a section turns out to be full in Self-Service.
+
+## Check seats now (2026-12-04, #410)
+
+- **D115.1 One course, when a student asks.** Technology Services said an app may read one course's public Course
+  Explorer page when a student asks about it (D114.1). "Check seats now" on a course page's sections, the API's
+  `GET /v1/seats/{term}/{subject}/{number}` and the MCP tool `check_seats` do exactly that and nothing more: no
+  schedule, no polling, no watch list, no list of courses in one call. A browser can't read Course Explorer itself (no
+  cross-origin headers, D14.2), so the site asks the API, which reads the page.
+- **D115.2 A 2-minute cache.** The API keeps each course's answer for 2 minutes (`SEAT_CACHE_MS` in
+  `web/lib/seats.ts`), and asks for the same course at once share one read. So a busy course costs Course Explorer at
+  most one read per 2 minutes per running instance, however many students press the button. The site's button rests
+  for 2 minutes after a check. The answer is never saved anywhere.
+- **D115.3 A busy answer, never a retry.** Course Explorer rate limits `/schedule/*` and says so with HTTP 202. A 202,
+  a 429, any other status but 200 and 404, or no answer within 8 seconds is "Course Explorer is busy, try again in a
+  minute" (503 with `Retry-After: 60` from the API), kept for 1 minute so the same course isn't asked again at once.
+  Nothing is retried on its own.
+- **D115.4 Only what the data lists.** The API reads Course Explorer only for a course and term the site's data has
+  sections for, so a made-up code or term never reaches it. The API's limit of 60 requests a minute per address applies.
+- **D115.5 The parser is the pipeline's.** `parseAvailability` is a port of illini-scheduler/data's
+  `parse_availability` (`pipeline/availability.py`): each table row's first five-digit div is its CRN and its
+  "Availability:" term is the status, as printed. Its test reads the same saved CS 124 page as the Python test
+  (`web/tests/unit/fixtures/course-explorer-2026-fa_CS124.html`) and expects the same 17 sections.
+- **D115.6 What it shows.** Course Explorer's own words (Open, Closed, Open (Restricted), CrossListOpen...) as the
+  same Open, Restricted and Closed badges sections used before, with the time it was read in Central time. No
+  seat counts: those are only in Self-Service, which is never read.

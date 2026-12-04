@@ -6,6 +6,7 @@ import { eligibility } from "@/lib/restrictions";
 import { groupSections } from "@/lib/sections";
 import { useAboutYou } from "@/lib/useAboutYou";
 import CopyButton from "../CopyButton";
+import CheckSeats, { type Checked } from "./CheckSeats";
 import { Badge, SeatStatus } from "../ui/Badge";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
@@ -40,6 +41,9 @@ export default function SectionsList({
       return n;
     });
   const total = block.sections.length;
+  // "Check seats now" (#410): what Course Explorer said when the student asked, for this term only
+  const [checked, setChecked] = useState<Checked | null>(null);
+  useEffect(() => setChecked(null), [term, course.subject, course.number]);
   useEffect(() => {
     if (focusAt < 0) return;
     if (focusAt >= 40) setShowAll(true);
@@ -53,11 +57,12 @@ export default function SectionsList({
         <span className="inline-flex items-center" data-testid="seat-status-note">
           {block.status_known ? `Seat status checked ${fmtDate(block.checked_at)}` : "Seat status isn't tracked"}
           <Info label="About seat status">
-            Illini Scheduler doesn&apos;t keep checking seats: Technology Services, who run Course Explorer, asked outside apps not to. Each section&apos;s
-            Course Explorer page shows whether it&apos;s open. Exact seats left and waitlists are only in Self-Service, which needs a NetID and is never
-            scraped.
+            Illini Scheduler doesn&apos;t keep checking seats: Technology Services, who run Course Explorer, asked outside apps not to. Check seats now
+            reads this course&apos;s Course Explorer page once, when you press it. Exact seats left and waitlists are only in Self-Service, which needs a
+            NetID and is never scraped.
           </Info>
         </span>
+        <CheckSeats term={term} subject={course.subject} number={course.number} checked={checked} onChecked={setChecked} />
         <a className="inline-flex items-center gap-1 font-semibold text-action underline" href={SELF_SERVICE_URL} target="_blank" rel="noopener noreferrer">
           Register in Self-Service
           <Icon name="external" />
@@ -159,7 +164,11 @@ export default function SectionsList({
                       )}
                     </span>
                     <span className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:col-span-1 md:flex-col md:items-start">
-                      {block.status_known && (
+                      {checked ? (
+                        <span data-testid="checked-seat">
+                          <SeatStatus status={checked.seats.get(s.crn) ?? ""} title={checked.seats.get(s.crn) ? `Course Explorer: ${checked.seats.get(s.crn)}` : "Not on Course Explorer's page"} />
+                        </span>
+                      ) : block.status_known && (
                         <span className="inline-flex items-center gap-1.5">
                           <SeatStatus
                             status={s.status}

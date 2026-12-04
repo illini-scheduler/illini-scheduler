@@ -1,19 +1,26 @@
 // What each question answers, read from the data the same way for the MCP server (server.ts turns an answer into a tool
 // result) and the HTTP API (api/ turns it into a JSON response). Nothing here imports Node, so the API bundles it.
 import { parseCode } from "../../web/lib/search";
+import { BUSY_MESSAGE, type SeatAnswer, type SeatChecker } from "../../web/lib/seats";
 import type { Course, GenedRow, Meta, SearchIndex } from "../../web/lib/types";
 import { setBuildings, type Point } from "../../web/lib/walk";
 import { NotFound, type DataSource } from "./source";
 import { buildSchedules, findGeneds, getCourse, searchCourses, termInfo, type BuildArgs, type CourseArgs, type GenedArgs, type Loaded, type SearchArgs } from "./tools";
 
-/** 400: the question can't be answered as asked; 404: no such course; 502: the data couldn't be read. */
-export type Answer = { ok: true; value: unknown } | { ok: false; status: 400 | 404 | 502; message: string };
+/**
+ * 400: the question can't be answered as asked; 404: no such course; 502: the data couldn't be read; 503: Course
+ * Explorer is busy (check_seats only).
+ */
+export type Answer = { ok: true; value: unknown } | { ok: false; status: 400 | 404 | 502 | 503; message: string };
 
-/** Where the data comes from, and how to search in this interface ("search_courses", "GET /v1/courses?q="), for messages. */
-export type Asker = { src: DataSource; search: string };
+/**
+ * Where the data comes from, and how to search in this interface ("search_courses", "GET /v1/courses?q="), for
+ * messages. `seats` reads Course Explorer for check_seats (web/lib/seats.ts); without it, check_seats says it's off.
+ */
+export type Asker = { src: DataSource; search: string; seats?: SeatChecker };
 
 const ok = (value: unknown): Answer => ({ ok: true, value });
-const fail = (status: 400 | 404 | 502, message: string): Answer => ({ ok: false, status, message });
+const fail = (status: 400 | 404 | 502 | 503, message: string): Answer => ({ ok: false, status, message });
 
 async function guarded({ src, search }: Asker, run: () => Promise<Answer>): Promise<Answer> {
   try {
@@ -83,5 +90,36 @@ export function schedules(a: Asker, args: BuildArgs): Promise<Answer> {
     // walking times between buildings, as the builder uses them (#94); without them walks fall back to campus areas
     setBuildings((await a.src.read<{ buildings: Record<string, Point> }>("buildings.json").catch(() => null))?.buildings);
     return ok(buildSchedules(found, missing, meta, a.src.site, args));
+  });
+}
+
+/**
+ * One course's seats, read from its Course Explorer page now (#410, D115): only when asked, and the same course is
+ * answered from a 2-minute cache. Only a term the data lists sections for, so nothing else is ever read.
+ */
+export function seats(a: Asker, args: { course: string; term?: string }): Promise<Answer> {
+  return guarded(a, async () => {
+    const code = parseCode(args.course);
+    if (!code) return fail(400, `'${args.course}' isn't a course code. Use a code like 'MATH 220', or ${a.search}.`);
+    if (!a.seats) return fail(503, "Checking seats isn't set up on this server. See the course in Course Explorer.");
+    const [meta, found] = await Promise.all([a.src.read<Meta>("meta.json"), readCourse(a.src, code)]);
+    if (!found) return fail(404, `No course ${code.subject} ${code.number} in the data. Use ${a.search}.`);
+    const { course } = found;
+    const term = args.term ?? meta.next_term;
+    const block = course.terms[term];
+    if (!/^\d{4}-(sp|su|fa|wi)$/.test(term) || !block?.sections.length)
+      return fail(404, `${course.subject} ${course.number} has no sections in ${term} in the data, so there's nothing to check. Give a term it's offered in (get_course lists them).`);
+    const r = await a.seats(term, course.subject, course.number);
+    if (!r.ok) return fail(r.reason === "busy" ? 503 : 404, r.reason === "busy" ? `${BUSY_MESSAGE} Or see it in Course Explorer: ${r.url}` : r.message);
+    const codes = new Map(block.sections.map((s) => [s.crn, s.code]));
+    const value: SeatAnswer = {
+      term,
+      course: `${course.subject} ${course.number}`,
+      read_at: r.read_at,
+      course_explorer: r.url,
+      sections: r.sections.map((s) => ({ crn: s.crn, code: codes.get(s.crn) ?? null, availability: s.availability })),
+      note: "Read from Course Explorer when asked; the same course is answered from this read for 2 minutes. Exact seats and waitlists are only in Self-Service.",
+    };
+    return ok(value);
   });
 }

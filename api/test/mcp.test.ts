@@ -29,9 +29,9 @@ describe("POST /mcp, the hosted MCP endpoint", () => {
     await local.close();
   });
 
-  it("lists the same five read-only tools as the local server", async () => {
+  it("lists the same six read-only tools as the local server", async () => {
     const [h, l] = await Promise.all([hosted.listTools(), local.listTools()]);
-    expect(h.tools.map((t) => t.name)).toEqual(["term_info", "search_courses", "get_course", "find_geneds", "build_schedules"]);
+    expect(h.tools.map((t) => t.name)).toEqual(["term_info", "search_courses", "get_course", "find_geneds", "build_schedules", "check_seats"]);
     expect(h.tools).toEqual(l.tools);
     expect(hosted.getInstructions()).toBe(local.getInstructions());
   });
@@ -99,7 +99,7 @@ describe("serving /mcp", () => {
     const { default: fn } = await import("../src/supabase");
     const client = new Client({ name: "test", version: "0" });
     await client.connect(new StreamableHTTPClientTransport(new URL("https://abcd.supabase.co/api/mcp"), { fetch: (url, init) => fn.fetch(new Request(url, init)) }));
-    expect((await client.listTools()).tools).toHaveLength(5);
+    expect((await client.listTools()).tools).toHaveLength(6);
     expect((await (await fn.fetch(new Request("https://abcd.supabase.co/api"))).json()).mcp).toBe("https://abcd.supabase.co/functions/v1/api/mcp");
     await client.close();
   });

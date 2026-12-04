@@ -737,12 +737,13 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | GET /v1/courses/CS/124 | One course and every section of a term (`term`, `lectures_only`, `max_sections`) | get_course |
 | GET /v1/geneds?gened=HUM,ACP | The gen-ed finder (`credits`, `open_only`, `min_gpa_students`, `min_rmp`, `two_or_more_categories`, `sort`, `limit`) | find_geneds |
 | POST /v1/schedules | The schedule builder: a JSON body with `courses` and any must-haves and priorities | build_schedules |
+| GET /v1/seats/2027-sp/CS/124 | One course's seats, read from Course Explorer now (below) | check_seats |
 | POST /v1/reviews | Post a course review, as the Reviews page does (below) | |
 | POST /v1/reviews/{id}/report | Report a review: `{"reason": "Spam or fake"}` | |
 | GET /v1/me | Your data: every row stored under your reviewer ID, as stored, and the tables' column names (below) | |
 | DELETE /v1/me, DELETE /v1/me/reviews/{id} | Delete all your reviews and reports, or one review | |
 | POST /v1/me/signout | Delete your sign-in at once | |
-| POST /mcp | The MCP server over Streamable HTTP: add `$API/mcp` to an AI app as a connector, with nothing to install | all five |
+| POST /mcp | The MCP server over Streamable HTTP: add `$API/mcp` to an AI app as a connector, with nothing to install | all six |
 | GET /v1/openapi.json | The OpenAPI 3.1 description of the `/v1/` endpoints | |
 | GET /health | `{"status": "ok", "version": ...}` | |
 
@@ -761,6 +762,25 @@ curl -X POST "$API/v1/schedules" \
   a minute from one address (wait for `Retry-After`), and 502 that the site's data couldn't be read.
 - **CORS:** any site may call it. Answers can be cached for 10 minutes; the data changes once a night.
 - **For bulk use**, download the JSON files above instead of calling the API in a loop.
+
+### Checking one course's seats
+
+`GET /v1/seats/{term}/{subject}/{number}` reads that course's public Course Explorer page when it's called (#410,
+DECISIONS D115): the site's "Check seats now" button and the MCP tool `check_seats` use it. Only for a course a
+student asked about: the site doesn't track seats, and Course Explorer's owners asked apps not to check many courses
+(#408). Never call it in a loop.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `term`, `course` | string | `2027-sp`, `CS 124` |
+| `read_at` | string | When Course Explorer was read (ISO 8601, UTC). The same course is answered from one read for 2 minutes |
+| `course_explorer` | string | The course's Course Explorer page |
+| `sections[]` | object | `crn`, `code` (the section code from the data, or null when the data doesn't have the CRN) and `availability`, as Course Explorer prints it: `Open`, `Closed`, `Open (Restricted)`, `CrossListOpen`... |
+| `note` | string | That it was read when asked, and that seat counts are only in Self-Service |
+
+404 when the data has no sections of the course in that term (Course Explorer isn't asked). 503 with `Retry-After: 60`
+when Course Explorer is busy: it answered 202 or 429, or nothing within 8 seconds. Answers can be cached for 2
+minutes.
 
 ### Posting a review
 

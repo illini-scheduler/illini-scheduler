@@ -12,6 +12,7 @@ const LINK = "text-action underline hover:text-action-dark";
 
 // Just opened came down on 2026-12-04 (#409, DECISIONS D114): Technology Services, who run Course Explorer, said an
 // outside app may not stay in sync with the seat status of thousands of sections. The URL stays so old links land here.
+// Check seats now (#410, D115) reads one course when a student asks, which they said is fine.
 export default function OpenedPage() {
   const meta = getMeta();
   return (
@@ -29,8 +30,8 @@ export default function OpenedPage() {
         to email you when it goes from closed to open. It comes straight from the university, so nothing can tell you sooner.
       </p>
       <p>
-        On a course page, each section links to its Course Explorer page, which shows whether it&apos;s open. Self-Service shows exact seats and waitlists when you
-        register.
+        On a course page, Check seats now reads that course&apos;s Course Explorer page once and shows which sections are open, and each section links to its
+        Course Explorer page. Self-Service shows exact seats and waitlists when you register.
       </p>
       <p>
         <Link className={LINK} href="/schedule/">

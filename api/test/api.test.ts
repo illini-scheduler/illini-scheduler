@@ -6,6 +6,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { version } from "../../mcp/package.json";
 import { dataSource } from "../../mcp/src/data";
 import { createServer } from "../../mcp/src/server";
+import { readFileSync } from "node:fs";
+import { seatChecker } from "../../web/lib/seats";
 import { createApi } from "../src/index";
 import { memoryLimiter } from "../src/limit";
 
@@ -177,13 +179,71 @@ describe("serving", () => {
   it("describes every endpoint and parameter in /v1/openapi.json", async () => {
     const doc = await (await get("/v1/openapi.json")).json();
     expect(doc.servers).toEqual([{ url: "https://api.test" }]);
-    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout"]);
+    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout"]);
     const names = (p: string) => doc.paths[p].get.parameters.map((x: { name: string }) => x.name);
     expect(names("/v1/courses")).toEqual(["q", "subject", "gened", "credits", "min_gpa", "offered", "sort", "limit"]);
     expect(names("/v1/courses/{subject}/{number}")).toEqual(["subject", "number", "term", "lectures_only", "max_sections"]);
     expect(doc.paths["/v1/schedules"].post.requestBody.content["application/json"].schema.required).toEqual(["courses"]);
     const index = await (await get("/")).json();
     expect(index.openapi).toBe("https://api.test/v1/openapi.json");
+  });
+});
+
+describe("GET /v1/seats and check_seats (#410)", () => {
+  // The page illini-scheduler/data saved from Course Explorer; the test data's Fall 2026 CS 124 has the same CRNs.
+  const PAGE = readFileSync(path.join(import.meta.dirname, "..", "..", "web", "tests", "unit", "fixtures", "course-explorer-2026-fa_CS124.html"), "utf8");
+  const explorer = (status: number) => {
+    const urls: string[] = [];
+    const fetchFn = (async (u: string) => (urls.push(u), new Response(status === 200 ? PAGE : "", { status }))) as unknown as typeof fetch;
+    return { urls, seats: seatChecker({ fetchFn, now: () => Date.parse("2026-12-04T15:00:00Z") }) };
+  };
+
+  it("reads the course's Course Explorer page once, names each section and caches for 2 minutes", async () => {
+    const { urls, seats } = explorer(200);
+    const withSeats = createApi(() => dataSource(DATA), { seats });
+    const res = await withSeats.fetch(new Request("https://api.test/v1/seats/2026-fa/cs/124"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=120");
+    const body = await res.json();
+    expect(body).toMatchObject({ term: "2026-fa", course: "CS 124", read_at: "2026-12-04T15:00:00.000Z", course_explorer: "https://courses.illinois.edu/schedule/2026/fall/CS/124" });
+    expect(body.sections).toHaveLength(17);
+    expect(body.sections).toContainEqual({ crn: "74481", code: "QBA", availability: "Open" });
+    expect(body.sections).toContainEqual({ crn: "76898", code: "WWC", availability: "Closed" });
+    await withSeats.fetch(new Request("https://api.test/v1/seats/2026-fa/CS/124"));
+    expect(urls).toHaveLength(1);
+  });
+
+  it("gives the MCP tool the same answer", async () => {
+    const { seats } = explorer(200);
+    const client = new Client({ name: "test", version: "0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await createServer(dataSource(DATA), "0", seats).connect(a);
+    await client.connect(b);
+    const tool = JSON.parse(((await client.callTool({ name: "check_seats", arguments: { course: "CS 124", term: "2026-fa" } })) as { content: { text: string }[] }).content[0].text);
+    const res = await createApi(() => dataSource(DATA), { seats }).fetch(new Request("https://api.test/v1/seats/2026-fa/CS/124"));
+    expect(await res.json()).toEqual(tool);
+    await client.close();
+  });
+
+  it.each([202, 429])("answers 503 with Retry-After when Course Explorer answers %s", async (status) => {
+    const res = await createApi(() => dataSource(DATA), { seats: explorer(status).seats }).fetch(new Request("https://api.test/v1/seats/2026-fa/CS/124"));
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Retry-After")).toBe("60");
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/busy, try again in a minute.*courses\.illinois\.edu/);
+  });
+
+  it("never reads Course Explorer for a course or term the data doesn't have", async () => {
+    const { urls, seats } = explorer(200);
+    const api2 = createApi(() => dataSource(DATA), { seats });
+    expect((await api2.fetch(new Request("https://api.test/v1/seats/2026-fa/CS/999"))).status).toBe(404);
+    expect((await api2.fetch(new Request("https://api.test/v1/seats/2019-fa/CS/124"))).status).toBe(404);
+    expect((await api2.fetch(new Request("https://api.test/v1/seats/2026-fa/not-a/code"))).status).toBe(400);
+    expect(urls).toEqual([]);
+  });
+
+  it("says it's off without a seat checker", async () => {
+    const res = await get("/v1/seats/2026-fa/CS/124");
+    expect(res.status).toBe(503);
   });
 });
 

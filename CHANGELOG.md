@@ -13,6 +13,9 @@ history).
 ### Added
 
 - The footer thanks everyone who has contributed to Illini Scheduler: a row of their GitHub profile pictures under the version, each showing their name on hover and linking to their profile.
+- **Check seats now** on a course page's sections: one press reads that course's Course Explorer page and shows which
+  sections are open, closed or restricted, with the time it was read. AI apps get the same as the MCP tool
+  `check_seats`, and the API as `GET /v1/seats/{term}/{subject}/{number}` (#410).
 
 ### Removed
 

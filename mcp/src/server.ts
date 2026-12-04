@@ -1,11 +1,13 @@
-// The MCP server: five read-only tools over Illini Scheduler's public data (#99). Nothing is written anywhere and no
-// student data is sent: each call reads the site's JSON (cached) and answers from it. The arguments (schemas.ts) and
+// The MCP server: six read-only tools over Illini Scheduler's public data (#99). Nothing is written anywhere and no
+// student data is sent: each call reads the site's JSON (cached) and answers from it; check_seats also reads one
+// course's Course Explorer page when it's called (#410). The arguments (schemas.ts) and
 // the answers (answers.ts) are shared with the HTTP API in api/, so both say the same thing.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import * as answers from "./answers";
+import type { SeatChecker } from "../../web/lib/seats";
 import type { DataSource } from "./source";
-import { BUILD_ARGS, COURSE_ARGS, GENED_ARGS, SEARCH_ARGS } from "./schemas";
+import { BUILD_ARGS, COURSE_ARGS, GENED_ARGS, SEARCH_ARGS, SEATS_ARGS } from "./schemas";
 import { CHECK_NOTE } from "./tools";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
@@ -14,8 +16,9 @@ function result(a: answers.Answer): CallToolResult {
   return a.ok ? { content: [{ type: "text", text: JSON.stringify(a.value, null, 1) }] } : { isError: true, content: [{ type: "text", text: a.message }] };
 }
 
-export function createServer(src: DataSource, version = "0.0.0"): McpServer {
-  const asker: answers.Asker = { src, search: "search_courses" };
+/** `seats`: reads Course Explorer for check_seats (web/lib/seats.ts seatChecker); without it, check_seats says it's off. */
+export function createServer(src: DataSource, version = "0.0.0", seats?: SeatChecker): McpServer {
+  const asker: answers.Asker = { src, search: "search_courses", seats };
   const server = new McpServer(
     { name: "illini-scheduler", title: "Illini Scheduler", version },
     {
@@ -96,6 +99,20 @@ export function createServer(src: DataSource, version = "0.0.0"): McpServer {
       annotations: READ_ONLY,
     },
     async (args) => result(await answers.schedules(asker, args)),
+  );
+
+  server.registerTool(
+    "check_seats",
+    {
+      title: "Check one course's seats now",
+      description:
+        "Reads one course's public Course Explorer page now and returns each section's CRN, section code and availability as Course Explorer prints it ('Open', 'Closed', 'Open (Restricted)', 'CrossListOpen', ...), with when it was read. " +
+        "Use it only when the student asks whether a specific course has open seats: Illini Scheduler doesn't track seats otherwise, and Course Explorer's owners asked that apps not check many courses. Call it once per course, never in a loop; the same course is answered from a 2-minute cache. " +
+        "If Course Explorer is busy, say so and give the student the course_explorer link. Exact seats left and waitlists are only in Self-Service; Course Explorer can also email the student when a closed section opens.",
+      inputSchema: SEATS_ARGS,
+      annotations: READ_ONLY,
+    },
+    async (args) => result(await answers.seats(asker, args)),
   );
 
   return server;
