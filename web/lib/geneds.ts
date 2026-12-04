@@ -155,7 +155,7 @@ export function defaultScore(r: GenedRow, priors: ScorePriors | null | undefined
 }
 
 /**
- * The home page's Top gen-eds (D116): for each category in GENED_GROUPS (matched by its gen-ed codes), the first course of the gen-ed finder's
+ * The home page's Top gen-eds (D117): for each category in GENED_GROUPS (matched by its gen-ed codes), the first course of the gen-ed finder's
  * default list (DEFAULT_FILTERS, sorted by the best-pick score with the default weights) that has a section next term.
  * A course that counts for two categories shows once, under the first; the next one takes the other.
  */

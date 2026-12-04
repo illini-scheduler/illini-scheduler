@@ -2456,26 +2456,50 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D115.4 Only what the data lists.** The API reads Course Explorer only for a course and term the site's data has
   sections for, so a made-up code or term never reaches it. The API's limit of 60 requests a minute per address applies.
 - **D115.5 The parser is the pipeline's.** `parseAvailability` is a port of illini-scheduler/data's
-  `parse_availability` (`pipeline/availability.py`): each table row's first five-digit div is its CRN and its
+  `parse_availability` (`pipeline/availability.py`, removed with the seat crawl in data#9): each table row's first five-digit div is its CRN and its
   "Availability:" term is the status, as printed. Its test reads the same saved CS 124 page as the Python test
   (`web/tests/unit/fixtures/course-explorer-2026-fa_CS124.html`) and expects the same 17 sections.
 - **D115.6 What it shows.** Course Explorer's own words (Open, Closed, Open (Restricted), CrossListOpen...) as the
   same Open, Restricted and Closed badges sections used before, with the time it was read in Central time. No
   seat counts: those are only in Self-Service, which is never read.
 
+## Reading Course Explorer at night (2026-12-04, #408, data#9, data#10, data#11)
+
+- **D116.1 The live API, inside 3am to 7am Central.** Technology Services said Course Explorer's schedule data is
+  updated between midnight and 2am, `/schedule/*` is rate limited, and reads are best between 3am and 7am Central. The
+  nightly build (09:00 UTC: 3am Central in winter, 4am in summer) now reads the current and next term from the API
+  again (`SOURCE=auto`) instead of Wade Fagen-Ulmschneider's mirror (D11.3), and no Course Explorer request is made
+  after 7am Central (`window_seconds_left` in the data repository's `pipeline/course_explorer.py`). A term it can't
+  read in the window comes from the mirror, as before. The weekly new-term check moved to 10:23 UTC for the same
+  reason.
+- **D116.2 One `mode=detail` request per course.** Each course is `/schedule/{year}/{term}/{SUBJ}/{NUM}.xml?mode=detail`,
+  the query Technology Services named; it returns the same sections as `mode=cascade`, so the count doesn't change.
+  A night reads one term index, one list per subject and one page per course: about 9,330 requests for 2026-fa and
+  2027-sp (1 + 183 + 4,461 and 1 + 188 + 4,493). Before, the daily `availability.yml` read the same ~8,950 course pages
+  from the website at 04:17 UTC (10:17pm Central) and `live-seats.yml` re-read the busiest courses every 10 minutes,
+  both outside the window and both now removed (D114, data#9).
+- **D116.3 Pace and backoff.** At most 4 requests at a time and at most 4 started a second, so a night's reads take
+  about 40 minutes. HTTP 202 (rate limited, or the page is still being generated) backs off from 2 seconds, doubling
+  to 15, up to 8 tries. A 429 or 503 pauses every request for its `Retry-After` (at most 120 seconds; 30 without one).
+- **D116.4 Final exams from `finalexam.xml`, weekly.** Final exams come from the API's
+  `/schedule/{year}/{term}/{SUBJ}/{NUM}/finalexam.xml` instead of the website's `/ajax/finalexam` fragment. Exam times
+  rarely change, so each course is read at most once every 7 days and at most 1,000 a night, oldest first (about 5
+  nights to cover a term), and what was read is kept in the Actions cache between runs. The API answers 404 for a term
+  whose exams aren't public, so after 3 such answers the night's finals reads stop. The saved MATH 221 Fall 2026 answer
+  gives the same 8 rows as the saved web fragment did.
+
 ## Top gen-eds on the home page (2026-12-04)
 
-- **D116.1 Where Just opened was.** The home page's right-hand box came down with seat tracking (D114.3). It now
+- **D117.1 Where Just opened was.** The home page's right-hand box came down with seat tracking (D114.3). It now
   holds Top gen-eds for the coming term: one course for each of the six categories in `GENED_GROUPS`, with its
   average GPA, a link to its course page and All gen-eds to the finder (`components/home/TopGeneds.tsx`). The
   Gen-ed finder tab stays (D73.1); the box is a start, not a second finder, so it has no filters.
-- **D116.2 The finder's default list, first per category.** `topGeneds` in `web/lib/geneds.ts` takes the gen-ed
+- **D117.2 The finder's default list, first per category.** `topGeneds` in `web/lib/geneds.ts` takes the gen-ed
   finder's default list (`DEFAULT_FILTERS`: a section next term and at least 200 students in the GPA data, sorted by
   the best pick score with `DEFAULT_WEIGHTS`) and keeps the first course whose gen-ed codes are in each category. A
   course that counts for two categories shows once, under the first in `GENED_GROUPS`, and the next course takes the
   other. So the box and the finder never disagree about which course is best.
-- **D116.3 "With sections", not "open".** Seats aren't tracked (D114), so the box says the courses have sections
+- **D117.3 "With sections", not "open".** Seats aren't tracked (D114), so the box says the courses have sections
   next term, not that they have open seats, and points to Check seats now on the course page (D115).
-- **D116.4 Built with the page.** The box is rendered from `geneds.json` at build time, so the home page makes no
+- **D117.4 Built with the page.** The box is rendered from `geneds.json` at build time, so the home page makes no
   request for it and it changes with the nightly data.
-

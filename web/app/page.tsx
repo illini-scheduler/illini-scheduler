@@ -17,7 +17,7 @@ const POPULAR: [string, string][] = [
 const chip = "rounded border border-line px-2 leading-7 font-semibold text-action hover:border-action hover:bg-action-tint";
 
 // The home page is the search and the courses students look up most (DECISIONS D39, D61). Beside it, where Just opened
-// was until seat tracking came down (D114), the top gen-ed in each category for the coming term (D116). The gen-ed
+// was until seat tracking came down (D114), the top gen-ed in each category for the coming term (D117). The gen-ed
 // finder is its own header tab (D73). Every other page is one click away.
 export default function Home() {
   const meta = getMeta();

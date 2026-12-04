@@ -57,10 +57,11 @@ update this page in the same pull request.
 
 - **No seat counts.** How many seats are left, the capacity and the waitlist exist only in Self-Service, which needs a
   NetID; the site links to it and never scrapes it.
-- **Snapshots.** The nightly build reads Course Explorer through Wade Fagen-Ulmschneider's mirror, because the live
-  feed refuses bursts of requests from GitHub (DECISIONS D11.3). The mirror can lag the live site.
-- **Final exams** appear only after Course Explorer publishes them (usually around mid-term), and are refreshed
-  weekly. Exams a department or instructor schedules itself (CBTF exams, take-home finals) aren't in that schedule, so
+- **Snapshots.** The nightly build reads the current and next term from the Course Explorer API once a night, between
+  3am and 7am Central (DECISIONS D116). A term it can't read in that window comes from Wade Fagen-Ulmschneider's
+  mirror, which can lag the live site. A section added or changed during the day shows up the next morning.
+- **Final exams** appear only after Course Explorer publishes them (usually around mid-term). Each course's exams are
+  read at most once a week, and the first week after they're published only some courses have them (D116.4). Exams a department or instructor schedules itself (CBTF exams, take-home finals) aren't in that schedule, so
   the builder lists those courses as having no final listed and can't check them for conflicts.
 - **Calendar export (.ics)** uses the Registrar's academic calendar for each loaded term (`web/lib/terms.ts`, copied
   by hand with the source and read date): first and last day of instruction, the 8-week halves, and all-campus holidays

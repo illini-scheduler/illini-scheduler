@@ -6,7 +6,7 @@ import type { ScorePriors } from "@/lib/score";
 import Icon from "../ui/Icon";
 
 /**
- * The best-ranked gen-ed in each category for the coming term (D116), where Just opened used to be. Built with the
+ * The best-ranked gen-ed in each category for the coming term (D117), where Just opened used to be. Built with the
  * page, from geneds.json: no request when the page opens, and no seat status, which isn't tracked (D114).
  */
 export default function TopGeneds({ rows, priors, nextTerm }: { rows: GenedRow[]; priors: ScorePriors | null | undefined; nextTerm: string }) {

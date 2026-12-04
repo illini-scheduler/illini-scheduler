@@ -99,7 +99,7 @@ test("the home page is the search and often-searched courses, with no Just opene
   await expect(page.getByRole("heading", { name: "Everything you need before registration" })).toHaveCount(0);
 });
 
-test("the home page's Top gen-eds box: one course per category, each linked, then All gen-eds (D116)", async ({ page }) => {
+test("the home page's Top gen-eds box: one course per category, each linked, then All gen-eds (D117)", async ({ page }) => {
   await page.goto("./");
   const box = page.getByTestId("home-top-geneds");
   await expect(box.getByRole("heading", { name: /^Top gen-eds for / })).toBeVisible();
