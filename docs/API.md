@@ -530,6 +530,12 @@ files are checked.
 | `total_hours` | number \| null | Hours to graduate |
 | `notes` | string[] | Notes from the catalog |
 | `unknown` | string[] | Listed course codes not in this term's or next term's data |
+| `course_map` | object \| null | The program's course map, as its catalog page links it (Grainger's curricular maps); null when the page links none (illini-scheduler/data#8) |
+| `course_map.url` | string | Its address, as written on the page |
+| `course_map.label` | string | The link's words, as written on the page |
+| `sample_sequence` | object \| null | The catalog page's Sample Sequence tab; null when the page has none |
+| `sample_sequence.url` | string | The catalog page with the hash that opens that tab (`#samplesequencetext`) |
+| `sample_sequence.label` | string | The tab's name on the page |
 | `double_counting[].within` | string | An exclusive set (see `groups[].exclusive`): whether one course can count for two of its groups |
 | `double_counting[].between` | string[] | Two kinds (`program`, `gened`) or exclusive sets: whether one course can count for both |
 | `double_counting[].allow` | boolean | Whether counting for both is allowed |
