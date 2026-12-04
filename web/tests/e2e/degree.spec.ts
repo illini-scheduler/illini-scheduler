@@ -409,3 +409,19 @@ test("375px: the second major fits the phone screen (#400)", async ({ page }) =>
   await expect(page.getByTestId("major2-checklist")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test("a catalog class standing restriction is a prerequisite, checked against step 1's standing (#401)", async ({ page }) => {
+  // JOUR 310: "Restricted to students with Sophomore, Junior, or Senior class standing."
+  await page.goto("./degree/?p=journalism-bs");
+  const line = page.locator('[data-group^="context-courses"] [data-code="JOUR 310"] [data-prereq]').first();
+  // no standing yet: it names what it needs instead of only "can't tell"
+  await expect(line).toHaveAttribute("data-prereq", "unclear");
+  await expect(line).toContainText("Prerequisites: can't tell: needs Sophomore, Junior or Senior class standing (set your class standing in step 1)");
+  const about = page.getByTestId("degree-about-you");
+  await about.getByLabel("Student level").selectOption("undergrad");
+  await about.getByLabel("Class standing").selectOption("freshman");
+  await expect(line).toHaveAttribute("data-prereq", "no");
+  await expect(line).toContainText("Prerequisites not met: needs Sophomore, Junior or Senior class standing");
+  await about.getByLabel("Class standing").selectOption("junior");
+  await expect(line).toHaveAttribute("data-prereq", "met");
+});

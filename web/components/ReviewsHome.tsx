@@ -30,6 +30,7 @@ import {
   type ReviewDraft,
 } from "@/lib/reviews";
 import { readSession, saveSession } from "@/lib/session";
+import { CONTACT_EMAIL, removalMailto } from "@/lib/contact";
 import type { Course, SearchIndex } from "@/lib/types";
 
 type View = { write: boolean; code: string; prof: string };
@@ -309,7 +310,16 @@ export function PublicCard({ r, profName = null }: { r: PublicReview; profName?:
       </p>
       {r.comment && <p className="mt-1 text-sm whitespace-pre-line">{r.comment}</p>}
       {r.term && <p className="mt-1 text-sm text-muted">Took it {termLabel(r.term)}</p>}
-      <Report id={r.id} />
+      <div className="flex flex-wrap items-start gap-x-4">
+        <Report id={r.id} />
+        {/* no sign-in or GitHub account needed: a professor can email (#394); the address shows for browsers without an email app */}
+        <p className="mt-1 text-sm text-muted">
+          <a className="underline hover:text-action" href={removalMailto(r.id)} data-testid="removal-email">
+            Ask for removal
+          </a>
+          : <span className="break-all">{CONTACT_EMAIL}</span>
+        </p>
+      </div>
     </li>
   );
 }

@@ -2,13 +2,15 @@
 // against My courses. Wrong is worse than missing: anything not read with confidence becomes "can't tell" (`other`),
 // and the catalog text is always shown next to the answer.
 import type { CourseStatus } from "./mycourses";
+import { judge, NOBODY, parseRestrictions, readStandings, type AboutYou, type Clause, type Standing } from "./restrictions";
 
 export type PreNode =
   | { k: "course"; code: string; with?: boolean } // with: "credit or concurrent enrollment" (may be taken alongside)
   | { k: "all"; of: PreNode[] }
   | { k: "any"; of: PreNode[] }
   | { k: "consent" } // consent of the instructor or department
-  | { k: "other" }; // something the site can't check: "or equivalent", standing, GPA, "knowledge of R", a clause it couldn't read
+  | { k: "restrict"; clause: Clause } // class standing, or who it's for ("Restricted to students in the X department"), checked against About you (#401)
+  | { k: "other" }; // something the site can't check: "or equivalent", GPA, "knowledge of R", a clause it couldn't read
 
 /** `tree` null: nothing required. `more`: the catalog says a term or topic may add prerequisites. */
 export type Prereq = { tree: PreNode | null; more: boolean };
@@ -41,9 +43,24 @@ type Tok =
   | { t: "rp" }
   | { t: "conc" }
   | { t: "grade" }
-  | { t: "combo" };
+  | { t: "combo" }
+  | { t: "standing"; standings: Standing[]; qualified: boolean };
+
+const STANDING_WORD = "(?:freshman|sophomore|junior|senior|graduate)";
+// "junior standing", "Junior or Senior standing", "sophomore standing or above", "current senior standing", "Senior class standing"
+const STANDING_TOKEN = new RegExp(
+  `(?:current )?(?:${STANDING_WORD}(?:,? (?:or|and) |, ))*${STANDING_WORD}(?: or (?:above|higher|beyond))? (?:class )?standing(?: or (?:above|higher|beyond))?\\b`,
+  "iy",
+);
+
+/** A class standing rule, read from the catalog's words. */
+const standingNode = (standings: Standing[], qualified = false): PreNode => {
+  const node: PreNode = { k: "restrict", clause: { not: false, text: "", kind: "standing", standings } };
+  return qualified ? { k: "all", of: [node, OTHER] } : node;
+};
 
 const LEX: [RegExp, (m: RegExpExecArray) => Tok | null][] = [
+  [STANDING_TOKEN, (m) => ({ t: "standing", standings: readStandings(m[0]), qualified: false })],
   [/\(/y, () => ({ t: "lp" })],
   [/\)/y, () => ({ t: "rp" })],
   [/[A-Z]{2,5} \d{3}\b/y, (m) => ({ t: "course", code: m[0], with: false, qualified: false })],
@@ -118,6 +135,11 @@ function lex(clause: string): Tok[] | null {
       k++;
       continue;
     }
+    // words after a standing narrow it ("senior standing in an engineering major"): the standing still counts, the rest can't be checked
+    if (tok.t === "other" && final[final.length - 1]?.t === "standing") {
+      (final[final.length - 1] as Tok & { t: "standing" }).qualified = true;
+      continue;
+    }
     if ((tok.t === "other" || tok.t === "grade") && (res[k + 1]?.t === "course" || final[final.length - 1]?.t === "course")) {
       const target = res[k + 1]?.t === "course" ? (res[k + 1] as Tok & { t: "course" }) : (final[final.length - 1] as Tok & { t: "course" });
       target.qualified = true;
@@ -184,6 +206,7 @@ function parseClause(toks: Tok[]): PreNode {
     pos++;
     if (tok.t === "course") return courseNode(tok);
     if (tok.t === "consent") return CONSENT_NODE;
+    if (tok.t === "standing") return tok.standings.length ? standingNode(tok.standings, tok.qualified) : OTHER;
     if (tok.t === "other") return OTHER;
     throw new Bail();
   };
@@ -265,6 +288,32 @@ function simplify(n: PreNode): PreNode {
   return of.length === 1 ? of[0] : { k: n.k, of };
 }
 
+const STANDING_STUDENTS = new RegExp(`^(${STANDING_WORD}(?:(?:,? (?:or|and) |, )${STANDING_WORD})*(?: or (?:above|higher|beyond))?) students$`, "i");
+
+/**
+ * One "Restricted to ..." sentence (without those words) as a rule, or null when it can't be read in full:
+ * class standing, alone or with approval ("students with junior standing", "Junior, Senior, or Graduate class standing",
+ * "Senior standing or higher", "Junior or Senior standing, or instructor approval", "Junior, Senior or Graduate students");
+ * then the section reader's departments, majors, colleges and levels ("students in the Music department", "Computer
+ * Science major(s)"). Anything else ("Art and Design majors", "BFA Theatre concentration in Acting") is left out.
+ */
+function restrictedTo(body: string): PreNode | null {
+  const st = STANDING_STUDENTS.exec(body);
+  if (st) return standingNode(readStandings(st[1]));
+  try {
+    const toks = lex(body.replace(/^students with\s+/i, ""));
+    if (toks && toks.length && toks.some((x) => x.t === "standing") && toks.every((x) => x.t === "standing" || x.t === "consent" || x.t === "sep")) {
+      const node = parseClause(toks);
+      const only = (n: PreNode): boolean => n.k === "restrict" || n.k === "consent" || ((n.k === "all" || n.k === "any") && n.of.every(only));
+      if (only(node)) return node;
+    }
+  } catch (e) {
+    if (!(e instanceof Bail)) throw e;
+  }
+  const clauses = parseRestrictions(`Restricted to ${body}.`).filter((c) => !c.not && c.kind !== "other");
+  return clauses.length === 1 ? { k: "restrict", clause: clauses[0] } : null;
+}
+
 /** Read a catalog prerequisite sentence. */
 export function parsePrereq(text: string | undefined): Prereq {
   let t = (text ?? "").replace(/\s+/g, " ").trim();
@@ -282,11 +331,20 @@ export function parsePrereq(text: string | undefined): Prereq {
   const sentences: PreNode[] = [];
   const alongside = new Set<string>();
   const alongIn = new Set<string>();
+  // "Restricted to ..." sentences say who may take it (#401). Read from the text as written ("major(s)" keeps its
+  // parentheses); one the readers can't read in full is left out, as before.
+  const restricted = [...(text ?? "").replace(/\s+/g, " ").matchAll(/(?:^|(?<=\.)\s+)Restricted to ([^.]+)(?:\.|$)/g)].map((m) => restrictedTo(m[1].trim()));
   for (const raw of t.split(/(?<=\.)\s+(?=[A-Z(])/)) {
     const s = raw.replace(/\.$/, "").trim();
     if (!s) continue;
     if (MORE.test(s)) {
       more = true;
+      continue;
+    }
+    if (/^restricted to\b/i.test(s)) {
+      // read above, from the text as written; kept in its place among the sentences
+      const node = restricted.shift();
+      if (node) sentences.push(node);
       continue;
     }
     if (SKIP_SENTENCE.test(s)) continue;
@@ -360,6 +418,7 @@ export function renderPrereq(n: PreNode | null): string {
   const go = (x: PreNode, top: boolean): string => {
     if (x.k === "course") return x.code + (x.with ? "~" : "");
     if (x.k === "consent") return "consent";
+    if (x.k === "restrict") return x.clause.kind === "standing" ? `standing(${x.clause.standings!.join(",")})` : x.clause.kind;
     if (x.k === "other") return "?";
     const s = x.of.map((c) => go(c, false)).join(x.k === "all" ? " & " : " | ");
     return top ? s : `(${s})`;
@@ -374,15 +433,48 @@ export function renderPrereq(n: PreNode | null): string {
  * something the site can't check (consent, "or equivalent", standing…).
  */
 export type PreStatus = "met" | "with" | "no" | "unclear";
-export type PreCheck = { status: PreStatus; missing: string; alongside: string[]; consent: boolean };
+/** `standing`: a class standing rule decides it, and the student hasn't said theirs (About you, step 1). */
+export type PreCheck = { status: PreStatus; missing: string; alongside: string[]; consent: boolean; standing: boolean };
 
-/** Check a prerequisite against the courses you have (completed, credit, or in progress, which will be done by then). */
-export function checkPrereq(p: Prereq, have: Map<string, CourseStatus> | Set<string>): PreCheck {
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const or = (xs: string[]) => (xs.length < 3 ? xs.join(" or ") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`);
+
+/** A restriction in a few words: "Junior or Senior class standing", "being in the Music department". */
+export function restrictWords(c: Clause): string {
+  switch (c.kind) {
+    case "standing":
+      return `${or(c.standings!.map(cap))} class standing`;
+    case "level":
+      return `being ${or(c.levels!.map((l) => (l === "undergrad" ? "an undergraduate" : l === "graduate" ? "a graduate student" : "in a professional school")))}`;
+    case "first-time":
+      return "being a first-time freshman";
+    case "grad-program":
+      return "being in a graduate or professional program";
+    case "department":
+      return `being in the ${or(c.names!)} department`;
+    case "major":
+      return `being in ${or(c.names!)}`;
+    case "college":
+      return `being in ${or(c.names!)}`;
+    default:
+      return c.text.replace(/\.$/, "");
+  }
+}
+
+/**
+ * Check a prerequisite against the courses you have (completed, credit, or in progress, which will be done by then)
+ * and, for class standing and who a course is for, against About you (`me`; without it those can't be told).
+ */
+export function checkPrereq(p: Prereq, have: Map<string, CourseStatus> | Set<string>, me: AboutYou = NOBODY): PreCheck {
   const has = (c: string) => have.has(c);
   const status = (n: PreNode): PreStatus => {
     switch (n.k) {
       case "course":
         return has(n.code) ? "met" : n.with ? "with" : "no";
+      case "restrict": {
+        const v = judge(n.clause, me);
+        return v === "ok" ? "met" : v === "no" ? "no" : "unclear";
+      }
       case "consent":
       case "other":
         return "unclear";
@@ -400,12 +492,15 @@ export function checkPrereq(p: Prereq, have: Map<string, CourseStatus> | Set<str
   const words = (n: PreNode): string => {
     if (n.k === "course") return n.code;
     if (n.k === "consent") return "consent of the instructor";
+    if (n.k === "restrict") return restrictWords(n.clause);
     if (n.k === "other") return "something the site can't check";
     if (n.k === "any") {
       const parts = n.of.map(words);
       return parts.length === 2 ? `${parts[0]} or ${parts[1]}` : `one of ${parts.slice(0, -1).join(", ")} or ${parts[parts.length - 1]}`;
     }
-    const unmet = n.of.filter((c) => status(c) !== "met");
+    // when it's not met, name only the parts that fail ("Senior class standing"), not the ones the site can't tell
+    const own = status(n);
+    const unmet = n.of.filter((c) => (own === "no" ? status(c) === "no" : status(c) !== "met"));
     return unmet.map((c) => (unmet.length > 1 && c.k === "any" && c.of.length > 1 ? `(${words(c)})` : words(c))).join(" and ");
   };
   const alongside: string[] = [];
@@ -418,8 +513,9 @@ export function checkPrereq(p: Prereq, have: Map<string, CourseStatus> | Set<str
     }
   };
   const consentIn = (n: PreNode): boolean => n.k === "consent" || ((n.k === "any" || n.k === "all") && n.of.some(consentIn));
-  if (!p.tree) return { status: "met", missing: "", alongside: [], consent: false };
+  const standingIn = (n: PreNode): boolean => (n.k === "restrict" && n.clause.kind === "standing") || ((n.k === "any" || n.k === "all") && n.of.some(standingIn));
+  if (!p.tree) return { status: "met", missing: "", alongside: [], consent: false, standing: false };
   const s = status(p.tree);
   if (s === "with") collect(p.tree);
-  return { status: s, missing: s === "no" || s === "unclear" ? words(p.tree) : "", alongside, consent: consentIn(p.tree) };
+  return { status: s, missing: s === "no" || s === "unclear" ? words(p.tree) : "", alongside, consent: consentIn(p.tree), standing: s === "unclear" && !me.standing && standingIn(p.tree) };
 }

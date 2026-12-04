@@ -2197,8 +2197,9 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D103.2 What isn't allowed follows the report reasons.** Personal attacks, slurs and threats; naming or describing
   another student or a TA; contact details; spam or a course you didn't take; anything not about the course. Each one
   maps to a reason in `REPORT_REASONS`, so a reader can report what the rules forbid.
-- **D103.3 Taking a review down.** A professor, or anyone a review names, reports it or asks in a GitHub issue, the
-  path a student used to delete their own review (D99.6) before Your data (#379) let them do it themselves. A private way to ask is #283; until then the issue is the only one.
+- **D103.3 Taking a review down.** A professor, or anyone a review names, reports it or emails the project address
+  from the review's "Ask for removal" link (#394, D113). Before #394 the only way without a sign-in was a GitHub
+  issue, the path a student used to delete their own review (D99.6) before Your data (#379) let them do it themselves.
   Maintainers may hide or delete a review that breaks the rules without a report (BACKEND.md, Moderating reviews).
 - **D103.4 The small-class warning.** D101.1 shows the term and professor on every review, so the rules tell the
   student to leave out anything only they would know.
@@ -2365,3 +2366,37 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   from the course's reviews that name that professor. It stays apart from Rate My Professors, under its own heading.
   No threshold, as D101 decided for reviews. Not in the collapsed row: the row's columns are RMP's, and a few
   reviews would sit beside hundreds of ratings as if they weighed the same.
+
+## Catalog restrictions as prerequisites (2026-12-04, #401)
+
+- **D112.1 Standing is a prerequisite.** "Junior standing", "Senior standing or higher", "Restricted to students with
+  Sophomore, Junior, or Senior class standing" and the like become a `restrict` node in the prerequisite tree
+  (`lib/prereq.ts`), read with `readStandings` ("or above" runs to graduate). Words after a standing ("senior standing
+  in an engineering major") stay "can't tell" beside it, so a junior is told no and a senior can't tell.
+- **D112.2 From step 1's class standing, not hours.** #401 suggested working standing out from the hours in My
+  courses. The thresholds would have to be written from memory, which the data rules forbid, and the student already
+  picks a standing in step 1 (About you, shared with the schedule builder). Without one, the line says "can't tell:
+  needs ... (set your class standing in step 1)".
+- **D112.3 Other "Restricted to" sentences only when fully read.** The section reader (`lib/restrictions.ts`, D38)
+  reads departments, `major(s)`, colleges and levels the way Course Explorer writes them, checked with its `judge`
+  against the major picked. The catalog's own phrasing ("Art and Design majors", "BFA Theatre concentration in
+  Acting", a mix with approval) is still left out, as before: wrong is worse than missing (D49). Of 1,988 courses
+  with a prerequisite sentence, 189 now carry a standing or restriction rule (183 standing, 6 major, 1 department).
+- **D112.4 Not met names only what fails.** "Prerequisites not met: needs Senior class standing", not the parts the
+  site can't tell as well.
+- **D112.5 The hand-labelled samples.** 12 of the 150 labels (D49.5) said "?" or nothing for a standing the reader
+  now reads; they were relabelled to the new reading, and the scores are unchanged (100: none wrong; 50: one stricter).
+- **D112.6 The section reader too.** It now also reads "Junior, Senior, or Graduate class standing" without "students
+  with", and "Sophomore or above", so the schedule builder's About you checks those sections as well.
+
+## Asking for a review to come down by email (2026-12-04, #394)
+
+- **D113.1 One project address.** `illinischeduler@gmail.com`, kept in `CONTACT_EMAIL` (`web/lib/contact.ts`) so
+  every page that shows it agrees. Not a maintainer's own address and not a second mailbox. #283 puts it on the
+  privacy and data sources pages too.
+- **D113.2 On every review, next to Report.** "Ask for removal" opens an email with `Removal request: review <id>` as
+  the subject, so the sender needn't describe the review; the address shows beside it for browsers without an email
+  app. No sign-in and no GitHub account: most professors won't open an issue, and a complaint that goes to their
+  department first is a risk to the project.
+- **D113.3 Same target as reports.** Emails are answered within 2 days, by the contributors who check reports, and
+  judged by the same posting rules (BACKEND.md, Moderating reviews). The terms page says so.

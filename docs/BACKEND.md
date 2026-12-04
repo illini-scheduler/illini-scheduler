@@ -236,6 +236,14 @@ select * from private.review_decisions order by decided_at desc limit 20;
 To delete a review a student asks about, find it by course, term and what it said, and `delete` it. Only the keyed
 hash links a review to an address.
 
+**Emailed requests** (#394). Every review has an "Ask for removal" link to the project address,
+`illinischeduler@gmail.com` (`CONTACT_EMAIL` in `web/lib/contact.ts`), with `Removal request: review <id>` as the
+subject; the terms page gives the same address. The contributors who check reports read the mailbox, with the same
+target: every email answered within 2 days. Find the review by the id in the subject (`select * from
+course_reviews where id = '<id>'`), or by course, term and what it said, and decide it by the posting rules with
+`public.decide_review`, as for a report. Never say who wrote a review (the database can't tell you either), and never
+copy a request or the sender's address into a public issue.
+
 ### Your data and sign-ins
 
 A signed-in student reads their own rows with `GET /v1/me` and deletes them with `DELETE /v1/me` or

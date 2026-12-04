@@ -27,6 +27,8 @@ history).
 
 ### Changed
 
+- Every student review has an **Ask for removal** email link next to Report, to illinischeduler@gmail.com, with the review filled in; no sign-in or GitHub account needed. The terms page gives the same address in place of the GitHub issue, and says a maintainer answers within 2 days (#394).
+- Degree checklist: catalog lines like "Restricted to students with Sophomore, Junior, or Senior class standing", "junior standing" and "Restricted to students in the X department" are read as prerequisites. They're checked against the class standing and major you pick in step 1, and when the site can't tell it now says what's needed ("can't tell: needs Senior class standing") instead of only "can't tell" (#401).
 - The header's Sign in is a dropdown with **Reviews** right under it (Reviews moved out of the tabs on wide screens). Once you're signed in the same dropdown shows your NetID, with Your data and **Sign out**.
 - Gen-ed finder: the table keeps the normal cursor, and the term row (the years) shows the drag cursor.
 - Degree checklist: the course rows no longer repeat "Also counts for ..." and the gen-ed tags, the professor stepper says "1 of 3" instead of "1 of 3, best", and the GPA line says "N students" instead of "course, N students".

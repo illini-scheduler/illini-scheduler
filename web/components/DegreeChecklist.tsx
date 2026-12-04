@@ -17,7 +17,8 @@ import CopyButton from "./CopyButton";
 import CoursePicker from "./CoursePicker";
 import FourYearPlan from "./FourYearPlan";
 import ScoreBreakdown from "./course/ScoreBreakdown";
-import { NextCourses, PrereqLine } from "./Prereq";
+import { NextCourses, PrereqLine, PrereqMe } from "./Prereq";
+import { NOBODY, type AboutYou } from "@/lib/restrictions";
 import ProgramPicker from "./ProgramPicker";
 import ScorePaste from "./ScorePaste";
 import TranscriptPaste from "./TranscriptPaste";
@@ -235,10 +236,22 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
     [st.minors, st.ticked, minorDegs, apReady, planning, allCourses, st.plan, terms],
   );
   const apHours = allCourses.reduce((t, c) => t + (c.hours ?? 0), 0);
+  // About you for prerequisites' class standing and "Restricted to" rules (#401): step 1's level and standing, and the
+  // major and minors picked here (from this page's state, so a shared link is judged by its own program)
+  const me = useMemo<AboutYou>(
+    () => ({
+      ...NOBODY,
+      ...about,
+      program: selectedMajor ? { name: selectedMajor.program, college: selectedMajor.college } : null,
+      minors: st.minors.flatMap((id) => minors.filter((p) => p.id === id).map((p) => ({ name: p.program }))),
+    }),
+    [about, selectedMajor, st.minors, minors],
+  );
 
   // Until the saved list (or the link's) has been read, hold the space instead of flashing an empty checklist.
   if (!ready) return <div className="min-h-screen" aria-busy="true" />;
   return (
+    <PrereqMe.Provider value={me}>
     <div className="space-y-8">
       {shared && (
         <div className="rounded bg-panel p-4" role="status">
@@ -512,6 +525,7 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
         </Expandable>
       </section>
     </div>
+    </PrereqMe.Provider>
   );
 }
 
