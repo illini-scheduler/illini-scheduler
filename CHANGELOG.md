@@ -27,6 +27,7 @@ history).
 
 ### Changed
 
+- The privacy, terms and data sources pages give illinischeduler@gmail.com for questions, corrections and removals, so an instructor shown with the wrong ratings needn't open a public GitHub issue. The terms page has a new **Corrections and removals** section: a wrong Rate My Professors match is fixed within a week, and anything not from a public source is removed or hidden (#283).
 - Every student review has an **Ask for removal** email link next to Report, to illinischeduler@gmail.com, with the review filled in; no sign-in or GitHub account needed. The terms page gives the same address in place of the GitHub issue, and says a maintainer answers within 2 days (#394).
 - Degree checklist: catalog lines like "Restricted to students with Sophomore, Junior, or Senior class standing", "junior standing" and "Restricted to students in the X department" are read as prerequisites. They're checked against the class standing and major you pick in step 1, and when the site can't tell it now says what's needed ("can't tell: needs Senior class standing") instead of only "can't tell" (#401).
 - The header's Sign in is a dropdown with **Reviews** right under it (Reviews moved out of the tabs on wide screens). Once you're signed in the same dropdown shows your NetID, with Your data and **Sign out**.

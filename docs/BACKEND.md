@@ -244,6 +244,11 @@ course_reviews where id = '<id>'`), or by course, term and what it said, and dec
 `public.decide_review`, as for a report. Never say who wrote a review (the database can't tell you either), and never
 copy a request or the sender's address into a public issue.
 
+**Corrections** (#283). The privacy, terms and data sources pages give the same address. A wrong Rate My Professors
+match is fixed within a week: add a dated row to `data/name_overrides.csv` in illini-scheduler/data so the next
+build keeps it fixed (D3.3). Anything shown that isn't from a public source is removed or hidden; a mistake in a
+public source is corrected at the source first (terms page, Corrections and removals).
+
 ### Your data and sign-ins
 
 A signed-in student reads their own rows with `GET /v1/me` and deletes them with `DELETE /v1/me` or
