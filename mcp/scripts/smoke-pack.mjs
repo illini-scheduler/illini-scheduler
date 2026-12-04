@@ -33,6 +33,9 @@ const CALLS = {
   find_geneds: { gened: ["QR1"], limit: 2 },
   build_schedules: { courses: ["CS 124", "STAT 100"], limit: 1 },
 };
+// check_seats reads Course Explorer, so here it's only asked about a term the saved data has no sections for: it
+// answers from the data alone, without a request (#410)
+const OFFLINE = { check_seats: { course: "STAT 100", term: "2019-fa" } };
 
 try {
   // 1. Pack: prepack builds dist/index.js first
@@ -63,12 +66,14 @@ try {
   await client.connect(transport);
   check(client.getServerVersion()?.version === pkg.version, `npx starts it and it says version ${pkg.version}`);
   const { tools } = await client.listTools();
-  check(JSON.stringify(tools.map((t) => t.name).sort()) === JSON.stringify(Object.keys(CALLS).sort()), `it lists ${tools.length} tools`);
+  check(JSON.stringify(tools.map((t) => t.name).sort()) === JSON.stringify(Object.keys({ ...CALLS, ...OFFLINE }).sort()), `it lists ${tools.length} tools`);
   for (const [name, args] of Object.entries(CALLS)) {
     const r = await client.callTool({ name, arguments: args });
     const answer = JSON.parse(r.content[0].text);
     check(!r.isError && answer && typeof answer === "object", `${name} answers from the saved data`);
   }
+  const seats = await client.callTool({ name: "check_seats", arguments: OFFLINE.check_seats });
+  check(seats.isError && /no sections in 2019-fa/.test(seats.content[0].text), "check_seats says when the data has no sections, without reading Course Explorer");
   await client.close();
 } finally {
   rmSync(tmp, { recursive: true, force: true });
