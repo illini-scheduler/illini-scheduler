@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { allCredits, apCredit, creditCourses, IB_LEVEL, ibCredit, isElective, isGrainger, nextTable, pickIbYear, pickYear, subOptions, testCredit, testScores, type ApSummary, type ApTable, type ApYear, type IbLevel } from "@/lib/apcredit";
 import { alsoCounts, evaluate, hoursSoFar, hydrate, needText, listedByHand, notOpenRules, options, overlapChecks, parseHours, programCourses, rankCourse, rankTeachers, trackSlug, withTrack, type Degree, type DegreeCourse, type DegreeIndex, type Evaluation, type GroupResult, type GroupStatus, type HoursSoFar, type OverlapCheck, type Ranked } from "@/lib/degree";
-import { courseHref, dataUrl, fmtDate, fmtGpa, fmtInt, GENED_NAMES, termLabel } from "@/lib/format";
+import { courseHref, dataUrl, fmtDate, fmtGpa, fmtInt, termLabel } from "@/lib/format";
 import { EMPTY, MAX_MINORS, minorTick, onMineChange, pickedTrack, readMine, sameState, setTrack, STATUS_LABEL, stateFromParams, stateToParams, ticksOf, writeMine, type CourseStatus, type MyCourse, type MyState } from "@/lib/mycourses";
 import { COURSE_DRAG, finishTerms, isEmptyPlan, planTerms, type FinishAt } from "@/lib/plan";
 import { shortProgramName } from "@/lib/programs";
@@ -1403,7 +1403,6 @@ function OptionRow({
   const [s, n] = x.code.split(" ");
   const c = x.course;
   const marks = alsoCounts(x.code, r.group, results, deg);
-  const yes = marks.filter((m) => m.verdict.allow === true);
   const unclear = marks.filter((m) => m.verdict.allow === "unclear");
   const no = marks.filter((m) => m.verdict.allow === false);
   // every next-term professor, best first: the arrows step through them and the row's numbers follow
@@ -1432,18 +1431,6 @@ function OptionRow({
           e.dataTransfer.effectAllowed = "copyMove";
         },
       })}
-      badges={
-        <>
-          {yes.length > 0 && (
-            <Badge icon="plus" title={yes.map((m) => `${m.group.name}: ${m.verdict.why}`).join("\n")}>
-              Also counts for {yes.map((m) => m.group.name).join(", ")}
-            </Badge>
-          )}
-          {c.g.filter((code) => GENED_NAMES[code]).map((code) => (
-            <Badge key={code}>{GENED_NAMES[code]}</Badge>
-          ))}
-        </>
-      }
       note={
         unclear.length || no.length || c.pre?.trim() ? (
           <span className="block space-y-0.5">
@@ -1475,7 +1462,7 @@ function OptionRow({
           ) : (
             <span className="text-muted">No data</span>
           ),
-          sub: theirGpa ? `${fmtInt(prof!.dn)} students` : c.gpa != null ? `course, ${fmtInt(c.gn ?? 0)} students` : undefined,
+          sub: theirGpa ? `${fmtInt(prof!.dn)} students` : c.gpa != null ? `${fmtInt(c.gn ?? 0)} students` : undefined,
         },
         best: {
           label: "Professor",
@@ -1490,7 +1477,6 @@ function OptionRow({
                   </button>
                   <span aria-live="polite">
                     {at + 1} of {teachers.length}
-                    {at === 0 && priors ? ", best" : ""}
                     <span className="sr-only">: {prof.name}</span>
                   </span>
                   <button type="button" className={STEP} aria-label={`Next professor for ${x.code}`} onClick={() => step(1)}>

@@ -81,10 +81,12 @@ test("the search marks summer courses and finds summer-only ones", async ({ page
   }
 });
 
-test("the header has five tabs, the gen-ed finder and Reviews among them, and no Summer courses page", async ({ page }) => {
+test("the header has four tabs, with Reviews in the account menu, and no Summer courses page", async ({ page }) => {
   await page.goto("./");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link")).toHaveText(["Course search", "Gen-ed finder", "Degree checklist", "Schedule builder", "Reviews"]); // D73, D84
+  await expect(nav.getByRole("link")).toHaveText(["Course search", "Gen-ed finder", "Degree checklist", "Schedule builder"]); // D73
+  await page.getByTestId("sign-in-menu").click();
+  await expect(page.getByTestId("account-panel").getByRole("link")).toHaveText(["Sign in", "Reviews"]); // D84
   await expect(page.getByRole("link", { name: "Summer courses" })).toHaveCount(0);
 });
 

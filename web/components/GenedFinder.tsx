@@ -180,7 +180,7 @@ export default function GenedFinder({
         ref={termRef}
         role="group"
         aria-label="Term"
-        className="relative mb-6 grid auto-cols-[minmax(7.5rem,1fr)] grid-flow-col divide-x divide-line overflow-x-auto rounded border border-line [scrollbar-width:none] data-[dragging]:select-none [&::-webkit-scrollbar]:hidden"
+        className="relative mb-6 grid cursor-grab auto-cols-[minmax(7.5rem,1fr)] grid-flow-col divide-x divide-line overflow-x-auto rounded border border-line [scrollbar-width:none] data-[dragging]:cursor-grabbing data-[dragging]:select-none [&::-webkit-scrollbar]:hidden [&_button]:cursor-grab data-[dragging]:[&_button]:cursor-grabbing"
         data-testid="gened-term"
       >
         {terms.map((t) =>
@@ -374,7 +374,7 @@ export default function GenedFinder({
             {rows && result.length > 0 && (
               <div
                 ref={dragTable}
-                className="relative cursor-grab overflow-x-auto rounded border border-line [scrollbar-width:none] data-[dragging]:cursor-grabbing data-[dragging]:select-none [&::-webkit-scrollbar]:hidden"
+                className="relative overflow-x-auto rounded border border-line [scrollbar-width:none] data-[dragging]:select-none [&::-webkit-scrollbar]:hidden"
                 role="region"
                 aria-label="Gen-ed courses: drag sideways or use the arrow keys to see every column"
                 tabIndex={0}

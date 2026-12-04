@@ -10,6 +10,16 @@ history).
 
 ## [Unreleased]
 
+### Changed
+
+- The header's Sign in is a dropdown with **Reviews** right under it (Reviews moved out of the tabs on wide screens). Once you're signed in the same dropdown shows your NetID, with Your data and **Sign out**.
+- Gen-ed finder: the table keeps the normal cursor, and the term row (the years) shows the drag cursor.
+- Degree checklist: the course rows no longer repeat "Also counts for ..." and the gen-ed tags, the professor stepper says "1 of 3" instead of "1 of 3, best", and the GPA line says "N students" instead of "course, N students".
+
+### Fixed
+
+- The (i) boxes no longer cut off long links, like a catalog address.
+
 ### Added
 
 - A **Sign in** page (`/sign-in/`): the header's Sign in opens it and brings you back to the page you were on.

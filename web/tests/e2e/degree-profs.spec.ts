@@ -25,7 +25,7 @@ test("degree checklist: step through a course's professors, and its GPA, score, 
   await expect(group.getByText("Professor", { exact: true }).first()).toBeAttached();
 
   const stepper = row.getByTestId("prof-stepper");
-  await expect(stepper).toContainText("1 of 3, best");
+  await expect(stepper).toContainText("1 of 3");
   const seen: string[] = [];
   const scores: string[] = [];
   for (let i = 0; i < 3; i++) {
@@ -45,7 +45,7 @@ test("degree checklist: step through a course's professors, and its GPA, score, 
   expect(seen[0]).toBe("Ada Xu"); // the best one comes first
   expect(new Set(scores).size).toBeGreaterThan(1); // the score changes with the professor
   // it wraps around, and Previous goes back
-  await expect(stepper).toContainText("1 of 3, best");
+  await expect(stepper).toContainText("1 of 3");
   await expect(row).toContainText("Ada Xu");
   await stepper.getByRole("button", { name: "Previous professor for STAT 107" }).click();
   await expect(row).toContainText(seen[2]);

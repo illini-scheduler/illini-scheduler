@@ -260,10 +260,10 @@ picked).
 6. **Five tabs.** The header holds Course search, Gen-ed finder, Degree checklist, Schedule builder and Reviews (Part 4,
    D73, D84).
    Just opened opens from the home page, course pages, the builder and the footer. A new page goes in the footer unless
-   it replaces one of them. Signed in (#379), the header adds one control after the tabs, the NetID, which opens a row
-   with the address, Your data and Sign out; on phones those sit at the end of the menu. Signed out, the same spot is
-   a profile icon and Sign in (#384), a link to the sign-in page (`/sign-in/`, #390), which comes back to the page you
-   were on; on phones it's the last row of the menu.
+   it replaces one of them. After the four tabs the header has one dropdown. Signed out it's Sign in, which opens a
+   link to the sign-in page (`/sign-in/`, #384, #390, which comes back to the page you were on) with Reviews right
+   under it. Signed in (#379) it's the NetID, which opens the address, Reviews, Your data and Sign out. On phones
+   Reviews is a tab in the menu, and Sign in or the address with Your data and Sign out are at its end.
 7. **Say where it goes.** Every issue that adds to a page names the page, the block it joins, and what it replaces or
    hides ("Where it goes" in the issue templates). Every pull request that changes a page shows it before and after
    at 1280px and 375px.
