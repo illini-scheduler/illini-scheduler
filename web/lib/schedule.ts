@@ -1,8 +1,11 @@
 // Schedule builder engine: section bundles, conflicts, backtracking generator, ranking. Pure functions.
 import type { Course, Section } from "./types";
 import { rushedWalk } from "./walk";
-import { K_RMP_RATINGS, shrink } from "./score";
+import { shrink } from "./score";
 import { examConflicts } from "./finals";
+
+/** RMP ratings it takes to count half as measured, half as the UIUC mean (the schedule builder's own RMP weight). */
+export const K_RMP_RATINGS = 10;
 
 export type Mtg = { d: number; s: number | null; e: number | null; part: string; b: string; crn: string; course: string };
 

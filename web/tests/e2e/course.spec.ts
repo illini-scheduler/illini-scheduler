@@ -64,7 +64,7 @@ test("the course page says each thing once (#241)", async ({ page }) => {
   const how = page.getByRole("button", { name: "How the best pick is scored" });
   await expect(how).toHaveAttribute("aria-expanded", "false");
   await how.click();
-  await expect(page.getByRole("slider", { name: "Course GPA" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: /^Easiness/ })).toBeVisible();
 });
 
 test("Biggest recent change opens every change in place (#241)", async ({ page }) => {

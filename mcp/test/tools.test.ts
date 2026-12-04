@@ -188,7 +188,7 @@ describe("find_geneds", () => {
 describe("build_schedules (#100)", () => {
   const course = (code: string) => read<Course>(`course/${code.replace(" ", "/")}.json`);
   const build = (codes: string[], a: Omit<BuildArgs, "courses"> = {}) => buildSchedules(codes.map((c) => ({ course: course(c) })), [], meta, SITE, { courses: codes, ...a });
-  const ctx = { rmpPrior: meta.score_priors?.rmp.quality ?? null, priors: meta.score_priors ?? null, weights: DEFAULT_WEIGHTS, me: NOBODY };
+  const ctx = { rmpPrior: meta.score_priors?.rmp?.quality ?? null, priors: meta.score_priors ?? null, weights: DEFAULT_WEIGHTS, me: NOBODY };
   /** The schedule builder on the site for these courses, locks and rules, run with the builder's own code. */
   const site = (cart: string, prefs: Prefs, term = meta.next_term) =>
     generate(

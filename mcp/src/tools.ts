@@ -3,7 +3,7 @@
 import { encodeCart, type CartItem } from "../../web/lib/cart";
 import { fmtCredits, hourWarnings, totalHours } from "../../web/lib/credits";
 import { examConflicts, finalsSummary } from "../../web/lib/finals";
-import { applyFilters, DEFAULT_FILTERS, filtersToQuery, GENED_GROUPS, type Filters, type SortKey } from "../../web/lib/geneds";
+import { applyFilters, DEFAULT_FILTERS, filtersToQuery, GENED_GROUPS, genedFacts, type Filters, type SortKey } from "../../web/lib/geneds";
 import { cisUrl, daysStr, fmtTime, GENED_NAMES, termLabel, termRange, treLabel } from "../../web/lib/format";
 import { courseInput, type InputContext } from "../../web/lib/inputs";
 import { prefsFromParams, prefsToParams, PRESETS, timeRulesSummary } from "../../web/lib/prefs";
@@ -268,7 +268,7 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
   };
   const priors = meta.score_priors ?? null;
   const sort: SortKey = a.sort === "score" && !priors ? "gpa" : (a.sort ?? (priors ? "score" : "gpa"));
-  const ranked = new Map(rows.map((r) => [`${r.s} ${r.n}`, rankCourse(`${r.s} ${r.n}`, { gpa: r.gpa, gn: r.gpaN, nSec: r.nSec, nOpen: r.nOpen, known: r.statusKnown, profs: r.profs }, priors, DEFAULT_WEIGHTS)]));
+  const ranked = new Map(rows.map((r) => [`${r.s} ${r.n}`, rankCourse(`${r.s} ${r.n}`, genedFacts(r), priors, DEFAULT_WEIGHTS)]));
   const scoreOf = (r: GenedRow) => ranked.get(`${r.s} ${r.n}`)?.score?.score ?? null;
   const out = applyFilters(rows.filter((r) => genedsMatch(r.codes, cats)), f, sort, scoreOf);
   const limit = Math.min(Math.max(a.limit ?? 20, 1), 100);
@@ -277,7 +277,7 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
     term: termLabel(meta.next_term),
     ranked_by:
       sort === "score"
-        ? "best-pick score (0-100): course GPA, the best next-term professor's GPA and Rate My Professors ratings, and open sections, with small samples pulled toward the average"
+        ? "best-pick score (0-100) with the best next-term professor: easiness (course GPA, % A and withdrawals, and the professor against the course), likeability (teaching awards) and experience (terms taught), with small samples pulled toward the average; no Rate My Professors data"
         : { gpa: "recent average GPA", pctA: "share of A grades", rmp: "best Rate My Professors quality among next term's lecturers", open: "open lectures next term" }[sort],
     seat_status: statusKnown ? "open_lectures is from the last seat check" : "Illini Scheduler doesn't track seats, so open_lectures counts every lecture; Course Explorer shows them",
     matches: out.length,
@@ -489,7 +489,7 @@ export function buildSchedules(found: Loaded[], missing: string[], meta: Meta, s
     else if (!items[i].locked.includes(crn)) items[i].locked.push(crn);
   }
   // a student who just opened the site: the default best-pick weights and About you not filled in
-  const ctx: InputContext = { rmpPrior: meta.score_priors?.rmp.quality ?? null, priors: meta.score_priors ?? null, weights: DEFAULT_WEIGHTS, me: NOBODY };
+  const ctx: InputContext = { rmpPrior: meta.score_priors?.rmp?.quality ?? null, priors: meta.score_priors ?? null, weights: DEFAULT_WEIGHTS, me: NOBODY };
   const inputs = found.map((f, i) => courseInput(`${items[i].s} ${items[i].n}`, f.course, items[i].locked, term, ctx));
   const res = generate(inputs, term, prefs);
   const limit = Math.min(Math.max(a.limit ?? 3, 1), 10);

@@ -9,6 +9,7 @@ import { search } from "./search";
 import { parseRestrictions } from "./restrictions";
 import { normCourse } from "./sections";
 import type { Course, Rmp, SearchCourse, SearchIndex } from "./types";
+import type { ReviewStats } from "./score";
 
 export type ReviewDraft = {
   /** subject and number, "CS" and "124" */
@@ -634,4 +635,23 @@ export function profSummary(list: PublicReview[], key: string): ProfSummary | nu
     hours: avg((r) => r.hours),
     tags,
   };
+}
+
+/**
+ * Each professor's reviews of this course as the best-pick score's likeability counts them (lib/score.ts): how many,
+ * % would take again, and how many good and bad tags were picked. Reviews that name no professor are left out.
+ */
+export function reviewStats(list: PublicReview[] | null | undefined): Record<string, ReviewStats> {
+  const out: Record<string, ReviewStats> = {};
+  for (const r of list ?? []) {
+    if (!r.professor) continue;
+    const s = (out[r.professor] ??= { n: 0, againPercent: 0, good: 0, bad: 0 });
+    s.againPercent = (s.againPercent * s.n + (r.again ? 100 : 0)) / (s.n + 1);
+    s.n += 1;
+    for (const t of r.tags ?? []) {
+      if (isGoodTag(t)) s.good += 1;
+      else s.bad += 1;
+    }
+  }
+  return out;
 }

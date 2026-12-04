@@ -6,6 +6,7 @@ import { professorsFor, profDomId } from "@/lib/sections";
 import { POSTED_IN, tabTerms } from "@/lib/terms";
 import { rankProfs } from "@/lib/rank";
 import type { ScorePriors } from "@/lib/score";
+import { reviewStats } from "@/lib/reviews";
 import { useWeights } from "@/lib/weights";
 import GradeBar from "../GradeBar";
 import Expandable from "../ui/Expandable";
@@ -17,6 +18,7 @@ import { ExamList, ProfessorHeader, ProfessorRow } from "./ProfessorLedger";
 import WeightsControl from "../WeightsControl";
 import SectionsList from "./SectionsList";
 import StudentReviews from "./StudentReviews";
+import { usePublicReviews } from "../ReviewsHome";
 
 export type CourseMeta = {
   next_term: string;
@@ -52,6 +54,9 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   // The section list is a dropdown, closed until opened, a #crn-12345 link or the "Sections" link opens it.
   const [showSections, setShowSections] = useState(false);
   const weights = useWeights();
+  // This site's reviews count toward each professor's likeability (lib/score.ts); the list is read once per page.
+  const ours = usePublicReviews(subject, number);
+  const stats = useMemo(() => reviewStats(ours), [ours]);
   const hashRead = useRef(false);
 
   useEffect(() => {
@@ -80,11 +85,11 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   const scored = useMemo(() => {
     if (!course || !groups) return null;
     return {
-      profs: rankProfs(course, groups.profs, meta.score_priors, weights),
-      assistants: rankProfs(course, groups.assistants, meta.score_priors, weights),
-      past: rankProfs(course, groups.past, meta.score_priors, weights),
+      profs: rankProfs(course, groups.profs, meta.score_priors, weights, stats),
+      assistants: rankProfs(course, groups.assistants, meta.score_priors, weights, stats),
+      past: rankProfs(course, groups.past, meta.score_priors, weights, stats),
     };
-  }, [course, groups, meta.score_priors, weights]);
+  }, [course, groups, meta.score_priors, weights, stats]);
 
   // Open a professor's row and bring it into view (from a section row or the compare table).
   const pickProf = useCallback(

@@ -403,7 +403,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D13.17 Smaller fixes found on the way.** Bare dates ("2026-11-16") were shown a day early because they were read as
   UTC midnight and printed in Chicago time (this also shifted RMP review dates); badges wrap instead of overflowing a
   phone screen; the checklist waits for the saved list before drawing, so it doesn't shift (CLS 0).
-- **D13.18 The best-pick score** (`web/lib/score.ts`, one function for every page). Six parts, each put on 0–1:
+- **D13.18 The best-pick score** (replaced 2026-12-04 by D118) (`web/lib/score.ts`, one function for every page). Six parts, each put on 0–1:
   - course GPA *g* (recent, *n* graded students), shrunk toward the subject's student-weighted recent GPA *m*:
     g' = (n·g + 200·m) / (n + 200); part = (g' − 2) / 2. A 23-student 4.0 in a 3.3 subject becomes 3.37.
   - the professor's GPA difference from the course in the same terms *d* (*n* students), shrunk toward 0 (the course
@@ -2503,3 +2503,39 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   next term, not that they have open seats, and points to Check seats now on the course page (D115).
 - **D117.4 Built with the page.** The box is rendered from `geneds.json` at build time, so the home page makes no
   request for it and it changes with the nightly data.
+
+## Best pick score without Rate My Professors (2026-12-04)
+
+- **D118.1 Three parts, no RMP or Reddit.** The best pick score (`scoreOf` in `web/lib/score.ts`, still one function
+  for the site, the MCP server and the API) is 0 to 100 from easiness, likeability and experience. It reads the GPA
+  dataset, the Teachers Ranked as Excellent and ISG FLEX Award list, Course Explorer and this site's reviews, and no
+  Rate My Professors or Reddit data. RMP is still shown on course pages and in the schedule builder's own RMP
+  weight; those are separate. Every setting is in `SCORE_CONFIG`, in the same file.
+- **D118.2 Easiness needs no reviews.** Six parts, each on 0 to 1, weighted 0.30, 0.15, 0.10, 0.20, 0.15, 0.10:
+  the course GPA (shrunk toward the subject's GPA with k = 200 students, as D13.18; 2.0 is 0 and 4.0 is 1), its
+  share of A grades, its withdrawal rate (0% is 1, 10% or more is 0), and the professor against the course on each:
+  GPA difference (±0.5 reaches 0 or 1), A grades (±25 points) and withdrawals (±5 points, more is lower). The
+  professor's differences are shrunk toward 0 with k = 150 students; with no grade history they count as the course
+  average. On a course page the course's GPA, % A and % W weight each older term by `TERM_DECAY` = 0.85 (a term 4
+  years back counts about 7%) and by its students.
+- **D118.3 Awards, weighted by what they say.** Each term with an award scores tier × kind × vote × rarity. Tier:
+  Outstanding and the ISG FLEX Award 1.0, Excellent 0.7. Kind: teaching or likeability 1.0, other 0.6, research 0.3,
+  service or long service 0.2. Student-voted (both lists are) × 1.25. Rarity is 1 − the share of the subject's
+  instructors on the list in a term, so an award most of a department gets counts for little (20% when the data
+  doesn't say). Only one award a term counts. The points are divided by terms taught + 2, so one award in one term
+  isn't a perfect record, and give 50 + 50 × points per term: 50 with no award, since no award isn't evidence of
+  poor teaching.
+- **D118.4 Reviews take over from awards as they come in.** A professor's reviews of the course score
+  0.7 × % would take again + 0.3 × % of picked tags that are good. Their share of likeability against the awards:
+  n / (n + 20) below 5 reviews (1 review 5%, 2 reviews 9%, 4 reviews 17%), 55% from 5, 75% from 10 and 90% from 20,
+  and no more after 20. Likeability's weight in the total rises the same way: 20%, 30% from 5, 40% from 10 and 45%
+  from 20 reviews. Steps rather than a curve, so a student can say why a score moved.
+- **D118.5 Experience is the third part.** 1 − e^(−terms / 4) for the terms the professor taught the course in the
+  GPA data (1 term 0.22, 4 terms 0.63, 8 terms 0.86); 0.2 with none yet. Weight 10%. It's the one fact about teaching
+  left in the sources we read, it doesn't need reviews, and it fades fast so it only breaks near-ties.
+- **D118.6 Total and sliders.** Total = 100 × (easiness × w_easy + likeability × w_like + experience × 0.10), with
+  w_easy = 1 − w_like − 0.10: 70% easiness with fewer than 5 reviews, 45% from 20. Students' three sliders (off, low,
+  medium, high) multiply those by 0, 0.5, 1 and 1.5 and the weights are scaled back to 1. Weights saved under the old
+  keys are ignored. A course with no grade data has no score, rather than one from awards alone.
+- **D118.7 Written summaries need `MIN_REVIEWS` = 4.** `showSummary` is for a written summary of a course's
+  reviews; the reviews themselves still show from the first (D101).

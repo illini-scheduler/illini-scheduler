@@ -4,11 +4,9 @@ import { useWeights, writeWeights } from "@/lib/weights";
 import Expandable from "./ui/Expandable";
 
 const LABELS: [keyof ScoreWeights, string][] = [
-  ["courseGpa", "Course GPA"],
-  ["profGpa", "Professor's GPA vs the course"],
-  ["quality", "RMP quality"],
-  ["difficulty", "RMP difficulty (easier ranks higher)"],
-  ["wouldTakeAgain", "Would take again"],
+  ["easiness", "Easiness (GPA, A grades, withdrawals)"],
+  ["likeability", "Likeability (teaching awards, reviews)"],
+  ["experience", "Experience teaching the course"],
 ];
 
 const LEVEL = ["off", "low", "medium", "high"];

@@ -137,6 +137,8 @@ export type GenedRow = {
   gpa: number | null;
   gpaN: number;
   pctA: number | null;
+  /** share of withdrawals; missing in older builds (docs/API.md) */
+  pctW?: number | null;
   nSec: number;
   nOpen: number | null;
   statusKnown: boolean;
