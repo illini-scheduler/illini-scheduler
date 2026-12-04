@@ -15,6 +15,15 @@ history).
 - Degree checklist: add an optional **Second major** (a dual or additional major) beside your major. It gets its own checklist from the same courses, is kept in your share link, and a note lists any course that counts toward both majors (#400).
 - A **Sign in** page (`/sign-in/`): the header's Sign in opens it and brings you back to the page you were on.
   It has **Sign in with Google**, and **Sign in with Microsoft** marked coming soon until it's turned on. Signed in, it says so, with Your data and Sign out (#390).
+- The degree checklist's course box suggests courses as you type, like the Reviews page: type "stat" or part of a
+  title, pick one with the mouse or the arrow keys, then Add (#393).
+- The gen-ed finder has a **Student reviews** column: for a course students have reviewed on the Reviews page, the
+  average hours a week and difficulty out of 5, and how many reviews they come from (#133).
+- **Getting there** in the schedule builder also says how long each trip of 8 minutes' walk or more takes by bike,
+  and between classes whether biking makes it in time when walking won't (#392).
+- A professor's details on a course page start with **Students on this site**: from the reviews posted here that
+  name them for that course, how many would take it again, the difficulty, hours a week and the tags picked most,
+  with a link to read them. Rate My Professors stays below it, apart (#155).
 
 ### Changed
 

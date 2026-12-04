@@ -198,6 +198,21 @@ test("a review on a course page can be reported, and signing in comes back to th
   expect(b.other).toEqual([]);
 });
 
+test("a professor's details on a course page sum up the reviews here that name them, apart from RMP (#155)", async ({ page, baseURL }) => {
+  await backend(page, baseURL, [
+    approved("lewis|colleen", "One"),
+    { ...approved("lewis|colleen", "Two"), again: false, difficulty: 4, hours: 6, tags: ["Clear lectures", "Tough grader"] },
+    approved(null, "Names no professor"),
+  ]);
+  await page.goto("./course/CS/124/");
+  await page.getByRole("button", { name: "Show details for Colleen Lewis" }).click();
+  const here = page.getByTestId("prof-here");
+  await expect(here).toContainText("Students on this site");
+  await expect(here).toContainText("50% would take again, difficulty 3.5 of 5, 8.0 hours a week, from 2 reviews of CS 124.");
+  await expect(here.getByRole("listitem")).toHaveText(["Clear lectures", "Tough grader"]);
+  await expect(here.getByRole("link", { name: "Read them" })).toHaveAttribute("href", /\/reviews\/\?course=CS124&prof=lewis%7Ccolleen$/);
+});
+
 test("the form says curse words will show starred out (#376)", async ({ page, baseURL }) => {
   await backend(page, baseURL);
   await page.goto("./reviews/?write=1");

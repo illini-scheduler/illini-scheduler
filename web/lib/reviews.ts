@@ -586,3 +586,52 @@ export function loadPublicReviews(s: string, n: string, fetcher: typeof fetch = 
   }
   return p;
 }
+
+/** One course's averages over its approved reviews (the public.course_review_summaries view, D101). */
+export type ReviewSummary = {
+  subject: string;
+  number: string;
+  reviews: number;
+  /** hours a week, to one decimal */
+  hours: number;
+  /** 1 (very easy) to 5 (very hard), to one decimal */
+  difficulty: number;
+  again_percent: number;
+};
+
+let summaries: Promise<Map<string, ReviewSummary> | null> | null = null;
+/** Every course's review summary, keyed "CS 124", read once per page; null when they can't be read, and tried again
+ * next time. The view has a row only for courses with a review, so it stays one small request (#133). */
+export function loadReviewSummaries(fetcher: typeof fetch = fetch): Promise<Map<string, ReviewSummary> | null> {
+  if (!summaries) {
+    const q = new URLSearchParams({ select: "subject,number,reviews,hours,difficulty,again_percent" });
+    summaries = fetcher(`${SUPABASE_URL}/rest/v1/course_review_summaries?${q}`, { headers: { apikey: PUBLISHABLE_KEY } })
+      .then((r) => (r.ok ? (r.json() as Promise<ReviewSummary[]>) : null))
+      .then((rows) => (rows ? new Map(rows.map((x) => [`${x.subject} ${x.number}`, x])) : null))
+      .catch(() => null);
+    void summaries.then((x) => x === null && (summaries = null));
+  }
+  return summaries;
+}
+
+/** What students said about one professor in a course, from the reviews that name them (#155). */
+export type ProfSummary = { reviews: number; againPercent: number; difficulty: number; hours: number; tags: string[] };
+
+/** Averages over a course's public reviews that picked professor `key`; null when none did. Tags are the ones picked
+ * most, at most 3, ties in TAGS order. */
+export function profSummary(list: PublicReview[], key: string): ProfSummary | null {
+  const mine = list.filter((r) => r.professor === key);
+  if (!mine.length) return null;
+  const avg = (f: (r: PublicReview) => number) => Math.round((10 * mine.reduce((n, r) => n + f(r), 0)) / mine.length) / 10;
+  const count = new Map<string, number>();
+  for (const r of mine) for (const t of r.tags ?? []) count.set(t, (count.get(t) ?? 0) + 1);
+  const order = sortTags([...count.keys()]);
+  const tags = [...order].sort((a, b) => count.get(b)! - count.get(a)! || order.indexOf(a) - order.indexOf(b)).slice(0, 3);
+  return {
+    reviews: mine.length,
+    againPercent: Math.round((100 * mine.filter((r) => r.again).length) / mine.length),
+    difficulty: avg((r) => r.difficulty),
+    hours: avg((r) => r.hours),
+    tags,
+  };
+}

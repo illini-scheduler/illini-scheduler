@@ -151,3 +151,25 @@ test("Online, under Category, keeps only courses with an online section next ter
   await expect(page).toHaveURL(/onl=1/);
   await expect(page.locator('[data-testid="gened-results"] > tr')).toHaveCount(1);
 });
+
+test("students' reviews posted here show as hours a week and difficulty, with their count (#133)", async ({ page }) => {
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey" };
+  let code = "";
+  await page.route("**/rest/v1/course_review_summaries*", (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fulfill({ status: 204, headers: cors })
+      : route.fulfill({ json: code ? [{ subject: code.split(" ")[0], number: code.split(" ")[1], reviews: 1, hours: 4.5, difficulty: 2, again_percent: 100 }] : [], headers: cors }),
+  );
+  // the first course in the list gets a review; the stub answers once the page asks
+  await page.goto("./geneds/?codes=HP");
+  const rows = page.locator('[data-testid="gened-results"] > tr');
+  await expect(rows.first()).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /Student reviews/ })).toBeVisible();
+  await expect(rows.first().getByTestId("gened-reviews")).toHaveText("–");
+  code = ((await rows.first().locator("th a span").first().textContent()) ?? "").trim();
+  await page.reload();
+  await expect(rows.first().getByTestId("gened-reviews")).toContainText("4.5 h a week");
+  await expect(rows.first().getByTestId("gened-reviews")).toContainText("Difficulty 2.0 of 5");
+  await expect(rows.first().getByTestId("gened-reviews")).toContainText("from 1 review");
+  await expect(rows.nth(1).getByTestId("gened-reviews")).toHaveText("–");
+});

@@ -19,6 +19,7 @@ import {
 import { courseHref, dataUrl, fmtGpa, fmtInt, fmtPct, GENED_NAMES, GENED_SHORT, termLabel, termOrder } from "@/lib/format";
 import { loadPrefs, onPrefsChange, timeRulesSummary } from "@/lib/prefs";
 import { rankCourse } from "@/lib/rank";
+import { loadReviewSummaries, type ReviewSummary } from "@/lib/reviews";
 import type { Prefs } from "@/lib/schedule";
 import { DEFAULT_WEIGHTS, type ScorePriors } from "@/lib/score";
 import { DEFAULT_SUMMER, summerHref, type Season } from "@/lib/summer";
@@ -114,6 +115,15 @@ export default function GenedFinder({
   useEffect(() => {
     setRules(loadPrefs());
     return onPrefsChange(() => setRules(loadPrefs()));
+  }, []);
+  // students' reviews posted here (#133): one small read of every course's averages, live, not in the nightly data
+  const [reviews, setReviews] = useState<Map<string, ReviewSummary> | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadReviewSummaries().then((m) => live && setReviews(m));
+    return () => {
+      live = false;
+    };
   }, []);
   useEffect(() => {
     const sync = () => setInSchedule(readCart().length);
@@ -380,7 +390,7 @@ export default function GenedFinder({
                 tabIndex={0}
                 data-testid="gened-table-scroll"
               >
-                <table className="w-full min-w-[52rem] border-collapse text-left">
+                <table className="w-full min-w-[60rem] border-collapse text-left">
                   <caption className="sr-only">
                     Gen-ed courses{f.codes.length ? ` that count for ${f.codes.map((c) => GENED_NAMES[c] ?? c).join(" and ")}` : ""}, one per row.
                   </caption>
@@ -413,6 +423,15 @@ export default function GenedFinder({
                       </th>
                       <th scope="col" className={`${TH} text-right`}>
                         RMP
+                      </th>
+                      <th scope="col" className={TH}>
+                        <span className="inline-flex items-center">
+                          Student reviews
+                          <Info label="About student reviews">
+                            Averages of the reviews students posted on this site&apos;s Reviews page: hours a week on the class and difficulty from 1 (very easy)
+                            to 5 (very hard), with how many reviews they come from. A few reviews can be far from typical.
+                          </Info>
+                        </span>
                       </th>
                       <th scope="col" className={`${TH} text-right`}>
                         {statusKnown ? "Open lectures" : "Lectures"}
@@ -515,6 +534,9 @@ export default function GenedFinder({
                             )}
                           </td>
                           <td className={`${TD} text-right tnum`}>{r.rmp !== null ? r.rmp.toFixed(1) : <span className="text-muted">–</span>}</td>
+                          <td className={`${TD} min-w-[8.5rem]`} data-testid="gened-reviews">
+                            <StudentSays sum={reviews?.get(`${r.s} ${r.n}`)} />
+                          </td>
                           <td className={`${TD} text-right tnum`}>
                             {r.nSec ? (r.statusKnown ? `${openCount(r)} of ${r.nSec}` : r.nSec) : <span className="text-muted">Not offered</span>}
                           </td>
@@ -542,5 +564,19 @@ export default function GenedFinder({
         </div>
       )}
     </div>
+  );
+}
+
+/** A course's review averages in the gen-ed table, or a dash when it has none (#133). */
+function StudentSays({ sum }: { sum: ReviewSummary | undefined }) {
+  if (!sum) return <span className="text-muted">–</span>;
+  return (
+    <>
+      <span className="font-semibold text-heading tnum">{Number(sum.hours).toFixed(1)} h a week</span>
+      <span className="block text-sm text-muted tnum">Difficulty {Number(sum.difficulty).toFixed(1)} of 5</span>
+      <span className="block text-sm text-muted tnum">
+        from {sum.reviews} review{sum.reviews === 1 ? "" : "s"}
+      </span>
+    </>
   );
 }

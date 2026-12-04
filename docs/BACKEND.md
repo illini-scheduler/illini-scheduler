@@ -164,7 +164,8 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
   `https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
   without the reviewer, the status or when it was posted, and `id` is random. Since D101 every approved review shows,
   with its term and professor. The Reviews page and course pages read `course_reviews` with the publishable key
-  (`web/lib/backend.ts`).
+  (`web/lib/backend.ts`), and the gen-ed finder reads every row of `course_review_summaries` once a visit for its
+  Student reviews column (#133).
 
 ### Google sign-in (set up once)
 

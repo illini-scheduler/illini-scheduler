@@ -2338,3 +2338,30 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   major" in `overlapChecks`: the stricter reading, since the catalog's wording names one major.
 - **D109.4 Not yet in the schedule builder.** Its "Restricted to students in ..." checks and the four-year plan read the
   first major only; LIMITATIONS says so.
+
+## Getting there: bike times, and no driving (2026-12-02, #392)
+
+- **D110.1 Bike times from the walking estimate.** #392 asked for commute times by walking, biking, driving and bus.
+  Walking and one-bus trips with the stop and route were already in Getting there (D50). A trip now also gives its
+  time by bike: the same straight-line distance times 1.3 (D50.4), at 250 meters a minute (15 km/h, an easy pace on
+  campus streets), plus 2 minutes to lock and unlock at a rack (`bikeMinutes`, `BIKE_M_PER_MIN`, `BIKE_PARK`).
+- **D110.2 Only for longer trips.** The bike line shows on trips of 8 minutes' walk or more (`BIKE_FROM`), where it
+  saves real time; shorter ones would only add noise. Between classes that walking won't make, it says whether the
+  bike does.
+- **D110.3 No driving.** Driving times would mostly be finding parking, which on campus needs a permit or a paid
+  spot, and the site has no parking data. LIMITATIONS.md says so. The map's lines stay straight (D50); routing along
+  streets and paths would need a routing service.
+
+## Rating professors: from the reviews, not a second form (2026-12-02, #155)
+
+- **D111.1 No separate professor questions.** #155 planned its own questions about the professor (clear
+  explanations, help outside class, fair grading). Since #131 and #357 the review form already asks for the
+  professor, would you take it again, difficulty, hours a week and up to 5 green or red tags about the professor's
+  teaching (clear lectures, fair grading, helpful office hours...). A second set of questions would ask the same
+  things twice, so a professor's rating is the reviews that name them. No migration: `course_reviews` already
+  has `professor`.
+- **D111.2 On the professor's panel, per course.** A course page's professor details start with "Students on this
+  site" (`HereSummary`, `profSummary`): % would take again, average difficulty and hours, and the 3 tags picked most,
+  from the course's reviews that name that professor. It stays apart from Rate My Professors, under its own heading.
+  No threshold, as D101 decided for reviews. Not in the collapsed row: the row's columns are RMP's, and a few
+  reviews would sit beside hundreds of ratings as if they weighed the same.

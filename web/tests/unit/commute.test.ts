@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arriveBy, decodePin, departAfter, encodePin, homeChoices, metres, planDay, rides, stopsForDay, walkMinutes, type BuildingMap, type Transit } from "@/lib/commute";
+import { arriveBy, bikeMinutes, decodePin, departAfter, encodePin, homeChoices, metres, planDay, rides, stopsForDay, walkMinutes, type BuildingMap, type Transit } from "@/lib/commute";
 
 // A made-up line due north: home at the south end, a class building 1.7 km north, a stop beside each.
 const LON = -88.23;
@@ -39,6 +39,12 @@ describe("distances", () => {
     // 1,668 m x 1.3 at 80 m/min = 27.1 -> 28 minutes
     expect(walkMinutes(HOME, B["Far North Bldg"])).toBe(28);
     expect(walkMinutes(HOME, HOME)).toBe(0);
+  });
+
+  it("measures biking minutes at 15 km/h plus 2 minutes to lock up (#392)", () => {
+    // 1,668 m x 1.3 at 250 m/min = 8.7 -> 9 minutes, + 2
+    expect(bikeMinutes(HOME, B["Far North Bldg"])).toBe(11);
+    expect(bikeMinutes(HOME, HOME)).toBe(2);
   });
 });
 
@@ -84,6 +90,8 @@ describe("planDay", () => {
     expect(legs[1]).toMatchObject({ late: 0, arrive: 659 });
     // the last class is next door: walk
     expect(legs[2]).toMatchObject({ ride: null, walk: 1, arrive: 711 });
+    // every leg also says how long it is by bike
+    expect(legs.map((l) => l.bike)).toEqual([11, bikeMinutes(B["Far North Bldg"], B["Near Home Bldg"]), 3]);
   });
 
   it("says how late you'd be when no bus makes it", () => {

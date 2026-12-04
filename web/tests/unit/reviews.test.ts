@@ -9,6 +9,8 @@ import {
   deleteDraft,
   draftKey,
   loadPublicReviews,
+  loadReviewSummaries,
+  profSummary,
   MAX_COMMENT,
   missing,
   parseCode,
@@ -32,6 +34,7 @@ import {
   TAGS,
   toPost,
   type ReviewDraft,
+  type PublicReview,
 } from "@/lib/reviews";
 import type { Course, Instructor, Rmp, SearchCourse, SearchIndex } from "@/lib/types";
 
@@ -453,6 +456,29 @@ describe("posting a review (#132, D100)", () => {
     const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.STAT&number=eq.107&select=*");
     expect(init.headers).toEqual({ apikey: expect.stringMatching(/^sb_publishable_/) });
+  });
+
+  it("loadReviewSummaries reads every course's averages in one request, keyed by code, and retries after a failure (#133)", async () => {
+    const fail = vi.fn(async () => new Response("", { status: 500 }));
+    expect(await loadReviewSummaries(fail as unknown as typeof fetch)).toBeNull();
+    const row = { subject: "CMN", number: "101", reviews: 3, hours: 4.5, difficulty: 2.3, again_percent: 67 };
+    const ok = vi.fn(async () => new Response(JSON.stringify([row])));
+    const m = await loadReviewSummaries(ok as unknown as typeof fetch);
+    expect(m?.get("CMN 101")).toEqual(row);
+    const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_review_summaries?select=subject%2Cnumber%2Creviews%2Chours%2Cdifficulty%2Cagain_percent");
+    expect(init.headers).toEqual({ apikey: expect.stringMatching(/^sb_publishable_/) });
+    // read once per page
+    expect(await loadReviewSummaries(ok as unknown as typeof fetch)).toBe(m);
+    expect(ok).toHaveBeenCalledTimes(1);
+  });
+
+  it("profSummary averages only the reviews that name the professor, with the tags picked most (#155)", () => {
+    const r = (professor: string | null, again: boolean, difficulty: number, hours: number, tags: string[]) =>
+      ({ id: "x", subject: "CS", number: "124", term: null, major: true, attendance: "required", comment: "", professor, again, difficulty, hours, tags }) as PublicReview;
+    const list = [r("a|b", true, 3, 10, ["Tough grader", "Clear lectures"]), r("a|b", false, 4, 5, ["Tough grader"]), r("a|b", true, 2, 6, []), r(null, false, 5, 30, ["Tough grader"])];
+    expect(profSummary(list, "a|b")).toEqual({ reviews: 3, againPercent: 67, difficulty: 3, hours: 7, tags: ["Tough grader", "Clear lectures"] });
+    expect(profSummary(list, "c|d")).toBeNull();
   });
 
   it("a posted review is still a valid saved review", () => {
