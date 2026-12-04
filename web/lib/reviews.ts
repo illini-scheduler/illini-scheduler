@@ -586,3 +586,30 @@ export function loadPublicReviews(s: string, n: string, fetcher: typeof fetch = 
   }
   return p;
 }
+
+/** One course's averages over its approved reviews (the public.course_review_summaries view, D101). */
+export type ReviewSummary = {
+  subject: string;
+  number: string;
+  reviews: number;
+  /** hours a week, to one decimal */
+  hours: number;
+  /** 1 (very easy) to 5 (very hard), to one decimal */
+  difficulty: number;
+  again_percent: number;
+};
+
+let summaries: Promise<Map<string, ReviewSummary> | null> | null = null;
+/** Every course's review summary, keyed "CS 124", read once per page; null when they can't be read, and tried again
+ * next time. The view has a row only for courses with a review, so it stays one small request (#133). */
+export function loadReviewSummaries(fetcher: typeof fetch = fetch): Promise<Map<string, ReviewSummary> | null> {
+  if (!summaries) {
+    const q = new URLSearchParams({ select: "subject,number,reviews,hours,difficulty,again_percent" });
+    summaries = fetcher(`${SUPABASE_URL}/rest/v1/course_review_summaries?${q}`, { headers: { apikey: PUBLISHABLE_KEY } })
+      .then((r) => (r.ok ? (r.json() as Promise<ReviewSummary[]>) : null))
+      .then((rows) => (rows ? new Map(rows.map((x) => [`${x.subject} ${x.number}`, x])) : null))
+      .catch(() => null);
+    void summaries.then((x) => x === null && (summaries = null));
+  }
+  return summaries;
+}

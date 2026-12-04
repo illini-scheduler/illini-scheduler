@@ -17,6 +17,8 @@ history).
   It has **Sign in with Google**, and **Sign in with Microsoft** marked coming soon until it's turned on. Signed in, it says so, with Your data and Sign out (#390).
 - The degree checklist's course box suggests courses as you type, like the Reviews page: type "stat" or part of a
   title, pick one with the mouse or the arrow keys, then Add (#393).
+- The gen-ed finder has a **Student reviews** column: for a course students have reviewed on the Reviews page, the
+  average hours a week and difficulty out of 5, and how many reviews they come from (#133).
 
 ### Changed
 
