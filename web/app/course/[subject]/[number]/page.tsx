@@ -137,8 +137,8 @@ export default async function CoursePage({ params }: Props) {
                 <span>{next.n_primary} listed</span>
               )
             }
-            sub={!next || !next.sections.length ? (course.pattern ? `Usually ${course.pattern.label.toLowerCase()}` : undefined) : t && t.known ? `Checked ${fmtDate(next.checked_at)}` : "Seat status not published yet"}
-            source={next ? `Course Explorer, ${termLabel(meta.next_term)} schedule; seat status checked ${fmtDate(next.checked_at)}. "Open" includes Open (Restricted).` : `Course Explorer: no ${termLabel(meta.next_term)} sections.`}
+            sub={!next || !next.sections.length ? (course.pattern ? `Usually ${course.pattern.label.toLowerCase()}` : undefined) : t && t.known ? `Checked ${fmtDate(next.checked_at)}` : "Seat status isn't tracked"}
+            source={next ? `Course Explorer, ${termLabel(meta.next_term)} schedule, read ${fmtDate(next.checked_at)}.${t && t.known ? ' "Open" includes Open (Restricted).' : " Illini Scheduler doesn't track seats; Course Explorer shows them."}` : `Course Explorer: no ${termLabel(meta.next_term)} sections.`}
           />
           {meta.score_priors && candidates.length > 0 ? (
             <BestPick candidates={candidates} priors={meta.score_priors} termLabel={termLabel(meta.next_term)} />

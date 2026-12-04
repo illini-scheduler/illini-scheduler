@@ -32,7 +32,7 @@ export const COURSE_ARGS = {
 export const GENED_ARGS = {
   gened: z.array(z.string()).optional().describe(`Gen-ed requirements; a course must meet all of them. Codes: ${GENED_HELP}`),
   credits: z.number().optional().describe("Courses that can give this many credit hours"),
-  open_only: z.boolean().optional().describe("Only courses with an open lecture next term (default true)"),
+  open_only: z.boolean().optional().describe("Only courses with a lecture next term (default true). Seat status isn't tracked, so every listed lecture counts"),
   min_gpa_students: z.number().int().min(0).optional().describe("Fewest graded students behind the GPA (default 200; 0 to turn off)"),
   min_rmp: z.number().min(1).max(5).optional().describe("Lowest Rate My Professors quality of the best lecturer"),
   two_or_more_categories: z.boolean().optional().describe("Only courses that count for two or more gen-ed categories"),
@@ -58,7 +58,6 @@ export const BUILD_ARGS = {
     .array(z.object({ days: z.string().describe("e.g. 'TR' or 'MWF'"), from: clock, to: clock }))
     .optional()
     .describe("Times with no class, like work or practice: [{days: 'TR', from: '5pm', to: '7pm'}]"),
-  open_sections_only: z.boolean().optional().describe("Skip sections that were Closed at the last seat check (locked ones are kept). Default false"),
   include_special_sections: z.boolean().optional().describe("Allow sections that look reserved for a program (odd codes, notes). Default false"),
   no_rushed_walks: z.boolean().optional().describe("Skip schedules where the walk to the next class takes longer than the time between them. Default false"),
   what_matters: z
@@ -67,7 +66,6 @@ export const BUILD_ARGS = {
       gpa: weight.describe("Higher expected GPA, 0 (off) to 3 (high). Default 2"),
       best_professor: weight.describe("Each lecture taught by the course's best-pick professor. Default 2"),
       professor_ratings: weight.describe("Better Rate My Professors ratings. Default 1"),
-      open_seats: weight.describe("Sections open right now. Default 1"),
       more_days_off: weight.describe("More weekdays without class. Default 1"),
       fewer_gaps: weight.describe("Fewer gaps between classes. Default 1"),
       avoid_early: weight.describe("Avoid classes before too_early_before. Default 1"),

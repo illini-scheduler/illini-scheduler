@@ -2,8 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("search cs124 lands on CS 124 with sections in a dropdown and a professor row, no console errors", async ({ page }) => {
   const errors: string[] = [];
-  // the live seat feed (raw.githubusercontent.com) may not exist yet; the page falls back to the daily data on its own
-  page.on("console", (m) => m.type() === "error" && !m.location().url.includes("raw.githubusercontent.com") && errors.push(`${m.text()} ${m.location().url}`));
+  page.on("console", (m) => m.type() === "error" && errors.push(`${m.text()} ${m.location().url}`));
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto("./");
   await page.getByLabel(/Search courses/).fill("cs124");
@@ -84,7 +83,6 @@ test("a section's seats say only Open, Restricted or Closed, with no date or res
     const s = block.sections[0];
     s.status = "Closed";
     s.status_since = new Date(Date.now() - 3 * 86400000).toISOString();
-    json.seat_events = [{ term: Object.keys(json.terms)[0], at: s.status_since, crn: s.crn, s: "CS", n: "124", code: "X", old: "Open", new: "Closed" }];
     await r.fulfill({ json });
   });
   await page.goto("./course/CS/124/#sections"); // a #sections link opens the section dropdown

@@ -36,15 +36,14 @@ export const DEFAULT_FILTERS: Filters = {
   fits: false,
 };
 
-/** The schedule builder's must-haves that `fitsTimes` checks (and the two that decide which sections count). */
-export type TimeRules = Pick<Prefs, "earliest" | "latest" | "daysOff" | "openOnly" | "includeSpecial">;
+/** The schedule builder's must-haves that `fitsTimes` checks (and the one that decides which sections count). */
+export type TimeRules = Pick<Prefs, "earliest" | "latest" | "daysOff" | "includeSpecial">;
 
 export function hasTimeRules(p: TimeRules | null): p is TimeRules {
   return !!p && (p.earliest !== null || p.latest !== null || p.daysOff !== 0);
 }
 
-// Flags on an `opts` entry (pipeline/export.py bundle_opts)
-const OPT_CLOSED = 1;
+// Flags on an `opts` entry (pipeline/export.py bundle_opts); 1 marked a closed one, unused since seat status isn't tracked
 const OPT_WITH_SPECIAL = 2;
 const OPT_BY_DEFAULT = 4;
 
@@ -52,19 +51,17 @@ const OPT_BY_DEFAULT = 4;
  * How the course fares with the schedule builder's must-haves. "fits": the builder would keep at least one way to take
  * it, with every meeting inside the start and end times and none on a day off (untimed meetings always fit), as hardOk
  * in lib/schedule.ts. Otherwise why not: "special" (all its sections look special, which the builder leaves out unless
- * allowed), "closed" (no open section, with "Open sections only" on) or "times". Null when it has no sections. Blocked
+ * allowed) or "times". Null when it has no sections. Blocked
  * times and the lunch break aren't checked here; the builder still applies them.
  */
-export type Fit = "fits" | "times" | "special" | "closed";
+export type Fit = "fits" | "times" | "special";
 
 export function timesFit(r: GenedRow, p: TimeRules): Fit | null {
   if (!r.opts.length) return null;
   const made = r.opts.filter(([, , , fl]) => fl & (p.includeSpecial ? OPT_WITH_SPECIAL : OPT_BY_DEFAULT));
   if (!made.length) return "special";
-  const usable = p.openOnly ? made.filter(([, , , fl]) => !(fl & OPT_CLOSED)) : made;
-  if (!usable.length) return "closed";
   const inside = ([s, e, d]: number[]) => s < 0 || ((p.earliest === null || s >= p.earliest) && (p.latest === null || e <= p.latest) && !(d & p.daysOff));
-  return usable.some(inside) ? "fits" : "times";
+  return made.some(inside) ? "fits" : "times";
 }
 
 export function fitsTimes(r: GenedRow, p: TimeRules): boolean {

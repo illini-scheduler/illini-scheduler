@@ -2,9 +2,10 @@
 // Every part is put on a 0–1 scale, small samples are shrunk toward an average first, and parts with no data are left
 // out (and named) instead of guessed. The formula is written down in docs/DECISIONS.md (D13).
 
-export type ScoreWeights = { courseGpa: number; profGpa: number; quality: number; difficulty: number; wouldTakeAgain: number; seats: number };
+export type ScoreWeights = { courseGpa: number; profGpa: number; quality: number; difficulty: number; wouldTakeAgain: number };
 
-export const DEFAULT_WEIGHTS: ScoreWeights = { courseGpa: 2, profGpa: 2, quality: 2, difficulty: 1, wouldTakeAgain: 1, seats: 1 };
+export const DEFAULT_WEIGHTS: ScoreWeights = { courseGpa: 2, profGpa: 2, quality: 2, difficulty: 1, wouldTakeAgain: 1 };
+// Open seats were a part until seat status stopped being tracked (#409, DECISIONS D114).
 
 /** Prior means the small samples are shrunk toward (computed from the data by pipeline/export.py). */
 export type ScorePriors = {
@@ -20,7 +21,6 @@ export type ScoreInput = {
   delta: number | null; // professor GPA minus course GPA in the same terms
   deltaN: number; // graded students behind delta
   rmp: { quality: number | null; difficulty: number | null; wouldTakeAgain: number | null; n: number } | null;
-  openShare: number | null; // open primary sections / primary sections, null when status is unknown
 };
 
 export type ScorePart = {
@@ -88,10 +88,6 @@ export function scoreOf(input: ScoreInput, priors: ScorePriors, w: ScoreWeights 
       parts.push({ key: "wouldTakeAgain", label: "Would take again", raw: `${Math.round(r.wouldTakeAgain)}%`, adjusted: `${Math.round(wt)}%`, value: clamp01(wt / 100), weight: w.wouldTakeAgain });
     }
   } else missing.push("Rate My Professors (no ratings matched)");
-
-  if (input.openShare !== null) {
-    parts.push({ key: "seats", label: "Open sections", raw: `${Math.round(input.openShare * 100)}%`, adjusted: `${Math.round(input.openShare * 100)}%`, value: clamp01(input.openShare), weight: w.seats });
-  } else missing.push("open seats (status not published)");
 
   const used = parts.filter((p) => p.weight > 0);
   const total = used.reduce((a, p) => a + p.weight, 0);

@@ -9,7 +9,6 @@ const LABELS: [keyof ScoreWeights, string][] = [
   ["quality", "RMP quality"],
   ["difficulty", "RMP difficulty (easier ranks higher)"],
   ["wouldTakeAgain", "Would take again"],
-  ["seats", "Open seats"],
 ];
 
 const LEVEL = ["off", "low", "medium", "high"];

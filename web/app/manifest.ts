@@ -2,8 +2,7 @@ import type { MetadataRoute } from "next";
 
 export const dynamic = "force-static";
 
-// Lets the site open from a phone's Home Screen as an app of its own. On iPhone and iPad that's the only way to get
-// seat alerts with the site closed (Web Push, #90).
+// Lets the site open from a phone's Home Screen as an app of its own.
 export default function manifest(): MetadataRoute.Manifest {
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   return {

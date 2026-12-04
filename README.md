@@ -26,7 +26,7 @@
 > sources and can be out of date. Always confirm sections, seats and restrictions in Self-Service before you register.
 
 For any course, Illini Scheduler puts what you check before registering on one page: professors side by side by GPA
-and ratings, sections, seats and when it's offered. It checks your degree progress and builds a conflict-free week
+and ratings, sections and when it's offered. It checks your degree progress and builds a conflict-free week
 with the CRNs ready to paste into Self-Service. The data is refreshed every night at 09:00 UTC and deployed at 10:00
 UTC.
 
@@ -50,7 +50,7 @@ UTC.
   or CRN. Press `/` on any page to search.
 - **Course pages.** Every professor teaching the term side by side: GPA and how far above or below the course average
   they grade, grade distributions, Rate My Professors ratings, teaching awards and student reviews, then every section
-  with its CRN, times, room, seat status and final exam.
+  with its CRN, times, room and final exam.
 - **Gen-ed finder.** Courses that count for every gen-ed category you pick, ranked by a best pick score, with a
   double-dip switch and summer and winter views.
 - **Degree checklist.** Your courses checked against 317 majors and concentrations, 127 minors and 22 LAS certificates
@@ -59,7 +59,6 @@ UTC.
 - **Schedule builder.** Every conflict-free combination of your courses, ranked by what you care about, with
   must-haves, locked sections, finals week, `.ics` export, MTD bus and bike directions, and up to 10 saved plans.
 - **Reviews.** Read and write anonymous course reviews after an Illinois sign-in, kept apart from Rate My Professors.
-- **Just opened.** Sections that just went from closed to open, with a watch list and browser notifications.
 
 <details>
 <summary><strong>Every page in detail</strong></summary>
@@ -69,13 +68,12 @@ Sign in menu with **Reviews** under it (your NetID, Your data and Sign out once 
 
 | Page | What it answers |
 | --- | --- |
-| **Course search** (`/`) | Find a course by code in any spelling (`cs124`, `CS 124`), title, nickname (`calc 2`), professor or **CRN** (a CRN opens the course page on that exact section). Courses that run in summer or the coming winter session are marked, and summer and winter classes with no page here open Course Explorer. The home page also shows often-searched courses, the most-taken gen-ed courses and what just opened. |
-| **Course page** (`/course/CS/124/`) | One row per professor teaching the term: GPA in this course and how far above or below the course average they grade, grade distribution, Rate My Professors quality, difficulty and would-take-again with rating counts, teaching awards (Teachers Ranked as Excellent, then the ISG FLEX Award), lectures taught and how many are open. A row opens to that professor's sections, what students said about them in reviews posted here, their Rate My Professors reviews and tags, and exam notes; "Compare" shows a sortable table. Then sections (CRN to copy, times, rooms, seat status, final exam, links to live seats and Self-Service), the offering pattern and next-term prediction, whether it runs in summer or winter session and what changed. Sections open from a dropdown. |
-| **Gen-ed finder** (`/geneds/`) | Courses that count for every gen-ed category you pick, ranked by the best pick score (or GPA, % A, RMP, open lectures), across a row of terms, with a **Double-dips only** switch. A **Student reviews** column shows the hours a week and difficulty from reviews posted on the Reviews page, with how many there are. Open sections only, your schedule-builder times, credit hours, minimum RMP and the score weights sit under **More filters**. Its **Summer** view lists the newest summer's classes by gen-ed, session, online or on campus, and how many recent summers they ran; its **Winter** view does the same for the coming winter session, which is one session. |
+| **Course search** (`/`) | Find a course by code in any spelling (`cs124`, `CS 124`), title, nickname (`calc 2`), professor or **CRN** (a CRN opens the course page on that exact section). Courses that run in summer or the coming winter session are marked, and summer and winter classes with no page here open Course Explorer. The home page also shows often-searched courses. |
+| **Course page** (`/course/CS/124/`) | One row per professor teaching the term: GPA in this course and how far above or below the course average they grade, grade distribution, Rate My Professors quality, difficulty and would-take-again with rating counts, teaching awards (Teachers Ranked as Excellent, then the ISG FLEX Award), and lectures taught. A row opens to that professor's sections, what students said about them in reviews posted here, their Rate My Professors reviews and tags, and exam notes; "Compare" shows a sortable table. Then sections (CRN to copy, times, rooms, final exam, links to the section's seats in Course Explorer and to Self-Service), the offering pattern and next-term prediction, whether it runs in summer or winter session and what changed. Sections open from a dropdown. |
+| **Gen-ed finder** (`/geneds/`) | Courses that count for every gen-ed category you pick, ranked by the best pick score (or GPA, % A, RMP, lectures), across a row of terms, with a **Double-dips only** switch. A **Student reviews** column shows the hours a week and difficulty from reviews posted on the Reviews page, with how many there are. Offered next term only, your schedule-builder times, credit hours, minimum RMP and the score weights sit under **More filters**. Its **Summer** view lists the newest summer's classes by gen-ed, session, online or on campus, and how many recent summers they ran; its **Winter** view does the same for the coming winter session, which is one session. |
 | **Degree checklist** (`/degree/`) | Three steps, each of which opens and closes: your program (with level, and class standing for undergraduates), what you've taken (type a course and pick it from the suggestions, paste a transcript or add exam scores, in one box), and what's left. Your finished, transfer and in-progress courses checked against any of 317 undergraduate majors and concentrations, 127 minors and 22 LAS certificates from the 2026-2027 catalog. Each requirement shows as done, in progress, partly done or open, with the best options for what's left and a **Professor** column you can step through. Pick a track where a program has them; minors your major can't take are greyed out. Add an optional second major (dual or additional) and it gets its own checklist from the same courses. Paste your transcript or DARS audit to fill in your courses. Add AP, IB, SAT and ACT scores for the credit CITL's tables give. Prerequisites are checked against your courses and the class standing you pick (a catalog line like "Restricted to students with Senior class standing" counts as one), **You can take next** lists what you're ready for, and a four-year plan ("Plan by term", after the requirements) warns about prerequisites that won't be done in time. Kept in your browser and the share link, never on a server. |
-| **Schedule builder** (`/schedule/`) | Every conflict-free combination of your courses (lecture plus its linked discussion or lab), ranked by what you care about. **Must-haves** are never broken: earliest start, latest end, days off, a lunch break, open sections only, sections you can register for, blocked times, no rushed walks. Lock a section and the rest is built around it. **What matters to you** ranks the rest (expected GPA, ratings, open sections, gaps, early or late classes, walking time) with one-click presets. Weekly calendar, finals week with clash warnings, CRN copy, `.ics` download and share links. **Getting there** says when to leave and which MTD bus to take from where you live, how long a longer trip takes by bike, with a map of each day. **Plans** keep up to 10 named schedules to compare. |
+| **Schedule builder** (`/schedule/`) | Every conflict-free combination of your courses (lecture plus its linked discussion or lab), ranked by what you care about. **Must-haves** are never broken: earliest start, latest end, days off, a lunch break, sections you can register for, blocked times, no rushed walks. Lock a section and the rest is built around it. **What matters to you** ranks the rest (expected GPA, ratings, gaps, early or late classes, walking time) with one-click presets. Weekly calendar, finals week with clash warnings, CRN copy, `.ics` download and share links. **Getting there** says when to leave and which MTD bus to take from where you live, how long a longer trip takes by bike, with a map of each day. **Plans** keep up to 10 named schedules to compare. |
 | **Reviews** (`/reviews/`) | Opens on two options. **Find reviews**: search a class, pick one of its professors, and see their reviews, kept apart by source: students' reviews posted here, your own, and Rate My Professors; any review can be reported, or its removal asked for by email. **Write a review** of a class you took: type a subject or code (`CS`, `CS 124`) and pick the course from the list, then the term, the professor (optional), hours a week on the class, major or non-major, whether attendance was required, difficulty from 1 to 5, whether you'd take it again, up to 5 green or red tags about the professor's teaching, and an optional comment. **Post review** asks you to sign in with your Illinois Google account, then posts it with no name shown (only a keyed hash of your address is kept, for one review per course and term). A copy stays in your browser under Your reviews; one that couldn't be posted can be posted from there later. |
-| **Just opened** (`/opened/`) | Sections that just went from closed to open, newest first, updated while the page is open: the CRN to copy, a button that adds that exact section to your schedule, a watch list and an optional browser notification. Linked from the home page, course pages, the schedule builder and the footer. Checking every minute from the backend is planned (#160). |
 
 Other pages: **Use it from your AI app** (`/ai/`), **Data sources** (`/data-sources/`), **What's new** (`/versions/`),
 **Privacy** (`/privacy/`), **Your data** (`/your-data/`: after an Illinois sign-in, every row the review database holds
@@ -83,8 +81,8 @@ for you, exactly as stored, beside what everyone sees, plus everything saved in 
 **Terms** (`/terms/`). **Sign in** (`/sign-in/`) has a button for each way to sign in with an Illinois account (Google,
 and Microsoft once it's on).
 
-**Best pick score.** One score per professor and course, from the course GPA, the professor's GPA difference, RMP and
-open seats. Small samples are pulled toward an average, every score has a breakdown, and students set the weights. The
+**Best pick score.** One score per professor and course, from the course GPA, the professor's GPA difference and RMP.
+Small samples are pulled toward an average, every score has a breakdown, and students set the weights. The
 formula is in [docs/DECISIONS.md](docs/DECISIONS.md) D13.18.
 
 </details>
@@ -137,7 +135,6 @@ The data itself (the pipeline, degree files, AP and IB credit, fixtures) is buil
 Course Explorer ─┐   illini-scheduler/data                                        ┌─> GitHub Pages (static site)
 Wade's datasets ─┼─> Python pipeline, nightly ─> site-data branch ─> make data ─> ├─> MCP server (mcp/)
 RMP, OSM, MTD  ──┘   (checks pass first)          (the JSON)       (this repo)   └─> HTTP API (api/, Supabase)
-Course Explorer ───> live seat check (data repo) ─> live.json on its `live-seats` branch ─> Just opened
 ```
 
 - **The data** is built in [illini-scheduler/data](https://github.com/illini-scheduler/data) (Python). It reads every
@@ -162,7 +159,7 @@ Course Explorer ───> live seat check (data repo) ─> live.json on its `li
 
 | Source | Used for | Coverage in this build |
 | --- | --- | --- |
-| [Course Explorer API](https://courses.illinois.edu/cisdocs/explorer) (public XML) and course pages | Sections, meeting times, instructors, descriptions, gen-ed attributes, seat status, final exams | History from Wade Fagen-Ulmschneider's mirror ([wadefagen/datasets `course-catalog/`](https://github.com/wadefagen/datasets/tree/main/course-catalog)), Fall 2022 to Spring 2027 (17 terms with Winter 2024 to 2026). The coming winter (Winter 2027) is read from the Course Explorer API, and the current and next term from the live course pages by the availability jobs |
+| [Course Explorer API](https://courses.illinois.edu/cisapp/) (public XML) | Sections, meeting times, instructors, descriptions, gen-ed attributes, final exams. No seat status: Technology Services took it out of the API and asked outside apps not to track it (#408) | History from Wade Fagen-Ulmschneider's mirror ([wadefagen/datasets `course-catalog/`](https://github.com/wadefagen/datasets/tree/main/course-catalog)), Fall 2022 to Spring 2027 (17 terms with Winter 2024 to 2026). The coming winter (Winter 2027), the current and the next term are read from the Course Explorer API once a night, between 3am and 7am Central |
 | [UIUC GPA dataset](https://github.com/wadefagen/datasets/tree/main/gpa) | Course and instructor GPA, grade distributions | Fall 2015 to Summer 2026. "Recent" means Fall 2022 to Spring 2026 |
 | [Gen-ed list](https://github.com/wadefagen/datasets/tree/main/geneds) | Gen-ed categories | Spring 2027 |
 | [Teachers Ranked as Excellent and ISG FLEX Award](https://github.com/wadefagen/datasets/tree/main/teachers-ranked-as-excellent) | Teaching award badges | Fall 2020 to Summer 2026 (the FLEX award from Fall 2025), instructors only |
@@ -181,8 +178,8 @@ The hand-kept files named here (`data/degrees/`, `data/ap-credit/` and so on) ar
 site's `/data-sources/` page.
 
 Self-Service (Banner) needs a NetID and is never scraped: the site only links to it and copies CRNs. Seat counts and
-waitlists exist only there, so the site knows whether a section is open, restricted or closed, not how many seats are
-left. Everything else the site can't do is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+waitlists exist only there. The site doesn't track whether a section is open either: Technology Services, who run
+Course Explorer, asked outside apps not to (#408), so each section links to its Course Explorer page. Everything else the site can't do is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Commands
 
@@ -202,14 +199,15 @@ left. Everything else the site can't do is in [docs/LIMITATIONS.md](docs/LIMITAT
 | `make version` | Check that the version files agree and CHANGELOG.md covers the version |
 | `make release V=minor` | Next version (`minor`, `patch` or `0.18.0-beta.1`; no `major` until 1.0) in every version file, and Unreleased in CHANGELOG.md becomes that version |
 
-The pipeline's commands (`python -m pipeline.run`, the degree, AP and CITL checks, the seat crawls) are in the data
+The pipeline's commands (`python -m pipeline.run`, the degree, AP and CITL checks) are in the data
 repository's README.
 
 ## Automation
 
-The workflows that read data sources (`nightly.yml`, `availability.yml`, `live-seats.yml`, the term, CITL and quarterly
-checks, Reddit and the fixture refresh) run in [illini-scheduler/data](https://github.com/illini-scheduler/data), with
-its one-commit `site-data`, `availability` and `live-seats` branches (#338). This repository's workflows:
+The workflows that read data sources (`nightly.yml`, the term, CITL and quarterly checks, Reddit and the fixture
+refresh) run in [illini-scheduler/data](https://github.com/illini-scheduler/data), with its one-commit `site-data`
+branch (#338). No workflow reads seat status: Technology Services asked outside apps not to (#408).
+This repository's workflows:
 
 | Workflow | When | What |
 | --- | --- | --- |
@@ -252,7 +250,7 @@ organization, and don't create that repository, until the site has its own domai
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Every judgment call, numbered, with the reasons |
 | [docs/DESIGN.md](docs/DESIGN.md) | Design system, navigation and how much each page may hold |
 | [docs/API.md](docs/API.md) | Every public JSON file and field, and the HTTP API |
-| [docs/BACKEND.md](docs/BACKEND.md), [docs/PUSH.md](docs/PUSH.md) | The HTTP API and review database on Supabase, and seat alerts with the site closed |
+| [docs/BACKEND.md](docs/BACKEND.md) | The HTTP API and review database on Supabase |
 | [illini-scheduler/data](https://github.com/illini-scheduler/data) | The pipeline, the degree and credit data formats (`docs/DEGREE-DATA.md`, `docs/AP-CREDIT.md`) and the fixtures |
 | [docs/README.md](docs/README.md) | The full index |
 

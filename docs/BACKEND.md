@@ -30,8 +30,7 @@ Arguments and answers: [API.md](API.md#http-api) and `/v1/openapi.json`.
 night, and answers with the MCP server's code: `mcp/src/schemas.ts` has the arguments and `mcp/src/answers.ts` the
 answers. So the API, the MCP server and the site agree, and `api/test/api.test.ts` asks each endpoint and the
 matching MCP tool the same question. Only reviews touch the database: `POST /v1/reviews` saves one through the database
-function `post_review`, and reports and Your data read and delete through it too (below). The database is also for what students may write later: accounts (#151) and push
-subscriptions (#91).
+function `post_review`, and reports and Your data read and delete through it too (below). The database is also for what students may write later: accounts (#151).
 
 ## The code
 
@@ -59,8 +58,6 @@ subscriptions (#91).
   (`SUPABASE_SERVICE_ROLE_KEY`, else the default key in `SUPABASE_SECRET_KEYS`). 10 posts or reports an hour per
   address are counted in memory; the database allows 10 reviews a day per student. A failure logs only which step
   failed, never the review or the address.
-- `api/src/subscriptions.ts`: what the alert server (#91) will accept at `POST /subscriptions`: an endpoint on a
-  browser's push service, the subscription's keys and at most 40 sections (docs/PUSH.md, #277). Nothing serves it yet.
 - `npm run bundle` builds all of it, zod and `web/lib` included, into one file with no imports,
   `supabase/functions/api/bundle.js` (git ignores it). `supabase/functions/api/index.ts` serves that file, and
   `supabase/config.toml` makes the function public (`verify_jwt = false`).

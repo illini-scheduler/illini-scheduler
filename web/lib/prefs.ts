@@ -1,6 +1,7 @@
 // Builder rules/weights <-> URL params and localStorage, so share links reproduce the same schedules.
 // Only what differs from DEFAULT_PREFS is written. Links from before v0.4.0 (nf=1, 6-digit weights) still open, and
-// links with 8-digit weights (before Best professor) keep its default.
+// links with 8-digit weights (before Best professor) keep its default. "oo=1" (Open sections only) and the "open" weight
+// are still read from old links, but nothing uses them since seat status stopped being tracked (#409).
 import { fmtTime } from "./format";
 import { DEFAULT_PREFS, type Prefs } from "./schedule";
 
@@ -24,7 +25,6 @@ export function prefsToParams(p: Prefs, params: URLSearchParams): void {
   if (p.lunchFrom !== DEFAULT_PREFS.lunchFrom) params.set("lf", String(p.lunchFrom));
   if (p.lunchTo !== DEFAULT_PREFS.lunchTo) params.set("lt", String(p.lunchTo));
   if (p.lunchMin !== DEFAULT_PREFS.lunchMin) params.set("lm", String(p.lunchMin));
-  if (p.openOnly) params.set("oo", "1");
   if (p.includeSpecial) params.set("sp", "1");
   if (!p.eligibleOnly) params.set("eo", "0");
   if (p.noRushedWalks) params.set("nw", "1");
@@ -57,7 +57,6 @@ export function prefsFromParams(params: URLSearchParams): Prefs {
   const lt = minutes(params.get("lt"), 1, 1440) ?? DEFAULT_PREFS.lunchTo;
   const lm = minutes(params.get("lm"), 5, 240) ?? DEFAULT_PREFS.lunchMin;
   if (lt - lf >= lm) Object.assign(p, { lunchFrom: lf, lunchTo: lt, lunchMin: lm });
-  p.openOnly = params.get("oo") === "1";
   p.includeSpecial = params.get("sp") === "1";
   p.eligibleOnly = params.get("eo") !== "0";
   p.noRushedWalks = params.get("nw") === "1";
@@ -124,5 +123,4 @@ export const PRESETS: { id: string; label: string; weights: Prefs["weights"] }[]
   { id: "prof", label: "Best professors", weights: { gpa: 1, rmp: 1, early: 0, late: 0, daysOff: 0, compact: 0, walking: 1, open: 1, prof: 3 } },
   { id: "sleep", label: "Sleep in", weights: { gpa: 1, rmp: 1, early: 3, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 1 } },
   { id: "compact", label: "Fewer days on campus", weights: { gpa: 1, rmp: 1, early: 0, late: 0, daysOff: 3, compact: 2, walking: 1, open: 1, prof: 1 } },
-  { id: "open", label: "Can register now", weights: { gpa: 1, rmp: 1, early: 1, late: 0, daysOff: 1, compact: 1, walking: 1, open: 3, prof: 1 } },
 ];

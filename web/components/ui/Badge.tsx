@@ -38,7 +38,7 @@ const SEAT_CLS: Record<SeatKind, string> = {
 export function SeatStatus({ status, known = true, title }: { status: string; known?: boolean; title?: string }) {
   const kind = seatKind(status);
   const text =
-    kind === "open" ? "Open" : kind === "restricted" ? "Restricted" : kind === "closed" ? "Closed" : status.toLowerCase().includes("pending") ? "Pending" : status || (known ? "Unknown" : "Not published");
+    kind === "open" ? "Open" : kind === "restricted" ? "Restricted" : kind === "closed" ? "Closed" : status.toLowerCase().includes("pending") ? "Pending" : status || (known ? "Unknown" : "Not tracked");
   return (
     <span title={title ?? (kind === "restricted" ? status : undefined)} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded px-1.5 text-sm font-semibold leading-6 ${SEAT_CLS[kind]}`}>
       <span aria-hidden className={`size-2 rounded-full ${kind === "unknown" ? "border border-current" : "bg-current"}`} />

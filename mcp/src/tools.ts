@@ -171,7 +171,7 @@ function section(s: Section, course: Course, statusKnown: boolean) {
       where: [m.b, m.r].filter(Boolean).join(" ") || null,
     })),
     instructors: s.instructors.map((k, i) => course.instructors[k]?.name ?? s.instructors_raw[i] ?? k),
-    seats: statusKnown ? s.status || "unknown" : "not published yet",
+    seats: statusKnown ? s.status || "unknown" : "not tracked",
     ...(s.status_code === "P" ? { pending: true } : {}),
     ...(restrictions.length ? { restrictions } : {}),
     ...(s.special ? { special: s.special } : {}),
@@ -279,7 +279,7 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
       sort === "score"
         ? "best-pick score (0-100): course GPA, the best next-term professor's GPA and Rate My Professors ratings, and open sections, with small samples pulled toward the average"
         : { gpa: "recent average GPA", pctA: "share of A grades", rmp: "best Rate My Professors quality among next term's lecturers", open: "open lectures next term" }[sort],
-    seat_status: statusKnown ? "open_lectures is from the last seat check" : `seat status for ${termLabel(meta.next_term)} isn't published yet, so open_lectures counts every lecture`,
+    seat_status: statusKnown ? "open_lectures is from the last seat check" : "Illini Scheduler doesn't track seats, so open_lectures counts every lecture; Course Explorer shows them",
     matches: out.length,
     shown: Math.min(limit, out.length),
     courses: out.slice(0, limit).map((r) => {
@@ -310,7 +310,7 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
 // ---- build_schedules --------------------------------------------------------------------------------------------
 
 export type Weights = Partial<
-  Record<"gpa" | "best_professor" | "professor_ratings" | "open_seats" | "more_days_off" | "fewer_gaps" | "avoid_early" | "avoid_late" | "short_walks", number>
+  Record<"gpa" | "best_professor" | "professor_ratings" | "more_days_off" | "fewer_gaps" | "avoid_early" | "avoid_late" | "short_walks", number>
 >;
 
 export type BuildArgs = {
@@ -322,7 +322,6 @@ export type BuildArgs = {
   days_off?: string[];
   lunch_break?: boolean | { from?: string; to?: string; minutes?: number };
   blocked_times?: { days: string; from: string; to: string }[];
-  open_sections_only?: boolean;
   include_special_sections?: boolean;
   no_rushed_walks?: boolean;
   what_matters?: Weights & { preset?: string; too_early_before?: string; too_late_after?: string };
@@ -337,7 +336,6 @@ const WEIGHT_KEYS: [keyof Weights, keyof Prefs["weights"]][] = [
   ["gpa", "gpa"],
   ["best_professor", "prof"],
   ["professor_ratings", "rmp"],
-  ["open_seats", "open"],
   ["more_days_off", "daysOff"],
   ["fewer_gaps", "compact"],
   ["avoid_early", "early"],
@@ -384,7 +382,6 @@ function mustWords(p: Prefs): string[] {
   const out = timeRulesSummary(p);
   if (p.lunch) out.push(`a ${p.lunchMin}-minute lunch break between ${fmtTime(p.lunchFrom)} and ${fmtTime(p.lunchTo)} on every day with class`);
   for (const b of p.blocked) out.push(`no class ${daysStr(b.d)} ${fmtTime(b.s)}-${fmtTime(b.e)}`);
-  if (p.openOnly) out.push("open sections only");
   if (p.includeSpecial) out.push("special sections allowed");
   return out;
 }
@@ -422,7 +419,6 @@ export function prefsOf(a: BuildArgs): { prefs: Prefs; problems: string[] } {
     else if (s !== null && e !== null && e > s) p.blocked.push({ d, s, e });
     else if (s !== null && e !== null) problems.push(`blocked_times: ${b.from} to ${b.to} ends before it starts, so it's ignored.`);
   }
-  p.openOnly = a.open_sections_only ?? false;
   p.includeSpecial = a.include_special_sections ?? false;
   p.noRushedWalks = a.no_rushed_walks ?? false;
   const w = a.what_matters ?? {};
@@ -467,7 +463,7 @@ function scheduleSection(course: Course, b: Schedule["bundles"][number], s: Sect
       where: [m.b, m.r].filter(Boolean).join(" ") || null,
     })),
     instructors: s.instructors.map((k, i) => course.instructors[k]?.name ?? s.instructors_raw[i] ?? k),
-    seats: statusKnown ? s.status || "unknown" : "not published yet",
+    seats: statusKnown ? s.status || "unknown" : "not tracked",
     ...(prof ? { professor_best_pick_score: prof.score } : {}),
   };
 }
@@ -547,7 +543,7 @@ export function buildSchedules(found: Loaded[], missing: string[], meta: Meta, s
     ...(cannot.length ? { cannot_schedule: cannot } : {}),
     ...(none ? { why_no_schedule: none } : {}),
     ...(problems.length ? { warnings: problems } : {}),
-    check_before_registering: "Open a schedule's open_on_site link to see it in the site's schedule builder, where seats are live and restrictions are checked against About you.",
+    check_before_registering: "Open a schedule's open_on_site link to see it in the site's schedule builder, where restrictions are checked against About you. Seats are on each section's Course Explorer page.",
     data: data(meta, term),
   };
 }

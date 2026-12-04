@@ -83,12 +83,11 @@ describe("prefs in the URL", () => {
       lunchFrom: 690,
       lunchTo: 810,
       lunchMin: 60,
-      openOnly: true,
       includeSpecial: true,
       softEarly: 540,
       softLate: 960,
       blocked: [{ d: 10, s: 900, e: 1080 }],
-      weights: { ...DEFAULT_PREFS.weights, gpa: 3, walking: 0, late: 2, open: 3 },
+      weights: { ...DEFAULT_PREFS.weights, gpa: 3, walking: 0, late: 2 },
     };
     const params = new URLSearchParams();
     prefsToParams(p, params);
@@ -121,29 +120,15 @@ describe("prefs in the URL", () => {
   });
 });
 
-import { fmtAgo, seatChangeText, seatVerb } from "@/lib/format";
+import { fmtAgo } from "@/lib/format";
 
-describe("seat history helpers", () => {
+describe("fmtAgo", () => {
   const now = new Date("2026-11-05T12:00:00Z");
   it("fmtAgo", () => {
     expect(fmtAgo("2026-11-05T01:00:00Z", now)).toBe("today");
     expect(fmtAgo("2026-11-04T06:00:00Z", now)).toBe("yesterday");
     expect(fmtAgo("2026-11-02T12:00:00Z", now)).toBe("3 days ago");
     expect(fmtAgo("", now)).toBe("");
-  });
-  it("seatVerb", () => {
-    expect(seatVerb("Closed", "Open")).toBe("opened");
-    expect(seatVerb("Closed", "CrossListOpen (Restricted)")).toBe("opened");
-    expect(seatVerb("Open", "Closed")).toBe("closed");
-    expect(seatVerb("Open", "Open (Restricted)")).toBe("changed");
-  });
-
-  it("seatChangeText: one wording on every page (#242)", () => {
-    expect(seatChangeText("Closed", "Open")).toBe("Opened");
-    expect(seatChangeText("Closed", "CrossListOpen (Restricted)")).toBe("Opened, restricted");
-    expect(seatChangeText("Open", "Closed")).toBe("Closed");
-    expect(seatChangeText("Open (Restricted)", "CrossListClosed")).toBe("Closed");
-    expect(seatChangeText("Open", "Open (Restricted)")).toBe("Changed");
   });
 });
 

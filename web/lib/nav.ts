@@ -1,9 +1,8 @@
 import type { IconName } from "@/components/ui/Icon";
 
 /** The main pages, in two words, in the order a student uses them (site header). The gen-ed finder is a tab of its own
- * again, next to Course search (DECISIONS D73). Just opened is reached from the home page, course pages, the schedule
- * builder and the footer (D61). Summer classes are in the gen-ed finder, course pages and search, not a page of their
- * own (#121). Reviews is a fifth tab (#128, D84). */
+ * again, next to Course search (DECISIONS D73). Just opened came down with seat tracking (D114). Summer classes are in
+ * the gen-ed finder, course pages and search, not a page of their own (#121). Reviews is a fifth tab (#128, D84). */
 export const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Course search", icon: "search" },
   { href: "/geneds/", label: "Gen-ed finder", icon: "layers" },
@@ -16,10 +15,7 @@ export const NAV: { href: string; label: string; icon: IconName }[] = [
 export const FOOTER: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: "Plan",
-    links: [
-      ...NAV.map(({ href, label }) => ({ href, label })),
-      { href: "/opened/", label: "Just opened" },
-    ],
+    links: NAV.map(({ href, label }) => ({ href, label })),
   },
   {
     title: "More",

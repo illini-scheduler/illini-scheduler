@@ -15,7 +15,6 @@ export function profInput(course: Course, p: ProfEntry): ScoreInput {
     delta: p.ins.gpa?.delta ?? null,
     deltaN: p.ins.gpa?.students ?? 0,
     rmp: r && r.num_ratings > 0 ? { quality: r.rating, difficulty: r.difficulty, wouldTakeAgain: r.would_take_again, n: r.num_ratings } : null,
-    openShare: p.tally.known && p.tally.total ? p.tally.open / p.tally.total : null,
   };
 }
 
@@ -36,16 +35,14 @@ export type Ranked<C extends CourseFacts = CourseFacts> = { code: string; course
 
 /** The best-pick score of a course taught by `p`, or by the course alone when `p` is null. */
 function scoreWith(c: string, course: CourseFacts, p: DegreeProf | null, priors: ScorePriors, w: ScoreWeights): ScoreResult {
-  const courseOpen = course.known && course.nSec ? (course.nOpen ?? 0) / course.nSec : null;
   const base = { subject: c.split(" ")[0], courseGpa: course.gpa ?? null, courseN: course.gn ?? 0 };
-  if (!p) return scoreOf({ ...base, delta: null, deltaN: 0, rmp: null, openShare: courseOpen }, priors, w);
+  if (!p) return scoreOf({ ...base, delta: null, deltaN: 0, rmp: null }, priors, w);
   return scoreOf(
     {
       ...base,
       delta: p.d,
       deltaN: p.dn,
       rmp: p.rmp ? { quality: p.rmp[0], difficulty: p.rmp[1], wouldTakeAgain: p.rmp[2], n: p.rmp[3] } : null,
-      openShare: p.open && p.open[1] ? p.open[0] / p.open[1] : courseOpen,
     },
     priors,
     w,

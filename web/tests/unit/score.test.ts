@@ -10,7 +10,6 @@ const base: ScoreInput = {
   delta: 0,
   deltaN: 2000,
   rmp: { quality: 4, difficulty: 3, wouldTakeAgain: 80, n: 200 },
-  openShare: 0.5,
 };
 
 describe("best pick score", () => {
@@ -23,7 +22,6 @@ describe("best pick score", () => {
     expect(scoreOf({ ...base, rmp: { ...base.rmp!, quality: 4.8 } }, priors).score!).toBeGreaterThan(s0);
     expect(scoreOf({ ...base, rmp: { ...base.rmp!, difficulty: 2 } }, priors).score!).toBeGreaterThan(s0);
     expect(scoreOf({ ...base, rmp: { ...base.rmp!, wouldTakeAgain: 95 } }, priors).score!).toBeGreaterThan(s0);
-    expect(scoreOf({ ...base, openShare: 1 }, priors).score!).toBeGreaterThan(s0);
   });
 
   it("shrinks a 23-student course GPA toward the subject average", () => {
@@ -53,7 +51,7 @@ describe("best pick score", () => {
 
   it("leaves RMP out (and says so) when there are no ratings", () => {
     const r = scoreOf({ ...base, rmp: null }, priors);
-    expect(r.parts.map((p) => p.key)).toEqual(["courseGpa", "profGpa", "seats"]);
+    expect(r.parts.map((p) => p.key)).toEqual(["courseGpa", "profGpa"]);
     expect(r.missing.join(" ")).toMatch(/Rate My Professors/);
     expect(r.score).not.toBeNull();
   });
@@ -65,17 +63,18 @@ describe("best pick score", () => {
     expect(p.note).toMatch(/course average/);
   });
 
-  it("leaves seats out when status isn't published, and course GPA when there's no grade data", () => {
-    const r = scoreOf({ ...base, openShare: null, courseGpa: null, courseN: 0 }, priors);
-    expect(r.parts.some((p) => p.key === "seats" || p.key === "courseGpa")).toBe(false);
-    expect(r.missing).toHaveLength(2);
+  it("leaves course GPA out when there's no grade data, and has no open-seats part (#409)", () => {
+    const r = scoreOf({ ...base, courseGpa: null, courseN: 0 }, priors);
+    expect(r.parts.some((p) => p.key === "courseGpa")).toBe(false);
+    expect(r.parts.map((p) => p.key as string)).not.toContain("seats");
+    expect(r.missing).toHaveLength(1);
   });
 
   it("uses the student's weights; a weight of 0 removes a part", () => {
-    const noSeats = scoreOf({ ...base, openShare: 0 }, priors, { ...DEFAULT_WEIGHTS, seats: 0 });
-    const withSeats = scoreOf({ ...base, openShare: 0 }, priors, DEFAULT_WEIGHTS);
-    expect(noSeats.score!).toBeGreaterThan(withSeats.score!);
-    const allZero = scoreOf(base, priors, { courseGpa: 0, profGpa: 0, quality: 0, difficulty: 0, wouldTakeAgain: 0, seats: 0 });
+    const low = { ...base, rmp: { ...base.rmp!, difficulty: 5 } };
+    const noDifficulty = scoreOf(low, priors, { ...DEFAULT_WEIGHTS, difficulty: 0 });
+    expect(noDifficulty.score!).toBeGreaterThan(scoreOf(low, priors, DEFAULT_WEIGHTS).score!);
+    const allZero = scoreOf(base, priors, { courseGpa: 0, profGpa: 0, quality: 0, difficulty: 0, wouldTakeAgain: 0 });
     expect(allZero.score).toBeNull();
   });
 
@@ -94,7 +93,8 @@ describe("saved weights", () => {
     const { readWeights } = await import("@/lib/weights");
     expect(readWeights()).toEqual(DEFAULT_WEIGHTS);
     store.set("illini-score-weights", JSON.stringify({ quality: 9, seats: -2, courseGpa: "x", difficulty: 1.6 }));
-    expect(readWeights()).toEqual({ ...DEFAULT_WEIGHTS, quality: 3, seats: 0, difficulty: 2 });
+    // "seats" was a weight before #409: an old saved value is ignored
+    expect(readWeights()).toEqual({ ...DEFAULT_WEIGHTS, quality: 3, difficulty: 2 });
     store.set("illini-score-weights", "{not json");
     expect(readWeights()).toEqual(DEFAULT_WEIGHTS);
     vi.unstubAllGlobals();

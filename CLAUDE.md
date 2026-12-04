@@ -28,7 +28,7 @@ unpushed, `git reset --hard origin/main` fixes `main`.
 An unofficial course planner for UIUC students, live at https://illini-scheduler.github.io/illini-scheduler/. A Python
 pipeline in [illini-scheduler/data](https://github.com/illini-scheduler/data) reads public sources and exports JSON to its `site-data` branch (#339);
 this repository downloads it (`make data`), and a Next.js static export turns that JSON into about 7,100
-course pages plus the gen-ed finder, degree checklist, schedule builder and Just opened. The same JSON feeds an MCP
+course pages plus the gen-ed finder, degree checklist, schedule builder and reviews. The same JSON feeds an MCP
 server and an HTTP API. There are no accounts, and the only student data on a server is a review a student chooses
 to post (#318).
 

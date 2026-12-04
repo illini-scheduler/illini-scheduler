@@ -6,7 +6,6 @@ import { eligibility } from "@/lib/restrictions";
 import { groupSections } from "@/lib/sections";
 import { useAboutYou } from "@/lib/useAboutYou";
 import CopyButton from "../CopyButton";
-import WatchButton from "../WatchButton";
 import { Badge, SeatStatus } from "../ui/Badge";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
@@ -19,7 +18,6 @@ export default function SectionsList({
   block,
   onPickProf,
   focusCrn = null,
-  watchable = false,
 }: {
   course: Course;
   term: string;
@@ -27,8 +25,6 @@ export default function SectionsList({
   onPickProf: (key: string) => void;
   /** A CRN to scroll to and highlight (a #crn-12345 link from search). */
   focusCrn?: string | null;
-  /** The current or next term, which Just opened follows: each row gets a Watch button (#15). */
-  watchable?: boolean;
 }) {
   const { me } = useAboutYou();
   const groups = groupSections(block.sections);
@@ -54,11 +50,12 @@ export default function SectionsList({
   return (
     <div>
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
-        <span className="inline-flex items-center">
-          Seat status checked {fmtDate(block.checked_at)}
+        <span className="inline-flex items-center" data-testid="seat-status-note">
+          {block.status_known ? `Seat status checked ${fmtDate(block.checked_at)}` : "Seat status isn't tracked"}
           <Info label="About seat status">
-            Open / Restricted / Closed per section, read from the public Course Explorer pages about once a day. Exact seats left and
-            waitlists are only in Self-Service, which needs a NetID and is never scraped.
+            Illini Scheduler doesn&apos;t keep checking seats: Technology Services, who run Course Explorer, asked outside apps not to. Each section&apos;s
+            Course Explorer page shows whether it&apos;s open. Exact seats left and waitlists are only in Self-Service, which needs a NetID and is never
+            scraped.
           </Info>
         </span>
         <a className="inline-flex items-center gap-1 font-semibold text-action underline" href={SELF_SERVICE_URL} target="_blank" rel="noopener noreferrer">
@@ -162,18 +159,18 @@ export default function SectionsList({
                       )}
                     </span>
                     <span className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:col-span-1 md:flex-col md:items-start">
-                      <span className="inline-flex items-center gap-1.5">
-                        <SeatStatus
-                          status={s.status}
-                          known={block.status_known}
-                          title={s.status_at ? `Checked ${fmtDate(s.status_at)}${s.status_since ? `; ${s.status} since ${fmtDate(s.status_since)}` : ""}` : undefined}
-                        />
-                      </span>
+                      {block.status_known && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <SeatStatus
+                            status={s.status}
+                            title={s.status_at ? `Checked ${fmtDate(s.status_at)}${s.status_since ? `; ${s.status} since ${fmtDate(s.status_since)}` : ""}` : undefined}
+                          />
+                        </span>
+                      )}
                       <a className="inline-flex items-center gap-1 text-sm text-action underline" href={cisUrl(term, course.subject, course.number, s.crn)} target="_blank" rel="noopener noreferrer">
-                        Check live seats
+                        Seats in Course Explorer
                         <Icon name="external" />
                       </a>
-                      {watchable && <WatchButton item={{ t: term, crn: s.crn, s: course.subject, n: course.number, code: s.code }} />}
                     </span>
                     {s.text && (
                       <details className="col-span-2 text-sm text-muted md:col-span-6">

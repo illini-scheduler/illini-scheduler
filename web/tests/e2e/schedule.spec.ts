@@ -66,37 +66,17 @@ test("empty cart shows guidance, not a blank page", async ({ page }) => {
   await expect(page.getByText("Your cart is empty")).toBeVisible();
 });
 
-test("a closed section says so on its own row, with Watch and its backup, and one line links to Just opened (#27, #239)", async ({ page }) => {
-  // every STAT 107 section closed, as after a busy registration day
-  await page.route("**/data/course/STAT/107.json", async (route) => {
-    const course = await (await route.fetch()).json();
-    for (const t of Object.values(course.terms) as { sections: { status: string }[] }[]) for (const s of t.sections) s.status = "Closed";
-    await route.fulfill({ json: course });
-  });
-  await page.goto("./schedule/?c=STAT107,RHET105&t=2027-sp");
+test("no seat tracking: no Open sections only rule, no Watch, and no link to Just opened (#409)", async ({ page }) => {
+  await page.goto("./schedule/?c=STAT107,RHET105&t=2027-sp&oo=1");
   await expect(page.getByTestId("cart").locator("li")).toHaveCount(2);
+  await expect(page.getByText("Open sections only")).toHaveCount(0);
+  await expect(page.getByText("Sections open right now")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Can register now" })).toHaveCount(0);
   await page.getByRole("button", { name: "Generate schedules" }).click();
-  // nothing sits between the calendar and the section list: no just-closed box, no Sections to watch
   await expect(page.getByTestId("schedule-sections")).toBeVisible();
-  await expect(page.getByTestId("watch-list")).toHaveCount(0);
-  await expect(page.getByTestId("just-closed")).toHaveCount(0);
-  const closed = page.getByTestId("schedule-row").filter({ has: page.getByTestId("closed-line") });
-  expect(await closed.count()).toBeGreaterThan(0);
-  for (const t of await closed.allTextContents()) expect(t).toContain("STAT 107");
-  for (const t of await page.getByTestId("schedule-row").filter({ hasText: "RHET 105" }).allTextContents()) expect(t).not.toContain("Closed:");
-  const line = closed.first().getByTestId("closed-line");
-  await expect(line).toContainText("Closed:");
-  // watch one (#15): it's on Just opened's list
-  await line.getByRole("button", { name: /^Watch STAT 107 / }).click();
-  await expect(line.getByRole("button", { name: /^Watching STAT 107 / })).toHaveAttribute("aria-pressed", "true");
-  const watchLine = page.getByTestId("watch-line");
-  await expect(watchLine.getByRole("link", { name: "the ones you watch" })).toHaveAttribute("href", /\/opened\/\?watch=1$/);
-  await watchLine.getByRole("link", { name: "Just opened" }).click();
-  await expect(page).toHaveURL(/\/opened\/\?mine=1$/);
-  await expect(page.getByTestId("opened-show").getByRole("button", { name: /^My schedule/ })).toHaveAttribute("aria-pressed", "true");
-  const watched = page.getByTestId("watched").getByTestId("watched-row");
-  await expect(watched).toContainText("STAT 107");
-  await expect(watched).toContainText(/checked/); // its course file has loaded (through the route above)
+  await expect(page.getByTestId("closed-line")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Watch / })).toHaveCount(0);
+  await expect(page.locator('a[href*="/opened/"]')).toHaveCount(0);
 });
 
 test("Best professor: the top schedule takes the lecture of the course page's best pick (#49)", async ({ page }) => {
@@ -284,27 +264,6 @@ test("registration backups: each section has a backup with its CRN, and one clic
   await page.getByRole("button", { name: "Generate schedules" }).click();
   await expect(page.getByTestId("schedule-sections").locator("li").filter({ hasText: "RHET 105" }).first()).toContainText(newCode.split(" + ")[0]);
   expect(before).not.toBe("");
-});
-
-test("a chosen section that closes during registration is flagged with its backup, from the live feed (#77)", async ({ page }) => {
-  let closedCrn: string | null = null;
-  await page.route("https://raw.githubusercontent.com/**", (r) =>
-    r.fulfill({
-      json: { updated: new Date().toISOString(), window_hours: 1, checked: {}, events: [], seen: closedCrn ? { "2027-sp": { [closedCrn]: ["Closed", new Date().toISOString()] } } : {} },
-    }),
-  );
-  await page.goto("./schedule/?c=CS124,RHET105&t=2027-sp");
-  await expect(page.getByTestId("cart").locator("li")).toHaveCount(2);
-  await page.getByRole("button", { name: "Generate schedules" }).click();
-  const statRow = page.getByTestId("schedule-sections").locator("li").filter({ hasText: "RHET 105" }).first();
-  await expect(statRow).toBeVisible();
-  closedCrn = /Copy (\d{5})/.exec((await statRow.getByRole("button", { name: /^Copy \d{5}$/ }).first().getAttribute("aria-label"))!)![1];
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  // the row itself says it closed, with its backup one click away (#239)
-  const banner = statRow.getByTestId("closed-line");
-  await expect(banner).toContainText(/^Closed \(checked/);
-  await banner.getByRole("button", { name: /^use backup / }).click();
-  await expect(page.getByTestId("schedule-sections").locator("li").filter({ hasText: "RHET 105" }).first()).not.toContainText(closedCrn);
 });
 
 test("375px: backup lines don't make the schedule scroll sideways", async ({ page }) => {

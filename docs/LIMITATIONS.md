@@ -32,42 +32,26 @@ update this page in the same pull request.
 - **The old address forwards, and brings saved data for a while.** Links to `kamransingri.github.io/illini-scheduler/`
   open the same page here through the 404 page of the owner's own site on that origin (`tools/old-address.js`, D92).
   Until 2027-06-01 they also carry what the student saved there, and the page offers to bring it over: only keys that
-  are empty here, the schedule whole or as extra plans (up to 10), and never seat alerts, whose push subscription
-  belongs to the old address. It only works in the browser the data was saved in, and only by opening an old link.
+  are empty here, the schedule whole or as extra plans (up to 10), and never seat alerts or watched sections, which
+  the site no longer has (#409). It only works in the browser the data was saved in, and only by opening an old link.
   GitHub answers those links with status 404 before the page redirects, so search engines drop them.
 - **The HTTP API is on a free plan.** It allows 60 requests a minute from one address, and a schedule with close to
   10 courses can run past the free plan's 2 s of CPU and fail (docs/BACKEND.md, Limits). The JSON files have no limit.
-- **Rebuilt once a day.** The site rebuilds nightly at 09:00 UTC from data read daily at 04:17 UTC. Course pages,
-  the gen-ed finder and the schedule builder show seat status from that daily read. The Just opened page, the home
-  page's Just opened panel and the schedule builder's backups are fresher (next section): a chosen section the live
-  feed sees close is flagged with its backup, but the schedules themselves aren't rebuilt from the live feed.
+- **Rebuilt once a day.** The site rebuilds nightly at 09:00 UTC from the data read in the same run.
 
-## Seat changes ("Just opened")
+## Seats
 
-- **Close to live, not live.** The busiest next-term courses are re-read about every 10 minutes (every 30 overnight)
-  by a GitHub Actions job, and the page picks that up within about 5 minutes (GitHub caches the file for 5 minutes).
-  That's the schedule; in practice GitHub skips most of these runs: from 2026-11-25 to 11-28 it ran 16 of about 430,
-  roughly one every 4 to 5 hours, and none from 11-28 23:51 until the schedule was registered again after the move to
-  the organization (#353). When the last run is old, the page says "Daily" instead of "Live". Checking every minute
-  from the backend (#160) is the fix.
-- **Only busy courses.** A run reads about 240 courses: the 60 busiest every time, the next 340 in rotation, and up
-  to 30 courses on the site's watch list (`data/watch.txt`, added by pull request). A quiet course is only checked by
-  the daily crawl, so its openings show up the next day. For Spring 2027 about 1,100 courses have a closed section, so
-  about 700 of them are quiet in this sense.
-- **Watching a section doesn't make it checked more often.** "Watch" keeps a section in your list on Just opened with
-  its latest status and lets you filter and be notified on it. The list stays in your browser (and its share link), so
-  the live job can't see it; only `data/watch.txt` changes what the job reads ([#15](https://github.com/illini-scheduler/illini-scheduler/issues/15)).
-  A list holds up to 40 sections.
-- **A seat can be gone already.** Openings in popular courses can fill within minutes. Copy the CRN and confirm in
-  Self-Service.
-- **Notifications only while the page is open.** "Notify me" uses the browser's notifications for changes that arrive
-  while the tab is open; there are no email or phone alerts. Alerts with the site closed need an alert server: the
-  site's half is built and hidden ([PUSH.md](PUSH.md), [#16](https://github.com/illini-scheduler/illini-scheduler/issues/16)).
+- **Not tracked.** Technology Services, who run Course Explorer, took enrollment status out of its API and told us on
+  2026-12-04 that an outside app may not keep thousands of sections' seat status in sync (#408, DECISIONS D114). So
+  the site shows no seat status: Just opened, the watch list, seat alerts, the course seat feeds and the schedule
+  builder's "Open sections only" are gone. Each section links to its Course Explorer page, which shows whether it's
+  open, and Course Explorer can email you when a section goes from closed to open.
+- **Backups don't know what's full.** The schedule builder's backups are the next-best sections that fit, open or not.
 
 ## Course and seat data
 
-- **Open or closed only.** The site knows whether a section is open, not how many seats are left, the capacity or the
-  waitlist. Those exist only in Self-Service, which needs a NetID; the site links to it and never scrapes it.
+- **No seat counts.** How many seats are left, the capacity and the waitlist exist only in Self-Service, which needs a
+  NetID; the site links to it and never scrapes it.
 - **Snapshots.** The nightly build reads Course Explorer through Wade Fagen-Ulmschneider's mirror, because the live
   feed refuses bursts of requests from GitHub (DECISIONS D11.3). The mirror can lag the live site.
 - **Final exams** appear only after Course Explorer publishes them (usually around mid-term), and are refreshed
@@ -165,7 +149,7 @@ update this page in the same pull request.
 
 ## Best pick score
 
-- It's a heuristic built from course GPA, the professor's GPA difference, RMP and open seats, with small samples
+- It's a heuristic built from course GPA, the professor's GPA difference and RMP, with small samples
   pulled toward an average (D13.18). It doesn't predict your grade. You can change the weights.
 
 ## Degree planner

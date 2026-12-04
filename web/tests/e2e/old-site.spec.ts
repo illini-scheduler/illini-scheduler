@@ -41,7 +41,7 @@ test("bringing it over fills only what's empty here, shows it without a reload, 
   await page.getByTestId("old-site").getByRole("button", { name: "Bring it over" }).click();
   await expect(page.getByTestId("old-site-done")).toContainText("what you saved on the old address is here too");
   expect(await stored(page, CART)).toBe("CS124,MATH241");
-  expect(await stored(page, WATCH)).toBe("2027-sp.CS124.AL1.31152");
+  expect(await stored(page, WATCH)).toBeNull(); // the watch list went with Just opened (#409)
   expect(await stored(page, MINE)).toBe("c=STAT107"); // saved here already: kept
   await expect(page.getByTestId("cart-count").first()).toContainText("2");
 });

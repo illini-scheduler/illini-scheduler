@@ -81,32 +81,34 @@ describe("reading what the old address passed on", () => {
   });
 
   it("keeps only the keys it knows, as strings, and only a fragment of the link's own", () => {
-    const got = readOldSite(encode({ v: 1, h: `${OLD_SITE_HASH}loop`, k: { [CART]: "CS124", [WATCH]: 5, [MINE]: "", "illini-scheduler:alerts:v1": "x", other: "y" } }));
+    const got = readOldSite(encode({ v: 1, h: `${OLD_SITE_HASH}loop`, k: { [CART]: "CS124", [MINE]: "", "illini-scheduler:alerts:v1": "x", other: "y" } }));
     expect(got).toEqual({ hash: "", saved: { [CART]: "CS124" } });
+    // the watch list the old address still sends is dropped: the site has none since #409
+    expect(readOldSite(encode({ v: 1, h: "", k: { [WATCH]: "2027-sp.CS124.AL1.31152" } }))?.saved).toEqual({});
     expect(readOldSite(encode({ v: 1, h: "prof-x", k: {} }))).toEqual({ hash: "", saved: {} });
   });
 });
 
 describe("what bringing it over changes", () => {
-  const saved = { [CART]: "CS124", [PREFS]: "e=600", [PLANS]: plans("CS124", "MATH241"), [MINE]: "c=CS124", [WATCH]: "2027-sp.CS124.AL1.31152" };
+  const saved = { [CART]: "CS124", [PREFS]: "e=600", [PLANS]: plans("CS124", "MATH241"), [MINE]: "c=CS124" };
 
   it("fills an empty browser with all of it", () => {
-    expect(whatMoves(saved, store({}))).toEqual({ keys: [MINE, WATCH, CART, PREFS, PLANS], plans: [] });
+    expect(whatMoves(saved, store({}))).toEqual({ keys: [MINE, CART, PREFS, PLANS], plans: [] });
   });
 
   it("never replaces something saved here", () => {
-    expect(whatMoves(saved, store({ [MINE]: "c=STAT107" })).keys).toEqual([WATCH, CART, PREFS, PLANS]);
+    expect(whatMoves(saved, store({ [MINE]: "c=STAT107" })).keys).toEqual([CART, PREFS, PLANS]);
   });
 
   it("brings the schedule over whole when the schedule here has no courses, even with the empty plan a visit makes", () => {
     const here = { [PLANS]: plans(""), [PREFS]: "e=480" };
-    expect(whatMoves(saved, store(here)).keys).toEqual([MINE, WATCH, CART, PREFS, PLANS]);
+    expect(whatMoves(saved, store(here)).keys).toEqual([MINE, CART, PREFS, PLANS]);
   });
 
   it("adds the old plans next to a schedule here, skipping one that's already a plan", () => {
     const here = { [CART]: "MATH241", [PLANS]: plans("MATH241") };
     const move = whatMoves(saved, store(here));
-    expect(move.keys).toEqual([MINE, WATCH]);
+    expect(move.keys).toEqual([MINE]);
     expect(move.plans.map((p) => [p.name, p.cart])).toEqual([["Plan A (2)", "CS124"]]); // MATH241 with no must-haves is here already
   });
 

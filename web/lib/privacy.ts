@@ -1,6 +1,5 @@
 // What this site keeps in the browser, for the privacy page (#142). tests/unit/privacy.test.ts fails when the code
 // writes a storage key that isn't listed here, or this lists one the code no longer writes.
-import { loadPushConfig, stopAlerts } from "./push";
 import { readSession, signOut } from "./session";
 
 /** `tab`: kept in sessionStorage, for this tab only, instead of localStorage (the sign-in, lib/session.ts). */
@@ -18,9 +17,7 @@ export const STORED: Stored[] = [
     what: "My courses (taken, credit, in progress), AP and IB scores, your major and minors, boxes you ticked, and your four-year plan",
     where: "Degree checklist",
   },
-  { key: "illini-scheduler:watch:v1", what: "The sections you watch (term, course, section, CRN)", where: "Course pages and Just opened" },
   { key: "illini-scheduler:reviews:v1", what: "Your reviews (course, term, answers and comment) and whether each was posted", where: "Reviews" },
-  { key: "illini-scheduler:alerts:v1", what: "The watched sections you turned seat alerts on for (term and CRN)", where: "Just opened" },
   {
     key: "illini-scheduler:sign-in:v1",
     what: "Your Illinois sign-in while you're signed in: its token, your address and when it expires. This tab only, gone when you close it",
@@ -35,6 +32,24 @@ export const STORED: Stored[] = [
   },
 ];
 
+/**
+ * What the site saved before and no longer does. Seat tracking came down on 2026-12-04 (#409, DECISIONS D114), and
+ * with it the watch list and seat alerts: `forgetRetired` deletes these from every browser that still has them.
+ */
+export const RETIRED: (Stored & { removed: string })[] = [
+  { key: "illini-scheduler:watch:v1", what: "The sections you watched (term, course, section, CRN)", where: "Course pages and Just opened", removed: "2026-12-04" },
+  { key: "illini-scheduler:alerts:v1", what: "The watched sections you turned seat alerts on for (term and CRN)", where: "Just opened", removed: "2026-12-04" },
+];
+
+/** Delete the RETIRED keys. Every page does it once on load (components/ForgetRetired.tsx). */
+export function forgetRetired(): void {
+  try {
+    for (const s of RETIRED) window.localStorage.removeItem(s.key);
+  } catch {
+    /* storage blocked: nothing was saved */
+  }
+}
+
 /** The storage a key lives in: sessionStorage for the sign-in, localStorage for the rest. */
 export function storageFor(s: Stored): Storage | null {
   try {
@@ -45,9 +60,8 @@ export function storageFor(s: Stored): Storage | null {
 }
 
 /**
- * Delete everything this site saved in this browser: every key above, a seat-alert subscription (the alert server is
- * told to forget it first), the sign-in (the API deletes it first, lib/session.ts), and the service worker. Returns how
- * many keys were there.
+ * Delete everything this site saved in this browser: every key above and the retired ones, the sign-in (the API
+ * deletes it first, lib/session.ts), and any service worker left from seat alerts. Returns how many keys were there.
  */
 export async function clearEverything(): Promise<number> {
   let n = 0;
@@ -56,19 +70,13 @@ export async function clearEverything(): Promise<number> {
     await signOut();
   }
   try {
-    for (const s of STORED) {
+    for (const s of [...STORED, ...RETIRED]) {
       const store = storageFor(s);
       if (store?.getItem(s.key) != null) n++;
       store?.removeItem(s.key);
     }
   } catch {
     /* storage blocked: nothing was saved */
-  }
-  try {
-    const cfg = await loadPushConfig();
-    if (cfg) await stopAlerts(cfg);
-  } catch {
-    /* the alert server can't be reached: the browser's subscription still goes with the service worker below */
   }
   try {
     for (const reg of (await navigator.serviceWorker?.getRegistrations()) ?? []) await reg.unregister();

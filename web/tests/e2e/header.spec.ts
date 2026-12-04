@@ -39,13 +39,6 @@ test("the home page keeps its own search: no header search, and / focuses the pa
   await expect(page.locator("#q")).toBeFocused();
 });
 
-test("Just opened isn't a tab, but the page is still there and in the footer", async ({ page }) => {
-  await page.goto("./opened/");
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Just opened" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Just opened" })).toBeVisible();
-  await expect(page.locator("h1")).toBeVisible();
-});
-
 test("375px: Menu is 44px tall, Escape closes the menu, and the cart count is read out", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("./course/CS/124/");

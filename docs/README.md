@@ -24,7 +24,6 @@ contributors. Setup and commands are in the [README](../README.md), and planned 
 | [AP-CREDIT.md](https://github.com/illini-scheduler/data/blob/main/docs/AP-CREDIT.md) (data repository) | The `data/ap-credit/`, `data/ib-credit/` and `data/test-credit/` (SAT and ACT) formats, where CITL's tables are, the weekly check and the corrections made to them | Adding next year's table or fixing one |
 | [BACKEND.md](BACKEND.md) | The HTTP API and hosted MCP server in `api/` as a Supabase Edge Function, the review database and its moderation, sign-in, and the CPU limits | Adding an endpoint, changing reviews, or anything server-side |
 | [brand/README.md](brand/README.md) | The logo files (mark, wordmark, app icon) for light and dark backgrounds, and the brand colours | Making a banner, slide or social card |
-| [PUSH.md](PUSH.md) | Seat alerts with the site closed (Web Push, #16): what's built, what the alert server must do, and how to switch it on | Working on seat alerts |
 | [REDDIT.md](https://github.com/illini-scheduler/data/blob/main/docs/REDDIT.md) (data repository) | The r/UIUC signal (#14): what's built, how to switch it on (Reddit API access, secrets), and the labelled check | Switching it on, or changing how comments are matched |
 | [fixtures/README.md](https://github.com/illini-scheduler/data/blob/main/fixtures/README.md) (data repository) | The real data the tests read instead of the network, when each file was saved and how to refresh it | Refreshing fixtures or adding a test that needs source data |
 

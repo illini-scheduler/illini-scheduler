@@ -1,7 +1,7 @@
 # Illini Scheduler
 
 > An unofficial course planner for University of Illinois Urbana-Champaign students. All its data is public JSON,
-> rebuilt nightly: every course's sections, meeting times and seat status, GPA by course and professor, Rate My
+> rebuilt nightly: every course's sections and meeting times, GPA by course and professor, Rate My
 > Professors ratings, gen-ed categories, summer classes, degree requirements and AP/IB credit.
 
 Not affiliated with the University of Illinois. The data can be out of date. Tell students to confirm sections,
@@ -32,13 +32,12 @@ How to use the data:
 
 - [meta.json](https://illini-scheduler.github.io/illini-scheduler/data/meta.json): build time, current and next term, data windows
 - [search.json](https://illini-scheduler.github.io/illini-scheduler/data/search.json): every course with a page (subject, number, title, credits, gen-eds, GPA) and next term's instructors
-- [course/CS/124.json](https://illini-scheduler.github.io/illini-scheduler/data/course/CS/124.json): one course: sections with CRNs, times, rooms, seats and finals; GPA by term and professor; RMP ratings; offering history. Swap in any subject and number from search.json
+- [course/CS/124.json](https://illini-scheduler.github.io/illini-scheduler/data/course/CS/124.json): one course: sections with CRNs, times, rooms and finals (no seat status: it isn't tracked); GPA by term and professor; RMP ratings; offering history. Swap in any subject and number from search.json
 - [geneds.json](https://illini-scheduler.github.io/illini-scheduler/data/geneds.json): next term's gen-ed courses with GPA, open lectures and the best professor
 - [summer.json](https://illini-scheduler.github.io/illini-scheduler/data/summer.json): the newest summer's classes, sessions and online options
 - [winter.json](https://illini-scheduler.github.io/illini-scheduler/data/winter.json): the coming winter session's classes (same fields)
 - [crns.json](https://illini-scheduler.github.io/illini-scheduler/data/crns.json): CRN to course and section
 - [degrees/index.json](https://illini-scheduler.github.io/illini-scheduler/data/degrees/index.json): every major and minor; each has its requirements in degrees/<id>.json
-- [seat-events.json](https://illini-scheduler.github.io/illini-scheduler/data/seat-events.json): seat status changes from the last 7 days
 
 ## Pages
 
@@ -50,5 +49,4 @@ How to use the data:
 
 - [ap-credit.json](https://illini-scheduler.github.io/illini-scheduler/data/ap-credit.json): course credit for AP scores; ib-credit.json has IB
 - [degrees/gened-courses.json](https://illini-scheduler.github.io/illini-scheduler/data/degrees/gened-courses.json): every course with a gen-ed code
-- [live.json](https://raw.githubusercontent.com/illini-scheduler/illini-scheduler/live-seats/live.json): seat changes in busy courses from the last 48 hours, every ~10 minutes
 - [Source code](https://github.com/illini-scheduler/illini-scheduler)

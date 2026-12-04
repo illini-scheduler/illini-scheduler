@@ -144,7 +144,7 @@ files), always the same. The MCP server's package and the GitHub release carry i
 Never edit the version files by hand. `make release` keeps them in step, and CI fails if they disagree. `make version`
 checks them locally.
 
-1.0.0 is for when the site is ready to be relied on outside the beta: degree data checked by hand, seat alerts. A
+1.0.0 is for when the site is ready to be relied on outside the beta: degree data checked by hand. A
 1.0.0 went out by mistake on 2026-11-27; its tag and release were deleted and the same changes re-released as 0.17.0
 (DECISIONS D69). CI's `versions` check lets the version go down only when the higher one has no tag, as then.
 

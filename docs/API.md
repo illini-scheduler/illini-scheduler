@@ -9,8 +9,10 @@ end of this page.
 
 - **Base URL:** `https://illini-scheduler.github.io/illini-scheduler/data/`
 - **Rebuilt:** nightly, by illini-scheduler/data at 09:00 UTC and deployed by `.github/workflows/pages.yml` at 10:00 UTC.
-  `meta.json` `built_at` says when. Seat status in the files is from the daily availability crawl. `live.json` (below)
-  has changes from the last 48 hours, when the live check runs.
+  `meta.json` `built_at` says when.
+- **No seat status.** Technology Services, who run Course Explorer, asked outside apps not to track it (#408, DECISIONS
+  D114). Every term's `status_known` is false and every section's `status` empty, `seat-events.json` is `[]`, the
+  course feeds have no items and `live.json` is no longer written. The fields stay until a format change removes them.
 - **Format version:** `meta.json` `format_version`. It goes up when a field is renamed or removed, or changes meaning
   or units, and the change goes in [CHANGELOG.md](../CHANGELOG.md). New fields don't change it, so ignore fields you
   don't know.
@@ -28,7 +30,7 @@ end of this page.
 Credit these sources if you republish the data:
 
 - **Course Explorer** (University of Illinois): sections, meeting times, instructors, descriptions, gen-ed
-  attributes, seat status and final exams. History is from Wade Fagen-Ulmschneider's
+  attributes and final exams. History is from Wade Fagen-Ulmschneider's
   [course-catalog](https://github.com/wadefagen/datasets/tree/main/course-catalog) mirror.
 - **[UIUC GPA dataset](https://github.com/wadefagen/datasets/tree/main/gpa)**,
   **[gen-ed list](https://github.com/wadefagen/datasets/tree/main/geneds)** and
@@ -83,13 +85,13 @@ Credit these sources if you republish the data:
 | `renumbered.json` | Old course numbers to new ones | small |
 | `buildings.json` | Where each building in the section data is | ~12 KB |
 | `transit.json` | MTD bus stops, routes and a normal week's times near campus, and places to live | ~170 KB |
-| `seat-events.json` | Seat status changes from the last 7 days | ~300 KB |
+| `seat-events.json` | Seat status changes; `[]` since seat status isn't tracked (#408) | tiny |
 | `degrees/index.json` | Every major and minor | ~60 KB |
 | `degrees/<id>.json` | One program's requirements | 5–150 KB each |
 | `degrees/gened-courses.json` | Every course with a gen-ed code | ~250 KB |
 | `ap-credit.json`, `ib-credit.json`, `test-credit.json` | Course credit for AP, IB, ACT and SAT scores | small |
-| `feeds/<SUBJECT>/<NUMBER>.xml` | RSS feed of one course's seat changes | small |
-| `live.json` (another URL) | Seat changes from the last 48 hours, every ~10 minutes | small |
+| `feeds/<SUBJECT>/<NUMBER>.xml` | RSS feed of one course's seat changes; no items since #408 | small |
+| `live.json` (another URL) | No longer written (#408) | small |
 
 ### `data/meta.json`
 
@@ -122,7 +124,7 @@ Build information. Read it first to learn the current and next term.
 | `buildings.share` | number | Share of next term's in-person meetings whose building has a location, 0 to 1 |
 | `transit_feed_end` | string | Last day of the MTD timetable in `transit.json`; `null` when it couldn't be downloaded |
 | `repo_url` | string | Source code |
-| `live_url` | string | URL of `live.json` |
+| `live_url` | string | URL of `live.json`, which is no longer written (#408) |
 | `n_courses` | number | Course files in `course/` |
 | `history_terms` | string[] | Every term in the offering history, oldest first |
 | `score_priors.subject_gpa.<subject>` | number | Student-weighted recent GPA of the subject |
@@ -217,7 +219,7 @@ One file per course offered this term or next, or with recent GPA data: `data/co
 | `terms.<term>.label` | string | "Spring 2027" (only this term and next) |
 | `terms.<term>.checked_at` | string | When sections and seats were read |
 | `terms.<term>.source` | string | Where they came from |
-| `terms.<term>.status_known` | boolean | Seat status was read (false before registration opens) |
+| `terms.<term>.status_known` | boolean | Seat status was read. Always false since 2026-12-04: seat status isn't tracked (#408) |
 | `terms.<term>.n_primary` | number | Lectures (primary sections) |
 | `terms.<term>.n_open` | number \| null | Lectures open, `null` when status isn't known |
 | `terms.<term>.sections[].crn` | string | CRN, 5 digits |
@@ -471,7 +473,8 @@ downloaded.
 
 ### `data/seat-events.json`
 
-Seat status changes from the last 7 days, newest first, at most 3,000 (the Just opened page).
+Seat status changes from the last 7 days, newest first, at most 3,000. Always `[]` since seat status stopped being
+tracked (#408); the site no longer reads it.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -691,14 +694,14 @@ RHET 105 credit and placement for ACT and SAT scores (#105). Same as `ap-credit.
 
 ### `data/feeds/<SUBJECT>/<NUMBER>.xml`
 
-An RSS 2.0 feed of a course's seat changes (the last 50), for feed readers. One per course in `search.json`.
+An RSS 2.0 feed of a course's seat changes (the last 50), for feed readers. One per course in `search.json`. No items
+since seat status stopped being tracked (#408); the site no longer links them.
 
 ### `live.json`
 
-Seat changes from the last 48 hours, rewritten by illini-scheduler/data's `live-seats.yml`, which is scheduled every
-10 minutes but which GitHub runs a few times a day (docs/LIMITATIONS.md). It isn't under `data/`: read it from
-`meta.json` `live_url`, today `https://raw.githubusercontent.com/illini-scheduler/data/live-seats/live.json` (the old
-copy in this repository's `live-seats` branch is no longer written). Only the busiest next-term courses are re-read.
+No longer written: illini-scheduler/data's `live-seats.yml` stopped on 2026-12-04, as Technology Services asked
+(#408, DECISIONS D114). It held seat changes from the last 48 hours, at `meta.json` `live_url`. The fields below are
+what the last copies had.
 
 | Field | Type | Meaning |
 | --- | --- | --- |

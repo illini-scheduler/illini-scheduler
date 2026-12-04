@@ -11,7 +11,8 @@ export const OLD_SITE_HASH = "#old-site=";
 
 /**
  * The keys the old address passes on: every key on the privacy page (lib/privacy.ts) on 2026-11-29 but seat alerts,
- * whose push subscription belongs to the old address and can't move. tools/old-address.js lists the same ones.
+ * whose push subscription belongs to the old address and can't move. tools/old-address.js lists the same ones. The
+ * watch list it also sends is dropped: the site has none since #409.
  */
 export const OLD_SITE_KEYS = [
   CART_KEY,
@@ -21,7 +22,6 @@ export const OLD_SITE_KEYS = [
   "illini-scheduler:home:v1",
   "illini-score-weights",
   "illini-scheduler:mycourses:v1",
-  "illini-scheduler:watch:v1",
 ] as const;
 
 /** The schedule: the active plan's courses and must-haves, and the list of plans. They never move one at a time. */
