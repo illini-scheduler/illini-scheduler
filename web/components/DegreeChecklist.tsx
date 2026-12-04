@@ -160,7 +160,8 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
   }, [st.program]);
 
   // each minor's file loads once; removing a minor keeps it, so picking it again is instant
-  const minorKey = st.minors.join(",");
+  // (the second major's file loads and evaluates the same way, so it shares this cache)
+  const minorKey = [...st.minors, ...(st.major2 ? [st.major2] : [])].join(",");
   useEffect(() => {
     for (const id of minorKey ? minorKey.split(",") : []) {
       if (fullMinorDegs[id] || minorErrors[id]) continue;
@@ -199,14 +200,21 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
     [st.minors, st.ticked, minorDegs, apReady, allCourses],
   );
   const minorOverlap = useMemo(() => sharedByMinors(minorEvs), [minorEvs]);
-  // coursework a minor needs distinct from the major (#112): the major's own requirements, and each other minor's
-  const majorUses = useMemo(() => (ev ? programCourses(ev) : new Set<string>()), [ev]);
+  // the second major (#400), and the courses that count toward both majors
+  const major2Deg = st.major2 ? minorDegs[st.major2] : undefined;
+  const major2Ev = useMemo(
+    () => (major2Deg && apReady ? evaluate(major2Deg, allCourses, ticksOf(st.ticked, st.major2)) : null),
+    [major2Deg, st.ticked, st.major2, apReady, allCourses],
+  );
+  const bothMajors = useMemo(() => (ev && major2Ev ? [...ev.usedBy.keys()].filter((c) => major2Ev.usedBy.has(c)) : []), [ev, major2Ev]);
+  // coursework a minor needs distinct from the major (#112): the major's own requirements (both majors', with a second one), and each other minor's
+  const majorUses = useMemo(() => new Set([...(ev ? programCourses(ev) : []), ...(major2Ev ? programCourses(major2Ev) : [])]), [ev, major2Ev]);
   const minorUses = useMemo(() => new Map([...minorEvs].map(([id, e]) => [id, e ? programCourses(e) : new Set<string>()])), [minorEvs]);
   const patterns = useMemo(() => new Map(index?.courses.map((c) => [`${c.s} ${c.n}`, c.o]) ?? []), [index]);
   const indexHours = useMemo(() => new Map(index?.courses.map((c) => [`${c.s} ${c.n}`, parseHours(c.c)?.[0] ?? 0]) ?? []), [index]);
   const creditHours = (code: string) => allCourses.find((c) => `${c.s} ${c.n}` === code)?.hours ?? indexHours.get(code) ?? 0;
   const generatedOn = majors.find((p) => p.id === st.program)?.generated;
-  const nameOf = (id: string) => minors.find((p) => p.id === id)?.program ?? id;
+  const nameOf = (id: string) => [...minors, ...majors].find((p) => p.id === id)?.program ?? id;
   const taken = useMemo(() => new Set(allCourses.map((c) => `${c.s} ${c.n}`)), [allCourses]);
   const lookup = useMemo(() => {
     const byCode = new Map(index?.courses.map((c) => [`${c.s} ${c.n}`, c.c]) ?? []);
@@ -217,6 +225,10 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
   const terms = useMemo(() => planTerms(st.plan, meta.next_term), [st.plan, meta.next_term]);
   const planning = Object.keys(st.plan.terms).length > 0;
   const finish = useMemo(() => (deg && apReady && planning ? finishTerms(deg, allCourses, majorTicks, st.plan, terms) : null), [deg, apReady, planning, allCourses, majorTicks, st.plan, terms]);
+  const major2Finish = useMemo(
+    () => (major2Deg && apReady && planning ? finishTerms(major2Deg, allCourses, ticksOf(st.ticked, st.major2), st.plan, terms) : null),
+    [major2Deg, st.ticked, st.major2, apReady, planning, allCourses, st.plan, terms],
+  );
   const minorFinish = useMemo(
     () => new Map(st.minors.map((id) => [id, minorDegs[id] && apReady && planning ? finishTerms(minorDegs[id], allCourses, ticksOf(st.ticked, id), st.plan, terms) : null])),
     [st.minors, st.ticked, minorDegs, apReady, planning, allCourses, st.plan, terms],
@@ -257,18 +269,36 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
         </div>
       )}
 
-      <Step n={1} title="Your program" summary={programSummary(selectedMajor, st.minors.flatMap((id) => minors.filter((p) => p.id === id)))}>
+      <Step n={1} title="Your program" summary={programSummary(selectedMajor, majors.find((p) => p.id === st.major2), st.minors.flatMap((id) => minors.filter((p) => p.id === id)))}>
         {/* grid-cols-1 (minmax(0, 1fr)) so a long <select> option can't widen the column past a phone screen */}
         <div className="grid max-w-4xl grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
           <ProgramPicker
             programs={majors}
             value={st.program}
-            onChange={(program) => update({ ...st, program })}
+            // picking the second major as the first moves it out of the second slot
+            onChange={(program) => update({ ...st, program, ...(st.major2 === program && { major2: "", ticked: st.ticked.filter((t) => !t.startsWith(minorTick(program))) }) })}
             label="Major"
             idPrefix="program"
             noun={["major", "majors"]}
             hint="finance, CS, MCB"
           />
+          {st.program && majors.length > 1 && (
+            <ProgramPicker
+              programs={majors.filter((p) => p.id !== st.program)}
+              value={st.major2}
+              // a different second major starts with none of the old one's boxes ticked
+              onChange={(next) => update({ ...st, major2: next, ticked: st.major2 ? st.ticked.filter((t) => !t.startsWith(minorTick(st.major2))) : st.ticked })}
+              label={
+                <>
+                  Second major <span className="font-normal text-muted">(dual or additional, optional)</span>
+                </>
+              }
+              idPrefix="major-2"
+              noun={["major", "majors"]}
+              hint="finance, CS, MCB"
+              clearable
+            />
+          )}
           {minors.length > 0 &&
             [...st.minors, ...(st.minors.length < MAX_MINORS ? [""] : [])].map((id, k) => (
               <ProgramPicker
@@ -351,6 +381,46 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
           {st.program && !ev && !error && <p className="min-h-screen text-muted">Loading requirements…</p>}
           {deg && ev && <Checklist deg={deg} results={ev.results} st={st} update={update} taken={taken} meta={meta} weights={weights} hours={hours} apHours={apHours} tickPrefix="" finish={finish} />}
       </section>
+
+      {st.major2 && (
+        <section aria-label={`${nameOf(st.major2)} requirements`} className="min-w-0 border-t-4 border-heading pt-6" data-testid="major2-checklist" data-major2={st.major2}>
+          {minorErrors[st.major2] && (
+            <p className="flex items-start gap-2" role="alert">
+              <Icon name="alert" className="mt-1" />
+              Couldn&apos;t load the second major&apos;s requirements ({minorErrors[st.major2]}). Reload to try again.
+            </p>
+          )}
+          <p className="mb-4 flex max-w-3xl items-start gap-2 rounded bg-panel p-3">
+            <Icon name="info" className="mt-1 shrink-0 text-heading" />
+            <span>
+              Your courses are checked against both majors. Colleges set their own rules for a second major and for how many hours can count toward both, so check
+              each major&apos;s catalog page and ask your advisor.{" "}
+              {majors.find((p) => p.id === st.major2)?.generated && (
+                <>This was read automatically from its page on {fmtDate(majors.find((p) => p.id === st.major2)!.generated!)}; check that page before you rely on it.</>
+              )}
+            </span>
+          </p>
+          {bothMajors.length > 0 && (
+            <p className="mb-4 flex max-w-3xl items-start gap-2 rounded bg-panel p-3" data-testid="major2-overlap">
+              <Icon name="alert" className="mt-1 shrink-0 text-heading" />
+              <span>
+                {bothMajors.map((c, i) => (
+                  <span key={c}>
+                    {i > 0 && "; "}
+                    <strong>{c}</strong>
+                  </span>
+                ))}{" "}
+                count{bothMajors.length === 1 ? "s" : ""} toward both majors here. The catalog doesn&apos;t give a rule we can read for one course counting toward two majors, so
+                {bothMajors.length === 1 ? " it's" : " they're"} counted in both: ask your advisor.
+              </span>
+            </p>
+          )}
+          {!major2Ev && !minorErrors[st.major2] && <p className="text-muted">Loading the second major&apos;s requirements…</p>}
+          {major2Deg && major2Ev && (
+            <Checklist deg={major2Deg} results={major2Ev.results} st={st} update={update} taken={taken} meta={meta} weights={weights} hours={null} apHours={0} tickPrefix={minorTick(st.major2)} finish={major2Finish} second />
+          )}
+        </section>
+      )}
 
       {st.minors.map((id, k) => {
         const minorDeg = minorDegs[id];
@@ -479,8 +549,8 @@ function Step({ n, title, summary, children }: { n: number; title: string; summa
 }
 
 /** Step 1's summary: "Major - Finance + Data Science, Minor - Business", or nothing before a major or minor is picked. */
-function programSummary(major: { program: string } | undefined, minors: { program: string; type?: string }[]): string {
-  const parts = [...(major ? [`Major - ${shortProgramName(major.program)}`] : []), ...minors.map((m) => `${m.type === "certificate" ? "Certificate" : "Minor"} - ${shortProgramName(m.program)}`)];
+function programSummary(major: { program: string } | undefined, major2: { program: string } | undefined, minors: { program: string; type?: string }[]): string {
+  const parts = [...(major ? [`Major - ${shortProgramName(major.program)}`] : []), ...(major2 ? [`Second major - ${shortProgramName(major2.program)}`] : []), ...minors.map((m) => `${m.type === "certificate" ? "Certificate" : "Minor"} - ${shortProgramName(m.program)}`)];
   return parts.join(", ");
 }
 
@@ -1096,6 +1166,7 @@ function Checklist({
   apHours,
   tickPrefix,
   finish,
+  second = false,
 }: {
   deg: Degree;
   results: GroupResult[];
@@ -1108,6 +1179,7 @@ function Checklist({
   apHours: number;
   tickPrefix: string; // "" for the major, minorTick(id) for a minor
   finish: Map<string, FinishAt> | null; // the term the four-year plan finishes each requirement in
+  second?: boolean; // the second major: its own header and progress, without the weights box that the first major's checklist already has
 }) {
   const minor = deg.type === "minor" || deg.type === "certificate";
   const kind = deg.type === "certificate" ? "certificate" : "minor";
@@ -1142,7 +1214,7 @@ function Checklist({
           )}
         </p>
         <h3 className="mt-2 font-display text-xl font-bold text-heading">
-          {minor && <span className="mr-2 align-middle text-sm font-semibold tracking-wide text-muted uppercase">{kind} </span>}
+          {(minor || second) && <span className="mr-2 align-middle text-sm font-semibold tracking-wide text-muted uppercase">{second ? "second major" : kind} </span>}
           {deg.program}
         </h3>
         {deg.tracks?.length ? (
@@ -1167,7 +1239,7 @@ function Checklist({
             </span>
           </label>
         ) : null}
-        <p className="mt-3 text-lg" data-testid={minor ? "minor-progress" : "degree-progress"}>
+        <p className="mt-3 text-lg" data-testid={minor ? "minor-progress" : second ? "major2-progress" : "degree-progress"}>
           <span className="font-semibold text-heading tnum">
             {counts("done")} of {total}
           </span>{" "}
@@ -1181,7 +1253,7 @@ function Checklist({
           <div className="bg-heading/15" style={{ width: `${(100 * counts("partial")) / total}%` }} />
         </div>
         {deg.unknown.length > 0 && <p className="mt-2 text-sm text-muted">Not in this site&apos;s course data, so not shown as options: {deg.unknown.join(", ")}.</p>}
-        {meta.score_priors && !minor && <WeightsControl className="mt-4" />}
+        {meta.score_priors && !minor && !second && <WeightsControl className="mt-4" />}
         {!minor && <NextCourses results={results} deg={deg} taken={taken} nextTerm={meta.next_term} priors={meta.score_priors} weights={weights} />}
       </header>
 

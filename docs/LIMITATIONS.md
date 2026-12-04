@@ -208,6 +208,10 @@ you change something listed here, change this page in the same pull request.
   shows as "rules unclear" instead of being guessed. A course approved for Advanced Composition or Quantitative
   Reasoning II counts for its other gen-ed category too. Two program groups that list the same course (common in
   Grainger programs) are still unclear until an advisor confirms them (#18).
+- **A second major** gets its own checklist from the same courses (#400). A course that counts toward both majors is
+  counted in both and listed, because no catalog rule we can read says how many hours may be shared: ask your advisor.
+  A minor's "distinct from your major" rule treats both majors as "the major". The schedule builder's "Restricted to
+  students in ..." checks and the four-year plan still use the first major only.
 
 ## Development
 

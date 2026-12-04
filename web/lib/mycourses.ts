@@ -7,14 +7,14 @@ export type CourseStatus = "done" | "credit" | "in_progress";
 /** `hours` and `ap` are set only on courses worked out from AP or IB scores (lib/apcredit.ts), never on the student's own. */
 export type MyCourse = { s: string; n: string; status: CourseStatus; hours?: number; ap?: string };
 /**
- * `program` is the major; `minors` are optional (up to MAX_MINORS). `ticked` holds the major's hand-ticked group ids and
- * each minor's as minorTick(minor) + id ("history-minor--language"): group and program ids never contain "--", so none
- * can collide. Lists and links from before #111 held one minor and wrote its ticks as "mn--language"; they're read as
+ * `program` is the major; `major2` is an optional second major (a dual or additional major, #400); `minors` are optional
+ * (up to MAX_MINORS). `ticked` holds the major's hand-ticked group ids and each minor's, and the second major's, as
+ * minorTick(id) + group id ("history-minor--language"): group and program ids never contain "--", so none can collide. Lists and links from before #111 held one minor and wrote its ticks as "mn--language"; they're read as
  * the first minor's.
  * `year`: the AP and IB tables' entering year ("2026" = 2026-2027; "" = the newest). `declined`: AP or IB credit switched off.
  * `plan`: the four-year plan (lib/plan.ts); lists and links from before #114 have none.
  */
-export type MyState = { courses: MyCourse[]; program: string; minors: string[]; ticked: string[]; ap: ApScore[]; ib: IbScore[]; tests: TestScore[]; tracks: string[]; year: string; declined: string[]; plan: Plan };
+export type MyState = { courses: MyCourse[]; program: string; major2: string; minors: string[]; ticked: string[]; ap: ApScore[]; ib: IbScore[]; tests: TestScore[]; tracks: string[]; year: string; declined: string[]; plan: Plan };
 export const MAX_MINORS = 3;
 /** The prefix of a minor's tick ids. */
 export const minorTick = (minor: string) => `${minor}--`;
@@ -30,7 +30,7 @@ const KEY = "illini-scheduler:mycourses:v1";
 const EVENT = "illini-mycourses-change";
 const SUFFIX: Record<CourseStatus, string> = { done: "", credit: "~c", in_progress: "~p" };
 
-export const EMPTY: MyState = { courses: [], program: "", minors: [], ticked: [], ap: [], ib: [], tests: [], tracks: [], year: "", declined: [], plan: EMPTY_PLAN };
+export const EMPTY: MyState = { courses: [], program: "", major2: "", minors: [], ticked: [], ap: [], ib: [], tests: [], tracks: [], year: "", declined: [], plan: EMPTY_PLAN };
 const SLUG = /^[a-z0-9-]*$/;
 const TICK = /^[a-z0-9-]+$/;
 
@@ -42,7 +42,10 @@ function decodeMinors(param: unknown): string[] {
   return out;
 }
 
-/** Tick ids, with the one-minor format ("mn--x") moved to the first minor, and a minor's ticks kept only while it's picked. */
+/** A second major that is a real program id and not the first major (a link can't make one program both). */
+const cleanMajor2 = (id: unknown, major: string) => (typeof id === "string" && SLUG.test(id) && id !== major ? id : "");
+
+/** Tick ids, with the one-minor format ("mn--x") moved to the first minor, and a minor's (or the second major's) ticks kept only while it's picked. */
 function decodeTicks(raw: unknown[], minors: string[]): string[] {
   const out: string[] = [];
   for (const t of raw) {
@@ -113,6 +116,7 @@ export function encodeState(st: MyState): string {
   return JSON.stringify({
     c: encodeCourses(st.courses),
     p: st.program,
+    p2: st.major2,
     n: st.minors.join(","),
     x: st.ticked,
     a: encodeAp(st.ap),
@@ -130,13 +134,16 @@ export function encodeState(st: MyState): string {
 export function decodeState(raw: string | null): MyState {
   if (!raw) return EMPTY;
   try {
-    const o = JSON.parse(raw) as { c?: string; p?: string; n?: string; x?: unknown; a?: unknown; i?: unknown; t?: unknown; tr?: unknown; y?: unknown; d?: unknown; g?: unknown; gs?: unknown; pl?: unknown };
+    const o = JSON.parse(raw) as { c?: string; p?: string; p2?: string; n?: string; x?: unknown; a?: unknown; i?: unknown; t?: unknown; tr?: unknown; y?: unknown; d?: unknown; g?: unknown; gs?: unknown; pl?: unknown };
     const minors = decodeMinors(o.n);
+    const program = typeof o.p === "string" && SLUG.test(o.p) ? o.p : "";
+    const major2 = cleanMajor2(o.p2, program);
     return {
       courses: decodeCourses(o.c),
-      program: typeof o.p === "string" && SLUG.test(o.p) ? o.p : "",
+      program,
+      major2,
       minors,
-      ticked: Array.isArray(o.x) ? decodeTicks(o.x, minors) : [],
+      ticked: Array.isArray(o.x) ? decodeTicks(o.x, major2 ? [...minors, major2] : minors) : [],
       ap: decodeAp(typeof o.a === "string" ? o.a : ""),
       ib: decodeIb(typeof o.i === "string" ? o.i : ""),
       tests: decodeTest(typeof o.t === "string" ? o.t : ""),
@@ -177,12 +184,13 @@ export function onMineChange(fn: () => void): () => void {
 }
 
 /**
- * URL params for a shareable checklist: ?p=<major>&mn=<minor>,<minor>&m=<courses>&x=<ticked groups>&a=<AP scores>
+ * URL params for a shareable checklist: ?p=<major>&p2=<second major>&mn=<minor>,<minor>&m=<courses>&x=<ticked groups>&a=<AP scores>
  * &i=<IB scores>&t=<ACT and SAT scores>&tr=<program:track picked>&y=<entering year>&d=<declined AP or IB credit>&g=<graduation term>&gs=1 (summers)&pl=<planned terms>.
  */
 export function stateToParams(st: MyState, params: URLSearchParams): void {
   const put = (k: string, v: string) => (v ? params.set(k, v) : params.delete(k));
   put("p", st.program);
+  put("p2", st.major2);
   put("mn", st.minors.join(","));
   put("m", encodeCourses(st.courses));
   put("x", st.ticked.join(","));
@@ -198,17 +206,20 @@ export function stateToParams(st: MyState, params: URLSearchParams): void {
   put("pl", encodePlanTerms(st.plan));
 }
 
-const PARAMS = ["m", "p", "mn", "x", "a", "i", "t", "tr", "y", "d", "g", "pl"];
+const PARAMS = ["m", "p", "p2", "mn", "x", "a", "i", "t", "tr", "y", "d", "g", "pl"];
 
 export function stateFromParams(params: URLSearchParams): MyState | null {
   if (!PARAMS.some((k) => params.has(k))) return null;
   const p = params.get("p") ?? "";
   const minors = decodeMinors(params.get("mn"));
+  const program = SLUG.test(p) ? p : "";
+  const major2 = cleanMajor2(params.get("p2") ?? "", program);
   return {
     courses: decodeCourses(params.get("m")),
-    program: SLUG.test(p) ? p : "",
+    program,
+    major2,
     minors,
-    ticked: decodeTicks((params.get("x") ?? "").split(","), minors),
+    ticked: decodeTicks((params.get("x") ?? "").split(","), major2 ? [...minors, major2] : minors),
     ap: decodeAp(params.get("a")),
     ib: decodeIb(params.get("i")),
     tests: decodeTest(params.get("t")),

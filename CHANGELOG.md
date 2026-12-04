@@ -10,6 +10,12 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- Degree checklist: add an optional **Second major** (a dual or additional major) beside your major. It gets its own checklist from the same courses, is kept in your share link, and a note lists any course that counts toward both majors (#400).
+- A **Sign in** page (`/sign-in/`): the header's Sign in opens it and brings you back to the page you were on.
+  It has **Sign in with Google**, and **Sign in with Microsoft** marked coming soon until it's turned on. Signed in, it says so, with Your data and Sign out (#390).
+
 ### Changed
 
 - The header's Sign in is a dropdown with **Reviews** right under it (Reviews moved out of the tabs on wide screens). Once you're signed in the same dropdown shows your NetID, with Your data and **Sign out**.
@@ -19,11 +25,6 @@ history).
 ### Fixed
 
 - The (i) boxes no longer cut off long links, like a catalog address.
-
-### Added
-
-- A **Sign in** page (`/sign-in/`): the header's Sign in opens it and brings you back to the page you were on.
-  It has **Sign in with Google**, and **Sign in with Microsoft** marked coming soon until it's turned on. Signed in, it says so, with Your data and Sign out (#390).
 
 ## [0.19.0] - 2026-12-01
 

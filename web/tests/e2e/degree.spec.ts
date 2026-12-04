@@ -353,3 +353,37 @@ test("level and class standing set in step 1 are the schedule builder's About yo
   await expect(builder.getByLabel("Class standing")).toHaveValue("junior");
   await expect(builder.getByTestId("about-major")).toContainText("Finance, BS");
 });
+
+test("a second major gets its own checklist from the same course list, in the link, and can be removed (#400)", async ({ page }) => {
+  await page.goto("./degree/?p=finance-data-science&m=STAT107,MATH220");
+  await expect(page.getByTestId("degree-progress")).toBeVisible();
+  await expect(page.getByTestId("major2-checklist")).toHaveCount(0); // optional: none until you pick one
+  const second = page.getByRole("combobox", { name: /Second major/ });
+  await second.fill("computer science");
+  await page.getByRole("option", { name: /^Computer Science, BS/ }).first().click();
+  await expect(page).toHaveURL(/p2=computer-science/);
+  const checklist = page.getByTestId("major2-checklist");
+  await expect(checklist.getByRole("heading", { level: 3, name: /Computer Science/ })).toBeVisible();
+  await expect(page.getByTestId("major2-progress")).toContainText("requirements done");
+  await expect(page.getByTestId("step-1-summary")).toContainText("Second major - ");
+  // the first major's checklist is still there, and a program can't be both majors
+  await expect(page.getByTestId("degree-progress")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("major2-checklist")).toBeVisible();
+  await expect(second).toHaveValue(/Computer Science/);
+  await second.fill("finance");
+  await expect(page.getByRole("option", { name: /Finance \+ Data Science/ })).toHaveCount(0);
+  await second.press("Escape");
+  // remove it
+  await page.getByRole("button", { name: /^Remove Computer Science/ }).click();
+  await expect(page.getByTestId("major2-checklist")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/p2=/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});
+
+test("375px: the second major fits the phone screen (#400)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("./degree/?p=finance-data-science&p2=computer-science-bs&m=STAT107");
+  await expect(page.getByTestId("major2-checklist")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
