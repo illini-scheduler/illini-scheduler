@@ -2393,10 +2393,14 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 
 - **D113.1 One project address.** `illinischeduler@gmail.com`, kept in `CONTACT_EMAIL` (`web/lib/contact.ts`) so
   every page that shows it agrees. Not a maintainer's own address and not a second mailbox. #283 puts it on the
-  privacy and data sources pages too.
+  privacy and data sources pages too (D113.4).
 - **D113.2 On every review, next to Report.** "Ask for removal" opens an email with `Removal request: review <id>` as
   the subject, so the sender needn't describe the review; the address shows beside it for browsers without an email
   app. No sign-in and no GitHub account: most professors won't open an issue, and a complaint that goes to their
   department first is a risk to the project.
 - **D113.3 Same target as reports.** Emails are answered within 2 days, by the contributors who check reports, and
   judged by the same posting rules (BACKEND.md, Moderating reviews). The terms page says so.
+- **D113.4 Corrections too (#283).** The privacy, terms and data sources pages give the same address, alongside the
+  GitHub issue for anyone happy to ask in public. The terms page's Corrections and removals section commits to what
+  #283 set: a wrong Rate My Professors match fixed within a week with a dated `name_overrides.csv` row, and anything
+  not from a public source removed or hidden.

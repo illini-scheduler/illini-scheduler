@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Data sources",
@@ -107,7 +108,15 @@ export default function DataSourcesPage() {
             Rate My Professors
           </a>
           , written by students and not checked by the University. The site keeps them for up to 7 days before reading them again, and works without them. Its matches between
-          Course Explorer names and Rate My Professors profiles can be wrong.
+          Course Explorer names and Rate My Professors profiles can be wrong: an instructor shown with someone else&apos;s ratings can email{" "}
+          <a className={LINK} href={`mailto:${CONTACT_EMAIL}`} data-testid="contact-email">
+            {CONTACT_EMAIL}
+          </a>
+          , and it&apos;s fixed within a week (see{" "}
+          <Link className={LINK} href="/terms/#corrections">
+            corrections and removals
+          </Link>
+          ).
         </p>
       </Source>
     </div>

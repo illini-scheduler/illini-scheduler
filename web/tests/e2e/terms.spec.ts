@@ -30,3 +30,25 @@ test("the review form links to the rules for posting a review", async ({ page })
   await expect(rules).toContainText("A maintainer answers within 2 days");
   await expect(rules.getByRole("link", { name: "GitHub issue" })).toHaveCount(0);
 });
+
+// #283: a private way to ask for a correction or removal, on the privacy, terms and data sources pages.
+test("375px: the privacy, terms and data sources pages give the contact address, and the terms say what happens to a request", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const path of ["./privacy/", "./terms/", "./data-sources/"]) {
+    await page.goto(path);
+    const email = page.locator("main").getByTestId("contact-email");
+    await expect(email).toHaveText("illinischeduler@gmail.com");
+    await expect(email).toHaveAttribute("href", "mailto:illinischeduler@gmail.com");
+    await email.scrollIntoViewIfNeeded();
+    await expect(email).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  }
+  await page.goto("./terms/#corrections");
+  const corrections = page.getByTestId("corrections");
+  await expect(corrections).toContainText("A wrong Rate My Professors match");
+  await expect(corrections).toContainText("is fixed within a week");
+  await expect(corrections).toContainText("Anything not from a public source is removed or hidden");
+  await page.goto("./data-sources/");
+  await page.getByRole("link", { name: "corrections and removals" }).click();
+  await expect(page).toHaveURL(/\/terms\/#corrections$/);
+});

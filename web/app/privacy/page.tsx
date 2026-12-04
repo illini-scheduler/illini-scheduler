@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ClearData from "@/components/ClearData";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { getMeta } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
 import { STORED } from "@/lib/privacy";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 /** Change this date in the same pull request as any change the page describes (#141). */
-const UPDATED = "2026-12-01";
+const UPDATED = "2026-12-04";
 const LINK = "text-action underline hover:text-action-dark";
 const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 
@@ -168,7 +169,10 @@ export default function PrivacyPage() {
         </h2>
         <p className="mt-2">
           Illini Scheduler is an unofficial student project, not run by the University of Illinois. Ask about this page, or report something it gets
-          wrong, in a{" "}
+          wrong, privately at{" "}
+          <a className={LINK} href={`mailto:${CONTACT_EMAIL}`} data-testid="contact-email">
+            {CONTACT_EMAIL}
+          </a> or in public in a{" "}
           <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/issues/new`}>
             GitHub issue
           </a>

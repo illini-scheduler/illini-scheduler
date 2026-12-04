@@ -129,6 +129,36 @@ export default function TermsPage() {
         <p className="mt-2">Reviews are students&apos; opinions, not the site&apos;s. Reviews posted here may not be used to train AI models.</p>
       </section>
 
+      <section id="corrections" aria-labelledby="corrections-h" data-testid="corrections">
+        <h2 id="corrections-h" className={H2}>
+          Corrections and removals
+        </h2>
+        <p className="mt-2">
+          An instructor asking about their own grades, ratings or badges, or anyone reporting something the site gets wrong, can email{" "}
+          <a className={LINK} href={`mailto:${CONTACT_EMAIL}`}>
+            {CONTACT_EMAIL}
+          </a>
+          : no GitHub account needed, and nothing you send is posted in public.
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            <strong>A wrong Rate My Professors match</strong> (an instructor shown with someone else&apos;s ratings) is fixed within a week, with a dated
+            row in the list of name matches so the next update keeps it fixed.
+          </li>
+          <li>
+            <strong>Anything not from a public source</strong> is removed or hidden. Grades, schedules, badges and ratings are copied from the public
+            sources on the{" "}
+            <Link className={LINK} href="/data-sources/">
+              data sources page
+            </Link>
+            ; a mistake in the source itself is corrected there first.
+          </li>
+          <li>
+            <strong>A student review</strong> is judged by the rules above, within 2 days.
+          </li>
+        </ul>
+      </section>
+
       <section aria-labelledby="more-h">
         <h2 id="more-h" className={H2}>
           More
@@ -142,7 +172,10 @@ export default function TermsPage() {
           <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/blob/main/docs/AI-USE.md`}>
             AI use policy
           </a>
-          . Ask about these terms, or report something the site gets wrong, in a{" "}
+          . Ask about these terms, or report something the site gets wrong, at{" "}
+          <a className={LINK} href={`mailto:${CONTACT_EMAIL}`} data-testid="contact-email">
+            {CONTACT_EMAIL}
+          </a> or in a{" "}
           <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/issues/new`}>
             GitHub issue
           </a>
