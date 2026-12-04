@@ -10,8 +10,11 @@ history).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-04
+
 ### Added
 
+- Questions and feature ideas have a home in [GitHub Discussions](https://github.com/illini-scheduler/illini-scheduler/discussions), and reporting a bug on GitHub opens a short form that asks for the page link and site version.
 - Degree checklist: add an optional **Second major** (a dual or additional major) beside your major. It gets its own checklist from the same courses, is kept in your share link, and a note lists any course that counts toward both majors (#400).
 - A **Sign in** page (`/sign-in/`): the header's Sign in opens it and brings you back to the page you were on.
   It has **Sign in with Google**, and **Sign in with Microsoft** marked coming soon until it's turned on. Signed in, it says so, with Your data and Sign out (#390).
@@ -705,7 +708,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.16.0...v0.17.0
