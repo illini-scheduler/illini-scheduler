@@ -443,3 +443,22 @@ test("1280px: the whole form fits on the first screen, without scrolling", async
   await page.getByRole("button", { name: "Add Clear lectures" }).click();
   await expect(save).toBeInViewport({ ratio: 1 });
 });
+
+test("375px, signed out: every review has an Ask for removal email with its id, on the Reviews page and a course page (#394)", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const reviews = [approved("challen|geoffrey", "Removal link review")];
+  await backend(page, baseURL, reviews);
+  const id = reviews[0].id;
+  const check = async (card: import("@playwright/test").Locator) => {
+    const link = card.getByTestId("removal-email");
+    await expect(link).toHaveText("Ask for removal");
+    await expect(link).toHaveAttribute("href", `mailto:illinischeduler@gmail.com?subject=${encodeURIComponent(`Removal request: review ${id}`)}`);
+    await expect(card).toContainText("illinischeduler@gmail.com"); // readable without an email app
+  };
+  await page.goto("./reviews/?course=CS124&prof=challen%7Cgeoffrey");
+  await check(page.getByTestId("our-reviews").getByTestId("public-review").first());
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.goto("./course/CS/124/");
+  await check(page.getByTestId("student-reviews").getByTestId("public-review").first());
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});

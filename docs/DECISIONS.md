@@ -2197,8 +2197,9 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D103.2 What isn't allowed follows the report reasons.** Personal attacks, slurs and threats; naming or describing
   another student or a TA; contact details; spam or a course you didn't take; anything not about the course. Each one
   maps to a reason in `REPORT_REASONS`, so a reader can report what the rules forbid.
-- **D103.3 Taking a review down.** A professor, or anyone a review names, reports it or asks in a GitHub issue, the
-  path a student used to delete their own review (D99.6) before Your data (#379) let them do it themselves. A private way to ask is #283; until then the issue is the only one.
+- **D103.3 Taking a review down.** A professor, or anyone a review names, reports it or emails the project address
+  from the review's "Ask for removal" link (#394, D113). Before #394 the only way without a sign-in was a GitHub
+  issue, the path a student used to delete their own review (D99.6) before Your data (#379) let them do it themselves.
   Maintainers may hide or delete a review that breaks the rules without a report (BACKEND.md, Moderating reviews).
 - **D103.4 The small-class warning.** D101.1 shows the term and professor on every review, so the rules tell the
   student to leave out anything only they would know.
@@ -2387,3 +2388,15 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   now reads; they were relabelled to the new reading, and the scores are unchanged (100: none wrong; 50: one stricter).
 - **D112.6 The section reader too.** It now also reads "Junior, Senior, or Graduate class standing" without "students
   with", and "Sophomore or above", so the schedule builder's About you checks those sections as well.
+
+## Asking for a review to come down by email (2026-12-04, #394)
+
+- **D113.1 One project address.** `illinischeduler@gmail.com`, kept in `CONTACT_EMAIL` (`web/lib/contact.ts`) so
+  every page that shows it agrees. Not a maintainer's own address and not a second mailbox. #283 puts it on the
+  privacy and data sources pages too.
+- **D113.2 On every review, next to Report.** "Ask for removal" opens an email with `Removal request: review <id>` as
+  the subject, so the sender needn't describe the review; the address shows beside it for browsers without an email
+  app. No sign-in and no GitHub account: most professors won't open an issue, and a complaint that goes to their
+  department first is a risk to the project.
+- **D113.3 Same target as reports.** Emails are answered within 2 days, by the contributors who check reports, and
+  judged by the same posting rules (BACKEND.md, Moderating reviews). The terms page says so.

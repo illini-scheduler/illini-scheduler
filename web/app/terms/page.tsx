@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getMeta } from "@/lib/data";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { fmtDate } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 /** Change this date in the same pull request as any change the page describes (#141). */
-const UPDATED = "2026-12-01";
+const UPDATED = "2026-12-04";
 const LINK = "text-action underline hover:text-action-dark";
 const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 const H2 = "font-display text-xl font-bold text-heading";
@@ -112,11 +113,13 @@ export default function TermsPage() {
             it, and may hide or delete a review that breaks these rules without any report.
           </li>
           <li>
-            <strong>Asking for a review to come down.</strong> A professor, or anyone a review names, can report it, or ask in a{" "}
-            <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/issues`}>
-              GitHub issue
-            </a>{" "}
-            naming the course, the term and what it said. To delete a review you posted, sign in on{" "}
+            <strong>Asking for a review to come down.</strong> A professor, or anyone a review names, can report it, or email{" "}
+            <a className={LINK} href={`mailto:${CONTACT_EMAIL}`} data-testid="terms-contact">
+              {CONTACT_EMAIL}
+            </a>
+            : no sign-in or GitHub account needed. Each review&apos;s &ldquo;Ask for removal&rdquo; link fills in which review it is; otherwise
+            name the course, the term and what it said. A maintainer answers within 2 days, the same as a report, and judges the request by these
+            rules. Who wrote a review is never shared, and requests are never posted in public. To delete a review you posted, sign in on{" "}
             <Link className={LINK} href="/your-data/">
               Your data
             </Link>
