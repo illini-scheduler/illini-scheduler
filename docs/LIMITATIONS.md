@@ -138,6 +138,12 @@ update this page in the same pull request.
   withdrawals, terms taught and awards from `pa`, `pw`, `a`, `w`, `t` and `aw` (docs/API.md). Until the data
   repository exports them, the % A and withdrawal parts are left out there, every professor counts as having no
   awards and about 1 term of experience, and course pages and lists can disagree.
+- **Consistency and trend wait for term-by-term grades.** Until the data has `instructors.<key>.gpa.by_term`,
+  every professor's consistency is 0.5 and no decline is found. The lists (gen-ed finder, degree checklist, MCP)
+  won't have them even then, since `profs[]` carries no terms. A trend over 4 to 8 terms has little power: only a
+  steady fall shows as significant, and a real but uneven one may not.
+- **Workload is what reviewers say.** Hours a week are self-reported and include lectures; with no reviews giving
+  hours, workload counts as the course average.
 - **Reviews count only on course pages.** They're read in the browser, so the gen-ed finder, the degree checklist
   and the MCP server score with awards alone.
 

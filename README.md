@@ -81,10 +81,11 @@ for you, exactly as stored, beside what everyone sees, plus everything saved in 
 **Terms** (`/terms/`). **Sign in** (`/sign-in/`) has a button for each way to sign in with an Illinois account (Google,
 and Microsoft once it's on).
 
-**Best pick score.** One score per professor and course, 0 to 100, from three parts: easiness (the course's GPA,
+**Best pick score.** One score per professor and course, 0 to 100, from four parts: easiness (the course's GPA,
 % A and withdrawals, recent terms first, and how the professor compares on each), likeability (teaching awards,
-then this site's reviews as they come in) and experience (terms the professor has taught the course). No Rate My
-Professors data. Small samples are pulled toward an average, every score has a breakdown, and students set the
+then this site's reviews as they come in), experience and workload (terms the professor has taught the course,
+and hours a week per credit hour from reviews) and consistency (fall against spring, and year to year), less
+points for a statistically significant fall in the professor's grades. No Rate My Professors data. Small samples are pulled toward an average, every score has a breakdown, and students set the
 weights. Every setting is in `SCORE_CONFIG` (`web/lib/score.ts`); the formula is in
 [docs/DECISIONS.md](docs/DECISIONS.md) D118.
 

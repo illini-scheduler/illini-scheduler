@@ -61,6 +61,8 @@ export type InstructorGpa = {
   delta: number | null;
   limited: boolean;
   pct: Pct;
+  /** their GPA here term by term, oldest first; missing until the data repository exports it (docs/API.md) */
+  by_term?: { term: string; gpa: number | null; students: number }[];
 };
 
 export type Rmp = {

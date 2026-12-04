@@ -17,7 +17,7 @@ export default function BestPick({ course, candidates, priors, termLabel }: { co
   // This site's reviews are read in the browser and added here, so the header agrees with the professor rows.
   const ours = usePublicReviews(course[0], course[1]);
   const stats = useMemo(() => reviewStats(ours), [ours]);
-  const ranked = candidates.map((c) => ({ ...c, r: scoreOf({ ...c.input, reviews: stats[c.key] ?? null }, priors, w) })).sort((a, b) => (b.r.score ?? -1) - (a.r.score ?? -1));
+  const ranked = candidates.map((c) => ({ ...c, r: scoreOf({ ...c.input, reviews: stats.byProf[c.key] ?? null, courseHours: stats.courseHours }, priors, w) })).sort((a, b) => (b.r.score ?? -1) - (a.r.score ?? -1));
   const best = ranked[0];
   return (
     <div className="min-w-0">

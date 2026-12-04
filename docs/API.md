@@ -276,6 +276,9 @@ One file per course offered this term or next, or with recent GPA data: `data/co
 | `instructors.<instructor key>.gpa.pct.C` | number \| null | |
 | `instructors.<instructor key>.gpa.pct.DF` | number \| null | |
 | `instructors.<instructor key>.gpa.pct.W` | number \| null | |
+| `instructors.<instructor key>.gpa.by_term[].term` | string | Their GPA here term by term, oldest first (not exported yet): the term |
+| `instructors.<instructor key>.gpa.by_term[].gpa` | number \| null | Their average GPA that term |
+| `instructors.<instructor key>.gpa.by_term[].students` | number | Grades behind it |
 | `instructors.<instructor key>.rmp` | object \| null | Rate My Professors profile, when it fits this subject |
 | `instructors.<instructor key>.rmp.id` | string | RMP id |
 | `instructors.<instructor key>.rmp.url` | string | RMP page; link to it when you show ratings |

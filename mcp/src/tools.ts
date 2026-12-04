@@ -277,7 +277,7 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
     term: termLabel(meta.next_term),
     ranked_by:
       sort === "score"
-        ? "best-pick score (0-100) with the best next-term professor: easiness (course GPA, % A and withdrawals, and the professor against the course), likeability (teaching awards) and experience (terms taught), with small samples pulled toward the average; no Rate My Professors data"
+        ? "best-pick score (0-100) with the best next-term professor: easiness (course GPA, % A and withdrawals, and the professor against the course), likeability (teaching awards), experience (terms taught) and consistency, less points for a significant fall in the professor's grades, with small samples pulled toward the average; no Rate My Professors data"
         : { gpa: "recent average GPA", pctA: "share of A grades", rmp: "best Rate My Professors quality among next term's lecturers", open: "open lectures next term" }[sort],
     seat_status: statusKnown ? "open_lectures is from the last seat check" : "Illini Scheduler doesn't track seats, so open_lectures counts every lecture; Course Explorer shows them",
     matches: out.length,

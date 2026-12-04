@@ -2506,8 +2506,9 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 
 ## Best pick score without Rate My Professors (2026-12-04)
 
-- **D118.1 Three parts, no RMP or Reddit.** The best pick score (`scoreOf` in `web/lib/score.ts`, still one function
-  for the site, the MCP server and the API) is 0 to 100 from easiness, likeability and experience. It reads the GPA
+- **D118.1 Four parts and a penalty, no RMP or Reddit.** The best pick score (`scoreOf` in `web/lib/score.ts`, still
+  one function for the site, the MCP server and the API) is 0 to 100 from easiness, likeability, experience and
+  workload, and consistency, less points for a significant decline (D118.9). It reads the GPA
   dataset, the Teachers Ranked as Excellent and ISG FLEX Award list, Course Explorer and this site's reviews, and no
   Rate My Professors or Reddit data. RMP is still shown on course pages and in the schedule builder's own RMP
   weight; those are separate. Every setting is in `SCORE_CONFIG`, in the same file.
@@ -2530,12 +2531,32 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   n / (n + 20) below 5 reviews (1 review 5%, 2 reviews 9%, 4 reviews 17%), 55% from 5, 75% from 10 and 90% from 20,
   and no more after 20. Likeability's weight in the total rises the same way: 20%, 30% from 5, 40% from 10 and 45%
   from 20 reviews. Steps rather than a curve, so a student can say why a score moved.
-- **D118.5 Experience is the third part.** 1 − e^(−terms / 4) for the terms the professor taught the course in the
-  GPA data (1 term 0.22, 4 terms 0.63, 8 terms 0.86); 0.2 with none yet. Weight 10%. It's the one fact about teaching
-  left in the sources we read, it doesn't need reviews, and it fades fast so it only breaks near-ties.
-- **D118.6 Total and sliders.** Total = 100 × (easiness × w_easy + likeability × w_like + experience × 0.10), with
-  w_easy = 1 − w_like − 0.10: 70% easiness with fewer than 5 reviews, 45% from 20. Students' three sliders (off, low,
-  medium, high) multiply those by 0, 0.5, 1 and 1.5 and the weights are scaled back to 1. Weights saved under the old
+- **D118.5 Experience and workload are the third part.** Weight 10%: 60% experience, 40% workload. Experience is
+  1 − e^(−terms / 4) for the terms the professor taught the course in the GPA data (1 term 0.22, 4 terms 0.63, 8
+  terms 0.86); 0.2 with none yet. It doesn't need reviews and fades fast, so it only breaks near-ties. Workload is the
+  hours a week reviews report divided by the course's credit hours, the professor's pulled toward the course's
+  reviews with k = 3 reviews; 1.5 hours per credit hour more than the course scores 0, as much less scores 1, and no
+  reviews with hours counts as the course (0.5).
+- **D118.6 Total and sliders.** Total = 100 × (easiness × w_easy + likeability × w_like + experience and workload ×
+  0.10 + consistency × 0.035) − trend points, with w_easy = 1 − w_like − 0.135: 66.5% easiness with fewer than 5
+  reviews, 41.5% from 20. Students' three sliders (off, low, medium, high) multiply easiness, likeability and
+  experience by 0, 0.5, 1 and 1.5, consistency stays as configured, and the weights are scaled back to 1. Weights saved under the old
   keys are ignored. A course with no grade data has no score, rather than one from awards alone.
 - **D118.7 Written summaries need `MIN_REVIEWS` = 4.** `showSummary` is for a written summary of a course's
   reviews; the reviews themselves still show from the first (D101).
+- **D118.8 Consistency: 3.5%, from the professor's grades term by term.** Each term is the professor's GPA in the
+  course minus the course's GPA that term, so a change across the course or campus (2020) isn't counted against
+  them. Fall against spring, 0.5% of the total: the gap between their students-weighted fall and spring means, with
+  at least 2 of each; 0.3 GPA or more scores 0. Year to year, 3%: the students-weighted spread of their terms, less
+  the spread class size alone explains (0.9² / students per term, 0.9 being one student's grade spread), over at
+  least 3 terms; 0.3 GPA beyond chance scores 0. So a 0.1 swing in 25-student classes counts as chance and the same
+  swing in 400-student classes doesn't. Too few terms counts as 0.5.
+- **D118.9 Trend: 0% unless the decline is significant.** Over the professor's newest 8 terms in the course (at
+  least 4, so the fall runs over more than 3 terms), a students-weighted least-squares line through term number and
+  GPA against the course, with a one-sided t test at 5% (t critical values by degrees of freedom, 2.920 for 2). Only
+  a significant fall takes points off: 10 × (the fall over those terms / 0.5 GPA), at most 10. Flat, rising, noisy
+  or shorter records take nothing off, and a rise adds nothing, so the trend can only lower a score. It's shown as
+  its own line under the parts.
+- **D118.10 Term-by-term grades need the data repository.** Consistency and trend read
+  `instructors.<key>.gpa.by_term`, documented in docs/API.md before the data repository exports it. Until then every
+  professor's consistency is 0.5 and no trend is computed.

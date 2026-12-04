@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  consistency,
+  trend,
+  workload,
   awardPoints,
   awardScore,
   baseWeights,
@@ -36,11 +39,11 @@ const score = (x: Partial<ScoreInput>, p: ScorePriors = priors) => scoreOf({ ...
 const part = (x: Partial<ScoreInput>, key: string) => scoreOf({ ...base, ...x }, priors).parts.find((p) => p.key === key)!;
 
 describe("best pick score", () => {
-  it("is 0–100, from three parts whose weights add up to 1, and uses no Rate My Professors data", () => {
+  it("is 0–100, from four parts whose weights add up to 1, and uses no Rate My Professors data", () => {
     const r = scoreOf(base, priors);
     expect(r.score).toBeGreaterThan(0);
     expect(r.score).toBeLessThanOrEqual(100);
-    expect(r.parts.map((p) => p.key)).toEqual(["easiness", "likeability", "experience"]);
+    expect(r.parts.map((p) => p.key)).toEqual(["easiness", "likeability", "experience", "consistency"]);
     expect(r.parts.reduce((a, p) => a + p.weight, 0)).toBeCloseTo(1, 9);
     expect(JSON.stringify(r)).not.toMatch(/RMP|Rate My/);
   });
@@ -95,7 +98,8 @@ describe("best pick score", () => {
     expect(one).toBeLessThan(four);
     expect(four - one).toBeGreaterThan(twelve - four - 0.2);
     expect(twelve).toBeLessThan(1);
-    expect(part({ terms: null }, "experience").value).toBe(SCORE_CONFIG.EXP_NO_HISTORY);
+    // no history and no reviews with hours: about 1 term, and workload as the course average
+    expect(part({ terms: null }, "experience").value).toBeCloseTo(SCORE_CONFIG.EXP_SHARE * SCORE_CONFIG.EXP_NO_HISTORY + SCORE_CONFIG.WORKLOAD_SHARE * 0.5, 9);
   });
 
   it("uses the student's sliders; 0 removes a part and all 0 gives no score", () => {
@@ -173,18 +177,20 @@ describe("reviews against awards", () => {
     expect(likeWeight(21)).toBe(likeWeight(80));
     for (const n of [0, 5, 10, 20]) {
       const b = baseWeights(n);
-      expect(b.easiness + b.likeability + b.experience).toBeCloseTo(1, 9);
+      expect(b.easiness + b.likeability + b.experience + b.consistency).toBeCloseTo(1, 9);
     }
   });
 
   it("are counted per professor from this site's reviews", () => {
-    const r = (professor: string | null, again: boolean, tags: string[]) => ({ professor, again, tags }) as PublicReview;
-    const s = reviewStats([r("a", true, ["Clear lectures"]), r("a", false, ["Unclear lectures"]), r("b", true, []), r(null, true, [])]);
+    const r = (professor: string | null, again: boolean, tags: string[], hours: number) => ({ professor, again, tags, hours }) as PublicReview;
+    const { byProf: s, courseHours } = reviewStats([r("a", true, ["Clear lectures"], 8), r("a", false, ["Unclear lectures"], 12), r("b", true, [], 4), r(null, true, [], 0)]);
     expect(Object.keys(s)).toEqual(["a", "b"]);
     expect(s.a.n).toBe(2);
     expect(s.a.againPercent).toBe(50);
     expect(s.a.good).toBe(1);
     expect(s.a.bad).toBe(1);
+    expect(s.a.hours).toBe(10);
+    expect(courseHours).toBe(6);
   });
 
   it("hide written summaries until a course has MIN_REVIEWS", () => {
@@ -207,5 +213,85 @@ describe("saved weights", () => {
     store.set("illini-score-weights", "{not json");
     expect(readWeights()).toEqual(DEFAULT_WEIGHTS);
     vi.unstubAllGlobals();
+  });
+});
+
+// A professor's terms, oldest first, against a course that held at 3.3.
+const terms = (gpas: number[], students = 150, from = 2019) =>
+  gpas.map((gpa, i) => ({ term: `${from + Math.floor((i + 1) / 2)}-${i % 2 === 0 ? "fa" : "sp"}`, gpa, students, course: 3.3 }));
+
+describe("consistency", () => {
+  it("is high for steady grades and low for grades that swing, beyond what class size explains", () => {
+    const steady = consistency({ ...base, profTerms: terms([3.3, 3.32, 3.28, 3.31, 3.29, 3.3]) }).value;
+    const swinging = consistency({ ...base, profTerms: terms([2.8, 3.8, 2.9, 3.7, 2.8, 3.8]) }).value;
+    expect(steady).toBeGreaterThan(0.9);
+    expect(swinging).toBeLessThan(0.2);
+    // a 0.1 swing in 25-student classes is chance; the same swing in 400-student classes isn't
+    const swing = [3.2, 3.4, 3.2, 3.4, 3.2, 3.4];
+    expect(consistency({ ...base, profTerms: terms(swing, 25) }).value).toBeGreaterThan(consistency({ ...base, profTerms: terms(swing, 400) }).value);
+  });
+
+  it("counts fall against spring, and is 0.5 with too few terms", () => {
+    // every fall 3.5, every spring 3.1: steady within each, a 0.4 gap between them
+    const seasonal = consistency({ ...base, profTerms: terms([3.5, 3.1, 3.5, 3.1, 3.5, 3.1], 25) });
+    expect(seasonal.lines[0]).toMatch(/Fall against spring: \+0\.40/);
+    expect(consistency({ ...base, profTerms: terms([3.3, 3.3]) }).value).toBe(0.5);
+    expect(consistency({ ...base }).value).toBe(0.5);
+  });
+
+  it("weighs fall against spring under 1% and year to year a bit more", () => {
+    expect(SCORE_CONFIG.W_SEASON).toBeLessThan(0.01);
+    expect(SCORE_CONFIG.W_YEARS).toBeGreaterThan(SCORE_CONFIG.W_SEASON);
+    const p = scoreOf(base, priors).parts.find((x) => x.key === "consistency")!;
+    expect(p.weight).toBeCloseTo(SCORE_CONFIG.W_SEASON + SCORE_CONFIG.W_YEARS, 9);
+  });
+
+  it("compares each term with the course that term, so a campus-wide change isn't the professor's", () => {
+    const withCourse = terms([3.6, 3.5, 3.4, 3.3, 3.2, 3.1]).map((t, i) => ({ ...t, course: 3.6 - 0.1 * i }));
+    expect(consistency({ ...base, profTerms: withCourse }).value).toBeGreaterThan(0.9);
+    expect(trend({ ...base, profTerms: withCourse })!.significant).toBe(false);
+  });
+});
+
+describe("trend", () => {
+  it("takes points off only for a significant fall over 4 or more terms", () => {
+    const falling = terms([3.6, 3.5, 3.42, 3.3, 3.21, 3.1]);
+    const t = trend({ ...base, profTerms: falling })!;
+    expect(t.significant).toBe(true);
+    expect(t.points).toBeGreaterThan(0);
+    expect(t.points).toBeLessThanOrEqual(100 * SCORE_CONFIG.W_TREND);
+    const r = scoreOf({ ...base, profTerms: falling }, priors);
+    expect(r.penalty!.points).toBeCloseTo(t.points, 9);
+    expect(r.score!).toBeLessThan(scoreOf({ ...base, profTerms: terms([3.35, 3.35, 3.35, 3.35, 3.35, 3.35]) }, priors).score!);
+  });
+
+  it("is 0% when rising, noisy, or over 3 terms or fewer", () => {
+    expect(trend({ ...base, profTerms: terms([3.1, 3.2, 3.3, 3.4, 3.5]) })!.points).toBe(0);
+    expect(trend({ ...base, profTerms: terms([3.5, 3.0, 3.6, 3.1, 3.4, 3.2]) })!.significant).toBe(false);
+    expect(trend({ ...base, profTerms: terms([3.6, 3.4, 3.2]) })).toBeNull();
+    expect(scoreOf({ ...base, profTerms: terms([3.6, 3.4, 3.2]) }, priors).penalty).toBeNull();
+  });
+});
+
+describe("workload", () => {
+  const hours = (h: number, n: number) => ({ ...base, credits: 4, courseHours: 10, reviews: { n, againPercent: 50, good: 0, bad: 0, hours: h } });
+
+  it("is per credit hour against the course's reviews, lighter scoring higher", () => {
+    expect(workload(hours(6, 10)).value).toBeGreaterThan(0.5);
+    expect(workload(hours(16, 10)).value).toBeLessThan(0.5);
+    expect(workload(hours(10, 10)).value).toBeCloseTo(0.5, 9);
+    expect(workload(hours(6, 10)).line).toMatch(/1\.5 hours a week per credit hour/);
+  });
+
+  it("is pulled toward the course with few reviews, and 0.5 without any", () => {
+    expect(workload(hours(4, 1)).value).toBeLessThan(workload(hours(4, 20)).value);
+    expect(workload(base).value).toBe(0.5);
+  });
+
+  it("is part of the third part with experience", () => {
+    const light = scoreOf(hours(4, 20), priors).parts.find((p) => p.key === "experience")!;
+    const heavy = scoreOf(hours(18, 20), priors).parts.find((p) => p.key === "experience")!;
+    expect(light.value).toBeGreaterThan(heavy.value);
+    expect(light.label).toBe("Experience and workload");
   });
 });

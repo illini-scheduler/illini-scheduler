@@ -4,17 +4,22 @@ import type { ProfEntry } from "./sections";
 import { termOrder } from "./format";
 import { decayed, scoreOf, type ReviewStats, type ScoreInput, type ScorePriors, type ScoreResult, type ScoreWeights } from "./score";
 
+/** This site's reviews of a course as the score reads them: per professor, and the course's mean hours a week. */
+export type CourseReviews = { byProf: Record<string, ReviewStats>; courseHours: number | null };
+
 export type Scored = ProfEntry & { score: ScoreResult };
 
 /**
  * A professor's score inputs from the course file. The course's GPA, % A and % W weight recent terms more
  * (TERM_DECAY); `reviews` are this site's reviews of them in this course, when the page has read them.
  */
-export function profInput(course: Course, p: ProfEntry, reviews?: ReviewStats | null): ScoreInput {
+export function profInput(course: Course, p: ProfEntry, reviews?: CourseReviews | null): ScoreInput {
   const g = course.gpa;
   const terms = g ? [...g.by_term].sort((a, b) => termOrder(b.term) - termOrder(a.term)) : [];
   const by = (f: (t: (typeof terms)[number]) => number | null) => decayed(terms.map((t) => ({ value: f(t), students: t.students })));
   const ig = p.ins.gpa;
+  const courseByTerm = new Map((g?.by_term ?? []).map((t) => [t.term, t.gpa]));
+  const [lo, hi] = course.credit_range ?? [0, 0];
   return {
     subject: course.subject,
     courseGpa: g ? (by((t) => t.gpa) ?? g.recent ?? g.avg) : null,
@@ -27,13 +32,16 @@ export function profInput(course: Course, p: ProfEntry, reviews?: ReviewStats | 
     profPctW: ig?.pct.W ?? null,
     terms: ig?.n_terms ?? null,
     awards: p.ins.tre,
-    reviews: reviews ?? null,
+    reviews: reviews?.byProf[p.key] ?? null,
+    courseHours: reviews?.courseHours ?? null,
+    credits: lo > 0 ? lo : hi > 0 ? hi : null,
+    profTerms: (ig?.by_term ?? []).map((t) => ({ ...t, course: courseByTerm.get(t.term) ?? null })),
   };
 }
 
-export function rankProfs(course: Course, list: ProfEntry[], priors: ScorePriors | null | undefined, w: ScoreWeights, reviews?: Record<string, ReviewStats>): Scored[] {
+export function rankProfs(course: Course, list: ProfEntry[], priors: ScorePriors | null | undefined, w: ScoreWeights, reviews?: CourseReviews | null): Scored[] {
   return list
-    .map((p) => ({ ...p, score: priors ? scoreOf(profInput(course, p, reviews?.[p.key]), priors, w) : { score: null, parts: [], missing: [] } }))
+    .map((p) => ({ ...p, score: priors ? scoreOf(profInput(course, p, reviews), priors, w) : { score: null, parts: [], missing: [] } }))
     .sort((a, b) => (b.score.score ?? -1) - (a.score.score ?? -1) || (b.ins.gpa?.avg ?? -1) - (a.ins.gpa?.avg ?? -1) || a.ins.name.localeCompare(b.ins.name));
 }
 

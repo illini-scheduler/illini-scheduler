@@ -1,8 +1,10 @@
 // One "best pick" score for a professor in a course (and, through the best professor, for a course), 0 to 100.
-// Three parts, all from sources we may use (no Rate My Professors, no Reddit):
-//   easiness    official grades only: course GPA, % A and withdrawals, and how this professor compares on each
-//   likeability teaching awards (Teachers Ranked as Excellent, ISG FLEX Award) blended with this site's reviews
-//   experience  how many terms the professor has taught this course
+// Four parts and a penalty, all from sources we may use (no Rate My Professors, no Reddit):
+//   easiness     official grades only: course GPA, % A and withdrawals, and how this professor compares on each
+//   likeability  teaching awards (Teachers Ranked as Excellent, ISG FLEX Award) blended with this site's reviews
+//   experience   terms the professor has taught this course, and the workload per credit hour reviews report
+//   consistency  the professor's grades fall against spring, and year to year
+//   trend        points off only for a statistically significant decline over 4 or more terms
 // Every setting is in SCORE_CONFIG. The formula and the reasons are in docs/DECISIONS.md (D118, replacing D13.18).
 
 /** Every adjustable setting of the score, in one place. Weights inside a group add up to 1. */
@@ -60,11 +62,43 @@ export const SCORE_CONFIG = {
   /** likeability's weight in the total with fewer reviews than the first tier */
   W_LIKE_FEW: 0.2,
 
-  // Experience: terms taught this course in the GPA data. 1 - e^(-terms / scale): 1 term 0.22, 4 terms 0.63, 8 terms 0.86.
+  // Experience and workload, together W_EXP of the total.
   W_EXP: 0.1,
+  /** inside it: terms taught, and workload per credit hour; they add up to 1 */
+  EXP_SHARE: 0.6,
+  WORKLOAD_SHARE: 0.4,
+  /** terms taught this course in the GPA data. 1 - e^(-terms / scale): 1 term 0.22, 4 terms 0.63, 8 terms 0.86 */
   EXP_SCALE: 4,
   /** no grade history yet: counted as about 1 term */
   EXP_NO_HISTORY: 0.2,
+  /** hours a week per credit hour that reviews report, against the course's reviews: this much more scores 0, less 1 */
+  WORKLOAD_RANGE: 1.5,
+  /** reviews it takes to count half as the professor's hours, half as the course's (shrinkage) */
+  K_WORKLOAD_REVIEWS: 3,
+
+  // Consistency: the professor's GPA in this course term by term, each term against the course's GPA that term so
+  // a campus-wide change (2020) isn't counted against them.
+  /** fall against spring: under 1% of the total */
+  W_SEASON: 0.005,
+  /** a fall-spring gap this big (GPA points) scores 0; needs this many falls and springs each */
+  SEASON_GAP_MAX: 0.3,
+  SEASON_MIN_TERMS: 2,
+  /** steady from year to year */
+  W_YEARS: 0.03,
+  /** spread beyond what class size explains (GPA points) that scores 0; needs this many terms */
+  YEARS_SD_MAX: 0.3,
+  YEARS_MIN_TERMS: 3,
+  /** spread of one student's grade, for how much a class average moves by chance (sd / sqrt(students)) */
+  STUDENT_GPA_SD: 0.9,
+
+  // Trend: 0% unless the professor's GPA has fallen significantly (one-sided t test on a students-weighted line).
+  /** most points a decline takes off the total (10 of 100) */
+  W_TREND: 0.1,
+  /** "over 3 terms": at least this many terms, from the professor's newest TREND_WINDOW */
+  TREND_MIN_TERMS: 4,
+  TREND_WINDOW: 8,
+  /** a drop this big over the terms looked at takes all of W_TREND off */
+  TREND_DROP_FOR_FULL: 0.5,
 
   /** written summaries of reviews only from this many reviews of a course */
   MIN_REVIEWS: 4,
@@ -103,19 +137,27 @@ export type ScoreInput = {
   terms?: number | null; // terms they taught this course in the GPA data
   awards?: string[]; // "2024-sp Excellent", newest first
   reviews?: ReviewStats | null; // this site's reviews of this professor in this course
+  courseHours?: number | null; // mean hours a week over all this course's reviews
+  credits?: number | null; // the course's credit hours
+  /** the professor's GPA in this course term by term; `course` is the course's GPA that term */
+  profTerms?: TermGpa[];
 };
 
-export type ReviewStats = { n: number; againPercent: number; good: number; bad: number };
+export type TermGpa = { term: string; gpa: number | null; students: number; course?: number | null };
+
+/** `hours`: their mean hours a week, lectures included (0 to 40 on the review form). */
+export type ReviewStats = { n: number; againPercent: number; good: number; bad: number; hours?: number | null };
 
 export type ScorePart = {
-  key: keyof ScoreWeights;
+  key: keyof ScoreWeights | "consistency";
   label: string;
   value: number; // 0 to 1
   weight: number; // share of the total, after the student's sliders, 0 to 1
   lines: string[]; // what went into it, in words
 };
 
-export type ScoreResult = { score: number | null; parts: ScorePart[]; missing: string[] };
+/** `penalty`: points taken off the weighted parts for a significant decline (trend), null when there's none. */
+export type ScoreResult = { score: number | null; parts: ScorePart[]; missing: string[]; penalty?: { points: number; lines: string[] } | null };
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 // With no prior (no data to average), the measured value is used as is.
@@ -234,16 +276,106 @@ export function likeability(input: ScoreInput, priors: ScorePriors, cfg: ScoreCo
   return { value: ((1 - share) * a + share * r) / 100, lines };
 }
 
-export function experience(input: ScoreInput, cfg: ScoreConfig = SCORE_CONFIG): { value: number; lines: string[] } {
-  const t = input.terms ?? 0;
-  if (t <= 0) return { value: cfg.EXP_NO_HISTORY, lines: ["No terms of this course in the grade data yet"] };
-  return { value: 1 - Math.exp(-t / cfg.EXP_SCALE), lines: [`Taught this course ${t} term${t === 1 ? "" : "s"} in the grade data`] };
+/** Workload, 0 to 1: the professor's hours a week per credit hour against the course's, 0.5 when unknown. */
+export function workload(input: ScoreInput, cfg: ScoreConfig = SCORE_CONFIG): { value: number; line: string } {
+  const r = input.reviews;
+  const cr = input.credits;
+  if (!r || !r.n || r.hours == null || input.courseHours == null || !cr || cr <= 0) return { value: 0.5, line: "Workload: no reviews with hours yet (counted as the course average)" };
+  const mine = shrink(r.hours, r.n, input.courseHours, cfg.K_WORKLOAD_REVIEWS) / cr;
+  const course = input.courseHours / cr;
+  return {
+    value: clamp01(0.5 - (mine - course) / (2 * cfg.WORKLOAD_RANGE)),
+    line: `Workload ${(r.hours / cr).toFixed(1)} hours a week per credit hour from ${r.n} review${r.n === 1 ? "" : "s"}, against ${course.toFixed(1)} for the course`,
+  };
 }
 
-/** The weights of the three parts for n reviews, before the student's sliders. They add up to 1. */
-export function baseWeights(n: number, cfg: ScoreConfig = SCORE_CONFIG): ScoreWeights {
+/** Experience and workload, 0 to 1. */
+export function experience(input: ScoreInput, cfg: ScoreConfig = SCORE_CONFIG): { value: number; lines: string[] } {
+  const t = input.terms ?? 0;
+  const exp = t <= 0 ? cfg.EXP_NO_HISTORY : 1 - Math.exp(-t / cfg.EXP_SCALE);
+  const w = workload(input, cfg);
+  return {
+    value: cfg.EXP_SHARE * exp + cfg.WORKLOAD_SHARE * w.value,
+    lines: [t <= 0 ? "No terms of this course in the grade data yet" : `Taught this course ${t} term${t === 1 ? "" : "s"} in the grade data`, w.line],
+  };
+}
+
+/** The professor's terms with grades, oldest first, each as their GPA minus the course's that term when known. */
+function relTerms(input: ScoreInput): { term: string; y: number; n: number }[] {
+  const order = (t: string) => {
+    const [y, s] = t.split("-");
+    return Number(y) * 10 + ({ wi: 0, sp: 1, su: 2, fa: 3 } as Record<string, number>)[s];
+  };
+  return (input.profTerms ?? [])
+    .filter((t) => t.gpa !== null && t.students > 0)
+    .map((t) => ({ term: t.term, y: t.gpa! - (t.course ?? 0), n: t.students, rel: t.course != null }))
+    .filter((t, _, all) => all.every((u) => u.rel) || !t.rel) // all against the course, or all raw
+    .sort((a, b) => order(a.term) - order(b.term))
+    .map(({ term, y, n }) => ({ term, y, n }));
+}
+
+const wmean = (xs: { y: number; n: number }[]) => xs.reduce((a, x) => a + x.n * x.y, 0) / xs.reduce((a, x) => a + x.n, 0);
+
+/** Consistency, 0 to 1: fall against spring (W_SEASON) and year to year beyond chance (W_YEARS); 0.5 when unknown. */
+export function consistency(input: ScoreInput, cfg: ScoreConfig = SCORE_CONFIG): { value: number; lines: string[] } {
+  const ts = relTerms(input);
+  const lines: string[] = [];
+  let season = 0.5;
+  const fall = ts.filter((t) => t.term.endsWith("-fa"));
+  const spring = ts.filter((t) => t.term.endsWith("-sp"));
+  if (fall.length >= cfg.SEASON_MIN_TERMS && spring.length >= cfg.SEASON_MIN_TERMS) {
+    const gap = wmean(fall) - wmean(spring);
+    season = clamp01(1 - Math.abs(gap) / cfg.SEASON_GAP_MAX);
+    lines.push(`Fall against spring: ${signed(gap, (v) => v.toFixed(2))} GPA`);
+  } else lines.push("Fall against spring: not enough of each yet");
+  let years = 0.5;
+  if (ts.length >= cfg.YEARS_MIN_TERMS) {
+    // spread of the term GPAs, less what class size alone explains (sd^2 / students per term)
+    const m = wmean(ts);
+    const total = ts.reduce((a, t) => a + t.n, 0);
+    const observed = ts.reduce((a, t) => a + t.n * (t.y - m) ** 2, 0) / total;
+    // each term's chance variance sd^2 / n, weighted by n: sd^2 per term
+    const chance = (ts.length * cfg.STUDENT_GPA_SD ** 2) / total;
+    const sd = Math.sqrt(Math.max(0, observed - chance));
+    years = clamp01(1 - sd / cfg.YEARS_SD_MAX);
+    lines.push(`Term to term: ${sd.toFixed(2)} GPA spread beyond chance over ${ts.length} terms`);
+  } else lines.push(`Term to term: ${ts.length ? `only ${ts.length} term${ts.length === 1 ? "" : "s"}` : "no term-by-term grades yet"}`);
+  return { value: (cfg.W_SEASON * season + cfg.W_YEARS * years) / (cfg.W_SEASON + cfg.W_YEARS), lines };
+}
+
+// One-sided 5% critical values of Student's t, by degrees of freedom.
+const T_05: [number, number][] = [[1, 6.314], [2, 2.92], [3, 2.353], [4, 2.132], [5, 2.015], [6, 1.943], [7, 1.895], [8, 1.86], [9, 1.833], [10, 1.812], [12, 1.782], [15, 1.753], [20, 1.725], [30, 1.697], [60, 1.671]];
+const tCrit = (df: number) => [...T_05].reverse().find(([d]) => df >= d)?.[1] ?? 6.314;
+
+/**
+ * The professor's GPA trend over their newest terms: a students-weighted least-squares line through term index and
+ * GPA (against the course), with a one-sided t test. A penalty only when it falls significantly over TREND_MIN_TERMS
+ * or more terms; anything else (flat, rising, too few terms, not significant) takes nothing off.
+ */
+export function trend(input: ScoreInput, cfg: ScoreConfig = SCORE_CONFIG): { slope: number; t: number; df: number; significant: boolean; points: number } | null {
+  const ts = relTerms(input).slice(-cfg.TREND_WINDOW);
+  if (ts.length < cfg.TREND_MIN_TERMS) return null;
+  const xs = ts.map((_, i) => i);
+  const W = ts.reduce((a, t) => a + t.n, 0);
+  const xm = ts.reduce((a, t, i) => a + t.n * xs[i], 0) / W;
+  const ym = wmean(ts);
+  const sxx = ts.reduce((a, t, i) => a + t.n * (xs[i] - xm) ** 2, 0);
+  const slope = ts.reduce((a, t, i) => a + t.n * (xs[i] - xm) * (t.y - ym), 0) / sxx;
+  const df = ts.length - 2;
+  // residual variance on the same scale as the weights (normalised to a mean weight of 1)
+  const s2 = ts.reduce((a, t, i) => a + (t.n / (W / ts.length)) * (t.y - ym - slope * (xs[i] - xm)) ** 2, 0) / df;
+  const se = Math.sqrt(s2 / (sxx / (W / ts.length)));
+  const t = se > 0 ? slope / se : slope < 0 ? -Infinity : 0;
+  const significant = slope < 0 && t <= -tCrit(df);
+  const drop = -slope * (ts.length - 1);
+  return { slope, t, df, significant, points: significant ? 100 * cfg.W_TREND * clamp01(drop / cfg.TREND_DROP_FOR_FULL) : 0 };
+}
+
+/** The weights of the four parts for n reviews, before the student's sliders. They add up to 1. */
+export function baseWeights(n: number, cfg: ScoreConfig = SCORE_CONFIG): ScoreWeights & { consistency: number } {
   const like = likeWeight(n, cfg);
-  return { easiness: 1 - like - cfg.W_EXP, likeability: like, experience: cfg.W_EXP };
+  const cons = cfg.W_SEASON + cfg.W_YEARS;
+  return { easiness: 1 - like - cfg.W_EXP - cons, likeability: like, experience: cfg.W_EXP, consistency: cons };
 }
 
 export function scoreOf(input: ScoreInput, priors: ScorePriors, w: ScoreWeights = DEFAULT_WEIGHTS, cfg: ScoreConfig = SCORE_CONFIG): ScoreResult {
@@ -258,16 +390,25 @@ export function scoreOf(input: ScoreInput, priors: ScorePriors, w: ScoreWeights 
   const l = likeability(input, priors, cfg);
   raw.push({ key: "likeability", label: "Likeability", value: l.value, lines: l.lines });
   const x = experience(input, cfg);
-  raw.push({ key: "experience", label: "Experience", value: x.value, lines: x.lines });
+  raw.push({ key: "experience", label: "Experience and workload", value: x.value, lines: x.lines });
+  const c = consistency(input, cfg);
+  raw.push({ key: "consistency", label: "Consistency", value: c.value, lines: c.lines });
 
   // With no grade data at all, a score from awards and experience alone would rank unlike courses together.
-  if (!e) return { score: null, parts: [], missing };
-  const weighted = raw.map((p) => ({ ...p, weight: base[p.key] * (w[p.key] / 2) }));
+  if (!e) return { score: null, parts: [], missing, penalty: null };
+  // The student's sliders move easiness, likeability and experience; consistency stays as configured.
+  const slider = (k: ScorePart["key"]) => (k === "consistency" ? 1 : w[k] / 2);
+  const weighted = raw.map((p) => ({ ...p, weight: base[p.key] * slider(p.key) }));
   const total = weighted.reduce((a, p) => a + p.weight, 0);
-  if (total <= 0) return { score: null, parts: weighted.map((p) => ({ ...p, weight: 0 })), missing };
+  if (w.easiness + w.likeability + w.experience <= 0 || total <= 0) return { score: null, parts: weighted.map((p) => ({ ...p, weight: 0 })), missing, penalty: null };
   const parts = weighted.map((p) => ({ ...p, weight: p.weight / total }));
-  const score = Math.round(100 * parts.reduce((a, p) => a + p.weight * p.value, 0));
-  return { score, parts, missing };
+  const tr = trend(input, cfg);
+  const penalty =
+    tr && tr.significant
+      ? { points: tr.points, lines: [`Professor's GPA falling ${Math.abs(tr.slope).toFixed(2)} a term over their last ${tr.df + 2} terms (significant, t = ${tr.t === -Infinity ? "−∞" : tr.t.toFixed(1)})`] }
+      : null;
+  const score = Math.max(0, Math.round(100 * parts.reduce((a, p) => a + p.weight * p.value, 0) - (penalty?.points ?? 0)));
+  return { score, parts, missing, penalty };
 }
 
 /** Whether a course has enough reviews for a written summary of them. */

@@ -6,7 +6,7 @@ import Expandable from "./ui/Expandable";
 const LABELS: [keyof ScoreWeights, string][] = [
   ["easiness", "Easiness (GPA, A grades, withdrawals)"],
   ["likeability", "Likeability (teaching awards, reviews)"],
-  ["experience", "Experience teaching the course"],
+  ["experience", "Experience and workload"],
 ];
 
 const LEVEL = ["off", "low", "medium", "high"];
