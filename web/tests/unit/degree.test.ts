@@ -215,6 +215,7 @@ describe("my courses encoding", () => {
     expect(encodeCourses(list)).toBe("STAT107,MATH220~c,CS124~p");
     expect(stateFromParams(new URLSearchParams("p=finance-data-science&m=STAT107&x=language,<bad>"))).toEqual({
       program: "finance-data-science",
+      major2: "",
       minors: [],
       courses: [{ s: "STAT", n: "107", status: "done" }],
       ticked: ["language"],
@@ -239,6 +240,25 @@ describe("my courses encoding", () => {
     expect(params.has("mn")).toBe(false); // removing the minor drops it from the link
     expect(decodeState(encodeState(st))).toEqual(st);
     expect(decodeState(JSON.stringify({ c: "STAT107", p: "finance-data-science", x: [] })).minors).toEqual([]); // lists saved before minors
+  });
+
+  it("carries an optional second major, and its ticked groups, in the link and in storage (#400)", () => {
+    const st = stateFromParams(new URLSearchParams("p=computer-science-bs&p2=statistics-bs&mn=nutrition-minor&x=language,statistics-bs--electives"))!;
+    expect(st).toMatchObject({ program: "computer-science-bs", major2: "statistics-bs", minors: ["nutrition-minor"], ticked: ["language", "statistics-bs--electives"] });
+    expect(decodeState(encodeState(st))).toEqual(st);
+    const params = new URLSearchParams("p2=old-major");
+    stateToParams({ ...st, major2: "" }, params);
+    expect(params.has("p2")).toBe(false); // removing it drops it from the link
+    stateToParams(st, params);
+    expect(params.get("p2")).toBe("statistics-bs");
+    // a link can't make one program both majors, or carry a bad id
+    expect(stateFromParams(new URLSearchParams("p=a-bs&p2=a-bs"))!.major2).toBe("");
+    expect(stateFromParams(new URLSearchParams("p=a-bs&p2=<bad>"))!.major2).toBe("");
+    // ticks of a second major that isn't picked are dropped, like a minor's
+    expect(stateFromParams(new URLSearchParams("p=a-bs&x=b-bs--electives"))!.ticked).toEqual([]);
+    // links and saved lists from before #400 have none
+    expect(stateFromParams(new URLSearchParams("p=a-bs&mn=nutrition-minor"))!.major2).toBe("");
+    expect(decodeState(JSON.stringify({ c: "STAT107", p: "a-bs", x: [] })).major2).toBe("");
   });
 
   it("opens one-minor links and saved lists from before #111 unchanged", () => {

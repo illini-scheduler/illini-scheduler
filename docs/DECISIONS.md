@@ -2325,3 +2325,16 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D108.5 Returning only to this site.** `safeReturn` resolves `back` and `next` against the site's origin, refuses
   backslashes and control characters (a browser reads `/\evil.test` as another site), and hands back only the
   resolved path or an address on the site.
+
+## A second major in the degree checklist (2026-12-04, #400)
+
+- **D109.1 A second major is a second program, checked the same way.** `MyState.major2` (link parameter `p2`) holds it;
+  its ticked groups use the same `<program>--<group>` form as a minor's, and its file loads and evaluates through the
+  minors' code. It can't be the first major, and picking it as the first major empties the second slot.
+- **D109.2 Shared courses are counted twice and listed.** A course that fills a requirement in both majors counts in
+  both, and a note names it and sends the student to an advisor: the catalog has no rule we can read for sharing
+  between two majors (#18, the same call as two minors).
+- **D109.3 A minor's distinct-from-major rule uses both majors.** A course either major uses counts as used by "the
+  major" in `overlapChecks`: the stricter reading, since the catalog's wording names one major.
+- **D109.4 Not yet in the schedule builder.** Its "Restricted to students in ..." checks and the four-year plan read the
+  first major only; LIMITATIONS says so.

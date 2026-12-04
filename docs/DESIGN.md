@@ -174,8 +174,8 @@ the navy header and footer) and the wordmark "**Illini** Scheduler" (bold, then 
 
 ### Navigation
 
-- Five tabs, in the order students use them: Course search, Gen-ed finder, Degree checklist, Schedule builder,
-  Reviews (D84). The labels say what the page does, not just its topic ("Degree" told you nothing about what's
+- Four tabs, in the order students use them: Course search, Gen-ed finder, Degree checklist, Schedule builder, then
+  the Sign in menu with Reviews in it (D84). On phones Reviews is the fifth row of the menu. The labels say what the page does, not just its topic ("Degree" told you nothing about what's
   there). The list lives in `web/lib/nav.ts` and feeds the header, the phone menu and the footer; the footer adds Just
   opened (D61, D73, D84).
 - Hairline dividers (white at 25%) between items so each one reads as its own target, and a 16px line icon before
@@ -240,7 +240,7 @@ picked).
 | Course search (`/`) | Find a course, a professor or a CRN | The title, the search box, often-searched courses, and Just opened's newest openings beside them | The title, the search box and often-searched courses; Just opened's box comes next |
 | Course page | Decide whether to take the course, and with whom | Code, title, Add to schedule (then "Open schedule builder"), recent GPA, next-term lectures open, the best pick, and "Before you register" | Code, title, Add to schedule and the three numbers, stacked |
 | Gen-ed finder | Find courses that fill a gen-ed, best first | The term row (terms in order with years, across the page, greyed out without data; the coming winter sits between fall and spring), the category grid, Double-dips only, sort, then results; the other filters under "More filters" with how many are on | Term, a Filters button with how many are on, then results |
-| Degree checklist | See what's left of my program and what to take next | Three steps, each opening and closing from its heading: 1 Your program (major, minors, level, and standing for undergraduates; the heading names the program), 2 What you've taken (one "Add what you've taken" box), 3 What's left (open requirements first, their options as tables; finished ones one line each) | The same three steps, stacked; the four-year plan closed as "Plan by term" |
+| Degree checklist | See what's left of my program and what to take next | Three steps, each opening and closing from its heading: 1 Your program (major, an optional second major, minors, level, and standing for undergraduates; the heading names the program), 2 What you've taken (one "Add what you've taken" box), 3 What's left (open requirements first, their options as tables; finished ones one line each) | The same three steps, stacked; the four-year plan closed as "Plan by term" |
 | Just opened | See which sections just opened, and act before they fill | One "Show" control (All, My schedule, Watched), Closings too, the search box, then the newest changes | The same controls on one or two rows, then the changes |
 | Reviews | See what students say about a class and its professors, or review one I took | Find reviews (the class box) and Write a review side by side. With a class: its professors on the left (with a box to find one by name above more than 8), the picked professor's reviews by source on the right, after a note when they teach only restricted sections. The form (`?write=1`) fits down to Post review: class, term, professor, hours, major, attendance, take again and difficulty on the left; tags and the comment on the right | Find reviews, then Write a review; then professors, then their reviews |
 | Your data (`/your-data/`) | See everything the site holds about me, as stored, and delete any of it | On the review server: signed out, one Sign in button and why; signed in, the address with Sign out, the reviewer ID, the tables' columns, then each review as stored beside what everyone sees, with Delete. In this browser below: each saved item with Show and Delete, then Delete everything | The same, stacked; each review's two tables one above the other |
@@ -257,8 +257,8 @@ picked).
    reading it first.
 5. **One place per thing.** When two blocks show the same information, keep one and link to it from the other (seat
    changes live on Just opened; the course page and the builder show one line and link there).
-6. **Five tabs.** The header holds Course search, Gen-ed finder, Degree checklist, Schedule builder and Reviews (Part 4,
-   D73, D84).
+6. **Four tabs and a menu.** The header holds Course search, Gen-ed finder, Degree checklist and Schedule builder, then
+   the Sign in menu with Reviews (Part 4, D73, D84).
    Just opened opens from the home page, course pages, the builder and the footer. A new page goes in the footer unless
    it replaces one of them. After the four tabs the header has one dropdown. Signed out it's Sign in, which opens a
    link to the sign-in page (`/sign-in/`, #384, #390, which comes back to the page you were on) with Reviews right
