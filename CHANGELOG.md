@@ -10,6 +10,8 @@ history).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-04
+
 ### Added
 
 - **Top gen-eds** on the home page, where Just opened was: the best pick in each gen-ed category for the coming
@@ -18,6 +20,12 @@ history).
 - **Check seats now** on a course page's sections: one press reads that course's Course Explorer page and shows which
   sections are open, closed or restricted, with the time it was read. AI apps get the same as the MCP tool
   `check_seats`, and the API as `GET /v1/seats/{term}/{subject}/{number}` (#410).
+
+### Changed
+
+- Sections for the current and next term are read from Course Explorer itself each night, between 3am and 7am
+  Central, instead of from a copy that could lag behind. Final exams come from Course Explorer's own exam list and
+  are checked once a week per course (#408).
 
 ### Removed
 
@@ -728,7 +736,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.17.0...v0.18.0
