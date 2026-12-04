@@ -17,3 +17,21 @@ test("the footer shows the version and links to the Versions page", async ({ pag
   expect(await page.getByTestId("release").count()).toBeGreaterThan(5);
   await expect(page.locator("body")).not.toContainText(/undefined|NaN|\*\*|\]\(/);
 });
+
+test("the footer thanks every contributor with their avatar, a hover card and a link to their profile", async ({ page }) => {
+  await page.goto("./");
+  const box = page.getByTestId("contributors");
+  await expect(box).toContainText("Thanks to our contributors");
+  const items = box.locator("li");
+  await expect(items).toHaveCount(7);
+  const first = items.first();
+  await expect(first.getByRole("link")).toHaveAttribute("href", "https://github.com/ishaanmanoor");
+  // every avatar is served by the site itself, and loads
+  for (const img of await box.locator("img").all()) {
+    expect(await img.getAttribute("src")).toMatch(/\/contributors\/[a-z0-9-]+\.png$/);
+    await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(96);
+  }
+  await expect(first.getByRole("tooltip")).toBeHidden();
+  await first.hover();
+  await expect(first.getByRole("tooltip")).toHaveText(/Ishaan M\.\s*@ishaanmanoor/);
+});

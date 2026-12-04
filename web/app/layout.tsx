@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Source_Sans_3 } from "next/font/google";
 import Link from "next/link";
+import Contributors from "@/components/Contributors";
 import Logo from "@/components/Logo";
 import OldSiteImport from "@/components/OldSiteImport";
 import SiteNav from "@/components/SiteNav";
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </Link>
                 {current?.date && <span className="text-white/70">, {fmtDate(current.date)}</span>}
               </p>
+              <Contributors />
             </div>
             <nav aria-label="Footer" className="grid grid-cols-2 gap-6 sm:grid-cols-3">
               {FOOTER.map((g) => (

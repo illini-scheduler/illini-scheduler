@@ -212,6 +212,7 @@ badge in the seat-status Open colours only when the feed is fresh. Nothing else:
 | Component | Use |
 | --- | --- |
 | `Logo`, `LogoMark` | Wordmark and mark (header, footer) |
+| `Contributors` | The footer's thank-you under the version: every contributor's avatar in a row, like a GitHub repository's Contributors box. Hover or focus one for a white card with their name and @login (CSS only); each links to their GitHub profile. Avatars are 96px files in `web/public/contributors/`, listed in `web/lib/contributors.ts`, so the footer makes no request to GitHub |
 | `SiteNav` | Header with the divided nav, current-page marker, phone menu, site search and scroll reveal |
 | `home/LiveOpenings` | Newest openings, one row per course, kept fresh by `useSeatFeed` (`web/lib/live.ts`) |
 | `home/YourSchedule` | The saved course list in a sentence, with a link back to the builder |

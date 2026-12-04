@@ -10,6 +10,10 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- The footer thanks everyone who has contributed to Illini Scheduler: a row of their GitHub profile pictures under the version, each showing their name on hover and linking to their profile.
+
 ## [0.20.0] - 2026-12-04
 
 ### Added
