@@ -23,6 +23,9 @@ export const STOP_WALK_MAX = 8; // minutes to a stop worth using
 export const AT_STOP_EARLY = 1; // be at the stop a minute before the bus
 export const EARLY = 2; // arrive this long before class starts
 export const BUS_SAVES = 5; // the bus is suggested when it saves at least this many minutes
+export const BIKE_M_PER_MIN = 250; // 15 km/h, an easy pace on campus streets (#392)
+export const BIKE_PARK = 2; // minutes to lock and unlock the bike at a rack
+export const BIKE_FROM = 8; // a trip this many minutes on foot or more also says how long it is by bike
 
 export function metres(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const r = Math.PI / 180;
@@ -33,6 +36,11 @@ export function metres(a: { lat: number; lon: number }, b: { lat: number; lon: n
 /** Minutes on foot: straight-line distance times DETOUR at WALK_M_PER_MIN, rounded up. */
 export function walkMinutes(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   return Math.ceil((metres(a, b) * DETOUR) / WALK_M_PER_MIN);
+}
+
+/** Minutes by bike: the same route estimate as walking, at BIKE_M_PER_MIN, plus BIKE_PARK, rounded up (#392). */
+export function bikeMinutes(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  return Math.ceil((metres(a, b) * DETOUR) / BIKE_M_PER_MIN) + BIKE_PARK;
 }
 
 export type Ride = {
@@ -126,6 +134,7 @@ export type Leg = {
   from: string;
   to: string;
   walk: number; // minutes on foot
+  bike: number; // minutes by bike, parking included
   ride: Ride | null; // the bus, when it's the better way (or the only way to make it)
   leave: number; // when to set off
   arrive: number;
@@ -162,7 +171,7 @@ export function planDay(
     const ride = arriveBy(byBus(home, first.at), first.s - EARLY);
     const bus = ride && ride.arrive - ride.leave + BUS_SAVES <= walk ? ride : null;
     legs.push({
-      kind: "to-class", from: home.name, to: first.at.name, walk, ride: bus,
+      kind: "to-class", from: home.name, to: first.at.name, walk, bike: bikeMinutes(home, first.at), ride: bus,
       leave: bus ? bus.leave : first.s - EARLY - walk, arrive: bus ? bus.arrive : first.s - EARLY, late: 0,
     });
   }
@@ -177,14 +186,14 @@ export function planDay(
     // the bus when walking won't make it and the bus will, or when it saves real time
     const bus = busOnTime && (walk > gap || busOnTime.arrive - busOnTime.leave + BUS_SAVES <= walk) ? busOnTime : null;
     const arrive = bus ? bus.arrive : a.e + walk;
-    legs.push({ kind: "between", from: a.at.name, to: b.at.name, walk, ride: bus, leave: bus ? bus.leave : a.e, arrive, late: Math.max(0, arrive - b.s) });
+    legs.push({ kind: "between", from: a.at.name, to: b.at.name, walk, bike: bikeMinutes(a.at, b.at), ride: bus, leave: bus ? bus.leave : a.e, arrive, late: Math.max(0, arrive - b.s) });
   }
   const last = located[located.length - 1];
   if (home) {
     const walk = walkMinutes(last.at, home);
     const ride = departAfter(byBus(last.at, home), last.e);
     const bus = ride && ride.arrive - last.e + BUS_SAVES <= walk ? ride : null;
-    legs.push({ kind: "home", from: last.at.name, to: home.name, walk, ride: bus, leave: bus ? bus.leave : last.e, arrive: bus ? bus.arrive : last.e + walk, late: 0 });
+    legs.push({ kind: "home", from: last.at.name, to: home.name, walk, bike: bikeMinutes(last.at, home), ride: bus, leave: bus ? bus.leave : last.e, arrive: bus ? bus.arrive : last.e + walk, late: 0 });
   }
   return { legs, missing };
 }

@@ -19,6 +19,8 @@ history).
   title, pick one with the mouse or the arrow keys, then Add (#393).
 - The gen-ed finder has a **Student reviews** column: for a course students have reviewed on the Reviews page, the
   average hours a week and difficulty out of 5, and how many reviews they come from (#133).
+- **Getting there** in the schedule builder also says how long each trip of 8 minutes' walk or more takes by bike,
+  and between classes whether biking makes it in time when walking won't (#392).
 
 ### Changed
 
