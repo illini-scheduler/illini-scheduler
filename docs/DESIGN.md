@@ -203,8 +203,9 @@ for light and dark backgrounds) are in [docs/brand/](brand/README.md).
 ### Home page
 
 The page title and the search box (codes, titles, professors, CRNs) with often-searched courses as outlined chips.
-The Just opened box that sat on the right came down with seat tracking (D114). Nothing else: every other page is in the header
-(DECISIONS D39.1). No hero image, no gradients.
+On the right, where the Just opened box was until seat tracking came down (D114), the Top gen-eds box (D117): same
+2px `action` border and no fill, one row per gen-ed category, then All gen-eds. Under 1024px it follows the search.
+Nothing else: every other page is in the header (DECISIONS D39.1). No hero image, no gradients.
 
 ### Shared pieces added
 
@@ -213,6 +214,7 @@ The Just opened box that sat on the right came down with seat tracking (D114). N
 | `Logo`, `LogoMark` | Wordmark and mark (header, footer) |
 | `Contributors` | The footer's thank-you under the version: every contributor's avatar in a row, like a GitHub repository's Contributors box. Hover or focus one for a white card with their name and @login (CSS only); each links to their GitHub profile. Avatars are 96px files in `web/public/contributors/`, listed in `web/lib/contributors.ts`, so the footer makes no request to GitHub |
 | `SiteNav` | Header with the divided nav, current-page marker, phone menu, site search and scroll reveal |
+| `home/TopGeneds` | The home page box: the best pick for the coming term in each gen-ed category, with its GPA, built with the page (D117) |
 | `home/YourSchedule` | The saved course list in a sentence, with a link back to the builder |
 | `ForgetRetired` | Shows nothing: deletes what the site no longer saves (`RETIRED` in `web/lib/privacy.ts`) once per page load |
 | `OldSiteImport` (#334) | The one-time "Bring over what you saved on the old address?" for a link from kamransingri.github.io: at the top of `main` on whichever page the link opens, in the builder's banner style (`bg-panel`, one main and one outlined button), then a one-line "Done" |

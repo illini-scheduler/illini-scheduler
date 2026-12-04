@@ -2487,3 +2487,19 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   nights to cover a term), and what was read is kept in the Actions cache between runs. The API answers 404 for a term
   whose exams aren't public, so after 3 such answers the night's finals reads stop. The saved MATH 221 Fall 2026 answer
   gives the same 8 rows as the saved web fragment did.
+
+## Top gen-eds on the home page (2026-12-04)
+
+- **D117.1 Where Just opened was.** The home page's right-hand box came down with seat tracking (D114.3). It now
+  holds Top gen-eds for the coming term: one course for each of the six categories in `GENED_GROUPS`, with its
+  average GPA, a link to its course page and All gen-eds to the finder (`components/home/TopGeneds.tsx`). The
+  Gen-ed finder tab stays (D73.1); the box is a start, not a second finder, so it has no filters.
+- **D117.2 The finder's default list, first per category.** `topGeneds` in `web/lib/geneds.ts` takes the gen-ed
+  finder's default list (`DEFAULT_FILTERS`: a section next term and at least 200 students in the GPA data, sorted by
+  the best pick score with `DEFAULT_WEIGHTS`) and keeps the first course whose gen-ed codes are in each category. A
+  course that counts for two categories shows once, under the first in `GENED_GROUPS`, and the next course takes the
+  other. So the box and the finder never disagree about which course is best.
+- **D117.3 "With sections", not "open".** Seats aren't tracked (D114), so the box says the courses have sections
+  next term, not that they have open seats, and points to Check seats now on the course page (D115).
+- **D117.4 Built with the page.** The box is rendered from `geneds.json` at build time, so the home page makes no
+  request for it and it changes with the nightly data.

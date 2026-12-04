@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SearchBox from "@/components/SearchBox";
-import { getMeta, getSearchIndex, getWinter } from "@/lib/data";
+import TopGeneds from "@/components/home/TopGeneds";
+import { getGeneds, getMeta, getSearchIndex, getWinter } from "@/lib/data";
 import { courseHref, termLabel } from "@/lib/format";
 
 const POPULAR: [string, string][] = [
@@ -15,8 +16,9 @@ const POPULAR: [string, string][] = [
 
 const chip = "rounded border border-line px-2 leading-7 font-semibold text-action hover:border-action hover:bg-action-tint";
 
-// The home page is the search and the courses students look up most (DECISIONS D39, D61). Its Just opened panel came
-// down with seat tracking (D114). The gen-ed finder is its own header tab (D73). Every other page is one click away.
+// The home page is the search and the courses students look up most (DECISIONS D39, D61). Beside it, where Just opened
+// was until seat tracking came down (D114), the top gen-ed in each category for the coming term (D117). The gen-ed
+// finder is its own header tab (D73). Every other page is one click away.
 export default function Home() {
   const meta = getMeta();
   if (!meta) {
@@ -30,8 +32,8 @@ export default function Home() {
   const often = POPULAR.filter(([s, n]) => known.has(`${s} ${n}`));
 
   return (
-    <section aria-labelledby="home-h">
-      <div className="min-w-0 max-w-3xl">
+    <section className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_21rem]" aria-labelledby="home-h">
+      <div className="min-w-0">
         <h1 id="home-h" className="font-display text-2xl font-bold text-heading">
           Plan your {termLabel(meta.next_term)} schedule
         </h1>
@@ -48,6 +50,7 @@ export default function Home() {
           ))}
         </div>
       </div>
+      <TopGeneds rows={getGeneds()} priors={meta.score_priors} nextTerm={meta.next_term} />
     </section>
   );
 }
