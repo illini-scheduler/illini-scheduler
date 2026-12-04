@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkPrereq, parsePrereq, renderPrereq } from "@/lib/prereq";
+import { NOBODY, type AboutYou, type Standing } from "@/lib/restrictions";
 
 // Labelled by hand before the parser read them (#21; DECISIONS.md D49.5). labelled.json: 100 courses across CS, MATH,
 // STAT, ECON and CHEM, picked at random; the parser's rules were written while reading these. heldout.json: 50 courses
@@ -106,5 +107,57 @@ describe("checking prerequisites against My courses", () => {
     expect(checkPrereq(parsePrereq("MATH 241 or equivalent."), have()).status).toBe("unclear");
     expect(checkPrereq(parsePrereq("MATH 241 or equivalent."), have("MATH 241")).status).toBe("met");
     expect(checkPrereq(parsePrereq(""), have()).status).toBe("met");
+  });
+});
+
+describe("class standing and who a course is for (#401)", () => {
+  const me = (standing: Standing | "", program: AboutYou["program"] = null): AboutYou => ({ ...NOBODY, standing, program });
+
+  it("reads a class standing restriction as a prerequisite, checked against the standing in About you", () => {
+    const p = parsePrereq("Restricted to students with Sophomore, Junior, or Senior class standing.");
+    expect(renderPrereq(p.tree)).toBe("standing(sophomore,junior,senior)");
+    expect(checkPrereq(p, have())).toMatchObject({ status: "unclear", missing: "Sophomore, Junior or Senior class standing", standing: true });
+    expect(checkPrereq(p, have(), me("junior")).status).toBe("met");
+    expect(checkPrereq(p, have(), me("freshman"))).toMatchObject({ status: "no", missing: "Sophomore, Junior or Senior class standing" });
+    // "or above" runs to graduate
+    expect(renderPrereq(parsePrereq("Restricted to Sophomore or above class standing.").tree)).toBe("standing(sophomore,junior,senior,graduate)");
+  });
+
+  it("reads the catalog's other ways of writing standing, and leaves out restrictions it can't read in full", () => {
+    const r = (t: string) => renderPrereq(parsePrereq(t).tree);
+    expect(r("Restricted to students with junior standing.")).toBe("standing(junior)");
+    expect(r("Restricted to Junior, Senior or Graduate students.")).toBe("standing(junior,senior,graduate)");
+    expect(r("Restricted to Senior standing or higher.")).toBe("standing(senior,graduate)");
+    expect(r("Restricted to Junior, Senior, or Graduate standing, or instructor approval.")).toBe("standing(junior,senior,graduate) | consent");
+    // majors written the catalog's way, and mixed sentences: not read, so nothing is claimed
+    expect(r("Restricted to Art and Design majors.")).toBe("NONE");
+    expect(r("Restricted to Music Majors or with instructor approval.")).toBe("NONE");
+    expect(r("Restricted to post-baccalaureate students with a non-computing background.")).toBe("NONE");
+  });
+
+  it("keeps the words after a standing as something it can't check", () => {
+    const p = parsePrereq("Current senior standing in an engineering major");
+    expect(renderPrereq(p.tree)).toBe("standing(senior) & ?");
+    expect(checkPrereq(p, have(), me("junior"))).toMatchObject({ status: "no", missing: "Senior class standing" });
+    expect(checkPrereq(p, have(), me("senior")).status).toBe("unclear");
+  });
+
+  it("reads each sentence of a long catalog rule: approval, department and standing named, the rest can't tell", () => {
+    const p = parsePrereq(
+      "Concurrent enrollment in no more than two required ME courses; completion of all required courses for ME students. Concurrent enrollment in no more than two required TAM courses; completion of all required courses for EM students. Departmental approval required. Restricted to students in the Mechanical Sci & Engineering department. Restricted to students with Senior class standing.",
+    );
+    expect(renderPrereq(p.tree)).toBe("? & consent & department & standing(senior)");
+    const c = checkPrereq(p, have(), me("senior", { name: "Mechanical Engineering, BS", college: "The Grainger College of Engineering" }));
+    expect(c).toMatchObject({ status: "unclear", consent: true });
+    expect(c.missing).not.toContain("Senior class standing"); // met
+    expect(checkPrereq(p, have(), me("junior"))).toMatchObject({ status: "no", missing: "Senior class standing" });
+  });
+
+  it("checks a major restriction against the major picked, and still skips one it can't read", () => {
+    const p = parsePrereq("CS 225. Restricted to Computer Science major(s).");
+    expect(renderPrereq(p.tree)).toBe("CS 225 & major");
+    expect(checkPrereq(p, have("CS 225"), me("", { name: "Computer Science, BS", college: "The Grainger College of Engineering" })).status).toBe("met");
+    expect(checkPrereq(p, have("CS 225"), me("", { name: "Finance, BS", college: "Gies College of Business" }))).toMatchObject({ status: "no", missing: "being in Computer Science" });
+    expect(renderPrereq(parsePrereq("THEA 270. Restricted to BFA Theatre concentration in Acting.").tree)).toBe("THEA 270");
   });
 });

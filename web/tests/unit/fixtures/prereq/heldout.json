@@ -12,7 +12,7 @@
  {
   "code": "ACE 476",
   "text": "ACE 300, ECON 302 or consent of instructor; a course in statistics. Restricted to students with senior standing.",
-  "label": "(ACE 300 | ECON 302 | consent) & ?"
+  "label": "(ACE 300 | ECON 302 | consent) & ? & standing(senior)"
  },
  {
   "code": "ADV 391",
@@ -22,7 +22,7 @@
  {
   "code": "ADV 480",
   "text": "Restricted to students with Junior, Senior, or Graduate class standing.",
-  "label": "NONE"
+  "label": "standing(junior,senior,graduate)"
  },
  {
   "code": "AE 311",
@@ -42,17 +42,17 @@
  {
   "code": "ANTH 374",
   "text": "Restricted to Sophomore or above class standing.",
-  "label": "NONE"
+  "label": "standing(sophomore,junior,senior,graduate)"
  },
  {
   "code": "ARCH 210",
   "text": "Sophomore standing or consent of instructor.",
-  "label": "? | consent"
+  "label": "standing(sophomore) | consent"
  },
  {
   "code": "ARTD 371",
   "text": "Credit in ARTD 333, credit or concurrent registration in ARTD 318, and senior standing.",
-  "label": "ARTD 333 & ARTD 318~ & ?"
+  "label": "ARTD 333 & ARTD 318~ & standing(senior)"
  },
  {
   "code": "ATMS 305",
@@ -77,12 +77,12 @@
  {
   "code": "CEE 493",
   "text": "CEE 340 or Graduate Standing.",
-  "label": "CEE 340 | ?"
+  "label": "CEE 340 | standing(graduate)"
  },
  {
   "code": "CHBE 430",
   "text": "CHBE 422; credit or concurrent registration in CHBE 424; senior standing in Chemical and Biomolecular Engineering.",
-  "label": "CHBE 422 & CHBE 424~ & ?"
+  "label": "CHBE 422 & CHBE 424~ & standing(senior) & ?"
  },
  {
   "code": "CHLH 469",
@@ -97,7 +97,7 @@
  {
   "code": "CLCV 492",
   "text": "Senior standing and consent of Classics Honors Program.",
-  "label": "? & consent"
+  "label": "standing(senior) & consent"
  },
  {
   "code": "CPSC 336",
@@ -162,7 +162,7 @@
  {
   "code": "LAT 492",
   "text": "Senior standing and consent of Classics Honors Program.",
-  "label": "? & consent"
+  "label": "standing(senior) & consent"
  },
  {
   "code": "ME 462",
@@ -247,6 +247,6 @@
  {
   "code": "THEA 479",
   "text": "THEA 270. Restricted to BFA Theatre concentration in Acting. Senior standing required.",
-  "label": "THEA 270 & ?"
+  "label": "THEA 270 & standing(senior)"
  }
 ]

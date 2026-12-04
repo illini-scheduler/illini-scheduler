@@ -203,9 +203,15 @@ you change something listed here, change this page in the same pull request.
   "AP, IB or transfer credit". Elective credit such as `MATH 1--` counts toward your hours,
   and toward a requirement only when it takes every course at that level in that subject.
 - **Prerequisites are read from the catalog's sentence.** The checklist says met, not met or can't tell, with the
-  sentence beside it. Anything the site can't check (consent of the instructor, "or equivalent", class standing, a
-  grade, a clause it can't read) is "can't tell", never a guess, and a course's section may add prerequisites of its
-  own. On 150 hand-labelled courses it read none looser than the catalog (DECISIONS.md D49).
+  sentence beside it. Anything the site can't check (consent of the instructor, "or equivalent", a grade, a clause it
+  can't read) is "can't tell", never a guess, and a course's section may add prerequisites of its own. On 150
+  hand-labelled courses it read none looser than the catalog (DECISIONS.md D49).
+- **Class standing comes from step 1, not your hours.** A rule like "Restricted to students with Senior class
+  standing" or "junior standing" is checked against the class standing you pick in step 1 (D112); without one it's
+  "can't tell: needs ...". "Restricted to" sentences written the catalog's own way ("Art and Design majors",
+  "BFA Theatre concentration in Acting", "Music Majors or with instructor approval") aren't read, so they don't
+  count; one naming a department or `major(s)` the way Course Explorer does is. The four-year plan doesn't check
+  standing.
 - **Double counting** is allowed only where the catalog or the gen-ed rules say so in quotable words. Anything else
   shows as "rules unclear" instead of being guessed. A course approved for Advanced Composition or Quantitative
   Reasoning II counts for its other gen-ed category too. Two program groups that list the same course (common in

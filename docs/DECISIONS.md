@@ -2365,3 +2365,25 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   from the course's reviews that name that professor. It stays apart from Rate My Professors, under its own heading.
   No threshold, as D101 decided for reviews. Not in the collapsed row: the row's columns are RMP's, and a few
   reviews would sit beside hundreds of ratings as if they weighed the same.
+
+## Catalog restrictions as prerequisites (2026-12-04, #401)
+
+- **D112.1 Standing is a prerequisite.** "Junior standing", "Senior standing or higher", "Restricted to students with
+  Sophomore, Junior, or Senior class standing" and the like become a `restrict` node in the prerequisite tree
+  (`lib/prereq.ts`), read with `readStandings` ("or above" runs to graduate). Words after a standing ("senior standing
+  in an engineering major") stay "can't tell" beside it, so a junior is told no and a senior can't tell.
+- **D112.2 From step 1's class standing, not hours.** #401 suggested working standing out from the hours in My
+  courses. The thresholds would have to be written from memory, which the data rules forbid, and the student already
+  picks a standing in step 1 (About you, shared with the schedule builder). Without one, the line says "can't tell:
+  needs ... (set your class standing in step 1)".
+- **D112.3 Other "Restricted to" sentences only when fully read.** The section reader (`lib/restrictions.ts`, D38)
+  reads departments, `major(s)`, colleges and levels the way Course Explorer writes them, checked with its `judge`
+  against the major picked. The catalog's own phrasing ("Art and Design majors", "BFA Theatre concentration in
+  Acting", a mix with approval) is still left out, as before: wrong is worse than missing (D49). Of 1,988 courses
+  with a prerequisite sentence, 189 now carry a standing or restriction rule (183 standing, 6 major, 1 department).
+- **D112.4 Not met names only what fails.** "Prerequisites not met: needs Senior class standing", not the parts the
+  site can't tell as well.
+- **D112.5 The hand-labelled samples.** 12 of the 150 labels (D49.5) said "?" or nothing for a standing the reader
+  now reads; they were relabelled to the new reading, and the scores are unchanged (100: none wrong; 50: one stricter).
+- **D112.6 The section reader too.** It now also reads "Junior, Senior, or Graduate class standing" without "students
+  with", and "Sophomore or above", so the schedule builder's About you checks those sections as well.
