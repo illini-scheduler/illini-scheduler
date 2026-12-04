@@ -1,8 +1,9 @@
 # Limitations
 
-What Illini Scheduler can't do, or does only approximately, as of v0.17.0 (2026-11-27). Each item says where the gap
-comes from. For future plans, see the [GitHub issues](https://github.com/illini-scheduler/illini-scheduler/issues). When
-you change something listed here, change this page in the same pull request.
+This page lists what Illini Scheduler can't do, or does only approximately, and where each gap comes from. Read it
+before relying on a number or filing a bug. Planned work is in the
+[GitHub issues](https://github.com/illini-scheduler/illini-scheduler/issues). When you change something listed here,
+update this page in the same pull request.
 
 ## The site itself
 

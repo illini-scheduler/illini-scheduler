@@ -1,12 +1,13 @@
 # The backend
 
 Illini Scheduler is a static site on GitHub Pages. What has to run on a server lives in [`api/`](../api/) and is
-deployed as a Supabase Edge Function (#150). Today that's the public HTTP API (#157, #158), documented in
-[API.md](API.md#http-api), and the MCP server itself at `/mcp`, so AI apps can add Illini Scheduler by URL (#102). The
-project doesn't use Cloudflare (#245).
+deployed as a Supabase Edge Function (#150): the public HTTP API (#157, #158), documented in
+[API.md](API.md#http-api); the MCP server itself at `/mcp`, so AI apps can add Illini Scheduler by URL (#102); and
+student reviews, the only student data kept on a server (#132, #318). The project doesn't use Cloudflare (#245).
 
-**Status:** live at https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api since 2026-11-30, on the project account's Supabase project (#346, D94). It first ran on 2026-11-29 on a maintainer's own project (#247). That first deploy was run by hand with the Supabase
-CLI; `api.yml` deploys every later change once the repository has the Actions settings under
+**Status:** live at https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api since 2026-11-30, on the project
+account's Supabase project (#346, D94). It first ran on 2026-11-29 on a maintainer's own project (#247). That first
+deploy was run by hand with the Supabase CLI; `api.yml` deploys every later change once the repository has the Actions settings under
 [The Supabase project](#the-supabase-project). Until then, a maintainer in the project redeploys with the commands
 under Deploying.
 
@@ -25,11 +26,11 @@ under Deploying.
 
 Arguments and answers: [API.md](API.md#http-api) and `/v1/openapi.json`.
 
-**The API reads no database.** It reads the site's public JSON from GitHub Pages, which GitHub Actions rebuilds every
+**Course data comes from no database.** The API reads the site's public JSON from GitHub Pages, which is rebuilt every
 night, and answers with the MCP server's code: `mcp/src/schemas.ts` has the arguments and `mcp/src/answers.ts` the
 answers. So the API, the MCP server and the site agree, and `api/test/api.test.ts` asks each endpoint and the
-matching MCP tool the same question. The one write is `POST /v1/reviews`, which saves a review through the database
-function `post_review` (below). The database is also for what students may write later: accounts (#151) and push
+matching MCP tool the same question. Only reviews touch the database: `POST /v1/reviews` saves one through the database
+function `post_review`, and reports and Your data read and delete through it too (below). The database is also for what students may write later: accounts (#151) and push
 subscriptions (#91).
 
 ## The code

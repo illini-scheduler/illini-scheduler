@@ -170,7 +170,8 @@ orange squares, which are also the dots of the i's, are classes placed in them. 
 white, Illinois Orange), no gradient or outline, and readable at 16px because it's three bars. It deliberately isn't
 the Block I, which belongs to the University. `web/components/Logo.tsx` has the mark (`LogoMark`, without the tile, for
 the navy header and footer) and the wordmark "**Illini** Scheduler" (bold, then regular, Source Sans 3);
-`web/app/icon.svg` is the same mark on its tile.
+`web/app/icon.svg` is the same mark on its tile. Exported files for banners, slides and social cards (SVG and PNG,
+for light and dark backgrounds) are in [docs/brand/](brand/README.md).
 
 ### Navigation
 

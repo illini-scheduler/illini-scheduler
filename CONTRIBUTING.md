@@ -1,10 +1,13 @@
 # Contributing
 
-How changes get from a laptop to the live site: branches, commits, pull requests, versions and releases. Setup and
-commands are in the [README](README.md#run-it-locally); the docs index is [docs/README.md](docs/README.md). How to
-write an issue or a pull request (titles, the shape of each kind of issue, labels, milestones, assignees) is in
-[docs/ISSUES-AND-PRS.md](docs/ISSUES-AND-PRS.md). AI coding tools are welcome: [docs/AI-USE.md](docs/AI-USE.md) is
-the policy, and [AGENTS.md](AGENTS.md) (copied to [CLAUDE.md](CLAUDE.md)) is what the tools read.
+Thank you for helping build Illini Scheduler. This guide covers how a change gets from your laptop to the live site:
+branches, commits, pull requests, versions and releases.
+
+- Setup and commands: the [README](README.md#run-it-locally). The docs index: [docs/README.md](docs/README.md).
+- Writing an issue or a pull request (titles, templates, labels, milestones, assignees):
+  [docs/ISSUES-AND-PRS.md](docs/ISSUES-AND-PRS.md).
+- AI coding tools are welcome. [docs/AI-USE.md](docs/AI-USE.md) is the policy, and [AGENTS.md](AGENTS.md) (copied to
+  [CLAUDE.md](CLAUDE.md)) is what the tools read.
 
 ## Your first change
 
@@ -28,21 +31,21 @@ main ─────────────●───────────
 ```
 
 1. Branch from the latest `main` as `type/short-name`.
-2. Commit, push and open a pull request. CI runs the checks, and GitHub asks the code owners for a review.
-3. When the checks pass, merge it. GitHub asks the code owners for a review; ask for one on anything risky, but the
-   ruleset doesn't require it (D91.4).
-4. Merge it with a merge commit. `main` deploys, and if the branch ran `make release` the release workflow tags it.
+2. Commit, push and open a pull request. CI runs the checks, and GitHub asks the code owners for a review. Ask for one
+   on anything risky; the ruleset doesn't require it (D91.4).
+3. When the checks pass, merge it with a merge commit. `main` deploys, and if the branch ran `make release`, the
+   release workflow tags it.
 
-The bots (the nightly data refresh, the seat availability job, the release tags) don't go through pull requests.
-The ruleset files let them through, but in the organization that needs a GitHub App it owns, since GitHub refuses its
-Actions app as a bypass actor there. Until there is one (#346), the `main` ruleset is on without it, so the nightly
-`data: nightly refresh` commit doesn't land (the deploy still runs), and the `v*` tag ruleset stays off so releases
-can still be tagged (#146, D91).
+The data workflows and their commits live in [illini-scheduler/data](https://github.com/illini-scheduler/data) (#338),
+so the only automation that writes here is the release workflow's tag. The ruleset files would let it through, but in
+an organization that needs a GitHub App the organization owns, since GitHub refuses its Actions app as a bypass actor.
+Until there is one (#346), the `v*` tag ruleset stays off so releases can still be tagged (#146, D91).
 
 ### Skipping the slow checks: `/no-checks-pr`
 
 For a small change you've checked yourself, comment `/no-checks-pr` on its pull request. Only the project's
-contributors as of 2026-11-27 can: the five logins in `.github/pr-command-users.txt`, who also need write access. The list is locked:
+contributors as of 2026-11-27 can: the five logins in `.github/pr-command-users.txt`, who also need write access. The
+list is locked:
 `tools/test_rulesets.py` fails if anyone is added, it's read from `main` (so a pull request can't add its author), and
 `/.github/` changes need the owners' review. Anyone else's command is answered and ignored, and so is a
 `no-checks-pr` label they add by hand. Never on pull requests from forks. `commands.yml` runs `tools/pr-command.sh`:
@@ -51,9 +54,9 @@ contributors as of 2026-11-27 can: the five logins in `.github/pr-command-users.
 | --- | --- |
 | `/no-checks-pr` | Labels the pull request `no-checks-pr` and re-runs its CI without `test` and `e2e` (skipped jobs count as passed); `versions` still runs. Later pushes skip them too. Remove the label to bring them back from the next push |
 
-It skips the safety net, so use it only for changes you've checked yourself. `/no-checks-main`, which merged without
-checks or a review, was removed on 2026-11-30 (DECISIONS D89); commenting it only gets that answer. If something breaks, `main` is fixed by
-the next pull request, as usual.
+It skips the safety net, so use it only for changes you've checked yourself. If something breaks, `main` is fixed by
+the next pull request, as usual. `/no-checks-main`, which merged without checks or a review, was removed on
+2026-11-30 (DECISIONS D89); commenting it only gets that answer.
 
 ## Branches
 
@@ -71,7 +74,7 @@ Work branch types:
 | `fix/` | A bug: `fix/gened-chip-wrap` |
 | `docs/` | Docs only |
 | `chore/` | Tooling, CI, dependencies, refactors nobody sees |
-| `data/` | Hand-kept data: `data/degrees/*.yaml`, `data/name_overrides.csv`, `data/notes/`, `data/watch.txt`, `data/renumbered.csv` |
+| `data/` | Hand-kept data, which now lives in [illini-scheduler/data](https://github.com/illini-scheduler/data) (`data/degrees/*.yaml`, `data/name_overrides.csv`, `data/notes/` and so on) |
 | `hotfix/` | An urgent fix to the live site, released as a patch straight away |
 | `release/` | Only a version bump, when it isn't part of a feature branch |
 
@@ -109,7 +112,8 @@ section must match its GitHub release.
    wrote most of the pull request, say so in one line ([docs/AI-USE.md](docs/AI-USE.md)).
 2. CI runs these checks, and all must pass:
    - `test`: lint, type checks and unit tests (about 2 minutes)
-   - `versions`: version files agree, CHANGELOG covers the version, the version only goes up, and the branch name follows the convention
+   - `versions`: the version files agree, CHANGELOG covers the version, the version only goes up, and the branch name
+     follows the convention
    - `e2e`: the Playwright suite against this branch's build, when it changes `web/` or `mcp/`, with the data from
      illini-scheduler/data's `site-data` branch (#337). `pages.yml` runs the whole suite again after merge.
 
@@ -118,10 +122,9 @@ section must match its GitHub release.
    where `make test` takes a minute or more, and keeps a laptop quiet; CI still runs everything. On a laptop, run
    Playwright with `--workers=1`.
 3. **Review.** The checks above have to pass; an approving review is welcome but not required (D91.4). GitHub requests
-   reviewers from [`.github/CODEOWNERS`](.github/CODEOWNERS) by path. When you review, review for what the pull request says it does:
-   does it, are the tests real, does the CHANGELOG line read right for students.
-4. Merge with **a merge commit** (the default; PRs #1 to #5 were merged this way), so each branch's history stays
-   readable on `main`.
+   reviewers from [`.github/CODEOWNERS`](.github/CODEOWNERS) by path. When you review, review for what the pull
+   request says it does: does it do that, are the tests real, and does the CHANGELOG line read right for students.
+4. Merge with **a merge commit** (the default), so each branch's history stays readable on `main`.
 5. The branch is deleted automatically (`branch-cleanup.yml`). GitHub keeps a "Restore branch" button on the pull
    request. Locally: `git switch main && git pull --prune && git branch -d feature/program-search`.
 
@@ -188,8 +191,7 @@ These need admin rights on the repository, so they're kept as files to apply rat
     `versions` and `e2e` passing; no approval is required (D91.4). (`e2e` passes when it has
     nothing to test, so a docs change isn't held up.)
   - `version-tags.json`: `v*` tags can't be created, moved or deleted by hand.
-  - Both let GitHub Actions (app id 15368) through, so the data jobs keep committing to `main` and the release workflow
-    can tag. After importing, check that the next nightly `data: nightly refresh` commit still lands.
+  - Both let GitHub Actions (app id 15368) through, so the release workflow can tag.
   - The files are the source of truth: change a rule here first, then apply it. To update a ruleset that's already
     on: `gh api repos/illini-scheduler/illini-scheduler/rulesets` lists them with their ids, then
     `gh api -X PUT repos/illini-scheduler/illini-scheduler/rulesets/<id> --input .github/rulesets/main.json`.
@@ -198,5 +200,5 @@ These need admin rights on the repository, so they're kept as files to apply rat
     `version-tags.json` waits: without the bypass, the release workflow couldn't push its tag.
 - **Settings, General, Pull Requests:** keep "Allow merge commits" on and tick "Automatically delete head branches". The
   cleanup workflow then finds the branch already gone, which is fine.
-- **Settings, Actions, General:** workflow permissions "Read and write". The data jobs and the release workflow push
-  with the built-in token.
+- **Settings, Actions, General:** workflow permissions "Read and write". The release workflow pushes its tag with the
+  built-in token.
