@@ -10,6 +10,7 @@ import {
   draftKey,
   loadPublicReviews,
   loadReviewSummaries,
+  profSummary,
   MAX_COMMENT,
   missing,
   parseCode,
@@ -33,6 +34,7 @@ import {
   TAGS,
   toPost,
   type ReviewDraft,
+  type PublicReview,
 } from "@/lib/reviews";
 import type { Course, Instructor, Rmp, SearchCourse, SearchIndex } from "@/lib/types";
 
@@ -469,6 +471,14 @@ describe("posting a review (#132, D100)", () => {
     // read once per page
     expect(await loadReviewSummaries(ok as unknown as typeof fetch)).toBe(m);
     expect(ok).toHaveBeenCalledTimes(1);
+  });
+
+  it("profSummary averages only the reviews that name the professor, with the tags picked most (#155)", () => {
+    const r = (professor: string | null, again: boolean, difficulty: number, hours: number, tags: string[]) =>
+      ({ id: "x", subject: "CS", number: "124", term: null, major: true, attendance: "required", comment: "", professor, again, difficulty, hours, tags }) as PublicReview;
+    const list = [r("a|b", true, 3, 10, ["Tough grader", "Clear lectures"]), r("a|b", false, 4, 5, ["Tough grader"]), r("a|b", true, 2, 6, []), r(null, false, 5, 30, ["Tough grader"])];
+    expect(profSummary(list, "a|b")).toEqual({ reviews: 3, againPercent: 67, difficulty: 3, hours: 7, tags: ["Tough grader", "Clear lectures"] });
+    expect(profSummary(list, "c|d")).toBeNull();
   });
 
   it("a posted review is still a valid saved review", () => {

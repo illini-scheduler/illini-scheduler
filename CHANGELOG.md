@@ -21,6 +21,9 @@ history).
   average hours a week and difficulty out of 5, and how many reviews they come from (#133).
 - **Getting there** in the schedule builder also says how long each trip of 8 minutes' walk or more takes by bike,
   and between classes whether biking makes it in time when walking won't (#392).
+- A professor's details on a course page start with **Students on this site**: from the reviews posted here that
+  name them for that course, how many would take it again, the difficulty, hours a week and the tags picked most,
+  with a link to read them. Rate My Professors stays below it, apart (#155).
 
 ### Changed
 

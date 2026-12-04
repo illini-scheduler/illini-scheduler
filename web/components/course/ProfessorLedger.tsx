@@ -2,9 +2,11 @@
 import { useMemo, useState } from "react";
 import type { Course, ExamProfile, Section } from "@/lib/types";
 import { cisUrl, daysStr, fmtDate, fmtGpa, fmtInt, fmtPct, fmtTime, rmpRateUrl, termLabel, termRange, treLabel } from "@/lib/format";
-import { rmpReviewsFor } from "@/lib/reviews";
+import { isGoodTag, profSummary, rmpReviewsFor } from "@/lib/reviews";
+import { usePublicReviews } from "../ReviewsHome";
 import { profDomId, type ProfEntry } from "@/lib/sections";
 import type { Scored } from "@/lib/rank";
+import Link from "next/link";
 import CopyButton from "../CopyButton";
 import GradeBar from "../GradeBar";
 import { Badge, Delta, SeatStatus } from "../ui/Badge";
@@ -292,6 +294,35 @@ function Reviews({ p, course }: { p: ProfEntry; course: Course }) {
   );
 }
 
+/** Students' reviews posted on this site that name this professor for this course (#155), kept apart from RMP. */
+function HereSummary({ p, course }: { p: ProfEntry; course: Course }) {
+  const list = usePublicReviews(course.subject, course.number);
+  const sum = useMemo(() => (list ? profSummary(list, p.key) : null), [list, p.key]);
+  if (!sum) return null;
+  const href = `/reviews/?course=${course.subject}${course.number}&prof=${encodeURIComponent(p.key)}`;
+  return (
+    <div className="mb-5" data-testid="prof-here">
+      <h4 className="font-semibold text-heading">Students on this site</h4>
+      <p className="tnum">
+        {sum.againPercent}% would take again, difficulty {sum.difficulty.toFixed(1)} of 5, {sum.hours.toFixed(1)} hours a week, from {sum.reviews} review
+        {sum.reviews === 1 ? "" : "s"} of {course.subject} {course.number}.
+      </p>
+      {sum.tags.length > 0 && (
+        <ul className="mt-1 flex flex-wrap gap-1.5" aria-label="Tags students picked most">
+          {sum.tags.map((t) => (
+            <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
+              {t}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link href={href} className="mt-1 inline-block text-sm font-semibold text-action underline">
+        Read them
+      </Link>
+    </div>
+  );
+}
+
 function ProfessorPanel({ p, ctx }: { p: ProfEntry; ctx: Ctx }) {
   const { course, term } = ctx;
   const g = p.ins.gpa;
@@ -328,6 +359,7 @@ function ProfessorPanel({ p, ctx }: { p: ProfEntry; ctx: Ctx }) {
         )}
       </section>
       <section aria-label={`${p.ins.name}: reviews and format`}>
+        <HereSummary p={p} course={course} />
         <h4 className="font-semibold text-heading">Rate My Professors</h4>
         {rmp && rmp.num_ratings > 0 ? (
           <RmpMeters rmp={rmp} />
