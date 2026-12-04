@@ -71,7 +71,7 @@ export default function Info({ children, label = "Source and details", className
         style={open ? { left: offset } : undefined}
         className={
           open
-            ? "absolute top-full z-40 mt-1 block w-max max-w-[min(20rem,calc(100vw-2rem))] rounded bg-ink px-3 py-2 text-left text-sm font-normal leading-snug text-white shadow-lg"
+            ? "absolute top-full z-40 mt-1 block w-max max-w-[min(20rem,calc(100vw-2rem))] rounded bg-ink px-3 py-2 text-left [overflow-wrap:anywhere] text-sm font-normal leading-snug text-white shadow-lg"
             : "sr-only"
         }
       >

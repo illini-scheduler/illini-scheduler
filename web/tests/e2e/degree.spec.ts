@@ -28,8 +28,8 @@ test("a shared checklist: done groups fold away, AP credit counts, gen-eds doubl
   await expect(req(page, "calculus")).toHaveAttribute("data-status", "done"); // AP credit
   await expect(req(page, "qr")).toHaveAttribute("data-status", "done");
   await expect(req(page, "business-core")).toContainText("ECON 102");
-  // options that also fill another open requirement say so
-  await expect(page.getByText(/^Also counts for /).first()).toBeVisible();
+  // the "Also counts for" tag is gone: the other requirement lists the course itself
+  await expect(page.getByText(/^Also counts for /)).toHaveCount(0);
 });
 
 test("an Advanced Composition course also counts for its other gen-ed category, as campus policy allows (#18)", async ({ page }) => {

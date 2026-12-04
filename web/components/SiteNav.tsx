@@ -45,6 +45,7 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
   const header = useRef<HTMLElement>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const deskSearchTab = useRef<HTMLAnchorElement>(null);
+  const accountBtn = useRef<HTMLButtonElement>(null);
   const session = useSession();
   const netid = session?.email.split("@")[0] ?? "";
   const signInHere = isCurrent(path, SIGN_IN_PATH);
@@ -62,7 +63,7 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
     if (!refocus) return;
     // phones: the Course search row sits in the menu, which is closed now, so focus goes back to Menu
     const desk = deskSearchTab.current?.offsetParent ? deskSearchTab.current : null;
-    (was === "search" && desk ? desk : menuBtn.current)?.focus();
+    (was === "account" && accountBtn.current?.offsetParent ? accountBtn.current : was === "search" && desk ? desk : menuBtn.current)?.focus();
   };
 
   // Escape, a tap outside, and the "/" shortcut
@@ -164,36 +165,70 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
         <div className="hidden items-stretch lg:flex">
           <nav aria-label="Main">
             <ul className="flex h-full divide-x divide-white/25 border-x border-white/25">
-              {NAV.map((n) => (
+              {NAV.filter((n) => n.href !== "/reviews/").map((n) => (
                 <li key={n.href}>{item(n, false)}</li>
               ))}
             </ul>
           </nav>
-          {session ? (
+          <div className="relative flex items-stretch border-r border-white/25">
             <button
+              ref={accountBtn}
               type="button"
-              className="flex items-center gap-2 border-r border-white/25 px-3 font-semibold whitespace-nowrap hover:bg-white/5"
+              className={`flex items-center gap-2 px-3 whitespace-nowrap xl:px-4 ${panel === "account" || signInHere ? "bg-white/10 font-semibold" : "hover:bg-white/5"} ${session ? "font-semibold" : ""}`}
               aria-expanded={panel === "account"}
               aria-controls="account-panel"
-              aria-label={`Signed in as ${session.email}`}
-              title={`Signed in as ${session.email}`}
-              data-testid="account-button"
+              aria-haspopup="true"
+              {...(session && { "aria-label": `Signed in as ${session.email}`, title: `Signed in as ${session.email}` })}
+              data-testid={session ? "account-button" : "sign-in-menu"}
               onClick={() => toggle("account")}
             >
               <Icon name={panel === "account" ? "x" : "user"} className="text-white/70" />
-              {netid}
+              {session ? netid : "Sign in"}
+              <Icon name={panel === "account" ? "chevronUp" : "chevronDown"} className="text-white/70" />
             </button>
-          ) : (
-            <Link
-              href={signInHref}
-              aria-current={signInHere ? "page" : undefined}
-              className={`flex items-center gap-2 border-r border-white/25 px-3 whitespace-nowrap xl:px-4 ${signInHere ? "bg-white/10 font-semibold shadow-[inset_0_-4px_0_var(--color-orange)]" : "hover:bg-white/5 hover:underline"}`}
-              data-testid="sign-in-link"
+            <div
+              id="account-panel"
+              hidden={panel !== "account"}
+              className="absolute top-full right-0 z-50 w-72 divide-y divide-white/20 border border-white/25 border-t-0 bg-navy shadow-lg"
+              data-testid="account-panel"
             >
-              <Icon name="user" className={signInHere ? "text-white" : "text-white/70"} />
-              Sign in
-            </Link>
-          )}
+              {session ? (
+                <p className="px-4 py-3">
+                  Signed in as <strong className="break-all">{session.email}</strong>
+                </p>
+              ) : (
+                <Link
+                  href={signInHref}
+                  aria-current={signInHere ? "page" : undefined}
+                  className={`flex min-h-11 items-center gap-3 px-4 py-2 ${signInHere ? "bg-white/10 font-semibold" : "hover:bg-white/5 hover:underline"}`}
+                  data-testid="sign-in-link"
+                >
+                  <Icon name="user" className="text-white/70" />
+                  Sign in
+                </Link>
+              )}
+              <Link
+                href="/reviews/"
+                aria-current={isCurrent(path, "/reviews/") ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-3 px-4 py-2 ${isCurrent(path, "/reviews/") ? "bg-white/10 font-semibold" : "hover:bg-white/5 hover:underline"}`}
+              >
+                <Icon name="award" className="text-white/70" />
+                Reviews
+              </Link>
+              {session && (
+                <>
+                  <Link href="/your-data/" className="flex min-h-11 items-center gap-3 px-4 py-2 hover:bg-white/5 hover:underline">
+                    <Icon name="lock" className="text-white/70" />
+                    Your data
+                  </Link>
+                  <button type="button" className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left font-semibold hover:bg-white/5 hover:underline" onClick={leave}>
+                    <Icon name="x" className="text-white/70" />
+                    Sign out
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         </div>
         <div className="flex items-center gap-2 lg:hidden">
           <button ref={menuBtn} type="button" className={btn} aria-expanded={panel === "menu"} aria-controls="mobile-nav" onClick={() => toggle("menu")}>
@@ -236,21 +271,6 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
           )}
         </ul>
       </nav>
-      {session && (
-        <div id="account-panel" hidden={panel !== "account"} className="hidden border-t border-white/25 lg:block" data-testid="account-panel">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-x-5 gap-y-2 px-4 py-2">
-            <span>
-              Signed in as <strong>{session.email}</strong>
-            </span>
-            <Link href="/your-data/" className="font-semibold underline">
-              Your data
-            </Link>
-            <button type="button" className="rounded border border-white/40 px-3 py-1 font-semibold hover:bg-white/10" onClick={leave}>
-              Sign out
-            </button>
-          </div>
-        </div>
-      )}
       {!home && (
         <div id="site-search" role="search" aria-label="Search the site" hidden={panel !== "search"} className="border-t border-white/25 bg-panel text-ink">
           <div className="mx-auto max-w-3xl px-4 py-3">
