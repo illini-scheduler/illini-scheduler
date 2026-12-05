@@ -103,3 +103,6 @@
 .course-5 { --course: #707372; } /* il-storm */
 .course-swatch { border-left-color: var(--course); }
 .course-block { border-left-color: var(--course); background: color-mix(in srgb, var(--course) 13%, white); color: var(--color-ink); }
+
+/* Top gen-eds: a pick fades in when the list moves to the next (D123); only with motion-safe */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

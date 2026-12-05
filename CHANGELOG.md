@@ -14,6 +14,8 @@ history).
 
 - Degree checklist: a **Sample sequence** link next to a major's Catalog page opens the catalog's semester-by-semester
   plan for it (#393).
+- **Top gen-eds** on the home page shows the 4 best picks in each category, one at a time, rotating every 5 seconds.
+  Hover or Pause stops it, and 1 to 4 pick a rank.
 
 ### Changed
 

@@ -159,20 +159,21 @@ export function defaultScore(r: GenedRow, priors: ScorePriors | null | undefined
 }
 
 /**
- * The home page's Top gen-eds (D117): for each category in GENED_GROUPS (matched by its gen-ed codes), the first course of the gen-ed finder's
- * default list (DEFAULT_FILTERS, sorted by the best-pick score with the default weights) that has a section next term.
- * A course that counts for two categories shows once, under the first; the next one takes the other.
+ * The home page's Top gen-eds (D117, D123): for each category in GENED_GROUPS (matched by its gen-ed codes), the first
+ * `perCat` courses of the gen-ed finder's default list (DEFAULT_FILTERS, sorted by the best-pick score with the default
+ * weights) that have a section next term, best first. A course that counts for two categories shows once, under the
+ * first; the next one takes its place in the other.
  */
-export function topGeneds(rows: GenedRow[], priors: ScorePriors | null | undefined): { cat: string; label: string; row: GenedRow }[] {
+export function topGeneds(rows: GenedRow[], priors: ScorePriors | null | undefined, perCat = 4): { cat: string; label: string; rows: GenedRow[] }[] {
   const scores = new Map(rows.map((r) => [r, defaultScore(r, priors)]));
   const list = applyFilters(rows, DEFAULT_FILTERS, DEFAULT_SORT, (r) => scores.get(r) ?? null);
   const used = new Set<GenedRow>();
-  const out: { cat: string; label: string; row: GenedRow }[] = [];
+  const out: { cat: string; label: string; rows: GenedRow[] }[] = [];
   for (const g of GENED_GROUPS) {
-    const row = list.find((r) => !used.has(r) && r.codes.some((c) => g.codes.includes(c)));
-    if (!row) continue;
-    used.add(row);
-    out.push({ cat: g.cat, label: g.label, row });
+    const picks = list.filter((r) => !used.has(r) && r.codes.some((c) => g.codes.includes(c))).slice(0, perCat);
+    if (!picks.length) continue;
+    for (const r of picks) used.add(r);
+    out.push({ cat: g.cat, label: g.label, rows: picks });
   }
   return out;
 }

@@ -205,7 +205,8 @@ for light and dark backgrounds) are in [docs/brand/](brand/README.md).
 
 The page title and the search box (codes, titles, professors, CRNs) with often-searched courses as outlined chips.
 On the right, where the Just opened box was until seat tracking came down (D114), the Top gen-eds box (D117): same
-2px `action` border and no fill, one row per gen-ed category, then All gen-eds. Under 1024px it follows the search.
+2px `action` border and no fill, one row per gen-ed category, then All gen-eds. Each row shows one of its category's
+top 4 at a time and they move together every 5 seconds, with 1 to 4 and Pause above them (D123). Under 1024px it follows the search.
 Nothing else: every other page is in the header (DECISIONS D39.1). No hero image, no gradients.
 
 ### Shared pieces added

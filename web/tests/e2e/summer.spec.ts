@@ -99,11 +99,44 @@ test("the home page is the search and often-searched courses, with no Just opene
   await expect(page.getByRole("heading", { name: "Everything you need before registration" })).toHaveCount(0);
 });
 
-test("the home page's Top gen-eds box: one course per category, each linked, then All gen-eds (D117)", async ({ page }) => {
+test("Top gen-eds rotates through each category's top 4, and stops on hover, on Pause, or at a picked rank (D123)", async ({ page }) => {
+  await page.clock.install(); // fake time: no real 5-second waits
+  await page.goto("./");
+  const box = page.getByTestId("home-top-geneds");
+  const list = box.getByTestId("top-geneds-list");
+  await expect(list).toHaveAttribute("data-rank", "1");
+  test.skip(!(await box.getByTestId("top-geneds-controls").count()), "every category has one pick in this build");
+  await page.mouse.move(0, 0);
+  await expect(list).toHaveAttribute("data-moving", "true"); // running in the browser
+  await page.clock.runFor(5000);
+  await expect(list).toHaveAttribute("data-rank", "2");
+  await expect(list.getByRole("listitem").first()).toContainText(/, #\d/);
+  // the pointer in the box holds it
+  await list.hover();
+  await expect(list).toHaveAttribute("data-moving", "false");
+  await page.clock.runFor(12000);
+  await expect(list).toHaveAttribute("data-rank", "2");
+  // a numbered button jumps to that rank; Pause keeps it there after the pointer and focus leave
+  await box.getByRole("button", { name: "Show each category's number 4 pick" }).click();
+  await expect(list).toHaveAttribute("data-rank", "4");
+  await box.getByRole("button", { name: "Pause" }).click();
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.clock.runFor(12000);
+  await expect(list).toHaveAttribute("data-rank", "4");
+  await box.getByRole("button", { name: "Play" }).click();
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(list).toHaveAttribute("data-moving", "true");
+  await page.clock.runFor(5000);
+  await expect(list).toHaveAttribute("data-rank", "1"); // after #4 it starts again at #1
+});
+
+test("the home page's Top gen-eds box: one course per category at a time, each linked, then All gen-eds (D117)", async ({ page }) => {
   await page.goto("./");
   const box = page.getByTestId("home-top-geneds");
   await expect(box.getByRole("heading", { name: /^Top gen-eds for / })).toBeVisible();
-  const rows = box.getByRole("listitem");
+  const rows = box.getByTestId("top-geneds-list").getByRole("listitem");
   expect(await rows.count()).toBeGreaterThan(0);
   expect(await rows.count()).toBeLessThanOrEqual(6);
   await expect(rows.first().getByRole("link")).toHaveAttribute("href", /\/course\/[A-Z]+\/\w+\/?$/);

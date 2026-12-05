@@ -1,6 +1,7 @@
 # Deploys the site. The data comes ready-made from illini-scheduler/data's one-commit `site-data` branch, which that
 # repository's nightly run (09:00 UTC) replaces only after its own checks pass (#337). This repository runs no
-# pipeline: the nightly run here at 10:00 UTC deploys the new data, and a push deploys the code in a few minutes.
+# pipeline: the nightly run here at 10:00 UTC deploys the new data, and a push deploys the code in a few minutes. The
+# browser tests run in 4 jobs at once against one build.
 name: Refresh data and deploy to GitHub Pages
 on:
   push:
@@ -54,32 +55,64 @@ jobs:
         run: make build
         env:
           BASE_PATH: /${{ github.event.repository.name }}
-      # A manual run with skip_checks skips the browser tests, Lighthouse and smoke
-      - name: Playwright's version
+      # One file instead of ~28,600, so passing the site to the test jobs takes seconds
+      - name: Pack the site for the browser tests
         if: ${{ !inputs.skip_checks }}
+        run: tar -czf site.tgz -C web out
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.skip_checks }}
+        with: { name: site, path: site.tgz, retention-days: 1 }
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: web/out }
+
+  # The browser tests, split over 4 jobs that run at once (Playwright's --shard), against the site built above. A manual
+  # run with skip_checks skips them, Lighthouse and smoke.
+  e2e:
+    needs: build
+    if: ${{ !inputs.skip_checks }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            mcp/package-lock.json
+      - run: cd web && npm ci --prefer-offline
+      - run: cd mcp && npm ci --prefer-offline
+      - name: The data, from illini-scheduler/data's site-data branch
+        run: tools/site-data.sh
+      - uses: actions/download-artifact@v4
+        with: { name: site }
+      - run: tar -xzf site.tgz -C web
+      - name: Playwright's version
         id: pw
         run: echo "v=$(node -p "require('./web/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Playwright's browser (cached)
-        if: ${{ !inputs.skip_checks }}
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.v }}
       # The runner image already has Chrome's system libraries; apt only runs if Chromium can't start without it (#148)
       - name: Install Chromium (and its system libraries if missing)
-        if: ${{ !inputs.skip_checks }}
         run: cd web && npx playwright install chromium && (node -e "require('@playwright/test').chromium.launch().then((b) => b.close())" || npx playwright install-deps chromium)
-      - name: End-to-end tests against the build
-        if: ${{ !inputs.skip_checks }}
+      - name: End-to-end tests against the build, part ${{ matrix.shard }} of 4
         run: |
           cd web
           mkdir -p ../site/${{ github.event.repository.name }}
           cp -r out/. ../site/${{ github.event.repository.name }}/
           cp out/404.html ../site/404.html  # GitHub Pages serves the project's 404.html for unknown paths
           (npx serve ../site -l 4173 --no-clipboard &) && sleep 3
-          E2E_BASE_URL=http://127.0.0.1:4173/${{ github.event.repository.name }}/ npx playwright test
+          E2E_BASE_URL=http://127.0.0.1:4173/${{ github.event.repository.name }}/ npx playwright test --shard=${{ matrix.shard }}/4
       - name: Lighthouse on a course page (median of 3 runs; performance >= 0.80, accessibility >= 0.90; nightly and manual runs)
-        if: github.event_name != 'push' && !inputs.skip_checks
+        if: matrix.shard == 1 && github.event_name != 'push'
         run: |
           curl -s -o /dev/null http://127.0.0.1:4173/ || ((cd web && npx serve ../site -l 4173 --no-clipboard &) && sleep 3)
           # The runner's own Chrome stopped starting for Lighthouse on 2026-11-29 ("waiting for dynamic debugging port"),
@@ -98,11 +131,11 @@ jobs:
           print("Lighthouse median:", med)
           sys.exit(0 if med["performance"] >= 0.80 and med["accessibility"] >= 0.90 else 1)
           PY
-      - uses: actions/upload-pages-artifact@v5
-        with: { path: web/out }
 
   deploy:
-    needs: build
+    needs: [build, e2e]
+    # e2e is skipped on a manual run with skip_checks; it must pass otherwise
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
     runs-on: ubuntu-24.04
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}

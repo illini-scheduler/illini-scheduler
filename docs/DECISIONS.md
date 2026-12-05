@@ -2623,3 +2623,14 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   `CheckSeats` component are removed from the site; `GET /v1/seats` and the MCP tool `check_seats` stay (D115).
 - **D122.4 The top professor starts open.** Each term opens with its first professor's row open, unless a
   `#prof-...` link names another. An open row lists 4 sections, lectures first, then "Show N more".
+
+## Top gen-eds rotate, and the deploy's tests run in 4 jobs (2026-12-05)
+
+- **D123.1 Top 4 per category, one at a time.** `topGeneds` in `web/lib/geneds.ts` takes the first 4 courses of each
+  category (`perCat`, D117's rules otherwise, a course still shown once). `TopGenedsRotator` shows one per category
+  and moves every row to the next rank every 5 seconds (`ROTATE_MS`), #1 to #4 and round. It stops while the pointer
+  or focus is in the box, after Pause, and from the start under reduced motion (WCAG 2.2.2); 1 to 4 jump to a rank.
+  The list is `aria-live="off"` while it moves and `polite` when it's stopped.
+- **D123.2 Browser tests in 4 jobs.** `pages.yml` builds once, packs `web/out` into one file and runs
+  `playwright test --shard=N/4` in 4 jobs at once; deploy needs all 4 (or none, on a `skip_checks` run). The tests
+  took about 4 minutes in one job. Lighthouse runs in the first job on nightly and manual runs.

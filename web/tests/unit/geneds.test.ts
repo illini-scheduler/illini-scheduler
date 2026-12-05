@@ -142,7 +142,7 @@ describe("gen-ed URL state", () => {
 
 describe("home page Top gen-eds", () => {
   const big = { gpaN: 500 }; // over the finder's default floor of 200 students
-  it("one course per category, best GPA first without priors, and only courses with a section next term", () => {
+  it("the top courses per category, best GPA first without priors, and only courses with a section next term", () => {
     const rows = [
       row({ ...big, s: "A", cats: ["HUM"], gpa: 3.2 }),
       row({ ...big, s: "B", cats: ["HUM"], gpa: 3.9, nSec: 0 }), // not offered next term
@@ -150,9 +150,9 @@ describe("home page Top gen-eds", () => {
       row({ ...big, s: "D", codes: ["QR1"], gpa: 3.1 }),
       row({ s: "E", codes: ["QR1"], gpa: 4.0, gpaN: 50 }), // under the 200-student floor
     ];
-    expect(topGeneds(rows, null).map((t) => [t.cat, t.row.s])).toEqual([
-      ["HUM", "C"],
-      ["QR", "D"],
+    expect(topGeneds(rows, null).map((t) => [t.cat, t.rows.map((r) => r.s)])).toEqual([
+      ["HUM", ["C", "A"]],
+      ["QR", ["D"]],
     ]);
   });
 
@@ -162,13 +162,19 @@ describe("home page Top gen-eds", () => {
       row({ ...big, s: "B", codes: ["US"], gpa: 3.0 }),
       row({ ...big, s: "C", codes: ["LA"], gpa: 3.5 }),
     ];
-    expect(topGeneds(rows, null).map((t) => [t.cat, t.row.s])).toEqual([
-      ["CS", "A"],
-      ["HUM", "C"],
+    expect(topGeneds(rows, null).map((t) => [t.cat, t.rows.map((r) => r.s)])).toEqual([
+      ["CS", ["A", "B"]],
+      ["HUM", ["C"]],
     ]);
   });
 
   it("composition matches its codes, COMP1 and ACP", () => {
-    expect(topGeneds([row({ ...big, s: "R", codes: ["COMP1"], cats: ["COMP1"] })], null).map((t) => [t.cat, t.row.s])).toEqual([["COMP", "R"]]);
+    expect(topGeneds([row({ ...big, s: "R", codes: ["COMP1"], cats: ["COMP1"] })], null).map((t) => [t.cat, t.rows.map((r) => r.s)])).toEqual([["COMP", ["R"]]]);
+  });
+
+  it("at most 4 per category by default, or as many as asked", () => {
+    const rows = ["A", "B", "C", "D", "E", "F"].map((s, i) => row({ ...big, s, cats: ["HUM"], gpa: 3.9 - i / 10 }));
+    expect(topGeneds(rows, null)[0].rows.map((r) => r.s)).toEqual(["A", "B", "C", "D"]);
+    expect(topGeneds(rows, null, 2)[0].rows.map((r) => r.s)).toEqual(["A", "B"]);
   });
 });
