@@ -629,7 +629,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   taught MATH 221 in Fall 2026 but not Spring 2027, so she was never looked up and MATH 221 said "No RMP match" over
   her 104 ratings (#8). Course pages show RMP for past instructors too; before, only current and next-term teachers
   got it.
-- **D18.2 Cache.** An answer is asked again after 7 days when the run's 20-minute budget reaches it, and used for up to
+- **D18.2 Cache.** (Since D120: once a semester, kept 240 days.) An answer is asked again after 7 days when the run's 20-minute budget reaches it, and used for up to
   90 days. Before, an answer older than 7 days that the budget didn't reach was dropped, so coverage stopped growing
   once the lookups needed more than one night. If RMP stops answering mid-run, older answers are used for the rest of
   the run; the status is "unavailable" only when nothing at all could be read.
@@ -2574,3 +2574,14 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D119.10 Term-by-term grades need the data repository.** Consistency and trend read
   `instructors.<key>.gpa.by_term`, documented in docs/API.md before the data repository exports it. Until then every
   professor's consistency is 0.5 and no trend is computed.
+
+## Rate My Professors once a semester (2026-12-04)
+
+- **D120.1 Asked again once a semester.** Ratings change slowly, and the best pick score no longer reads them (D119),
+  so re-asking every answer after 7 days (D18.2) cost RMP requests for little. A cached answer is now fresh while it
+  was fetched in the current half of the year: January to July (spring) or August to December (fall)
+  (`semester_start` in illini-scheduler/data's `pipeline/rmp.py`, data#16). After January 1 and August 1 the nightly
+  refreshes answers within its 20-minute budget, oldest first. An instructor with no answer yet is looked up on any
+  night, so new instructors still appear.
+- **D120.2 Kept 240 days.** An older answer is shown while its refresh waits, for up to 240 days (was 90): a semester
+  and a half, so a refresh that takes many nights, or RMP being down for a while, never drops anyone's ratings.
