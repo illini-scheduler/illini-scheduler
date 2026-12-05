@@ -9,6 +9,8 @@ import { search } from "./search";
 import { parseRestrictions } from "./restrictions";
 import { normCourse } from "./sections";
 import type { Course, Rmp, SearchCourse, SearchIndex } from "./types";
+import type { ReviewStats } from "./score";
+import type { CourseReviews } from "./rank";
 
 export type ReviewDraft = {
   /** subject and number, "CS" and "124" */
@@ -634,4 +636,27 @@ export function profSummary(list: PublicReview[], key: string): ProfSummary | nu
     hours: avg((r) => r.hours),
     tags,
   };
+}
+
+/**
+ * A course's reviews as the best-pick score counts them (lib/score.ts): for each professor how many, % would take
+ * again, mean hours a week and how many good and bad tags were picked (reviews that name no professor are left out),
+ * and the mean hours a week over all of the course's reviews.
+ */
+export function reviewStats(list: PublicReview[] | null | undefined): CourseReviews {
+  const byProf: Record<string, ReviewStats> = {};
+  const all = list ?? [];
+  const courseHours = all.length ? all.reduce((a, r) => a + r.hours, 0) / all.length : null;
+  for (const r of all) {
+    if (!r.professor) continue;
+    const s = (byProf[r.professor] ??= { n: 0, againPercent: 0, good: 0, bad: 0, hours: 0 });
+    s.againPercent = (s.againPercent * s.n + (r.again ? 100 : 0)) / (s.n + 1);
+    s.hours = ((s.hours ?? 0) * s.n + r.hours) / (s.n + 1);
+    s.n += 1;
+    for (const t of r.tags ?? []) {
+      if (isGoodTag(t)) s.good += 1;
+      else s.bad += 1;
+    }
+  }
+  return { byProf, courseHours };
 }

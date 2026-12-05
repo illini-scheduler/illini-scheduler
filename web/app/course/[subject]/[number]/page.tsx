@@ -141,7 +141,7 @@ export default async function CoursePage({ params }: Props) {
             source={next ? `Course Explorer, ${termLabel(meta.next_term)} schedule, read ${fmtDate(next.checked_at)}.${t && t.known ? ' "Open" includes Open (Restricted).' : " Illini Scheduler doesn't track seats; Course Explorer shows them."}` : `Course Explorer: no ${termLabel(meta.next_term)} sections.`}
           />
           {meta.score_priors && candidates.length > 0 ? (
-            <BestPick candidates={candidates} priors={meta.score_priors} termLabel={termLabel(meta.next_term)} />
+            <BestPick course={[course.subject, course.number]} candidates={candidates} priors={meta.score_priors} termLabel={termLabel(meta.next_term)} />
           ) : (
             <Stat label={`Best pick, ${termLabel(meta.next_term)}`} value={<span className="font-sans text-lg font-semibold text-muted">No professors listed</span>} />
           )}

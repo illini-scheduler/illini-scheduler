@@ -1,4 +1,4 @@
-import { rankCourse } from "./rank";
+import { rankCourse, type CourseFacts } from "./rank";
 import type { Prefs } from "./schedule";
 import { DEFAULT_WEIGHTS, type ScorePriors } from "./score";
 import type { GenedRow } from "./types";
@@ -148,10 +148,14 @@ export function applyFilters(rows: GenedRow[], f: Filters, key: SortKey, scoreOf
   );
 }
 
+/** What the best-pick score needs about a gen-ed row (lib/rank.ts CourseFacts). */
+export function genedFacts(r: GenedRow): CourseFacts {
+  return { gpa: r.gpa, gn: r.gpaN, pa: r.pctA, pw: r.pctW ?? null, nSec: r.nSec, nOpen: r.nOpen, known: r.statusKnown, profs: r.profs };
+}
+
 /** A course's best-pick score as the gen-ed finder shows it with the default weights (lib/rank.ts), or null. */
 export function defaultScore(r: GenedRow, priors: ScorePriors | null | undefined): number | null {
-  const course = { gpa: r.gpa, gn: r.gpaN, nSec: r.nSec, nOpen: r.nOpen, known: r.statusKnown, profs: r.profs };
-  return rankCourse(`${r.s} ${r.n}`, course, priors, DEFAULT_WEIGHTS).score?.score ?? null;
+  return rankCourse(`${r.s} ${r.n}`, genedFacts(r), priors, DEFAULT_WEIGHTS).score?.score ?? null;
 }
 
 /**

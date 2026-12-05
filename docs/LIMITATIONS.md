@@ -117,8 +117,35 @@ update this page in the same pull request.
 - **Reviews.** Only a professor's 20 newest RMP ratings are read. A course page shows only that course's (and its old
   numbers'), or, when there are none, the professor's reviews for other courses, marked as such. A professor with many
   newer reviews for other courses may show none for this one.
-- **RMP ratings are self-selected.** The people who rate are not a random sample, which is why the best pick score
-  pulls ratings with few reviews toward an average.
+- **RMP ratings are self-selected.** The people who rate are not a random sample. The best pick score no longer
+  uses them (D119).
+
+## Best pick score
+
+- **Awards are the campus lists only.** Teachers Ranked as Excellent (to Summer 2025) and the ISG FLEX Award (from
+  Fall 2025), since Fall 2020, at most 6 per professor, for any course they taught. Research, service and
+  long-service awards aren't in any source we read, so `SCORE_CONFIG.AWARD_KIND` has weights for them that nothing
+  uses yet.
+- **How common an award is in a department isn't exported yet.** Until `meta.score_priors.award_share` is in the
+  data, every subject uses `DEFAULT_AWARD_SHARE` (20%), so an award counts the same in every department.
+- **Terms taught come from the GPA dataset.** It leaves out sections of 20 or fewer students and lags Course
+  Explorer by a term or more, so a professor new to a course counts as about 1 term of experience
+  (`EXP_NO_HISTORY`), and awards are divided by the terms taught *this* course while the award list covers all of
+  theirs.
+- **% A and withdrawals: the professor against the course over all terms.** The GPA difference compares the same
+  terms (D13.18); the % A and % W differences compare the professor's terms with all of the course's.
+- **Lists score with fewer parts until the data has them.** The gen-ed finder and the degree checklist get % A, %
+  withdrawals, terms taught and awards from `pa`, `pw`, `a`, `w`, `t` and `aw` (docs/API.md). Until the data
+  repository exports them, the % A and withdrawal parts are left out there, every professor counts as having no
+  awards and about 1 term of experience, and course pages and lists can disagree.
+- **Consistency and trend wait for term-by-term grades.** Until the data has `instructors.<key>.gpa.by_term`,
+  every professor's consistency is 0.5 and no decline is found. The lists (gen-ed finder, degree checklist, MCP)
+  won't have them even then, since `profs[]` carries no terms. A trend over 4 to 8 terms has little power: only a
+  steady fall shows as significant, and a real but uneven one may not.
+- **Workload is what reviewers say.** Hours a week are self-reported and include lectures; with no reviews giving
+  hours, workload counts as the course average.
+- **Reviews count only on course pages.** They're read in the browser, so the gen-ed finder, the degree checklist
+  and the MCP server score with awards alone.
 
 ## Summer courses
 

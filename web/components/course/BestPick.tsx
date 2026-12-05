@@ -1,17 +1,23 @@
 "use client";
+import { useMemo } from "react";
+import { reviewStats } from "@/lib/reviews";
 import { scoreOf, type ScoreInput, type ScorePriors } from "@/lib/score";
 import { profDomId } from "@/lib/sections";
 import { useWeights } from "@/lib/weights";
+import { usePublicReviews } from "../ReviewsHome";
 import Info from "../ui/Info";
 import ScoreBreakdown from "./ScoreBreakdown";
 
 /**
  * "Best pick" professor for the course header. The server passes each professor's score inputs (small), and the
- * score is recomputed here so the student's own weights apply.
+ * score is recomputed here so the student's own weights and this site's reviews apply.
  */
-export default function BestPick({ candidates, priors, termLabel }: { candidates: { key: string; name: string; input: ScoreInput }[]; priors: ScorePriors; termLabel: string }) {
+export default function BestPick({ course, candidates, priors, termLabel }: { course: [string, string]; candidates: { key: string; name: string; input: ScoreInput }[]; priors: ScorePriors; termLabel: string }) {
   const w = useWeights();
-  const ranked = candidates.map((c) => ({ ...c, r: scoreOf(c.input, priors, w) })).sort((a, b) => (b.r.score ?? -1) - (a.r.score ?? -1));
+  // This site's reviews are read in the browser and added here, so the header agrees with the professor rows.
+  const ours = usePublicReviews(course[0], course[1]);
+  const stats = useMemo(() => reviewStats(ours), [ours]);
+  const ranked = candidates.map((c) => ({ ...c, r: scoreOf({ ...c.input, reviews: stats.byProf[c.key] ?? null, courseHours: stats.courseHours }, priors, w) })).sort((a, b) => (b.r.score ?? -1) - (a.r.score ?? -1));
   const best = ranked[0];
   return (
     <div className="min-w-0">

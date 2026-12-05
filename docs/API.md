@@ -133,11 +133,14 @@ Build information. Read it first to learn the current and next term.
 | `score_priors.rmp.difficulty` | number | Mean RMP difficulty |
 | `score_priors.rmp.would_take_again` | number | Mean would-take-again, 0 to 100 |
 | `score_priors.rmp.n_instructors` | number | Rated instructors in those means |
+| `score_priors.award_share.<subject>` | number | Share of the subject's instructors on a teaching award list in a term, 0 to 1 (not exported yet) |
+| `score_priors.campus_award_share` | number \| null | The same for campus (not exported yet) |
 | `iclicker_notes[].text` | string | The campus iClicker rules, word for word from the campus guide |
 | `iclicker_notes[].url` | string | The guide they're quoted from |
 
-The site's "best pick" score pulls small samples toward `score_priors`
-([DECISIONS.md](DECISIONS.md) D13).
+The site's "best pick" score pulls small samples toward `score_priors` and counts an award less in a subject
+where more instructors get it ([DECISIONS.md](DECISIONS.md) D119). `score_priors.rmp` is no longer read by the
+score, only by the schedule builder's RMP weight.
 
 ### `data/search.json`
 
@@ -273,6 +276,9 @@ One file per course offered this term or next, or with recent GPA data: `data/co
 | `instructors.<instructor key>.gpa.pct.C` | number \| null | |
 | `instructors.<instructor key>.gpa.pct.DF` | number \| null | |
 | `instructors.<instructor key>.gpa.pct.W` | number \| null | |
+| `instructors.<instructor key>.gpa.by_term[].term` | string | Their GPA here term by term, oldest first (not exported yet): the term |
+| `instructors.<instructor key>.gpa.by_term[].gpa` | number \| null | Their average GPA that term |
+| `instructors.<instructor key>.gpa.by_term[].students` | number | Grades behind it |
 | `instructors.<instructor key>.rmp` | object \| null | Rate My Professors profile, when it fits this subject |
 | `instructors.<instructor key>.rmp.id` | string | RMP id |
 | `instructors.<instructor key>.rmp.url` | string | RMP page; link to it when you show ratings |
@@ -341,6 +347,7 @@ The gen-ed finder: every course with a gen-ed code that has sections next term o
 | `[].gpa` | number \| null | Recent average GPA |
 | `[].gpaN` | number | Grades behind it |
 | `[].pctA` | number \| null | Share of A grades |
+| `[].pctW` | number \| null | Share of withdrawals, recent terms (not exported yet) |
 | `[].nSec` | number | Lectures next term |
 | `[].nOpen` | number \| null | Lectures open next term |
 | `[].statusKnown` | boolean | Seat status was read |
@@ -357,6 +364,10 @@ The gen-ed finder: every course with a gen-ed code that has sections next term o
 | `[].profs[].d` | number \| null | Their GPA minus the course GPA |
 | `[].profs[].dn` | number | Grades behind `d` |
 | `[].profs[].g` | number \| null | Their own recent GPA in this course, `null` with no grade history |
+| `[].profs[].a` | number \| null | Their share of A grades in this course (not exported yet) |
+| `[].profs[].w` | number \| null | Their share of withdrawals in this course (not exported yet) |
+| `[].profs[].t` | number | Terms they taught this course in the GPA data (not exported yet) |
+| `[].profs[].aw` | string[] | Their teaching awards, as `instructors.<key>.tre` (not exported yet) |
 | `[].profs[].rmp` | array \| null | `[quality, difficulty, would take again, ratings]` |
 | `[].profs[].open` | [number, number] \| null | `[open lectures, lectures]` they teach, `null` when status isn't known |
 
@@ -582,6 +593,8 @@ files are checked.
 | `courses.<code>.page` | boolean | Has a course file |
 | `courses.<code>.gpa` | number \| null | Recent GPA, or all-time when there's no recent one (courses with a page) |
 | `courses.<code>.gn` | number | Grades behind it |
+| `courses.<code>.pa` | number \| null | Share of A grades, recent terms (not exported yet) |
+| `courses.<code>.pw` | number \| null | Share of withdrawals, recent terms (not exported yet) |
 | `courses.<code>.nx` | 0 \| 1 | Has sections next term |
 | `courses.<code>.nSec` | number | Lectures next term |
 | `courses.<code>.nOpen` | number \| null | Lectures open |
@@ -592,6 +605,10 @@ files are checked.
 | `courses.<code>.profs[].d` | number \| null | |
 | `courses.<code>.profs[].dn` | number | |
 | `courses.<code>.profs[].g` | number \| null | |
+| `courses.<code>.profs[].a` | number \| null |  |
+| `courses.<code>.profs[].w` | number \| null |  |
+| `courses.<code>.profs[].t` | number |  |
+| `courses.<code>.profs[].aw` | string[] |  |
 | `courses.<code>.profs[].rmp` | array \| null | |
 | `courses.<code>.profs[].open` | [number, number] \| null | |
 
@@ -607,6 +624,8 @@ Every course with a gen-ed code, shared by all programs. Same fields as `courses
 | `<code>.page` | boolean | Has a course file |
 | `<code>.gpa` | number \| null | Recent GPA |
 | `<code>.gn` | number | Grades behind it |
+| `<code>.pa` | number \| null | Share of A grades, recent terms (not exported yet) |
+| `<code>.pw` | number \| null | Share of withdrawals, recent terms (not exported yet) |
 | `<code>.nx` | 0 \| 1 | Has sections next term |
 | `<code>.nSec` | number | Lectures next term |
 | `<code>.nOpen` | number \| null | Lectures open |
@@ -617,6 +636,10 @@ Every course with a gen-ed code, shared by all programs. Same fields as `courses
 | `<code>.profs[].d` | number \| null | |
 | `<code>.profs[].dn` | number | |
 | `<code>.profs[].g` | number \| null | |
+| `<code>.profs[].a` | number \| null |  |
+| `<code>.profs[].w` | number \| null |  |
+| `<code>.profs[].t` | number |  |
+| `<code>.profs[].aw` | string[] |  |
 | `<code>.profs[].rmp` | array \| null | |
 | `<code>.profs[].open` | [number, number] \| null | |
 

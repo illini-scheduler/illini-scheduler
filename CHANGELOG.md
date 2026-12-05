@@ -15,6 +15,15 @@ history).
 - Degree checklist: a **Sample sequence** link next to a major's Catalog page opens the catalog's semester-by-semester
   plan for it (#393).
 
+### Changed
+
+- The **best pick score** no longer uses Rate My Professors. It is now easiness (the course's GPA, % A and
+  withdrawals, recent terms counting more, and how the professor compares), likeability (teaching awards, adjusted
+  for how common they are in the department, then reviews posted on this site, which count more from 5, 10 and 20
+  reviews), experience and workload per credit hour, and how steady the professor's grades are. A significant fall
+  in a professor's grades over 4 or more terms takes points off. The score's (i) shows each part, and its weights are
+  three sliders.
+
 ## [0.21.0] - 2026-12-04
 
 ### Added

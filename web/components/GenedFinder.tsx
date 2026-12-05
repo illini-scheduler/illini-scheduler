@@ -8,6 +8,7 @@ import {
   DEFAULT_SORT,
   filtersFromQuery,
   filtersToQuery,
+  genedFacts,
   GENED_GROUPS,
   hasTimeRules,
   openCount,
@@ -143,7 +144,7 @@ export default function GenedFinder({
   }, []);
 
   // Best-pick score per course: course GPA with its best next-term professor (lib/rank.ts), with the student's weights.
-  const ranked = useMemo(() => new Map((rows ?? []).map((r) => [`${r.s} ${r.n}`, rankCourse(`${r.s} ${r.n}`, { gpa: r.gpa, gn: r.gpaN, nSec: r.nSec, nOpen: r.nOpen, known: r.statusKnown, profs: r.profs }, priors, weights)])), [rows, priors, weights]);
+  const ranked = useMemo(() => new Map((rows ?? []).map((r) => [`${r.s} ${r.n}`, rankCourse(`${r.s} ${r.n}`, genedFacts(r), priors, weights)])), [rows, priors, weights]);
   const result = useMemo(() => (rows ? applyFilters(rows, f, sort, (r) => ranked.get(`${r.s} ${r.n}`)?.score?.score ?? null, timed) : []), [rows, f, sort, ranked, timed]);
   const statusKnown = rows?.some((r) => r.statusKnown) ?? false;
   // builds before the `onl` field (docs/API.md) can't tell online courses apart, so the chip only shows once one is marked
