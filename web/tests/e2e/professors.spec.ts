@@ -10,14 +10,40 @@ test("a professor row expands to show their sections, grades and reviews in one 
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("heading", { name: /Sections in Fall 2026/ })).toBeVisible();
   await expect(panel.getByRole("button", { name: /^Copy \d{5}$/ }).first()).toBeVisible();
+  // at most 4 sections, lectures first, then Show more for the rest
+  const listed = panel.getByTestId("prof-sections").locator("> li");
+  expect(await listed.count()).toBeLessThanOrEqual(4);
   await expect(panel.getByRole("heading", { name: "Rate My Professors" })).toBeVisible();
   // collapses again
   await row.getByRole("button", { expanded: true }).first().click();
   await expect(panel).toBeHidden();
 });
 
+test("a professor with more than 4 sections shows 4, and Show more lists the rest", async ({ page }) => {
+  await page.goto("./course/CS/124/");
+  const rows = page.getByTestId("prof-row");
+  await expect(rows.first()).toBeVisible();
+  let found = false;
+  for (const row of await rows.all()) {
+    await row.getByRole("button", { expanded: false }).first().click();
+    const more = row.getByRole("button", { name: /^Show \d+ more$/ });
+    if (await more.count()) {
+      const listed = row.getByTestId("prof-sections").locator("> li");
+      await expect(listed).toHaveCount(4);
+      const n = Number((await more.textContent())!.match(/\d+/)![0]);
+      await more.click();
+      await expect(listed).toHaveCount(4 + n);
+      await expect(row.getByRole("button", { name: "Show fewer" })).toBeVisible();
+      found = true;
+      break;
+    }
+    await row.getByRole("button", { expanded: true }).first().click();
+  }
+  test.skip(!found, "no professor with more than 4 sections in this build");
+});
+
 test("clicking a section's professor opens and scrolls to that professor's row", async ({ page }) => {
-  await page.goto("./course/MATH/221/#sections"); // a #sections link opens the section dropdown
+  await page.goto("./course/MATH/221/#sections"); // a #sections link opens the Sections tab
   const section = page.getByTestId("section-row").first();
   const prof = section.getByRole("button").filter({ hasNotText: /^\d{5}/ }).first();
   const name = (await prof.textContent())!.trim();

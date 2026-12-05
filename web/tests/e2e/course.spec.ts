@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("search cs124 lands on CS 124 with sections in a dropdown and a professor row, no console errors", async ({ page }) => {
+test("search cs124 lands on CS 124 with a professor row and sections in their own tab, no console errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(`${m.text()} ${m.location().url}`));
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -10,11 +10,11 @@ test("search cs124 lands on CS 124 with sections in a dropdown and a professor r
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/course\/CS\/124\/?$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Introduction to Computer Science I");
-  await expect(page.getByRole("heading", { name: /^Sections/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Copy 71571/ })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Show \d+ sections?$/ }).click();
-  await expect(page.getByRole("button", { name: /Copy 71571/ })).toBeVisible();
   await expect(page.getByTestId("prof-row").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Copy 71571/ })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Sections" }).click();
+  await expect(page.getByRole("button", { name: /Copy 71571/ })).toBeVisible();
+  await expect(page.getByTestId("prof-row").first()).toBeHidden();
   await expect(page.getByText("Grades over time")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(/NaN|undefined/);
   expect(errors).toEqual([]);
@@ -24,7 +24,7 @@ for (const path of ["./course/CS/124/", "./course/MATH/221/", "./course/STAT/107
   test(`no horizontal scroll at 375px: ${path}`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "Sections" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Sections" })).toBeVisible();
     const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
     expect(sw).toBeLessThanOrEqual(iw);
     await expect(page.locator("body")).not.toContainText(/NaN|undefined/);
@@ -42,22 +42,35 @@ test("course with no GPA data says so", async ({ page }) => {
   await expect(page.getByText("No grade data", { exact: true })).toBeVisible();
 });
 
-test("Took this course? is one line under Professors that sends students to Rate My Professors, not to GitHub", async ({ page }) => {
+test("the header has Course Explorer as a button before Add to schedule, and no Ask your AI", async ({ page }) => {
   await page.goto("./course/CS/124/");
-  const block = page.getByTestId("review-block");
-  await expect(block).toContainText("Rate them on RMP");
-  await expect(block).toContainText("pick CS 124 as the course");
-  await expect(page.getByRole("heading", { name: "Took this course?" })).toHaveCount(0);
-  await block.getByRole("link", { name: "your professor's row" }).click();
-  await expect(page).toHaveURL(/#professors$/);
+  const explorer = page.locator("header").getByRole("link", { name: "Course Explorer" });
+  await expect(explorer).toHaveAttribute("href", /courses\.illinois\.edu/);
+  const add = page.getByRole("button", { name: "Add to schedule" });
+  expect((await explorer.boundingBox())!.x).toBeLessThan((await add.boundingBox())!.x);
+  await expect(page.getByRole("button", { name: "Ask your AI" })).toHaveCount(0);
+});
+
+test("the description is plain text in Before you register, and Took this course? is gone", async ({ page }) => {
+  await page.goto("./course/CS/124/");
+  await expect(page.getByRole("button", { name: "Course description" })).toHaveCount(0);
+  await expect(page.locator("#summary-h").locator("..").getByText("Description", { exact: true })).toBeVisible();
+  await expect(page.getByText("Took this course?")).toHaveCount(0);
   await expect(page.locator('a[href*="/issues/new"]')).toHaveCount(0);
 });
 
 test("the course page says each thing once (#241)", async ({ page }) => {
   await page.goto("./course/STAT/107/");
-  await expect(page.getByRole("heading", { name: /^Sections/ })).toBeVisible();
-  // the in-page nav: Professors and Sections; Grades over time, What changed and Seat changes are no longer sections
-  await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveText(["Professors", "Sections"]);
+  // the in-page nav: Professors and Sections, as tabs that switch the view in place; Grades over time, What changed and
+  // Seat changes are no longer sections
+  const nav = page.getByRole("navigation", { name: "On this page" }).getByRole("tablist", { name: "View" });
+  await expect(nav.getByRole("tab")).toHaveText(["Professors", "Sections"]);
+  await expect(page.getByRole("heading", { name: /^Professors in/ })).toBeVisible();
+  await nav.getByRole("tab", { name: "Sections" }).click();
+  await expect(nav.getByRole("tab", { name: "Sections" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: /^Sections in/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Professors in/ })).toBeHidden();
+  await expect(page).toHaveURL(/#sections$/);
   await expect(page.getByRole("heading", { name: "What changed" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Seat changes" })).toHaveCount(0);
   // no best-pick weights on the course page: each score's (i) explains it
@@ -83,7 +96,7 @@ test("a section's seats say only Open, Restricted or Closed, with no date or res
     s.status_since = new Date(Date.now() - 3 * 86400000).toISOString();
     await r.fulfill({ json });
   });
-  await page.goto("./course/CS/124/#sections"); // a #sections link opens the section dropdown
+  await page.goto("./course/CS/124/#sections"); // a #sections link opens the Sections tab
   // wait for the rows: .all() doesn't, and a test that ends first leaves the route above fetching
   await expect(page.getByTestId("section-row").first()).toBeVisible();
   for (const row of await page.getByTestId("section-row").all()) {

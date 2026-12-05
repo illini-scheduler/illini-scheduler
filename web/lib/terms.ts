@@ -61,6 +61,3 @@ export function tabTerms(current: string): string[] {
   }
   return out;
 }
-
-/** When Course Explorer usually posts a term's sections, where we know it ("March" for fall: #140). */
-export const POSTED_IN: Record<string, string> = { fa: "March" };

@@ -19,11 +19,12 @@ test("a course offered only in spring shows four tabs, with Fall 2027 disabled a
   await expect(tab(page, "Spring 2027")).toHaveAttribute("aria-selected", "true");
   await expect(tab(page, "Fall 2027")).toHaveAttribute("aria-disabled", "true");
   await expect(tab(page, "Fall 2026")).toHaveAttribute("data-state", "none");
-  await expect(page.getByTestId("term-notes")).toContainText("Fall 2027 sections aren't out yet. Course Explorer usually posts them in March.");
+  await expect(page.getByText(/usually posts them/)).toHaveCount(0); // no note about when sections come out
 
   await tab(page, "Fall 2027").click({ force: true });
   await expect(tab(page, "Spring 2027")).toHaveAttribute("aria-selected", "true"); // disabled: nothing happens
   await tab(page, "Fall 2026").click();
+  await page.getByRole("tab", { name: "Sections" }).click();
   await expect(page.getByRole("heading", { name: "Sections in Fall 2026" })).toBeVisible();
   await expect(page.locator("#sections")).toContainText("Not offered in Fall 2026");
 });

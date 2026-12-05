@@ -26,9 +26,20 @@ history).
 - Course pages: professors are a table with every column right-aligned, and the best pick score has its own column.
   Rate My Professors shows quality and difficulty with the number of ratings, without would-take-again or the date it
   was read. The best pick weights are no longer on the course page.
-- Course pages: **Ask your AI** sits next to **Add to schedule** and opens its summary under the button.
+- Course pages: **Course Explorer** is a button next to **Add to schedule**, and **Ask your AI** is gone from course
+  pages.
+- Course pages: the course description is shown in **Before you register**, under Prerequisites, instead of in a
+  dropdown.
+- Course pages: **Professors** and **Sections** are tabs that switch the view in place instead of scrolling, and
+  Sections lists every section without a dropdown.
+- Course pages: an open professor row lists their first 4 sections, lectures first, with **Show more** for the rest.
 - Writing a review: the form is three numbered steps that tick off as they're filled in, and it says how many answers
   are in and which are still missing before you post.
+
+### Removed
+
+- Course pages: the note saying when a term's sections usually come out, and the "Took this course?" line. Rating a
+  professor stays in their row.
 
 ## [0.21.0] - 2026-12-04
 

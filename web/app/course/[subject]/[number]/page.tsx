@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
-import AskAi from "@/components/AskAi";
 import BestPick from "@/components/course/BestPick";
 import CourseView from "@/components/course/CourseView";
 import { Badge } from "@/components/ui/Badge";
@@ -11,7 +10,6 @@ import Expandable from "@/components/ui/Expandable";
 import Icon from "@/components/ui/Icon";
 import Info from "@/components/ui/Info";
 import Stat from "@/components/ui/Stat";
-import { courseSummary } from "@/lib/askai";
 import { courseParams, getCourse, getMeta, getSummer, getWinter } from "@/lib/data";
 import { cisUrl, fmtDate, fmtGpa, fmtInt, GENED_NAMES, GPA_DATASET, GPA_SOURCES, gpaRelease, termLabel, termRange } from "@/lib/format";
 import { profInput } from "@/lib/rank";
@@ -73,7 +71,15 @@ export default async function CoursePage({ params }: Props) {
         <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <h1 className="max-w-3xl font-display text-2xl font-bold text-heading">{course.title}</h1>
           <div className="flex flex-wrap items-start gap-2">
-            <AskAi text={courseSummary(course, meta.next_term)} what={`${course.subject} ${course.number}`} drop />
+            <a
+              href={cisUrl(cisTerm, course.subject, course.number)}
+              className="inline-flex items-center gap-1.5 rounded border border-line bg-white px-3 font-semibold leading-9 whitespace-nowrap hover:border-action hover:text-action"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Course Explorer
+              <Icon name="external" />
+            </a>
             {next?.sections.length ? <AddToCart subject={course.subject} number={course.number} builderLink /> : null}
           </div>
         </div>
@@ -84,10 +90,6 @@ export default async function CoursePage({ params }: Props) {
               {GENED_NAMES[code] ?? code}
             </Badge>
           ))}
-          <a href={cisUrl(cisTerm, course.subject, course.number)} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
-            Course Explorer
-            <Icon name="external" />
-          </a>
         </div>
 
         <dl className="mt-6 grid gap-x-8 gap-y-4 border-y border-line py-4 sm:grid-cols-3">
@@ -211,15 +213,13 @@ export default async function CoursePage({ params }: Props) {
             )}
           </DataRow>
           {course.prereq && <DataRow label="Prerequisites">{course.prereq}</DataRow>}
-        </dl>
-        {course.description && (
-          <div className="border-t border-line py-2">
-            <Expandable summary="Course description">
+          {course.description && (
+            <DataRow label="Description">
               <p className="max-w-prose">{course.description}</p>
               {course.schedule_info && <p className="mt-2 max-w-prose text-muted">{course.schedule_info}</p>}
-            </Expandable>
-          </div>
-        )}
+            </DataRow>
+          )}
+        </dl>
       </section>
 
       <CourseView

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Course } from "@/lib/types";
 import { dataUrl, fmtGpa, fmtInt, termLabel, termOrder, termRange } from "@/lib/format";
 import { professorsFor, profDomId } from "@/lib/sections";
-import { POSTED_IN, tabTerms } from "@/lib/terms";
+import { tabTerms } from "@/lib/terms";
 import { rankProfs } from "@/lib/rank";
 import type { ScorePriors } from "@/lib/score";
 import { reviewStats } from "@/lib/reviews";
@@ -35,10 +35,12 @@ export type CourseMeta = {
 
 type Tab = { term: string; state: "open" | "none" | "summer" | "winter" | "unpublished" };
 
+// Professors and Sections are two views of the page, switched in place by the tabs in the sticky bar (no scrolling).
 const NAV = [
   ["professors", "Professors"],
   ["sections", "Sections"],
 ] as const;
+type Panel = (typeof NAV)[number][0];
 
 export default function CourseView({ subject, number, meta }: { subject: string; number: string; meta: CourseMeta }) {
   const [course, setCourse] = useState<Course | null>(null);
@@ -50,8 +52,9 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   const [showAssistants, setShowAssistants] = useState(false);
   const [scrollTo, setScrollTo] = useState<string | null>(null);
   const [focusCrn, setFocusCrn] = useState<string | null>(null);
-  // The section list is a dropdown, closed until opened, a #crn-12345 link or the "Sections" link opens it.
-  const [showSections, setShowSections] = useState(false);
+  // Which view shows: Professors, or Sections (a #sections or #crn-12345 link opens Sections).
+  const [panel, setPanel] = useState<Panel>("professors");
+  const views = useRef<HTMLDivElement>(null);
   const weights = useWeights();
   // This site's reviews count toward each professor's likeability (lib/score.ts); the list is read once per page.
   const ours = usePublicReviews(subject, number);
@@ -72,9 +75,9 @@ export default function CourseView({ subject, number, meta }: { subject: string;
         const crnTerm = crn ? terms.find((t) => c.terms[t].sections.some((s) => s.crn === crn)) : undefined;
         if (crnTerm) {
           setFocusCrn(crn!);
-          setShowSections(true);
+          setPanel("sections");
         }
-        if (window.location.hash === "#sections") setShowSections(true);
+        if (window.location.hash === "#sections") setPanel("sections");
         setTerm(crnTerm ?? (terms.includes(meta.next_term) && c.terms[meta.next_term].sections.length ? meta.next_term : (terms.sort((a, b) => termOrder(b) - termOrder(a))[0] ?? null)));
       })
       .catch((e: Error) => setError(e.message));
@@ -94,6 +97,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   const pickProf = useCallback(
     (key: string) => {
       if (!scored) return;
+      setPanel("professors");
       setView("rows");
       if (scored.assistants.some((p) => p.key === key)) setShowAssistants(true);
       if (scored.past.some((p) => p.key === key)) setShowPast(true);
@@ -118,7 +122,9 @@ export default function CourseView({ subject, number, meta }: { subject: string;
     if (!scored) return;
     const all = [...scored.profs, ...scored.assistants, ...scored.past];
     const fromHash = () => {
-      const hit = all.find((p) => `#${profDomId(p.key)}` === window.location.hash);
+      const h = window.location.hash;
+      if (h === "#sections" || h === "#professors") return setPanel(h.slice(1) as Panel);
+      const hit = all.find((p) => `#${profDomId(p.key)}` === h);
       if (hit) pickProf(hit.key);
     };
     if (!hashRead.current) {
@@ -168,7 +174,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   const block = term ? course.terms[term] : null;
   const tabNote = (x: Tab) =>
     x.state === "unpublished"
-      ? `${termLabel(x.term)} sections aren't out yet.${POSTED_IN[x.term.split("-")[1]] ? ` Course Explorer usually posts them in ${POSTED_IN[x.term.split("-")[1]]}.` : ""}`
+      ? `${termLabel(x.term)} sections aren't out yet`
       : x.state === "none"
         ? `Not offered in ${termLabel(x.term)}`
         : null;
@@ -213,33 +219,39 @@ export default function CourseView({ subject, number, meta }: { subject: string;
         })}
       </div>
     );
-  const notes = tabs.filter((x) => x.state === "unpublished").map(tabNote);
-  if (notes.length && course.pattern) notes.push(`${course.subject} ${course.number} is usually ${course.pattern.label.toLowerCase()}.`);
+  // Switch view in place; if the bar is stuck (the views start above the screen), bring the new view's top into sight.
+  const show = (id: Panel) => {
+    setPanel(id);
+    history.replaceState(null, "", `#${id}`);
+    const top = views.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) views.current?.scrollIntoView({ block: "start" });
+  };
 
   return (
     <div>
       <nav aria-label="On this page" className="sticky top-[var(--site-header,0px)] z-30 -mx-4 transition-[top] duration-200 ease-out motion-reduce:transition-none mb-6 border-b border-line bg-white/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-white/85">
         <div className="flex items-center gap-x-4 overflow-x-auto py-2 sm:gap-x-6">
-          <ul className="flex shrink-0 gap-x-4 sm:gap-x-5">
+          <div className="flex shrink-0 gap-x-1" role="tablist" aria-label="View">
             {NAV.map(([id, label]) => (
-              <li key={id}>
-                <a href={`#${id}`} onClick={id === "sections" ? () => setShowSections(true) : undefined} className="text-sm font-semibold whitespace-nowrap text-action hover:underline sm:text-base">
-                  {label}
-                </a>
-              </li>
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`${id}-tab`}
+                aria-selected={panel === id}
+                aria-controls={id}
+                onClick={() => show(id)}
+                className={`rounded px-3 py-1 text-sm font-semibold whitespace-nowrap sm:text-base ${panel === id ? "bg-navy text-white" : "text-action hover:bg-action-tint"}`}
+              >
+                {label}
+              </button>
             ))}
-          </ul>
+          </div>
           {termTabs("ml-auto hidden shrink-0 sm:flex")}
         </div>
       </nav>
-      {notes.length > 0 && (
-        <p className="-mt-4 mb-6 text-sm text-muted" data-testid="term-notes">
-          {notes.join(" ")}
-        </p>
-      )}
-
-      <div className="space-y-12">
-        <section id="professors" aria-labelledby="professors-h" className="scroll-mt-16">
+      <div ref={views} className="scroll-mt-28">
+        <section id="professors" role="tabpanel" aria-labelledby="professors-h" hidden={panel !== "professors"}>
           <SectionHeader
             id="professors-h"
             title={term ? `Professors in ${termLabel(term)}` : "Professors"}
@@ -325,7 +337,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
             )}
           </div>
           <StudentReviews course={course} />
-          <ReviewLine course={course} />
+          <CourseNotes course={course} />
           {course.exam_course && (
             <div className="mt-6 max-w-3xl">
               <h3 className="text-lg font-semibold text-heading">Course format, from the catalog description</h3>
@@ -334,11 +346,8 @@ export default function CourseView({ subject, number, meta }: { subject: string;
           )}
         </section>
 
-        <section id="sections" aria-labelledby="sections-h" className="scroll-mt-16">
-          <SectionHeader
-            id="sections-h"
-            title={term ? `Sections in ${termLabel(term)}` : "Sections"}
-          />
+        <section id="sections" role="tabpanel" aria-labelledby="sections-h" hidden={panel !== "sections"}>
+          <SectionHeader id="sections-h" title={term ? `Sections in ${termLabel(term)}` : "Sections"} actions={termTabs("flex max-w-full sm:hidden")} />
           {term && extra(term) && !block?.sections.length ? (
             <p data-testid={term.endsWith("-wi") ? "winter-tab" : "summer-tab"}>{extra(term)}</p>
           ) : !block || !block.sections.length ? (
@@ -346,20 +355,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
               Not offered in {termLabel(term ?? meta.next_term)}.{course.pattern ? ` Usual pattern: ${course.pattern.label}.` : ""}
             </p>
           ) : (
-            <Expandable
-              open={showSections}
-              onToggle={setShowSections}
-              summary={`${showSections ? "Hide" : "Show"} ${block.sections.length} ${block.sections.length === 1 ? "section" : "sections"}`}
-              buttonClassName="rounded border border-line px-3 py-1.5 hover:bg-action-tint hover:no-underline"
-            >
-              <SectionsList
-                course={course}
-                term={term!}
-                block={block}
-                onPickProf={pickProf}
-                focusCrn={focusCrn}
-              />
-            </Expandable>
+            <SectionsList course={course} term={term!} block={block} onPickProf={pickProf} focusCrn={focusCrn} />
           )}
         </section>
       </div>
@@ -367,31 +363,20 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   );
 }
 
-/** One line under Professors: students review a course on Rate My Professors, through their professor's page. */
-function ReviewLine({ course }: { course: Course }) {
+/** Professors' notes on the course, under Professors. Rating a professor is in their row (Rate them on RMP). */
+function CourseNotes({ course }: { course: Course }) {
+  if (!course.notes.length) return null;
   return (
-    <div className="mt-6 max-w-3xl" data-testid="review-block">
-      <p className="text-muted">
-        <span className="font-semibold text-ink">Took this course?</span> Open{" "}
-        <a href="#professors" className="font-semibold text-action underline">
-          your professor&apos;s row
-        </a>
-        , use{" "}
-        <span className="font-semibold text-ink">Rate them on RMP</span> and pick {course.subject} {course.number} as the course.
-      </p>
-      {course.notes.length > 0 && (
-        <ul className="mt-3 space-y-3">
-          {course.notes.map((n, i) => (
-            <li key={i}>
-              <p className="text-sm text-muted">
-                {n.instructor}
-                {n.term ? `, ${termLabel(n.term)}` : ""}
-              </p>
-              <blockquote className="border-l-2 border-line pl-3">{n.text}</blockquote>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <ul className="mt-6 max-w-3xl space-y-3" data-testid="course-notes">
+      {course.notes.map((n, i) => (
+        <li key={i}>
+          <p className="text-sm text-muted">
+            {n.instructor}
+            {n.term ? `, ${termLabel(n.term)}` : ""}
+          </p>
+          <blockquote className="border-l-2 border-line pl-3">{n.text}</blockquote>
+        </li>
+      ))}
+    </ul>
   );
 }

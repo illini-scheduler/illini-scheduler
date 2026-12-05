@@ -84,7 +84,7 @@ test("gen-ed filters survive Back", async ({ page }) => {
   await expect(page).toHaveURL(/codes=HP/);
   const count = await page.getByText(/^\d+ courses?$/).textContent();
   await page.locator('[data-testid="gened-results"] a').first().click();
-  await expect(page.getByRole("heading", { name: "Sections" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Sections" })).toBeVisible();
   await page.goBack();
   await expect(page.getByText(/^\d+ courses?$/)).toHaveText(count!);
 });
@@ -96,6 +96,6 @@ test("lower-case course URL redirects", async ({ page }) => {
 });
 
 test("special sections are flagged and skipped by default", async ({ page }) => {
-  await page.goto("./course/CS/124/#sections"); // a #sections link opens the section dropdown
+  await page.goto("./course/CS/124/#sections"); // a #sections link opens the Sections tab
   await expect(page.getByText("special", { exact: true }).first()).toBeVisible();
 });

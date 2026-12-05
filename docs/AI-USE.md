@@ -27,7 +27,7 @@ tools may read its data. Last updated 2026-12-04. Change this page in the same p
 
 - **The site never sends anything to an AI service.** Everything a student enters stays in their browser
   ([privacy page](https://illini-scheduler.github.io/illini-scheduler/privacy/)), and no page calls an AI API.
-- **"Ask your AI" buttons only copy text the student has already seen** (#103). The student pastes it into their own
+- **"Ask your AI" buttons (on a schedule) only copy text the student has already seen** (#103). The student pastes it into their own
   AI app, under that app's policy.
 
 ## AI tools reading the site

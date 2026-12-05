@@ -341,20 +341,33 @@ function HereSummary({ p, course }: { p: ProfEntry; course: Course }) {
   );
 }
 
+/** How many of a professor's sections their row shows before "Show more": lectures first. */
+const SECTIONS_SHOWN = 4;
+
 function ProfessorPanel({ p, ctx }: { p: ProfEntry; ctx: Ctx }) {
   const { course, term } = ctx;
   const g = p.ins.gpa;
   const rmp = p.ins.rmp;
+  const [allSections, setAllSections] = useState(false);
+  const ordered = useMemo(() => [...p.sections.filter((s) => s.component === "primary"), ...p.sections.filter((s) => s.component !== "primary")], [p.sections]);
+  const more = ordered.length - SECTIONS_SHOWN;
   return (
     <div className="grid gap-x-8 gap-y-6 pt-2 lg:grid-cols-2">
       <section aria-label={`${p.ins.name}: sections`}>
         <h4 className="font-semibold text-heading">{term ? `Sections in ${termLabel(term)}` : "Sections"}</h4>
         {term && p.sections.length ? (
-          <ul className="divide-y divide-line">
-            {p.sections.map((s) => (
-              <SectionMini key={s.crn} s={s} course={course} term={term} />
-            ))}
-          </ul>
+          <>
+            <ul className="divide-y divide-line" data-testid="prof-sections">
+              {(allSections ? ordered : ordered.slice(0, SECTIONS_SHOWN)).map((s) => (
+                <SectionMini key={s.crn} s={s} course={course} term={term} />
+              ))}
+            </ul>
+            {more > 0 && (
+              <button type="button" className="mt-1 font-semibold text-action hover:underline" onClick={() => setAllSections((v) => !v)} aria-expanded={allSections}>
+                {allSections ? "Show fewer" : `Show ${more} more`}
+              </button>
+            )}
+          </>
         ) : (
           <p className="text-muted">Not teaching {term ? termLabel(term) : "this term"}.</p>
         )}

@@ -314,7 +314,7 @@ test("restrictions on the course page follow About you (#81)", async ({ page }) 
     localStorage.setItem("illini-scheduler:mycourses:v1", JSON.stringify({ c: "", p: "computer-science-bs", n: "", x: [] }));
     localStorage.setItem("illini-scheduler:about-you:v1", JSON.stringify({ level: "undergrad", standing: "sophomore" }));
   });
-  await page.goto("./course/CS/124/#sections"); // a #sections link opens the section dropdown
+  await page.goto("./course/CS/124/#sections"); // a #sections link opens the Sections tab
   const rows = page.locator('[id^="crn-"]');
   await expect(rows.first()).toBeVisible(); // the course file has loaded
   const forMajors = rows.filter({ hasText: "Restricted to CS and blended CS majors" }).first();
