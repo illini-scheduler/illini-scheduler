@@ -23,6 +23,7 @@ export const FOOTER: { title: string; links: { href: string; label: string }[] }
       { href: "/ai/", label: "Use it from your AI app" },
       { href: "/data-sources/", label: "Data sources" },
       { href: "/versions/", label: "What's new" },
+      { href: "/status/", label: "Status" },
     ],
   },
   {

@@ -1,7 +1,7 @@
 # AI use policy
 
 This policy covers how AI tools are used to build Illini Scheduler, what the site sends to them (nothing), and how AI
-tools may read its data. Last updated 2026-12-04. Change this page in the same pull request as anything it describes.
+tools may read its data. Last updated 2026-12-05. Change this page in the same pull request as anything it describes.
 
 ## Building the site
 
@@ -22,6 +22,10 @@ tools may read its data. Last updated 2026-12-04. Change this page in the same p
   tables, restrictions, sections, grades) is copied word for word from its source or parsed by tested code
   ([ISSUES-AND-PRS.md](ISSUES-AND-PRS.md#data)). A model never writes or fills it in. A model may write the parser, and
   the tests prove what it reads.
+
+- **AI agents may post status updates** ([STATUS.md](STATUS.md)): open an incident, add updates, resolve it and write
+  its report with `tools/status.py` or `status.yml`, signed with `--by` (for example "Claude Code") so students see who
+  wrote it. They write only what they have checked, and ask a person before deploying without the checks.
 
 ## Students' data
 

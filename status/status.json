@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-05T22:30:00Z",
+  "banner": null,
+  "components": [
+    {
+      "id": "site",
+      "name": "Website",
+      "about": "The pages at illini-scheduler.github.io and their deploys"
+    },
+    {
+      "id": "data",
+      "name": "Course data",
+      "about": "Sections, professors and grades, read from Course Explorer once a night"
+    },
+    {
+      "id": "api",
+      "name": "API and AI apps",
+      "about": "The HTTP API and the MCP server AI apps connect to"
+    },
+    {
+      "id": "reviews",
+      "name": "Reviews",
+      "about": "Posting and reading student reviews"
+    }
+  ],
+  "maintenance": [],
+  "incidents": [
+    {
+      "id": "2026-12-05-data-from-mirror",
+      "title": "Restrictions and some professors are missing: check Course Explorer before registering",
+      "impact": "minor",
+      "components": [
+        "data"
+      ],
+      "started_at": "2026-12-05T17:52:00Z",
+      "resolved_at": null,
+      "auto": "data-backup",
+      "updates": [
+        {
+          "at": "2026-12-05T22:30:00Z",
+          "status": "identified",
+          "text": "The nightly read of Course Explorer started after its 3am to 7am Central window, so both terms came from the backup copy. It has no section notes, so restrictions aren't shown, and some courses (like MATH 221) have no professors. Check restrictions in Course Explorer before registering. The next read in the window, early on December 6, should bring them back.",
+          "by": "Claude Code"
+        }
+      ],
+      "report": null,
+      "quiet": false
+    },
+    {
+      "id": "2026-12-05-deploys-paused",
+      "title": "Site updates paused",
+      "impact": "minor",
+      "components": [
+        "site"
+      ],
+      "started_at": "2026-12-05T18:33:00Z",
+      "resolved_at": "2026-12-05T21:45:00Z",
+      "auto": null,
+      "updates": [
+        {
+          "at": "2026-12-05T21:45:00Z",
+          "status": "resolved",
+          "text": "The site is up to date again. It worked the whole time on its last version.",
+          "by": "Claude Code"
+        },
+        {
+          "at": "2026-12-05T20:35:00Z",
+          "status": "identified",
+          "text": "Every deploy stopped at its browser tests, because 8 of them need the section notes and professors the backup data lacks.",
+          "by": "Claude Code"
+        }
+      ],
+      "report": "A deploy goes out only when every browser test passes. The nightly data started hours late, used the backup copy, and 8 tests that check professors and restrictions failed, so no change reached the site from 12:33pm to 3:45pm Central. It was deployed by hand without the checks. Since then the data repository tries the read once an hour in the window and never publishes the backup over Course Explorer data; the site shows a notice when its data came from the backup; and the tests that need full data skip instead of blocking a deploy when the data says it came from the backup.",
+      "quiet": true
+    }
+  ]
+}

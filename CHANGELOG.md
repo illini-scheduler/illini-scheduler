@@ -16,6 +16,10 @@ history).
   plan for it (#393).
 - **Top gen-eds** on the home page shows the 4 best picks in each category, one at a time, rotating every 5 seconds.
   Hover or Pause stops it, and 1 to 4 pick a rank.
+- A **Status** page (`/status/`, in the footer) shows whether the website, the course data, the API and reviews are
+  working, with each incident's updates and, afterwards, what happened. A banner at the top of every page shows
+  planned maintenance, an open problem, or that tonight's sections came from the backup copy of Course Explorer
+  (without restrictions and some professors). Hide closes it.
 
 ### Changed
 

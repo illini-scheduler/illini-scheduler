@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { needsFullData } from "./full-data";
 
 async function addViaSearch(page: import("@playwright/test").Page, q: string) {
   const box = page.getByLabel(/Search courses/);
@@ -280,6 +281,7 @@ test("375px: backup lines don't make the schedule scroll sideways", async ({ pag
 });
 
 test("restrictions: About you decides which sections are left out, and the reason is Course Explorer's own words (#78)", async ({ page }) => {
+  needsFullData();
   // a junior Finance major; CS 124 AL1 is restricted to CS majors, AL2 is not intended for them
   await page.addInitScript(() => {
     if (!localStorage.getItem("illini-scheduler:mycourses:v1")) localStorage.setItem("illini-scheduler:mycourses:v1", JSON.stringify({ c: "", p: "finance-bs", n: "", x: [] }));
@@ -310,6 +312,7 @@ test("restrictions: About you decides which sections are left out, and the reaso
 });
 
 test("restrictions on the course page follow About you (#81)", async ({ page }) => {
+  needsFullData();
   await page.addInitScript(() => {
     localStorage.setItem("illini-scheduler:mycourses:v1", JSON.stringify({ c: "", p: "computer-science-bs", n: "", x: [] }));
     localStorage.setItem("illini-scheduler:about-you:v1", JSON.stringify({ level: "undergrad", standing: "sophomore" }));

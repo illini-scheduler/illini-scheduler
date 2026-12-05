@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { needsFullData } from "./full-data";
 
 /** Opens a professor's row by its name, if it isn't open yet. The top professor's row starts open (D122.4), so this
  * waits for that first. */
@@ -12,6 +13,7 @@ const NAME = 'th[scope="row"] button[aria-expanded]';
 
 
 test("the top professor's row starts open, with their sections, grades and reviews in one panel", async ({ page }) => {
+  needsFullData();
   await page.goto("./course/MATH/221/");
   const row = page.getByTestId("prof-row").first();
   const name = row.locator(NAME);
@@ -55,6 +57,7 @@ test("a professor with more than 4 sections shows 4, and Show more lists the res
 });
 
 test("clicking a section's professor opens and scrolls to that professor's row", async ({ page }) => {
+  needsFullData();
   await page.goto("./course/MATH/221/#sections"); // a #sections link opens the Sections tab
   const section = page.getByTestId("section-row").first();
   const prof = section.getByRole("button").filter({ hasNotText: /^\d{5}/ }).first();
@@ -101,6 +104,7 @@ test("a professor with reviews for this course shows no other course's (D73)", a
 });
 
 test("compare view sorts professors by a column", async ({ page }) => {
+  needsFullData();
   await page.goto("./course/MATH/221/");
   await page.getByRole("button", { name: "Compare" }).click();
   const table = page.getByRole("table", { name: /Professors compared/ });
@@ -120,6 +124,7 @@ test("375px: an open professor panel doesn't scroll the page sideways", async ({
 });
 
 test("keyboard: a professor row opens and closes with Enter, and a source popover opens on focus", async ({ page }) => {
+  needsFullData();
   await page.goto("./course/MATH/221/");
   const row = page.getByTestId("prof-row").first();
   const name = row.locator(NAME);
@@ -138,6 +143,7 @@ test("keyboard: a professor row opens and closes with Enter, and a source popove
 });
 
 test("matched professors link to RMP's page for adding a rating", async ({ page }) => {
+  needsFullData();
   const RATE = /^https:\/\/www\.ratemyprofessors\.com\/add\/professor-rating\/\d+$/;
   await page.goto("./course/RHET/105/");
   const rows = page.getByTestId("prof-row");

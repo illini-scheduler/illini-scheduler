@@ -2634,3 +2634,34 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
 - **D123.2 Browser tests in 4 jobs.** `pages.yml` builds once, packs `web/out` into one file and runs
   `playwright test --shard=N/4` in 4 jobs at once; deploy needs all 4 (or none, on a `skip_checks` run). The tests
   took about 4 minutes in one job. Lighthouse runs in the first job on nightly and manual runs.
+
+## Status page, banner, and deploys that a late data read can't stop (2026-12-05)
+
+On 2026-12-05 the data repository's nightly read started at 11:49am Central, after Course Explorer's 3am to 7am
+window, so both terms came from Wade's mirror (no section notes, some courses without professors). 8 browser tests
+need those, so every deploy stopped from 12:33pm to 3:45pm Central and students had no way to know.
+
+- **D124.1 One status file, read live.** `status/status.json` holds the parts of the site, incidents (a timeline of
+  investigating, identified, monitoring, resolved, then a report), maintenance windows and an optional banner. The
+  status page (`/status/`) and the banner on every page (`StatusBanner`) read the build's copy, then the live file
+  from `raw.githubusercontent.com`, so an update shows within 5 minutes without a deploy, even when deploys are the
+  thing that's broken. The model is Atlassian Statuspage's and run-lamp's (just-every/run-lamp), without their
+  server: run-lamp needs Cloudflare Workers, D1 and R2, and this site has no server of its own. Automated browsers
+  keep the build's copy and see no banner, so a real incident can't change what a test sees.
+- **D124.2 The build warns about its own data.** When `meta.json` says the current or next term's `source` isn't
+  `cis-api`, the banner and status page say those sections came from the backup copy, without restrictions and some
+  professors (`dataNotice` in `web/lib/status.ts`).
+- **D124.3 Tests that need the API's data skip instead of blocking.** The 8 tests call `needsFullData()`
+  (`web/tests/e2e/full-data.ts`) and skip, with the notice as the reason, when D124.2's notice applies. The deploy
+  still stops for everything else. Backup data can now reach the site only when there was no API data to keep: the
+  data repository tries the read once an hour across the window and never publishes the mirror over a term it read
+  from the API (data #17).
+- **D124.4 A check every 30 minutes opens and resolves incidents.** `tools/status.py check` (in `status.yml`) checks
+  the home page, `meta.json` (backup terms, data older than 48 hours), the API's `/health` and the last `pages.yml`
+  run, asking 3 times before a failure counts. It owns the incidents it opens (`auto`) and resolves them when they
+  pass; a failed deploy is `quiet`, on the status page but not in the banner, since the site still works. A new
+  incident fails the run once so GitHub emails the maintainers. It commits to `main` as GitHub Actions.
+- **D124.5 People and AI agents write the words.** `tools/status.py` (`open`, `update`, `resolve`, `report`,
+  `banner`, `maintenance`) and a manual `status.yml` run post updates, each signed with `--by`. AI agents follow
+  docs/STATUS.md: post within 30 minutes, only what they've checked, and ask a person before deploying without the
+  checks.

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseChangelog, type Release } from "./changelog";
 import type { DegreeIndex } from "./degree";
+import { parseStatus, type Status } from "./status";
 import type { SummerData, SummerRow } from "./summer";
 import type { Course, GenedRow, Meta, SearchIndex } from "./types";
 
@@ -18,6 +19,12 @@ function readJson<T>(rel: string): T | null {
 export function getReleases(): Release[] {
   const p = path.join(process.cwd(), "..", "CHANGELOG.md");
   return fs.existsSync(p) ? parseChangelog(fs.readFileSync(p, "utf8")) : [];
+}
+
+/** The status page's file, status/status.json at the repository's root (DECISIONS D124), as this build saw it. */
+export function getStatus(): Status | null {
+  const p = path.join(process.cwd(), "..", "status", "status.json");
+  return fs.existsSync(p) ? parseStatus(JSON.parse(fs.readFileSync(p, "utf8"))) : null;
 }
 
 export function getMeta(): Meta | null {

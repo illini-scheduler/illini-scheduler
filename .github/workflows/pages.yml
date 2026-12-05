@@ -1,12 +1,13 @@
 # Deploys the site. The data comes ready-made from illini-scheduler/data's one-commit `site-data` branch, which that
 # repository's nightly run (09:00 UTC) replaces only after its own checks pass (#337). This repository runs no
 # pipeline: the nightly run here at 10:00 UTC deploys the new data, and a push deploys the code in a few minutes. The
-# browser tests run in 4 jobs at once against one build.
+# browser tests run in 4 jobs at once against one build; the few that need the Course Explorer API's data skip when a
+# term came from the backup copy, so a late data read never stops a deploy (DECISIONS D124.3).
 name: Refresh data and deploy to GitHub Pages
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "screenshots/**"]
+    paths-ignore: ["**.md", "screenshots/**", "status/**"] # the site reads status/status.json live (docs/STATUS.md)
   schedule:
     - cron: "0 10 * * *" # nightly, an hour after the data repository's run
   workflow_dispatch:

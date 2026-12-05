@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { needsFullData } from "./full-data";
 
 /** Opens a professor's row by its name, if it isn't open yet. The top professor's row starts open (D122.4), so this
  * waits for that first. */
@@ -31,6 +32,7 @@ test("gen-ed list unreachable: clear message", async ({ page }) => {
 });
 
 test("every professor row has RMP data or says why not, and its panel links to RMP", async ({ page }) => {
+  needsFullData();
   await page.goto("./course/MATH/221/");
   const rows = page.getByTestId("prof-row");
   await expect(rows.first()).toBeVisible();

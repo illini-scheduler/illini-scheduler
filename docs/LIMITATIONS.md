@@ -9,6 +9,9 @@ update this page in the same pull request.
 
 - **Unofficial.** It isn't affiliated with the University of Illinois. Confirm sections, seats and restrictions in
   Self-Service before registering.
+- **Status can be 30 minutes late.** The check behind the status page runs every 30 minutes, GitHub caches the status
+  file for up to 5 minutes, and a person writes the cause and the report. Without JavaScript the banner doesn't show
+  and the status page shows the file as of the last deploy (D124).
 - **Static, no accounts.** The site is a set of files on GitHub Pages. Your courses, degree progress and schedule live
   in your browser's storage (and in the share link), so they don't sync between devices and are lost if you clear site
   data. Accounts are planned (#151) but not built.

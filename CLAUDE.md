@@ -107,6 +107,12 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
   `course_reviews` views, which never show who wrote a review (docs/BACKEND.md, DECISIONS D86, D100, D101).
 - The MCP server and the API keep nothing between requests and never log the arguments of a call.
 
+**When something breaks**
+
+- Follow [docs/STATUS.md](docs/STATUS.md): post an incident with `python -m tools.status open ... --by "<your tool>"`
+  within 30 minutes, update it as you learn more, and resolve it with a report. Write only what you have checked. Ask
+  the person before deploying with `skip_checks` or starting the data repository's workflows.
+
 **Code**
 
 - The site, the MCP server and the API must agree. Put shared logic in `web/lib` and import it; a new API endpoint the
@@ -130,6 +136,7 @@ Update the doc in the same change as the behaviour it describes:
 | A workflow, a `make` target or a command | `README.md` (Commands, Automation) |
 | How work is branched, reviewed or released | `CONTRIBUTING.md`, and this file and `CLAUDE.md` |
 | How AI is used, or what is sent to AI services | `docs/AI-USE.md` |
+| An incident, maintenance or the status check | `status/status.json` with `tools/status.py`, `docs/STATUS.md` |
 
 Write docs the way the existing ones are written: short, plain sentences in sentence case; say what changes for
 students; name files, functions and fields; give numbers, not adjectives. No emoji, no em dashes, no `[Feature]` tags.

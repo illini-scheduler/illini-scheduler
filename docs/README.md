@@ -12,6 +12,7 @@ contributors. Setup and commands are in the [README](../README.md), and planned 
 | [LIMITATIONS.md](LIMITATIONS.md) | What the site can't do yet, or does only approximately, and why | Before trusting a number, or before filing a bug |
 | [API.md](API.md) | Every public JSON file and field, units, refresh times, the data format version and the HTTP API | Reading the data from code or an AI tool, or adding a field to the export |
 | [../mcp/README.md](../mcp/README.md) | The MCP server: its five tools, setting it up in Claude Desktop, Claude Code and other apps, and working on it | Using the data from an AI app |
+| [STATUS.md](STATUS.md) | The status page and banner, `status/status.json`, the 30-minute check, and the steps from an outage to its report, for maintainers and AI agents | Something is down, data looks wrong, or maintenance is planned |
 | [../CHANGELOG.md](../CHANGELOG.md) | What changed in each version, newest first | Seeing what a release brought |
 
 ## How it's built

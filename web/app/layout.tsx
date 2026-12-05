@@ -6,9 +6,11 @@ import Logo from "@/components/Logo";
 import ForgetRetired from "@/components/ForgetRetired";
 import OldSiteImport from "@/components/OldSiteImport";
 import SiteNav from "@/components/SiteNav";
-import { getMeta, getReleases, getWinter } from "@/lib/data";
+import StatusBanner from "@/components/StatusBanner";
+import { getMeta, getReleases, getStatus, getWinter } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
 import { FOOTER } from "@/lib/nav";
+import { dataNotice } from "@/lib/status";
 import pkg from "../package.json";
 import "./globals.css";
 
@@ -26,7 +28,8 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   // The footer names the live version only; every earlier one is on the Versions page (CHANGELOG.md).
   const current = getReleases().find((r) => r.version === pkg.version);
-  const nextTerm = getMeta()?.next_term ?? "";
+  const meta = getMeta();
+  const nextTerm = meta?.next_term ?? "";
   return (
     <html lang="en" className={sourceSans.variable}>
       <body className="flex min-h-screen flex-col font-sans antialiased">
@@ -34,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <SiteNav nextTerm={nextTerm} winter={getWinter() !== null} />
+        <StatusBanner initial={getStatus()} notice={dataNotice(meta)} />
         <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           <OldSiteImport />
           <ForgetRetired />

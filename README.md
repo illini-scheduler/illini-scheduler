@@ -76,6 +76,8 @@ Sign in menu with **Reviews** under it (your NetID, Your data and Sign out once 
 | **Reviews** (`/reviews/`) | Opens on two options. **Find reviews**: search a class, pick one of its professors, and see their reviews, kept apart by source: students' reviews posted here, your own, and Rate My Professors; any review can be reported, or its removal asked for by email. **Write a review** of a class you took: type a subject or code (`CS`, `CS 124`) and pick the course from the list, then the term, the professor (optional), hours a week on the class, major or non-major, whether attendance was required, difficulty from 1 to 5, whether you'd take it again, up to 5 green or red tags about the professor's teaching, and an optional comment. **Post review** asks you to sign in with your Illinois Google account, then posts it with no name shown (only a keyed hash of your address is kept, for one review per course and term). A copy stays in your browser under Your reviews; one that couldn't be posted can be posted from there later. |
 
 Other pages: **Use it from your AI app** (`/ai/`), **Data sources** (`/data-sources/`), **What's new** (`/versions/`),
+**Status** (`/status/`: whether the website, course data, API and reviews work, open incidents with their updates, and
+the last 90 days with reports; a banner on every page shows maintenance, an open problem or backup data),
 **Privacy** (`/privacy/`), **Your data** (`/your-data/`: after an Illinois sign-in, every row the review database holds
 for you, exactly as stored, beside what everyone sees, plus everything saved in this browser, each with Delete) and
 **Terms** (`/terms/`). **Sign in** (`/sign-in/`) has a button for each way to sign in with an Illinois account (Google,
@@ -199,6 +201,7 @@ Course Explorer, asked outside apps not to (#408), so each section links to its 
 | `make build` / `make serve` | Static export to `web/out`, served on :4173 |
 | `PAGES_LIMIT=50 make build` | Quick build with only 50 course pages (plus the reference courses) |
 | `make e2e` | Playwright against the static build (`npx playwright test --workers=1` on a laptop) |
+| `python -m tools.status show` | The status page's open incidents; `open`, `update`, `resolve`, `report`, `banner` and `maintenance` write `status/status.json` ([docs/STATUS.md](docs/STATUS.md)) |
 | `make clean` | Delete `web/out`, `web/.next` and `web/public/data` |
 | `make version` | Check that the version files agree and CHANGELOG.md covers the version |
 | `make release V=minor` | Next version (`minor`, `patch` or `0.18.0-beta.1`; no `major` until 1.0) in every version file, and Unreleased in CHANGELOG.md becomes that version |
@@ -215,11 +218,12 @@ This repository's workflows:
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `pages.yml` | Every push to `main` that changes more than Markdown, nightly 10:00 UTC, manual | Downloads the data from illini-scheduler/data's `site-data` branch (`tools/site-data.sh`), which that repository's nightly run (09:00 UTC) replaces only after its checks pass; builds the site once, runs the browser tests in 4 jobs at once (`--shard`) and deploys `web/out` to GitHub Pages in a few minutes (#337) |
+| `pages.yml` | Every push to `main` that changes more than Markdown, nightly 10:00 UTC, manual | Downloads the data from illini-scheduler/data's `site-data` branch (`tools/site-data.sh`), which that repository's nightly run (09:00 UTC) replaces only after its checks pass; builds the site once, runs the browser tests in 4 jobs at once (`--shard`; the few that need the Course Explorer API's data skip when a term came from the backup copy) and deploys `web/out` to GitHub Pages in a few minutes (#337) |
 | `ci.yml` | Every push and pull request | Lint and unit tests (`test`); version files, changelog and branch name (`versions`); on pull requests that touch a page, Playwright against this branch's build with the `site-data` export (`e2e`) |
 | `api.yml` | Pull requests and pushes to `main` that touch `api/`, `supabase/`, `mcp/src/` or `web/lib/`, manual | Tests and bundles the HTTP API; on `main`, deploys it to Supabase once the repository has the Supabase settings ([docs/BACKEND.md](docs/BACKEND.md)) |
 | `database.yml` | Pull requests and pushes to `main` that touch `supabase/migrations/`, `supabase/tests/` or `supabase/config.toml`, manual | Applies every migration to a fresh database and runs the pgTAP tests; on `main`, pushes the migrations to Supabase once the project is set up ([docs/BACKEND.md](docs/BACKEND.md#the-database)) |
 | `review-checks.yml` | 02:23 and 14:23 UTC, manual | Counts reported reviews nobody has checked and keeps one issue, "Reviews waiting for a check: N", open while any wait; it holds only the number ([docs/BACKEND.md](docs/BACKEND.md#moderating-reviews)) |
+| `status.yml` | Every 30 minutes, manual | `tools/status.py check` looks at the live site, its data, the API and the last deploy, and opens or resolves incidents in `status/status.json`; a new incident fails the run once so maintainers get an email. A manual run posts an incident, update, report or banner ([docs/STATUS.md](docs/STATUS.md)) |
 | `keepalive.yml` | 05:41 and 17:41 UTC, manual | Calls the Supabase database once so the free project doesn't pause after a week without requests ([docs/BACKEND.md](docs/BACKEND.md#pausing)) |
 | `release.yml` | A new version reaching `main` | Tags that commit `vX.Y.Z`, publishes the GitHub release from CHANGELOG.md, attaches the MCP server package and publishes it to GitHub Packages as `@illini-scheduler/illini-scheduler-mcp` |
 | `branch-cleanup.yml` | A pull request merged, manual | Deletes the merged branch; a manual run deletes older merged branches |

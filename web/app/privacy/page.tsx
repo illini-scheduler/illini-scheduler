@@ -130,7 +130,7 @@ export default function PrivacyPage() {
             your review is saved, and a maintainer checks every review someone reports, or that had a slur starred out.
           </li>
           <li>
-            <strong>Loading the site.</strong> GitHub hosts the site and the live seat file, so like any web host it sees your IP address and browser
+            <strong>Loading the site.</strong> GitHub hosts the site, the live seat file and the status file the banner reads, so like any web host it sees your IP address and browser
             when pages load, under{" "}
             <a target="_blank" rel="noopener noreferrer" className={LINK} href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">
               GitHub&apos;s privacy statement

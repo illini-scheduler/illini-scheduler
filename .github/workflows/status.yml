@@ -1,0 +1,104 @@
+# The status page's file, status/status.json (docs/STATUS.md, DECISIONS D124). Every 30 minutes `tools/status.py check`
+# looks at the live site, its course data, the API and the last deploy, opens an incident for a new problem and
+# resolves its own incidents once they pass again. Started by hand (Actions, or `gh workflow run status.yml -f ...`),
+# it posts what a person or an AI agent writes: a new incident, an update, a resolution with its report, or a banner.
+# It commits to main as GitHub Actions (the ruleset lets it through); status/** doesn't redeploy the site, which reads
+# the file live from GitHub.
+name: Status
+
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [check, open, update, resolve, report, banner, clear-banner]
+        default: check
+      id:
+        description: Incident id (open, update, resolve, report), e.g. 2026-12-06-search-down
+        default: ""
+      title:
+        description: Incident title (open)
+        default: ""
+      impact:
+        description: Incident impact (open)
+        type: choice
+        options: [minor, major, maintenance]
+        default: minor
+      components:
+        description: Comma-separated parts of the site (open) - site, data, api, reviews
+        default: ""
+      status:
+        description: "update: investigating, identified, monitoring or resolved. banner: info, maintenance, warning or outage"
+        default: ""
+      text:
+        description: What students should know (open, update, resolve, banner), or the report (report)
+        default: ""
+      report:
+        description: What happened and what changed (resolve, optional)
+        default: ""
+      by:
+        description: Who writes it (a person, or the AI agent, e.g. Claude Code)
+        default: Maintainers
+
+permissions:
+  contents: write # commits status/status.json
+  actions: read # the check reads the last deploy's result
+
+concurrency:
+  group: status
+  cancel-in-progress: false
+
+jobs:
+  status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.11" }
+      - name: Run tools/status.py
+        id: run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ACTION: ${{ inputs.action || 'check' }}
+          ID: ${{ inputs.id }}
+          TITLE: ${{ inputs.title }}
+          IMPACT: ${{ inputs.impact }}
+          COMPONENTS: ${{ inputs.components }}
+          STATUS: ${{ inputs.status }}
+          TEXT: ${{ inputs.text }}
+          REPORT: ${{ inputs.report }}
+          BY: ${{ inputs.by || 'Maintainers' }}
+        run: |
+          case "$ACTION" in
+            check) args=(check) ;;
+            open) args=(open --id "$ID" --title "$TITLE" --impact "$IMPACT" --components "$COMPONENTS" --text "$TEXT" --by "$BY") ;;
+            update) args=(update --id "$ID" --status "$STATUS" --text "$TEXT" --by "$BY") ;;
+            resolve) args=(resolve --id "$ID" --text "$TEXT" --by "$BY"); [ -n "$REPORT" ] && args+=(--report "$REPORT") ;;
+            report) args=(report --id "$ID" --text "$TEXT" --by "$BY") ;;
+            banner) args=(banner --level "$STATUS" --text "$TEXT" --by "$BY") ;;
+            clear-banner) args=(banner --clear --by "$BY") ;;
+          esac
+          python -m tools.status "${args[@]}" | tee out.txt
+          grep -q '^opened ' out.txt && echo "opened=true" >> "$GITHUB_OUTPUT" || true
+      - name: Commit status/status.json to main
+        env:
+          ACTION: ${{ inputs.action || 'check' }}
+          ID: ${{ inputs.id }}
+        run: |
+          git diff --quiet -- status/status.json && { echo "No change"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status/status.json
+          git commit -q -m "Status: ${ACTION}${ID:+ $ID}"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1
+      # GitHub emails the people who watch this repository's Actions when a run fails: a new problem fails the run once
+      - name: Tell maintainers about a new incident
+        if: steps.run.outputs.opened == 'true'
+        run: |
+          echo "::error::The status check opened an incident. See status/status.json and docs/STATUS.md."
+          exit 1
