@@ -2585,3 +2585,25 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   night, so new instructors still appear.
 - **D120.2 Kept 240 days.** An older answer is shown while its refresh waits, for up to 240 days (was 90): a semester
   and a half, so a refresh that takes many nights, or RMP being down for a while, never drops anyone's ratings.
+
+## Course page professor table (2026-12-04)
+
+- **D121.1 A table, right-aligned.** The professors on a course page are a `<table>` (`ProfessorTable` and
+  `ProfessorRow` in `web/components/course/ProfessorLedger.tsx`): one `tbody` per professor holding its row and its
+  details row, a header per column, and every header and cell right-aligned so the numbers line up under their
+  headers. The best pick score moved from a badge under the name to its own Score column. At 375px the table keeps
+  its 50rem width and scrolls sideways inside its own box (`w-0 min-w-full overflow-x-auto`, `relative` so nothing
+  positioned inside escapes); an open professor's details stay in view, as wide as the screen. This replaces the CSS
+  grid the rows used and the stacked rows it showed on a phone.
+- **D121.2 No would-take-again, no fetch date.** The table, the compare view and the Rate My Professors meters show
+  quality and difficulty with the number of ratings. Would-take-again (RMP's) and "fetched" with the date it was read
+  are gone: students read them as more than they are, and since D120 the date is up to a semester old. Reviews posted
+  on this site still ask whether you'd take the course again.
+- **D121.3 No weights on the course page.** The "How the best pick is scored" sliders left the course page; each
+  score's (i) explains it (D119). The sliders stay in the gen-ed finder and the degree checklist.
+- **D121.4 Ask your AI beside Add to schedule.** The course header puts **Ask your AI** to the left of **Add to
+  schedule**; its summary opens as a panel under the button (`AskAi` with `drop`).
+- **D121.5 Writing a review in steps.** The form is three numbered steps (the class, how it went, the professor and
+  your words), each ticked once its answers are in, with a bar and "N of 7 answered" by the heading and the answers
+  still missing next to Post review (from `missing` in `web/lib/reviews.ts`). It still fits one screen at 1280 by
+  800.

@@ -17,9 +17,6 @@ import ScoreBreakdown from "./ScoreBreakdown";
 
 type Ctx = { course: Course; term: string | null; rmpStatus: string };
 
-// Desktop column grid shared by the header row and every professor row, so numbers line up down the page.
-const GRID = "md:grid md:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_7.5rem_4rem_4.5rem_4rem_6.5rem_1.75rem] md:items-center md:gap-x-3";
-
 export function rmpSearchUrl(name: string): string {
   return `https://www.ratemyprofessors.com/search/professors?q=${encodeURIComponent(name + " University of Illinois")}`;
 }
@@ -29,27 +26,50 @@ function gpaSource(course: Course, p: ProfEntry): string {
   return `UIUC GPA dataset: ${course.subject} ${course.number} with this professor, ${termRange(g.first_term, g.last_term)}, ${fmtInt(g.students)} graded students over ${g.n_terms} term${g.n_terms === 1 ? "" : "s"}. Recent (last 8 fall/spring terms): ${fmtGpa(g.recent)}.`;
 }
 
-export function ProfessorHeader() {
-  return (
-    <div className={`hidden border-b border-line pb-2 text-sm text-muted ${GRID}`} aria-hidden>
-      <span>Professor</span>
-      <span className="text-right">GPA here</span>
-      <span className="text-right">vs course</span>
-      <span>Grades</span>
-      <span className="text-right">Quality</span>
-      <span className="text-right">Difficulty</span>
-      <span className="text-right">Again</span>
-      <span>This term</span>
-      <span />
-    </div>
-  );
-}
+const TH = "px-2 py-2 text-right align-bottom font-normal whitespace-nowrap";
+const TD = "px-2 py-3 text-right align-middle";
 
-function Cell({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
+/** Professors as a table (one `tbody` per professor: its row, then its details row), every column right-aligned. Wider
+ * than a phone, it scrolls sideways inside its own box, never the page. */
+export function ProfessorTable({ label, term, testId, children }: { label: string; term: string | null; testId?: string; children: React.ReactNode }) {
   return (
-    <div className={`min-w-0 ${className}`}>
-      <span className="block text-sm text-muted md:sr-only">{label}</span>
-      {children}
+    // w-0 min-w-full: the box takes the column's width and never widens the page; the table scrolls inside it
+    <div className="relative w-0 min-w-full overflow-x-auto" role="region" aria-label={label} tabIndex={0}>
+      <table className="w-full min-w-[50rem] border-collapse text-right" data-testid={testId}>
+        <caption className="sr-only">{label}. Open a professor for their sections, grades and reviews.</caption>
+        <thead>
+          <tr className="border-b border-line text-sm text-muted">
+            <th scope="col" className={TH}>
+              Professor
+            </th>
+            <th scope="col" className={TH}>
+              Score
+            </th>
+            <th scope="col" className={TH}>
+              GPA here
+            </th>
+            <th scope="col" className={TH}>
+              vs course
+            </th>
+            <th scope="col" className={TH}>
+              Grades
+            </th>
+            <th scope="col" className={TH}>
+              Quality
+            </th>
+            <th scope="col" className={TH}>
+              Difficulty
+            </th>
+            <th scope="col" className={TH}>
+              {term ? termLabel(term) : "Last taught"}
+            </th>
+            <th scope="col" className={`${TH} w-9`}>
+              <span className="sr-only">Details</span>
+            </th>
+          </tr>
+        </thead>
+        {children}
+      </table>
     </div>
   );
 }
@@ -74,36 +94,21 @@ export function ProfessorRow({ p, ctx, open, onToggle, rank }: { p: Scored; ctx:
   const g = p.ins.gpa;
   const r = p.ins.rmp && p.ins.rmp.num_ratings > 0 ? p.ins.rmp : null;
   const panelId = `${profDomId(p.key)}-panel`;
+  const none = <span className="text-muted">–</span>;
   return (
-    <li id={profDomId(p.key)} className="scroll-mt-28 border-b border-line" data-testid="prof-row">
-      <div
-        className={`grid grid-cols-3 gap-x-3 gap-y-2 py-3 ${GRID} ${open ? "bg-panel" : "hover:bg-panel/60"} cursor-pointer px-2 md:px-2`}
+    <tbody id={profDomId(p.key)} className="scroll-mt-28 border-b border-line" data-testid="prof-row">
+      <tr
+        className={`cursor-pointer ${open ? "bg-panel" : "hover:bg-panel/60"}`}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("button, a, [role=tooltip]")) return;
           onToggle();
         }}
       >
-        <div className="col-span-3 min-w-0 md:col-span-1">
-          <div className="flex items-start justify-between gap-2">
-            <button type="button" className="text-left text-lg font-semibold text-heading hover:underline" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
-              {p.ins.name}
-            </button>
-            <span className="md:hidden">
-              <Icon name="chevronDown" className={`mt-1.5 text-action ${open ? "rotate-180" : ""}`} />
-            </span>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            {p.score.score !== null && (
-              <span className="inline-flex items-center text-sm">
-                <span className={`tnum rounded px-1.5 font-semibold leading-6 ${rank === 0 ? "bg-navy text-white" : "bg-action-tint text-heading"}`}>
-                  {rank === 0 ? "Best pick " : "Score "}
-                  {p.score.score}
-                </span>
-                <Info label={`How ${p.ins.name}'s score is worked out`}>
-                  <ScoreBreakdown result={p.score} />
-                </Info>
-              </span>
-            )}
+        <th scope="row" className={`${TD} font-normal`}>
+          <button type="button" className="text-right text-lg font-semibold text-heading hover:underline" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
+            {p.ins.name}
+          </button>
+          <span className="mt-1 flex flex-wrap items-center justify-end gap-1.5">
             {p.ins.tre.length > 0 && (
               <Badge icon="award" title={`Teaching awards from student ratings: ${p.ins.tre.map(treLabel).join("; ")}`}>
                 Teaching award ×{p.ins.tre.length}
@@ -111,21 +116,36 @@ export function ProfessorRow({ p, ctx, open, onToggle, rank }: { p: Scored; ctx:
             )}
             {g?.limited && <Badge title="Fewer than 60 graded students with this professor in this course">Limited data</Badge>}
             {!g && <Badge title="No grades on record for this professor in this course yet">No grade history</Badge>}
-          </div>
-        </div>
-        <Cell label="GPA here" className={`md:text-right ${g ? "" : "hidden md:block"}`}>
+          </span>
+        </th>
+        <td className={TD}>
+          {p.score.score !== null ? (
+            <span className="inline-flex items-center justify-end text-sm">
+              <span className={`tnum rounded px-1.5 font-semibold leading-6 whitespace-nowrap ${rank === 0 ? "bg-navy text-white" : "bg-action-tint text-heading"}`}>
+                {rank === 0 ? "Best pick " : ""}
+                {p.score.score}
+              </span>
+              <Info label={`How ${p.ins.name}'s score is worked out`}>
+                <ScoreBreakdown result={p.score} />
+              </Info>
+            </span>
+          ) : (
+            none
+          )}
+        </td>
+        <td className={TD}>
           {g ? (
-            <span className="inline-flex items-center md:justify-end">
+            <span className="inline-flex items-center justify-end">
               <span className="tnum text-lg font-semibold text-heading">{fmtGpa(g.avg)}</span>
               <Info label={`Source for ${p.ins.name}'s GPA`}>{gpaSource(course, p)}</Info>
             </span>
           ) : (
-            <span className="text-muted">–</span>
+            none
           )}
-        </Cell>
-        <Cell label="vs course" className={`md:text-right ${g ? "" : "hidden md:block"}`}>
+        </td>
+        <td className={TD}>
           {g ? (
-            <span className="inline-flex items-center md:justify-end">
+            <span className="inline-flex items-center justify-end">
               <Delta value={g.delta} />
               <Info label="What vs course means">
                 {p.ins.name}&apos;s GPA minus the {course.subject} {course.number} average in the same terms they taught (grade disparity), so
@@ -133,50 +153,48 @@ export function ProfessorRow({ p, ctx, open, onToggle, rank }: { p: Scored; ctx:
               </Info>
             </span>
           ) : (
-            <span className="text-muted">–</span>
+            none
           )}
-        </Cell>
-        <Cell label="Grades" className={`col-span-3 md:col-span-1 ${g ? "" : "hidden md:block"}`}>
-          {g ? <GradeBar pct={g.pct} source={gpaSource(course, p)} compact /> : <span className="text-muted">–</span>}
-        </Cell>
+        </td>
+        <td className={`${TD} w-32`}>{g ? <GradeBar pct={g.pct} source={gpaSource(course, p)} compact /> : none}</td>
         {r ? (
           <>
-            <Cell label="Quality" className="md:text-right">
+            <td className={TD}>
               <span className="block leading-tight">
                 <span className="tnum text-lg font-semibold text-heading">{r.rating?.toFixed(1) ?? "–"}</span>
                 <span className="block text-sm text-muted tnum">{fmtInt(r.num_ratings)} ratings</span>
               </span>
-            </Cell>
-            <Cell label="Difficulty" className="md:text-right">
+            </td>
+            <td className={TD}>
               <span className="tnum">{r.difficulty?.toFixed(1) ?? "–"}</span>
-            </Cell>
-            <Cell label="Would take again" className="md:text-right">
-              <span className="tnum">{r.would_take_again !== null ? `${Math.round(r.would_take_again)}%` : "–"}</span>
-            </Cell>
+            </td>
           </>
         ) : (
-          <Cell label="Rate My Professors" className="col-span-3 md:text-center">
+          <td className={TD} colSpan={2}>
             <span className="text-muted">{ctx.rmpStatus.startsWith("unavailable") ? "RMP unavailable in this build" : p.ins.rmp ? "On RMP, no ratings yet" : "No RMP match"}</span>
             {p.ins.rmp && (
               <a href={rmpRateUrl(p.ins.rmp)} className="block text-sm font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-rate">
                 Be the first to rate
               </a>
             )}
-          </Cell>
+          </td>
         )}
-        <Cell label={ctx.term ? termLabel(ctx.term) : "This term"}>
+        <td className={TD}>
           <TermLoad p={p} term={ctx.term} />
-        </Cell>
-        <div className="hidden md:block">
+        </td>
+        <td className={`${TD} w-9`}>
           <button type="button" className="inline-flex size-7 items-center justify-center rounded text-action" aria-label={`${open ? "Hide" : "Show"} details for ${p.ins.name}`} aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
             <Icon name="chevronDown" className={`transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
           </button>
-        </div>
-      </div>
-      <div id={panelId} hidden={!open} className="bg-panel px-2 pb-5">
-        {open && <ProfessorPanel p={p} ctx={ctx} />}
-      </div>
-    </li>
+        </td>
+      </tr>
+      <tr id={panelId} hidden={!open} className="bg-panel">
+        <td colSpan={9} className="px-2 pb-5 text-left">
+          {/* on a phone the table scrolls sideways: the details stay in view, as wide as the screen */}
+          <div className="sticky left-2 w-[calc(100vw-3rem)] md:static md:w-auto">{open && <ProfessorPanel p={p} ctx={ctx} />}</div>
+        </td>
+      </tr>
+    </tbody>
   );
 }
 

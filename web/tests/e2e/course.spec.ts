@@ -60,11 +60,9 @@ test("the course page says each thing once (#241)", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveText(["Professors", "Sections"]);
   await expect(page.getByRole("heading", { name: "What changed" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Seat changes" })).toHaveCount(0);
-  // the best-pick weights sit behind one closed control under the professor list
-  const how = page.getByRole("button", { name: "How the best pick is scored" });
-  await expect(how).toHaveAttribute("aria-expanded", "false");
-  await how.click();
-  await expect(page.getByRole("slider", { name: /^Easiness/ })).toBeVisible();
+  // no best-pick weights on the course page: each score's (i) explains it
+  await expect(page.getByRole("button", { name: "How the best pick is scored" })).toHaveCount(0);
+  await expect(page.getByRole("slider")).toHaveCount(0);
 });
 
 test("Biggest recent change opens every change in place (#241)", async ({ page }) => {

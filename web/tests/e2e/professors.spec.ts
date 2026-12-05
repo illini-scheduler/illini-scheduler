@@ -117,7 +117,7 @@ test("matched professors link to RMP's page for adding a rating", async ({ page 
   await expect(panel.getByTestId("rmp-rate")).toHaveAttribute("href", RATE);
 });
 
-test("RMP averages show as three meters with a label that reads the numbers (#197)", async ({ page }) => {
+test("RMP averages show as two meters with a label that reads the numbers (#197, D121)", async ({ page }) => {
   await page.goto("./course/CS/124/");
   const rows = page.getByTestId("prof-row");
   const n = await rows.count();
@@ -128,9 +128,9 @@ test("RMP averages show as three meters with a label that reads the numbers (#19
     if (await m.count()) meters = m;
   }
   test.skip(!meters, "no professor with RMP ratings in this build");
-  await expect(meters!.locator("[data-meter]")).toHaveCount(3);
+  await expect(meters!.locator("[data-meter]")).toHaveCount(2); // quality and difficulty; no would-take-again
   await expect(meters!).not.toContainText("lower is easier"); // the bars' colour says it: red is bad, green is good
   await expect(meters!.locator("[data-good]").first()).toHaveAttribute("style", /color-mix/);
-  await expect(meters!.getByRole("img")).toHaveAttribute("aria-label", /^Rate My Professors: Quality (\d\.\d|–) of 5, difficulty (\d\.\d|–) of 5, .+ from [\d,]+ ratings \(all courses\)$/);
-  await expect(meters!).toContainText(/ratings \(all courses\), fetched/);
+  await expect(meters!.getByRole("img")).toHaveAttribute("aria-label", /^Rate My Professors: Quality (\d\.\d|–) of 5, difficulty (\d\.\d|–) of 5, from [\d,]+ ratings \(all courses\)$/);
+  await expect(meters!).toContainText(/ratings \(all courses\)$/); // no fetch date
 });

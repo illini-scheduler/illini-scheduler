@@ -65,8 +65,9 @@ registration window, often on a phone. The page has one job: put the numbers tha
 section" side by side so they can be compared without reading paragraphs, then hand off to Self-Service.
 
 **Concept: a ledger.** Professors, sections and courses are rows on one shared column grid, so the same kind of number
-sits in the same column all the way down the page and comparisons come from alignment, not from cards. A row expands
-in place to show everything else about that professor. This aligned, expandable professor ledger is the one bold
+sits in the same column all the way down the page and comparisons come from alignment, not from cards. The professors
+are a `<table>` (`ProfessorTable` in `ProfessorLedger.tsx`), every header and cell right-aligned, that scrolls sideways
+inside its own box on a phone (D121). A row expands in place to show everything else about that professor. This aligned, expandable professor ledger is the one bold
 element; everything around it stays quiet.
 
 ### Typography

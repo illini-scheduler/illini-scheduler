@@ -12,24 +12,24 @@ describe("rmpMeters", () => {
     expect(rows.map((r) => [r.key, r.value, +r.share.toFixed(3)])).toEqual([
       ["quality", "2.2", 0.44],
       ["difficulty", "3.5", 0.7],
-      ["again", "26%", 0.264],
     ]);
-    // how good each is for a student, 0 to 1: quality and would-take-again high, difficulty low (RMP's 1 to 5)
-    expect(rows.map((r) => +r.good!.toFixed(3))).toEqual([0.3, 0.375, 0.264]);
-    expect(label).toBe("Quality 2.2 of 5, difficulty 3.5 of 5, 26% would take again, from 38 ratings (all courses)");
+    // how good each is for a student, 0 to 1: quality high, difficulty low (RMP's 1 to 5); no would-take-again (D121)
+    expect(rows.map((r) => +r.good!.toFixed(3))).toEqual([0.3, 0.375]);
+    expect(label).toBe("Quality 2.2 of 5, difficulty 3.5 of 5, from 38 ratings (all courses)");
   });
 
   it("shows – and an empty meter for missing values", () => {
     const { rows, label } = rmpMeters(rmp({ rating: null, difficulty: null, would_take_again: null }));
-    expect(rows.map((r) => [r.value, r.share, r.good])).toEqual([["–", 0, null], ["–", 0, null], ["–", 0, null]]);
-    expect(label).toBe("Quality – of 5, difficulty – of 5, would-take-again not reported, from 38 ratings (all courses)");
+    expect(rows.map((r) => [r.value, r.share, r.good])).toEqual([["–", 0, null], ["–", 0, null]]);
+    expect(label).toBe("Quality – of 5, difficulty – of 5, from 38 ratings (all courses)");
   });
 
-  it("renders the label on a role=img and the count with the fetch date", () => {
+  it("renders the label on a role=img and the count, with no fetch date", () => {
     const html = renderToStaticMarkup(createElement(RmpMeters, { rmp: rmp({}) }));
     expect(html).toContain('role="img" aria-label="Rate My Professors: Quality 2.2 of 5');
     expect(html).toContain("width:44%");
-    expect(html).toMatch(/38 ratings \(all courses\), fetched/);
+    expect(html).toContain("38 ratings (all courses)");
+    expect(html).not.toContain("fetched");
     expect(html).not.toContain("lower is easier");
   });
 
@@ -37,8 +37,8 @@ describe("rmpMeters", () => {
     expect(meterColor(0)).toBe("color-mix(in oklch, var(--color-up) 0%, var(--color-down))");
     expect(meterColor(1)).toBe("color-mix(in oklch, var(--color-up) 100%, var(--color-down))");
     const easy = rmpMeters(rmp({ difficulty: 1.0, rating: 5, would_take_again: 100 })).rows;
-    expect(easy.map((r) => r.good)).toEqual([1, 1, 1]);
+    expect(easy.map((r) => r.good)).toEqual([1, 1]);
     const hard = rmpMeters(rmp({ difficulty: 5, rating: 1, would_take_again: 0 })).rows;
-    expect(hard.map((r) => r.good)).toEqual([0, 0, 0]);
+    expect(hard.map((r) => r.good)).toEqual([0, 0]);
   });
 });

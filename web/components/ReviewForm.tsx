@@ -37,6 +37,8 @@ import { clearSession, readSession, saveSession } from "@/lib/session";
 import type { Course, SearchIndex } from "@/lib/types";
 
 const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
+/** Answers a review needs: course, term, hours, major, attendance, difficulty and would-take-again (lib/reviews.ts missing). */
+const REQUIRED = 7;
 
 type Form = {
   code: string;
@@ -72,6 +74,22 @@ function Choices<T>({ legend, name, options, value, onChange, className = "" }: 
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** A numbered step of the form; its number turns into a tick once the step's answers are in. */
+function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
+  return (
+    <section className="space-y-2" aria-label={`Step ${n}: ${title}`}>
+      <h3 className="flex items-center gap-2 border-b border-line pb-1 font-semibold text-heading">
+        <span className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs ${done ? "bg-up text-white" : "bg-navy text-white"}`} aria-hidden>
+          {done ? <Icon name="check" /> : n}
+        </span>
+        {title}
+        {done && <span className="sr-only">(done)</span>}
+      </h3>
+      {children}
+    </section>
   );
 }
 
@@ -272,11 +290,28 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
   };
 
   const unpicked = (list: readonly string[]) => list.filter((t) => !form.tags.includes(t));
+  // what's still unanswered as the student fills it in, so Post review doesn't come back with a list of gaps
+  const code = parseCode(form.code);
+  const todo = missing({
+    s: code?.[0] ?? "",
+    n: code?.[1] ?? "",
+    term: form.term,
+    hours: form.hours.trim() === "" ? null : Number(form.hours),
+    major: form.major,
+    attendance: form.attendance,
+    difficulty: form.difficulty,
+    again: form.again,
+    tags: form.tags,
+    comment: form.comment,
+  });
+  const answered = REQUIRED - Math.min(todo.length, REQUIRED);
+  const step1 = Boolean(code) && Boolean(form.term);
+  const step2 = !todo.some((t) => /hours|major|attendance|difficulty|again/.test(t));
 
   return (
     <div className="space-y-6">
       <form
-        className="grid grid-cols-1 gap-x-8 gap-y-3 rounded bg-panel p-4 lg:grid-cols-2"
+        className="grid grid-cols-1 gap-x-6 gap-y-3 rounded bg-panel p-4 lg:grid-cols-2"
         aria-labelledby={`${id}-h`}
         noValidate
         onSubmit={(e) => {
@@ -284,155 +319,172 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
           void submit();
         }}
       >
-        <h2 id={`${id}-h`} className="inline-flex items-center font-display text-xl font-bold text-heading lg:col-span-2">
-          Write a review
-          <Info label="About reviews">
-            Posting asks you to sign in with your Illinois account, to show you&apos;re a student. Reviews show no name: the server checks your
-            address ends in @illinois.edu, keeps only a keyed hash of it so you post one review per course and term, and deletes the sign-in. Your
-            review shows at once, with its term and professor, on the course page and here.
-          </Info>
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 lg:col-span-2">
+          <h2 id={`${id}-h`} className="inline-flex items-center font-display text-xl font-bold text-heading">
+            Write a review
+            <Info label="About reviews">
+              Posting asks you to sign in with your Illinois account, to show you&apos;re a student. Reviews show no name: the server checks your
+              address ends in @illinois.edu, keeps only a keyed hash of it so you post one review per course and term, and deletes the sign-in. Your
+              review shows at once, with its term and professor, on the course page and here.
+            </Info>
+          </h2>
+          {/* what's still unanswered, as it's filled in, so Post review doesn't come back with a list of gaps */}
+          <div className="flex min-w-0 items-center gap-2 text-sm" aria-live="polite" data-testid="review-progress">
+            <span className="h-1.5 w-28 shrink-0 overflow-hidden rounded bg-white ring-1 ring-line ring-inset" aria-hidden>
+              <span className="block h-full bg-action transition-[width] motion-reduce:transition-none" style={{ width: `${Math.round((answered / REQUIRED) * 100)}%` }} />
+            </span>
+            {todo.length === 0 ? <span className="font-semibold text-up">Ready to post</span> : <span className="font-semibold tnum">{answered} of {REQUIRED} answered</span>}
+          </div>
+        </div>
 
-        <div className="space-y-3">
-          <CoursePicker id={id} index={index} value={form.code} onChange={(code) => set({ code, prof: code === form.code ? form.prof : "" })} />
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor={`${id}-term`} className="block text-sm font-semibold">
-                When you took it
-              </label>
-              <select id={`${id}-term`} className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5" value={form.term} onChange={(e) => set({ term: e.target.value })}>
-                <option value="">Choose a term</option>
-                {terms.map((t) => (
-                  <option key={t} value={t}>
-                    {termLabel(t)}
-                  </option>
-                ))}
-              </select>
+        <div className="space-y-4">
+          <Step n={1} title="The class" done={step1}>
+            <CoursePicker id={id} index={index} value={form.code} onChange={(code) => set({ code, prof: code === form.code ? form.prof : "" })} />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor={`${id}-term`} className="block text-sm font-semibold">
+                  When you took it
+                </label>
+                <select id={`${id}-term`} className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5" value={form.term} onChange={(e) => set({ term: e.target.value })}>
+                  <option value="">Choose a term</option>
+                  {terms.map((t) => (
+                    <option key={t} value={t}>
+                      {termLabel(t)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`${id}-prof`} className="block text-sm font-semibold">
+                  Professor <span className="font-normal text-muted">(optional)</span>
+                </label>
+                <select
+                  id={`${id}-prof`}
+                  className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5 disabled:text-muted"
+                  value={form.prof}
+                  disabled={!profs.length}
+                  onChange={(e) => set({ prof: e.target.value })}
+                >
+                  <option value="">{course ? "Not saying" : "Pick a course first"}</option>
+                  {profs.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <div>
-              <label htmlFor={`${id}-prof`} className="block text-sm font-semibold">
-                Professor <span className="font-normal text-muted">(optional)</span>
-              </label>
-              <select
-                id={`${id}-prof`}
-                className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5 disabled:text-muted"
-                value={form.prof}
-                disabled={!profs.length}
-                onChange={(e) => set({ prof: e.target.value })}
-              >
-                <option value="">{course ? "Not saying" : "Pick a course first"}</option>
-                {profs.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor={`${id}-hours`} className="block text-sm font-semibold">
-                Hours a week on this class
-              </label>
-              <input
-                id={`${id}-hours`}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={MAX_HOURS}
-                step={1}
-                placeholder="With class time"
-                aria-describedby={`${id}-hours-hint`}
-                className="mt-1 w-full rounded border border-line bg-white px-3 py-1.5 placeholder:text-muted"
-                value={form.hours}
-                onChange={(e) => set({ hours: e.target.value })}
+          </Step>
+
+          <Step n={2} title="How it went" done={step2}>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor={`${id}-hours`} className="block text-sm font-semibold">
+                  Hours a week on this class
+                </label>
+                <input
+                  id={`${id}-hours`}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={MAX_HOURS}
+                  step={1}
+                  placeholder="With class time"
+                  aria-describedby={`${id}-hours-hint`}
+                  className="mt-1 w-full rounded border border-line bg-white px-3 py-1.5 placeholder:text-muted"
+                  value={form.hours}
+                  onChange={(e) => set({ hours: e.target.value })}
+                />
+                <span id={`${id}-hours-hint`} className="sr-only">
+                  Every hour you spent on this class in a week: lectures, homework, projects and studying.
+                </span>
+              </div>
+              <Choices
+                legend="For your major?"
+                name={`${id}-major`}
+                options={[
+                  [true, "Major"],
+                  [false, "Non-major"],
+                ]}
+                value={form.major}
+                onChange={(major) => set({ major })}
               />
-              <span id={`${id}-hours-hint`} className="sr-only">
-                Every hour you spent on this class in a week: lectures, homework, projects and studying.
-              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Choices legend="Attendance" name={`${id}-attendance`} options={ATTENDANCE} value={form.attendance} onChange={(attendance) => set({ attendance })} />
+              <Choices
+                legend="Would you take it again?"
+                name={`${id}-again`}
+                options={[
+                  [true, "Yes"],
+                  [false, "No"],
+                ]}
+                value={form.again}
+                onChange={(again) => set({ again })}
+              />
             </div>
             <Choices
-              legend="For your major?"
-              name={`${id}-major`}
-              options={[
-                [true, "Major"],
-                [false, "Non-major"],
-              ]}
-              value={form.major}
-              onChange={(major) => set({ major })}
+              legend={<>Difficulty{form.difficulty ? `: ${DIFFICULTY[form.difficulty - 1]}` : " (1 very easy, 5 very hard)"}</>}
+              name={`${id}-difficulty`}
+              options={DIFFICULTY.map((label, i) => [i + 1, String(i + 1), `${i + 1}, ${label.toLowerCase()}`])}
+              value={form.difficulty}
+              onChange={(difficulty) => set({ difficulty })}
             />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Choices legend="Attendance" name={`${id}-attendance`} options={ATTENDANCE} value={form.attendance} onChange={(attendance) => set({ attendance })} />
-            <Choices
-              legend="Would you take it again?"
-              name={`${id}-again`}
-              options={[
-                [true, "Yes"],
-                [false, "No"],
-              ]}
-              value={form.again}
-              onChange={(again) => set({ again })}
-            />
-          </div>
-          <Choices
-            legend={<>Difficulty{form.difficulty ? `: ${DIFFICULTY[form.difficulty - 1]}` : " (1 very easy, 5 very hard)"}</>}
-            name={`${id}-difficulty`}
-            options={DIFFICULTY.map((label, i) => [i + 1, String(i + 1), `${i + 1}, ${label.toLowerCase()}`])}
-            value={form.difficulty}
-            onChange={(difficulty) => set({ difficulty })}
-          />
+          </Step>
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <fieldset>
-            <legend className="text-sm font-semibold">
-              The professor <span className="font-normal text-muted">(up to {MAX_TAGS}, optional)</span>
-            </legend>
-            <div className="mt-1 flex flex-wrap gap-1.5" data-testid="tag-options">
-              {[...unpicked(TAGS.good), ...unpicked(TAGS.bad)].map((t) => (
-                <button key={t} type="button" className={`${tagClass(t)} disabled:opacity-40`} disabled={form.tags.length >= MAX_TAGS} onClick={() => toggleTag(t)} aria-label={`Add ${t}`}>
-                  <Icon name="plus" />
-                  {t}
-                </button>
-              ))}
+          <Step n={3} title="The professor and your words" done={form.tags.length > 0 || form.comment.trim() !== ""}>
+            <fieldset>
+              <legend className="text-sm font-semibold">
+                The professor <span className="font-normal text-muted">(up to {MAX_TAGS}, optional)</span>
+              </legend>
+              <div className="mt-1 flex flex-wrap gap-1.5" data-testid="tag-options">
+                {[...unpicked(TAGS.good), ...unpicked(TAGS.bad)].map((t) => (
+                  <button key={t} type="button" className={`${tagClass(t)} disabled:opacity-40`} disabled={form.tags.length >= MAX_TAGS} onClick={() => toggleTag(t)} aria-label={`Add ${t}`}>
+                    <Icon name="plus" />
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div className="flex flex-1 flex-col">
+              <label htmlFor={`${id}-comment`} className="block text-sm font-semibold">
+                Your review <span className="font-normal text-muted">(optional)</span>
+              </label>
+              <div className="mt-1 flex flex-col rounded border border-line bg-white focus-within:border-action">
+                {form.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 border-b border-line p-2" data-testid="picked-tags">
+                    {sortTags(form.tags).map((t) => (
+                      <button key={t} type="button" className={tagClass(t)} onClick={() => toggleTag(t)} aria-label={`Remove ${t}`}>
+                        {t}
+                        <Icon name="x" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <textarea
+                  id={`${id}-comment`}
+                  rows={4}
+                  maxLength={MAX_COMMENT}
+                  className="min-h-24 w-full resize-y rounded bg-white px-3 py-2 placeholder:text-muted focus:outline-none"
+                  placeholder="How the course is run, the exams, what you wish you'd known. About the course and the teaching, nothing personal."
+                  value={form.comment}
+                  onChange={(e) => set({ comment: e.target.value })}
+                  aria-describedby={`${id}-count`}
+                />
+              </div>
+              <p id={`${id}-count`} className="flex justify-between gap-3 text-sm text-muted">
+                <span data-testid="starred-note" aria-live="polite">
+                  {starred > 0 && <>Curse words and slurs will show starred out, like &ldquo;sh*t&rdquo;.</>}
+                </span>
+                <span>
+                  {form.comment.length} / {MAX_COMMENT}
+                </span>
+              </p>
             </div>
-          </fieldset>
-          <div className="flex flex-1 flex-col">
-            <label htmlFor={`${id}-comment`} className="block text-sm font-semibold">
-              Your review <span className="font-normal text-muted">(optional)</span>
-            </label>
-            <div className="mt-1 flex flex-1 flex-col rounded border border-line bg-white focus-within:border-action">
-              {form.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 border-b border-line p-2" data-testid="picked-tags">
-                  {sortTags(form.tags).map((t) => (
-                    <button key={t} type="button" className={tagClass(t)} onClick={() => toggleTag(t)} aria-label={`Remove ${t}`}>
-                      {t}
-                      <Icon name="x" />
-                    </button>
-                  ))}
-                </div>
-              )}
-              <textarea
-                id={`${id}-comment`}
-                rows={4}
-                maxLength={MAX_COMMENT}
-                className="min-h-24 w-full flex-1 resize-y rounded bg-white px-3 py-2 placeholder:text-muted focus:outline-none"
-                placeholder="How the course is run, the exams, what you wish you'd known. About the course and the teaching, nothing personal."
-                value={form.comment}
-                onChange={(e) => set({ comment: e.target.value })}
-                aria-describedby={`${id}-count`}
-              />
-            </div>
-            <p id={`${id}-count`} className="flex justify-between gap-3 text-sm text-muted">
-              <span data-testid="starred-note" aria-live="polite">
-                {starred > 0 && <>Curse words and slurs will show starred out, like &ldquo;sh*t&rdquo;.</>}
-              </span>
-              <span>
-                {form.comment.length} / {MAX_COMMENT}
-              </span>
-            </p>
-          </div>
+          </Step>
+
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button
               type="submit"
@@ -442,7 +494,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
               <Icon name="check" />
               {posting ? "Posting..." : "Post review"}
             </button>
-            <p className="text-sm text-muted">
+            <p className="min-w-0 flex-1 text-sm text-muted">
+              {todo.length > 0 && <span data-testid="review-todo">Still to do: {todo.join(", ")}. </span>}
               {signInOn === false ? "Posting opens once sign-in is set up." : "Sign in with your Illinois account. No name is shown."}{" "}
               <Link className="text-action underline hover:text-action-dark" href="/terms/#reviews">
                 Rules for reviews

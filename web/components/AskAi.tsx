@@ -7,11 +7,13 @@ import { useId, useState } from "react";
 import CopyButton from "./CopyButton";
 import Icon from "./ui/Icon";
 
-export default function AskAi({ text, what }: { text: string; what: string }) {
+/** `drop`: the summary opens as a panel under the button, over the page, for a button in a row of others (the course
+ * page puts it next to Add to schedule). */
+export default function AskAi({ text, what, drop = false }: { text: string; what: string; drop?: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div data-testid="ask-ai">
+    <div data-testid="ask-ai" className={drop ? "relative" : undefined}>
       <button
         type="button"
         className="inline-flex items-center gap-1.5 rounded border border-line bg-white px-3 font-semibold leading-9 hover:border-action hover:text-action"
@@ -23,7 +25,10 @@ export default function AskAi({ text, what }: { text: string; what: string }) {
         Ask your AI
       </button>
       {open && (
-        <div id={id} className="mt-2 max-w-3xl space-y-2 rounded border border-line p-3">
+        <div
+          id={id}
+          className={`mt-2 max-w-3xl space-y-2 rounded border border-line p-3 ${drop ? "absolute right-0 z-30 w-[min(44rem,calc(100vw-2rem))] bg-white shadow-lg" : ""}`}
+        >
           <p className="text-sm">
             Copy this summary of {what} and paste it into ChatGPT, Claude or any AI app. This is exactly what gets copied; the site doesn&rsquo;t send it
             anywhere.

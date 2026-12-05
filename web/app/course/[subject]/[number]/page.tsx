@@ -72,7 +72,10 @@ export default async function CoursePage({ params }: Props) {
         </p>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <h1 className="max-w-3xl font-display text-2xl font-bold text-heading">{course.title}</h1>
-          {next?.sections.length ? <AddToCart subject={course.subject} number={course.number} builderLink /> : null}
+          <div className="flex flex-wrap items-start gap-2">
+            <AskAi text={courseSummary(course, meta.next_term)} what={`${course.subject} ${course.number}`} drop />
+            {next?.sections.length ? <AddToCart subject={course.subject} number={course.number} builderLink /> : null}
+          </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {credits && <Badge>{credits.startsWith("1 ") ? "1 credit hour" : `${credits} credit hours`}</Badge>}
@@ -85,9 +88,6 @@ export default async function CoursePage({ params }: Props) {
             Course Explorer
             <Icon name="external" />
           </a>
-        </div>
-        <div className="mt-3">
-          <AskAi text={courseSummary(course, meta.next_term)} what={`${course.subject} ${course.number}`} />
         </div>
 
         <dl className="mt-6 grid gap-x-8 gap-y-4 border-y border-line py-4 sm:grid-cols-3">

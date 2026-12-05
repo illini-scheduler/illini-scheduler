@@ -17,7 +17,6 @@ const COLS: Col[] = [
   { key: "students", label: "Students", get: (p) => p.ins.gpa?.students ?? null, show: (p) => fmtInt(p.ins.gpa?.students) },
   { key: "quality", label: "Quality", get: (p) => rmp(p)?.rating ?? null, show: (p) => rmp(p)?.rating?.toFixed(1) ?? "–" },
   { key: "difficulty", label: "Difficulty", get: (p) => rmp(p)?.difficulty ?? null, show: (p) => rmp(p)?.difficulty?.toFixed(1) ?? "–", lowerIsBetter: true },
-  { key: "again", label: "Would take again", get: (p) => rmp(p)?.would_take_again ?? null, show: (p) => (rmp(p)?.would_take_again != null ? `${Math.round(rmp(p)!.would_take_again!)}%` : "–") },
   { key: "ratings", label: "Ratings", get: (p) => rmp(p)?.num_ratings ?? null, show: (p) => fmtInt(rmp(p)?.num_ratings) },
   { key: "open", label: "Open lectures", get: (p) => (p.tally.known ? p.tally.open : null), show: (p) => (p.tally.known ? `${p.tally.open} of ${p.tally.total}` : p.tally.total ? `${p.tally.total} listed` : "–") },
 ];

@@ -22,7 +22,13 @@ history).
   for how common they are in the department, then reviews posted on this site, which count more from 5, 10 and 20
   reviews), experience and workload per credit hour, and how steady the professor's grades are. A significant fall
   in a professor's grades over 4 or more terms takes points off. The score's (i) shows each part, and its weights are
-  three sliders.
+  three sliders in the gen-ed finder and degree checklist.
+- Course pages: professors are a table with every column right-aligned, and the best pick score has its own column.
+  Rate My Professors shows quality and difficulty with the number of ratings, without would-take-again or the date it
+  was read. The best pick weights are no longer on the course page.
+- Course pages: **Ask your AI** sits next to **Add to schedule** and opens its summary under the button.
+- Writing a review: the form is three numbered steps that tick off as they're filled in, and it says how many answers
+  are in and which are still missing before you post.
 
 ## [0.21.0] - 2026-12-04
 

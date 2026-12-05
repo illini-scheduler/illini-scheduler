@@ -14,8 +14,7 @@ import Icon from "../ui/Icon";
 import Info from "../ui/Info";
 import SectionHeader from "../ui/SectionHeader";
 import CompareTable from "./CompareTable";
-import { ExamList, ProfessorHeader, ProfessorRow } from "./ProfessorLedger";
-import WeightsControl from "../WeightsControl";
+import { ExamList, ProfessorRow, ProfessorTable } from "./ProfessorLedger";
 import SectionsList from "./SectionsList";
 import StudentReviews from "./StudentReviews";
 import { usePublicReviews } from "../ReviewsHome";
@@ -295,14 +294,11 @@ export default function CourseView({ subject, number, meta }: { subject: string;
           ) : view === "compare" ? (
             <CompareTable rows={scored.profs} onPick={pickProf} />
           ) : (
-            <>
-              <ProfessorHeader />
-              <ul data-testid="professors">
-                {scored.profs.map((p, i) => (
-                  <ProfessorRow key={p.key} p={p} ctx={ctx} open={openKey === p.key} onToggle={() => toggle(p.key)} rank={scored.profs.length > 1 && p.score.score !== null ? i : undefined} />
-                ))}
-              </ul>
-            </>
+            <ProfessorTable label="Professors" term={ctx.term} testId="professors">
+              {scored.profs.map((p, i) => (
+                <ProfessorRow key={p.key} p={p} ctx={ctx} open={openKey === p.key} onToggle={() => toggle(p.key)} rank={scored.profs.length > 1 && p.score.score !== null ? i : undefined} />
+              ))}
+            </ProfessorTable>
           )}
           <div className="mt-4 space-y-3">
             {scored.assistants.length > 0 && (
@@ -311,23 +307,22 @@ export default function CourseView({ subject, number, meta }: { subject: string;
                 onToggle={setShowAssistants}
                 summary={`Discussion and lab instructors (${scored.assistants.length})`}
               >
-                <ul>
+                <ProfessorTable label="Discussion and lab instructors" term={ctx.term}>
                   {scored.assistants.map((p) => (
                     <ProfessorRow key={p.key} p={p} ctx={ctx} open={openKey === p.key} onToggle={() => toggle(p.key)} />
                   ))}
-                </ul>
+                </ProfessorTable>
               </Expandable>
             )}
             {scored.past.length > 0 && (
               <Expandable open={showPast} onToggle={setShowPast} summary={`Show past professors (${scored.past.length})`}>
-                <ul>
+                <ProfessorTable label="Past professors" term={null}>
                   {scored.past.map((p) => (
                     <ProfessorRow key={p.key} p={p} ctx={{ ...ctx, term: null }} open={openKey === p.key} onToggle={() => toggle(p.key)} />
                   ))}
-                </ul>
+                </ProfessorTable>
               </Expandable>
             )}
-            {meta.score_priors && scored.profs.length > 1 && <WeightsControl summary="How the best pick is scored" />}
           </div>
           <StudentReviews course={course} />
           <ReviewLine course={course} />

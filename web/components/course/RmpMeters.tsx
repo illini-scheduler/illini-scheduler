@@ -1,4 +1,4 @@
-import { fmtDate, fmtInt } from "@/lib/format";
+import { fmtInt } from "@/lib/format";
 import type { Rmp } from "@/lib/types";
 
 /** `good` is how good the value is for a student, 0 to 1 (null when missing): it colours the bar from red to green. */
@@ -6,19 +6,15 @@ export type RmpMeter = { key: string; label: string; value: string; share: numbe
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
-/** The three RMP averages as meter rows (share 0 to 1; 0 when missing), plus the sentence screen readers get.
- * Quality and would-take-again are better high, difficulty is better low (RMP's scale runs 1 to 5). */
+/** RMP's quality and difficulty as meter rows (share 0 to 1; 0 when missing), plus the sentence screen readers get.
+ * Quality is better high, difficulty is better low (RMP's scale runs 1 to 5). Would-take-again isn't shown (D121). */
 export function rmpMeters(rmp: Rmp): { rows: RmpMeter[]; label: string } {
   const of5 = (v: number | null) => (v === null ? "–" : v.toFixed(1));
-  const wta = rmp.would_take_again;
   const rows: RmpMeter[] = [
     { key: "quality", label: "Quality", value: of5(rmp.rating), share: (rmp.rating ?? 0) / 5, good: rmp.rating === null ? null : clamp((rmp.rating - 1) / 4) },
     { key: "difficulty", label: "Difficulty", value: of5(rmp.difficulty), share: (rmp.difficulty ?? 0) / 5, good: rmp.difficulty === null ? null : clamp((5 - rmp.difficulty) / 4) },
-    { key: "again", label: "Would take again", value: wta === null ? "–" : `${Math.round(wta)}%`, share: (wta ?? 0) / 100, good: wta === null ? null : clamp(wta / 100) },
   ];
-  const label =
-    `Quality ${of5(rmp.rating)} of 5, difficulty ${of5(rmp.difficulty)} of 5, ` +
-    `${wta === null ? "would-take-again not reported" : `${Math.round(wta)}% would take again`}, from ${fmtInt(rmp.num_ratings)} ratings (all courses)`;
+  const label = `Quality ${of5(rmp.rating)} of 5, difficulty ${of5(rmp.difficulty)} of 5, from ${fmtInt(rmp.num_ratings)} ratings (all courses)`;
   return { rows, label };
 }
 
@@ -28,7 +24,7 @@ export function meterColor(good: number): string {
 }
 
 /** Rate My Professors averages as meters, each bar coloured from red to green by how good it is for a student: high
- * quality, low difficulty and high would-take-again are green (DECISIONS D73). */
+ * quality and low difficulty are green (DECISIONS D73). */
 export default function RmpMeters({ rmp }: { rmp: Rmp }) {
   const { rows, label } = rmpMeters(rmp);
   return (
@@ -49,7 +45,7 @@ export default function RmpMeters({ rmp }: { rmp: Rmp }) {
         ))}
       </div>
       <p className="mt-1.5 text-sm text-muted tnum">
-        {fmtInt(rmp.num_ratings)} ratings (all courses), fetched {fmtDate(rmp.fetched_at)}
+        {fmtInt(rmp.num_ratings)} ratings (all courses)
       </p>
     </div>
   );
