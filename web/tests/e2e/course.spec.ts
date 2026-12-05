@@ -11,9 +11,10 @@ test("search cs124 lands on CS 124 with a professor row and sections in their ow
   await expect(page).toHaveURL(/\/course\/CS\/124\/?$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Introduction to Computer Science I");
   await expect(page.getByTestId("prof-row").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /Copy 71571/ })).toHaveCount(0);
+  const sections = page.locator("#sections"); // the open professor's row lists CRNs too
+  await expect(sections.getByRole("button", { name: /Copy 71571/ })).toHaveCount(0);
   await page.getByRole("tab", { name: "Sections" }).click();
-  await expect(page.getByRole("button", { name: /Copy 71571/ })).toBeVisible();
+  await expect(sections.getByRole("button", { name: /Copy 71571/ })).toBeVisible();
   await expect(page.getByTestId("prof-row").first()).toBeHidden();
   await expect(page.getByText("Grades over time")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(/NaN|undefined/);

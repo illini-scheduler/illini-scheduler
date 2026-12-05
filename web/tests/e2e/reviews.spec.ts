@@ -205,7 +205,10 @@ test("a professor's details on a course page sum up the reviews here that name t
     approved(null, "Names no professor"),
   ]);
   await page.goto("./course/CS/124/");
-  await page.getByRole("button", { name: "Show details for Colleen Lewis" }).click();
+  // her row is open from the start: the top professor's is (D122.4); open it if she isn't the top one
+  const lewis = page.getByRole("button", { name: /^(Show|Hide) details for Colleen Lewis$/ });
+  await expect(page.getByTestId("prof-row").first().locator('th[scope="row"] button[aria-expanded="true"]')).toBeVisible();
+  if ((await lewis.getAttribute("aria-expanded")) !== "true") await lewis.click();
   const here = page.getByTestId("prof-here");
   await expect(here).toContainText("Students on this site");
   await expect(here).toContainText("50% would take again, difficulty 3.5 of 5, 8.0 hours a week, from 2 reviews of CS 124.");
