@@ -795,7 +795,7 @@ curl -X POST "$API/v1/schedules" \
 ### Checking one course's seats
 
 `GET /v1/seats/{term}/{subject}/{number}` reads that course's public Course Explorer page when it's called (#410,
-DECISIONS D115): the site's "Check seats now" button and the MCP tool `check_seats` use it. Only for a course a
+DECISIONS D115): the MCP tool `check_seats` uses it (the site's own button was removed, D122.3). Only for a course a
 student asked about: the site doesn't track seats, and Course Explorer's owners asked apps not to check many courses
 (#408). Never call it in a loop.
 

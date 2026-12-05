@@ -114,11 +114,6 @@ export default function PrivacyPage() {
             which part of the map is on screen. Your courses, schedule and where you live aren&apos;t sent; the pins are drawn in your browser.
             No map is loaded until you open one.
           </li>
-          <li data-testid="check-seats-privacy">
-            <strong>The course, for &ldquo;Check seats now&rdquo;.</strong> On a course page, that button sends the course and term (like CS 124,
-            Spring 2027) to Illini Scheduler&apos;s API, which reads the course&apos;s Course Explorer page and answers. Nothing about you is sent,
-            and nothing is saved; Supabase, which runs the API, sees your IP address, as any web host does. Nothing is sent until you press it.
-          </li>
           <li data-testid="posted-reviews">
             <strong>Reviews you post, and your sign-in.</strong> &ldquo;Post review&rdquo;, &ldquo;Report&rdquo; and the{" "}
             <Link className={LINK} href="/your-data/">

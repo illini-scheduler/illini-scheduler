@@ -32,7 +32,9 @@ history).
   dropdown.
 - Course pages: **Professors** and **Sections** are tabs that switch the view in place instead of scrolling, and
   Sections lists every section without a dropdown.
-- Course pages: an open professor row lists their first 4 sections, lectures first, with **Show more** for the rest.
+- Course pages: an open professor row lists their first 4 sections, lectures first, with **Show more** for the rest,
+  and the top professor's row starts open.
+- Course pages: the Sections tab is one table (CRN, section, time, room, professor, Add) instead of groups of rows.
 - Writing a review: the form is three numbered steps that tick off as they're filled in, and it says how many answers
   are in and which are still missing before you post.
 
@@ -40,6 +42,7 @@ history).
 
 - Course pages: the note saying when a term's sections usually come out, and the "Took this course?" line. Rating a
   professor stays in their row.
+- Course pages: **Check seats now**. The Course Explorer button opens the course there, which shows open sections.
 
 ## [0.21.0] - 2026-12-04
 

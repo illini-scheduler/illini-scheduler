@@ -2607,3 +2607,19 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   your words), each ticked once its answers are in, with a bar and "N of 7 answered" by the heading and the answers
   still missing next to Post review (from `missing` in `web/lib/reviews.ts`). It still fits one screen at 1280 by
   800.
+
+## Course page as in the mockup (2026-12-05)
+
+- **D122.1 Course Explorer beside Add to schedule; no Ask your AI.** The course header has two buttons: Course
+  Explorer (outlined, opening the course in Course Explorer) then Add to schedule. Ask your AI left course pages
+  (replaces D121.4); the schedule builder keeps it.
+- **D122.2 Professors and Sections are tabs.** The sticky bar's Professors and Sections switch the view in place
+  (`panel` in `web/components/course/CourseView.tsx`) instead of scrolling to a section; `#sections`, `#professors`
+  and `#crn-12345` links open the right tab. The description is a row of "Before you register", not a dropdown, and
+  the note on when a term's sections come out and the "Took this course?" line are gone.
+- **D122.3 Sections are one table, without Check seats now.** `SectionsList` is a `<table>`: CRN, section (with its
+  badges and its notes in an (i)), time and final, room, professor, Seats only when the data has seat status, and Add.
+  Courses that pair lectures with their own discussions get a heading row per group. Check seats now and its
+  `CheckSeats` component are removed from the site; `GET /v1/seats` and the MCP tool `check_seats` stay (D115).
+- **D122.4 The top professor starts open.** Each term opens with its first professor's row open, unless a
+  `#prof-...` link names another. An open row lists 4 sections, lectures first, then "Show N more".

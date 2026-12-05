@@ -117,6 +117,15 @@ export default function CourseView({ subject, number, meta }: { subject: string;
     setScrollTo(null);
   }, [scrollTo, view, showPast, showAssistants]);
 
+  // Each term opens with its top professor's row open, unless a #prof-... link names one (below).
+  const openedFor = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!scored || openedFor.current === term) return;
+    openedFor.current = term;
+    if (window.location.hash.startsWith("#prof-")) return;
+    setOpenKey(scored.profs[0]?.key ?? null);
+  }, [scored, term]);
+
   // A #prof-... link (the header's best pick, or a shared URL) opens that professor's row.
   useEffect(() => {
     if (!scored) return;

@@ -1,11 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
-test("a professor row expands to show their sections, grades and reviews in one panel", async ({ page }) => {
+/** Opens a professor's row by its name, if it isn't open yet. The top professor's row starts open (D122.4), so this
+ * waits for that first. */
+async function openRow(row: Locator) {
+  await expect(row.page().getByTestId("prof-row").first().locator(NAME)).toHaveAttribute("aria-expanded", "true");
+  const name = row.locator(NAME);
+  if ((await name.getAttribute("aria-expanded")) !== "true") await name.click();
+  await expect(name).toHaveAttribute("aria-expanded", "true");
+}
+const NAME = 'th[scope="row"] button[aria-expanded]';
+
+
+test("the top professor's row starts open, with their sections, grades and reviews in one panel", async ({ page }) => {
   await page.goto("./course/MATH/221/");
   const row = page.getByTestId("prof-row").first();
-  const name = page.getByTestId("prof-row").first().getByRole("button", { expanded: false }).first();
-  await expect(name).toBeVisible();
-  await name.click();
+  const name = row.locator(NAME);
+  await expect(name).toHaveAttribute("aria-expanded", "true");
   const panel = row.locator('[id$="-panel"]');
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("heading", { name: /Sections in Fall 2026/ })).toBeVisible();
@@ -14,9 +24,11 @@ test("a professor row expands to show their sections, grades and reviews in one 
   const listed = panel.getByTestId("prof-sections").locator("> li");
   expect(await listed.count()).toBeLessThanOrEqual(4);
   await expect(panel.getByRole("heading", { name: "Rate My Professors" })).toBeVisible();
-  // collapses again
-  await row.getByRole("button", { expanded: true }).first().click();
+  // collapses, and opens again
+  await name.click();
   await expect(panel).toBeHidden();
+  await name.click();
+  await expect(panel).toBeVisible();
 });
 
 test("a professor with more than 4 sections shows 4, and Show more lists the rest", async ({ page }) => {
@@ -25,7 +37,7 @@ test("a professor with more than 4 sections shows 4, and Show more lists the res
   await expect(rows.first()).toBeVisible();
   let found = false;
   for (const row of await rows.all()) {
-    await row.getByRole("button", { expanded: false }).first().click();
+    await openRow(row);
     const more = row.getByRole("button", { name: /^Show \d+ more$/ });
     if (await more.count()) {
       const listed = row.getByTestId("prof-sections").locator("> li");
@@ -37,7 +49,7 @@ test("a professor with more than 4 sections shows 4, and Show more lists the res
       found = true;
       break;
     }
-    await row.getByRole("button", { expanded: true }).first().click();
+    await row.locator(NAME).click();
   }
   test.skip(!found, "no professor with more than 4 sections in this build");
 });
@@ -57,7 +69,7 @@ test("clicking a section's professor opens and scrolls to that professor's row",
 test("reviews sit under their professor: only this course's, or their other courses' when it has none", async ({ page }) => {
   await page.goto("./course/CS/124/");
   const row = page.getByTestId("prof-row").first();
-  await row.getByRole("button", { expanded: false }).first().click();
+  await openRow(row);
   const reviews = row.locator("blockquote");
   const n = await reviews.count();
   test.skip(n === 0, "no RMP reviews in this build");
@@ -82,7 +94,7 @@ test("a professor with reviews for this course shows no other course's (D73)", a
   });
   await page.goto("./course/STAT/107/");
   const row = page.getByTestId("prof-row").first();
-  await row.getByRole("button", { expanded: false }).first().click();
+  await openRow(row);
   await expect(row.locator("blockquote")).toHaveText(["Clear lectures."]);
   await expect(row.getByTestId("other-course-reviews")).toHaveCount(0);
   await expect(row).not.toContainText("STAT 212");
@@ -102,7 +114,7 @@ test("compare view sorts professors by a column", async ({ page }) => {
 test("375px: an open professor panel doesn't scroll the page sideways", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("./course/CS/124/");
-  await page.getByTestId("prof-row").first().getByRole("button", { expanded: false }).first().click();
+  await openRow(page.getByTestId("prof-row").first());
   const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(sw).toBeLessThanOrEqual(iw);
 });
@@ -110,12 +122,13 @@ test("375px: an open professor panel doesn't scroll the page sideways", async ({
 test("keyboard: a professor row opens and closes with Enter, and a source popover opens on focus", async ({ page }) => {
   await page.goto("./course/MATH/221/");
   const row = page.getByTestId("prof-row").first();
-  const name = row.getByRole("button", { expanded: false }).first();
+  const name = row.locator(NAME);
+  await expect(name).toHaveAttribute("aria-expanded", "true"); // the top professor starts open
   await name.focus();
   await page.keyboard.press("Enter");
-  await expect(row.locator('[id$="-panel"]')).toBeVisible();
-  await page.keyboard.press("Enter");
   await expect(row.locator('[id$="-panel"]')).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(row.locator('[id$="-panel"]')).toBeVisible();
   const info = page.getByRole("button", { name: /Source for recent course GPA/i });
   await info.focus();
   await expect(info).toHaveAttribute("aria-expanded", "true");
@@ -136,7 +149,7 @@ test("matched professors link to RMP's page for adding a rating", async ({ page 
   await expect(first.first()).toHaveAttribute("href", RATE);
   // rated: next to the profile link in the open panel
   const rated = rows.filter({ has: page.getByText(/^[\d,]+ ratings$/) }).first();
-  await rated.getByRole("button", { expanded: false }).first().click();
+  await openRow(rated);
   const panel = rated.locator('[id$="-panel"]');
   await expect(panel.getByRole("link", { name: /Rate My Professors page/ })).toBeVisible();
   await expect(panel.getByTestId("rmp-rate")).toContainText("Took RHET 105 with them? Rate them on RMP");
@@ -149,7 +162,7 @@ test("RMP averages show as two meters with a label that reads the numbers (#197,
   const n = await rows.count();
   let meters = null;
   for (let i = 0; i < n && !meters; i++) {
-    await rows.nth(i).getByRole("button", { expanded: false }).first().click();
+    await openRow(rows.nth(i));
     const m = rows.nth(i).getByTestId("rmp-meters");
     if (await m.count()) meters = m;
   }

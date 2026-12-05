@@ -2,9 +2,8 @@
 // said an app may read one course's public Course Explorer page when a student asks about it, and may not keep
 // thousands of sections in sync (#408). So nothing here runs on a schedule, polls or keeps a watch list: the API
 // (GET /v1/seats/...) and the MCP server's check_seats read the page once, and answer the same course from a cache for
-// SEAT_CACHE_MS. A browser can't read Course Explorer itself (no cross-origin headers, D14.2), so the site asks the API.
+// SEAT_CACHE_MS. A browser can't read Course Explorer itself (no cross-origin headers, D14.2); the site's own button was removed.
 // Nothing here imports Node, so the API bundles it.
-import { API_URL } from "./backend";
 import { cisUrl } from "./format";
 
 /** How long one read of a course's page answers for it: a busy course costs at most one read per this long. */
@@ -97,16 +96,3 @@ export type SeatAnswer = {
   sections: { crn: string; code: string | null; availability: string }[];
   note: string;
 };
-
-/** The site's "Check seats now": asks the API, which reads Course Explorer. Throws an Error with the API's message. */
-export async function loadSeats(term: string, subject: string, number: string, fetchFn: typeof fetch = fetch): Promise<SeatAnswer> {
-  let res: Response;
-  try {
-    res = await fetchFn(`${API_URL}/v1/seats/${encodeURIComponent(term)}/${encodeURIComponent(subject)}/${encodeURIComponent(number)}`);
-  } catch {
-    throw new Error("The seat check couldn't be reached. Try again in a minute.");
-  }
-  const body = (await res.json().catch(() => null)) as (SeatAnswer & { error?: { message?: string } }) | null;
-  if (!res.ok || !body || !Array.isArray(body.sections)) throw new Error(body?.error?.message ?? `The seat check failed (HTTP ${res.status}). Try again in a minute.`);
-  return body;
-}

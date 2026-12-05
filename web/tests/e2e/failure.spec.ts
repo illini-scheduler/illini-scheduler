@@ -1,4 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+
+/** Opens a professor's row by its name, if it isn't open yet. The top professor's row starts open (D122.4), so this
+ * waits for that first. */
+async function openRow(row: Locator) {
+  await expect(row.page().getByTestId("prof-row").first().locator(NAME)).toHaveAttribute("aria-expanded", "true");
+  const name = row.locator(NAME);
+  if ((await name.getAttribute("aria-expanded")) !== "true") await name.click();
+  await expect(name).toHaveAttribute("aria-expanded", "true");
+}
+const NAME = 'th[scope="row"] button[aria-expanded]';
+
 
 test("course details unreachable: clear message, summary still shown", async ({ page }) => {
   await page.route("**/data/course/**", (r) => r.abort());
@@ -25,7 +36,7 @@ test("every professor row has RMP data or says why not, and its panel links to R
   await expect(rows.first()).toBeVisible();
   for (const row of await rows.all()) {
     await expect(row).toContainText(/\d ratings|No RMP match|RMP unavailable in this build|no ratings yet/);
-    await row.getByRole("button", { expanded: false }).first().click();
+    await openRow(row);
     await expect(row).toContainText(/Rate My Professors page|RMP unavailable in this build|Search Rate My Professors/);
   }
 });

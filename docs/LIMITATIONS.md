@@ -44,13 +44,12 @@ update this page in the same pull request.
 - **Not tracked.** Technology Services, who run Course Explorer, took enrollment status out of its API and told us on
   2026-12-04 that an outside app may not keep thousands of sections' seat status in sync (#408, DECISIONS D114). So
   the site shows no seat status: Just opened, the watch list, seat alerts, the course seat feeds and the schedule
-  builder's "Open sections only" are gone. Each section links to its Course Explorer page, which shows whether it's
-  open, and Course Explorer can email you when a section goes from closed to open.
-- **Check seats now is one look.** It reads the course's Course Explorer page when you press it (#410, D115) and
-  doesn't update after that. The API answers the same course from one read for 2 minutes, so what you see can be up to
-  2 minutes old, and the button rests for 2 minutes after a check. When Course Explorer is busy (it answers 202 or 429,
-  or takes over 8 seconds), it says "Course Explorer is busy, try again in a minute" and nothing is retried. It shows
-  Course Explorer's open, closed or restricted, never seat counts. The schedule builder and gen-ed finder don't use it.
+  builder's "Open sections only" are gone. A course page's Course Explorer button opens the course there, which shows
+  whether each section is open, and Course Explorer can email you when a section goes from closed to open.
+- **Only an AI app can check seats.** Course pages no longer have Check seats now (D122.3). An AI app connected to
+  the MCP server can still check one course with `check_seats`, which reads its Course Explorer page once (#410, D115):
+  the same course is answered from one read for 2 minutes, a busy Course Explorer (202, 429, or over 8 seconds) is
+  never retried, and it gives Course Explorer's open, closed or restricted, never seat counts.
 - **Backups don't know what's full.** The schedule builder's backups are the next-best sections that fit, open or not.
 
 ## Course and seat data

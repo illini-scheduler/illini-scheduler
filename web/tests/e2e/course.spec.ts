@@ -117,18 +117,14 @@ test("a renumbered course: the old URL and the old number lead to it, and it say
   await expect(first).toContainText("Formerly SPAN 200");
 });
 
-test("each group of sections can be hidden and shown again", async ({ page }) => {
+test("the Sections tab is one table, with no Check seats now", async ({ page }) => {
   await page.goto("./course/MATH/221/#sections"); // lectures with discussions, in groups
-  const group = page.getByTestId("section-group").first();
-  const toggle = group.locator("h3 button[aria-expanded]");
-  await expect(toggle).toBeVisible();
-  await expect(group.getByTestId("section-row").first()).toBeVisible();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(toggle).toContainText("hidden");
-  await expect(group.getByTestId("section-row").first()).toBeHidden();
-  await toggle.click();
-  await expect(group.getByTestId("section-row").first()).toBeVisible();
+  const table = page.getByTestId("sections-table");
+  await expect(table.getByTestId("section-row").first()).toBeVisible();
+  const heads = (await table.getByRole("columnheader").allTextContents()).map((t) => t.trim());
+  expect(heads.slice(0, 5)).toEqual(["CRN", "Section", "Time", "Room", "Professor"]);
+  await expect(table.getByTestId("section-row").first().getByRole("button", { name: /^Add/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Check seats now|Check again/ })).toHaveCount(0);
 });
 
 test("the course page shows students' reviews, with each one's professor", async ({ page }) => {

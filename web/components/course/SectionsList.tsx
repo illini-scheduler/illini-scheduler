@@ -1,18 +1,20 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { Course, TermBlock } from "@/lib/types";
-import { cisUrl, daysStr, fmtDate, fmtTime, SELF_SERVICE_URL, termLabel } from "@/lib/format";
+import { daysStr, fmtDate, fmtTime, termLabel } from "@/lib/format";
 import { eligibility } from "@/lib/restrictions";
 import { groupSections } from "@/lib/sections";
 import { useAboutYou } from "@/lib/useAboutYou";
+import AddToCart from "../AddToCart";
 import CopyButton from "../CopyButton";
-import CheckSeats, { type Checked } from "./CheckSeats";
 import { Badge, SeatStatus } from "../ui/Badge";
-import Icon from "../ui/Icon";
 import Info from "../ui/Info";
 
-const COLS = "md:grid md:grid-cols-[5.75rem_7.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_8.5rem] md:gap-x-3";
+const TH = "px-2 py-2 text-left align-bottom font-normal whitespace-nowrap";
+const TD = "px-2 py-3 text-left align-top";
 
+/** A term's sections as one table: CRN, section, time, room, professor, seats (only when the data has them), Add. A
+ * course with lectures paired to their own discussions gets a heading row for each group. */
 export default function SectionsList({
   course,
   term,
@@ -32,18 +34,9 @@ export default function SectionsList({
   const flat = groups.flatMap((g) => g.sections);
   const focusAt = focusCrn ? flat.findIndex((s) => s.crn === focusCrn) : -1;
   const [showAll, setShowAll] = useState(focusAt >= 40);
-  // groups the student folded away; every group starts open
-  const [folded, setFolded] = useState<Set<string>>(new Set());
-  const fold = (k: string) =>
-    setFolded((f) => {
-      const n = new Set(f);
-      if (!n.delete(k)) n.add(k);
-      return n;
-    });
   const total = block.sections.length;
-  // "Check seats now" (#410): what Course Explorer said when the student asked, for this term only
-  const [checked, setChecked] = useState<Checked | null>(null);
-  useEffect(() => setChecked(null), [term, course.subject, course.number]);
+  const seats = block.status_known;
+  const cols = seats ? 7 : 6;
   useEffect(() => {
     if (focusAt < 0) return;
     if (focusAt >= 40) setShowAll(true);
@@ -53,146 +46,126 @@ export default function SectionsList({
   let budget = showAll ? Infinity : 40;
   return (
     <div>
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
-        <span className="inline-flex items-center" data-testid="seat-status-note">
-          {block.status_known ? `Seat status checked ${fmtDate(block.checked_at)}` : "Seat status isn't tracked"}
-          <Info label="About seat status">
-            Illini Scheduler doesn&apos;t keep checking seats: Technology Services, who run Course Explorer, asked outside apps not to. Check seats now
-            reads this course&apos;s Course Explorer page once, when you press it. Exact seats left and waitlists are only in Self-Service, which needs a
-            NetID and is never scraped.
-          </Info>
-        </span>
-        <CheckSeats term={term} subject={course.subject} number={course.number} checked={checked} onChecked={setChecked} />
-        <a className="inline-flex items-center gap-1 font-semibold text-action underline" href={SELF_SERVICE_URL} target="_blank" rel="noopener noreferrer">
-          Register in Self-Service
-          <Icon name="external" />
-        </a>
-      </p>
-      <div className={`mt-3 hidden border-b border-line pb-2 text-sm text-muted ${COLS}`} aria-hidden>
-        <span>CRN</span>
-        <span>Section</span>
-        <span>Time</span>
-        <span>Location</span>
-        <span>Professor</span>
-        <span>Seats</span>
-      </div>
-      <div className="space-y-4 md:space-y-2">
-        {groups.map((g) => {
-          if (budget <= 0) return null;
-          const secs = g.sections.slice(0, budget);
-          budget -= secs.length;
-          const shut = !!g.title && folded.has(g.key);
-          return (
-            <section key={g.key} aria-label={g.title ?? "Sections"} className={g.title ? "mt-3" : ""} data-testid="section-group">
-              {g.title && (
-                <div className="flex flex-wrap items-baseline gap-x-3 pt-2">
-                  <h3 className="font-semibold text-heading">
-                    <button type="button" className="inline-flex items-center gap-1.5 text-left hover:underline" aria-expanded={!shut} onClick={() => fold(g.key)}>
-                      <Icon name="chevronDown" className={`shrink-0 transition-transform motion-reduce:transition-none ${shut ? "-rotate-90" : ""}`} />
-                      {g.title}
-                      {shut && <span className="font-normal text-muted">({secs.length} hidden)</span>}
-                    </button>
-                  </h3>
-                  {g.hint && <p className="text-sm text-muted">{g.hint}</p>}
-                </div>
-              )}
-              <ul className={g.title ? "mt-1 border-l-2 border-action/40 pl-3" : ""} hidden={shut}>
-                {secs.map((s) => (
-                  <li
-                    key={s.crn}
-                    id={`crn-${s.crn}`}
-                    className={`grid scroll-mt-20 grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-b border-line py-2.5 ${COLS} md:items-start ${s.crn === focusCrn ? "-mx-2 bg-action-tint px-2 outline-2 outline-action" : ""}`}
-                    data-testid="section-row"
-                    aria-current={s.crn === focusCrn ? "true" : undefined}
-                  >
-                    <span>
-                      <CopyButton text={s.crn} label={s.crn} />
-                    </span>
-                    <span>
-                      <span className="font-semibold">{s.code}</span> <span className="text-sm text-muted">{s.type_name || s.type}</span>
-                      <span className="mt-0.5 flex flex-wrap gap-1">
-                        {s.part !== "1" && <Badge title="Part of term">{s.part === "A" ? "First half" : s.part === "B" ? "Second half" : `Part ${s.part}`}</Badge>}
-                        {s.special && (
-                          <Badge icon="alert" title={s.special}>
-                            special
-                          </Badge>
+      {/* w-0 min-w-full: the box takes the column's width and never widens the page; the table scrolls inside it */}
+      <div className="relative w-0 min-w-full overflow-x-auto" role="region" aria-label={`Sections in ${termLabel(term)}`} tabIndex={0}>
+        <table className="w-full min-w-[48rem] border-collapse" data-testid="sections-table">
+          <thead>
+            <tr className="border-b border-line text-sm text-muted">
+              <th scope="col" className={TH}>CRN</th>
+              <th scope="col" className={TH}>Section</th>
+              <th scope="col" className={TH}>Time</th>
+              <th scope="col" className={TH}>Room</th>
+              <th scope="col" className={TH}>Professor</th>
+              {seats && <th scope="col" className={`${TH} text-right`}>Seats</th>}
+              <th scope="col" className={`${TH} w-20`}>
+                <span className="sr-only">Add</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => {
+              if (budget <= 0) return null;
+              const secs = g.sections.slice(0, budget);
+              budget -= secs.length;
+              return (
+                <Fragment key={g.key}>
+                  {g.title && groups.length > 1 && (
+                    <tr data-testid="section-group">
+                      <th scope="colgroup" colSpan={cols} className="px-2 pt-4 pb-1 text-left font-normal">
+                        <span className="font-semibold text-heading">{g.title}</span>
+                        {g.hint && <span className="ml-3 text-sm text-muted">{g.hint}</span>}
+                      </th>
+                    </tr>
+                  )}
+                  {secs.map((s) => (
+                    <tr
+                      key={s.crn}
+                      id={`crn-${s.crn}`}
+                      className={`scroll-mt-20 border-b border-line ${s.crn === focusCrn ? "bg-action-tint outline-2 outline-action" : ""}`}
+                      data-testid="section-row"
+                      aria-current={s.crn === focusCrn ? "true" : undefined}
+                    >
+                      <td className={TD}>
+                        <CopyButton text={s.crn} label={s.crn} />
+                      </td>
+                      <td className={TD}>
+                        <span className="font-semibold">{s.code}</span> <span className="text-sm text-muted">{s.type_name || s.type}</span>
+                        {s.text && <Info label={`Notes for ${s.code}`}>{s.text}</Info>}
+                        {(
+                          <span className="mt-0.5 flex flex-wrap gap-1 empty:hidden">
+                            {s.part !== "1" && <Badge title="Part of term">{s.part === "A" ? "First half" : s.part === "B" ? "Second half" : `Part ${s.part}`}</Badge>}
+                            {s.special && (
+                              <Badge icon="alert" title={s.special}>
+                                special
+                              </Badge>
+                            )}
+                            <SectionRestriction text={s.text} status={s.status} me={me} />
+                          </span>
                         )}
-                        <SectionRestriction text={s.text} status={s.status} me={me} />
-                      </span>
-                    </span>
-                    <span className="col-span-2 tnum md:col-span-1">
-                      {s.meetings.length ? (
-                        s.meetings.map((m, i) => (
-                          <span key={i} className="block">
-                            {m.s === null ? (s.type.startsWith("O") || s.type === "ONL" ? "Online, no set time" : "Arranged") : `${daysStr(m.d)} ${fmtTime(m.s)}–${fmtTime(m.e)}`}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-muted">No meeting listed</span>
-                      )}
-                      {(s.fx ?? [])
-                        .filter(([, st, , type]) => st !== null && !/conflict/i.test(type))
-                        .map(([date, st, en]) => (
-                          <span key={date + st} className="block text-sm text-muted">
-                            Final {new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })},{" "}
-                            {fmtTime(st)}–{fmtTime(en)}
-                          </span>
-                        ))}
-                    </span>
-                    <span className="col-span-2 text-muted md:col-span-1 md:text-ink">
-                      {s.meetings.map((m, i) => (
-                        <span key={i} className="block">
-                          {m.b ? `${m.r} ${m.b}`.trim() : "–"}
-                        </span>
-                      ))}
-                    </span>
-                    <span className="col-span-2 md:col-span-1">
-                      {s.instructors.length ? (
-                        s.instructors.map((k, i) =>
-                          course.instructors[k] ? (
-                            <button key={k} type="button" className="block text-left font-semibold text-action hover:underline" onClick={() => onPickProf(k)}>
-                              {course.instructors[k].name}
-                            </button>
-                          ) : (
-                            <span key={k} className="block">
-                              {s.instructors_raw[i] ?? k}
+                      </td>
+                      <td className={`${TD} tnum`}>
+                        {s.meetings.length ? (
+                          s.meetings.map((m, i) => (
+                            <span key={i} className="block whitespace-nowrap">
+                              {m.s === null ? (s.type.startsWith("O") || s.type === "ONL" ? "Online, no set time" : "Arranged") : `${daysStr(m.d)} ${fmtTime(m.s)}–${fmtTime(m.e)}`}
                             </span>
-                          ),
-                        )
-                      ) : (
-                        <span className="text-muted">Professor TBA</span>
-                      )}
-                    </span>
-                    <span className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:col-span-1 md:flex-col md:items-start">
-                      {checked ? (
-                        <span data-testid="checked-seat">
-                          <SeatStatus status={checked.seats.get(s.crn) ?? ""} title={checked.seats.get(s.crn) ? `Course Explorer: ${checked.seats.get(s.crn)}` : "Not on Course Explorer's page"} />
-                        </span>
-                      ) : block.status_known && (
-                        <span className="inline-flex items-center gap-1.5">
+                          ))
+                        ) : (
+                          <span className="text-muted">No meeting listed</span>
+                        )}
+                        {(s.fx ?? [])
+                          .filter(([, st, , type]) => st !== null && !/conflict/i.test(type))
+                          .map(([date, st, en]) => (
+                            <span key={date + st} className="block text-sm text-muted">
+                              Final {new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })},{" "}
+                              {fmtTime(st)}–{fmtTime(en)}
+                            </span>
+                          ))}
+                      </td>
+                      <td className={`${TD} text-muted`}>
+                        {s.meetings.length
+                          ? s.meetings.map((m, i) => (
+                              <span key={i} className="block">
+                                {m.b ? `${m.r} ${m.b}`.trim() : "–"}
+                              </span>
+                            ))
+                          : "–"}
+                      </td>
+                      <td className={TD}>
+                        {s.instructors.length ? (
+                          s.instructors.map((k, i) =>
+                            course.instructors[k] ? (
+                              <button key={k} type="button" className="block text-left font-semibold text-action hover:underline" onClick={() => onPickProf(k)}>
+                                {course.instructors[k].name}
+                              </button>
+                            ) : (
+                              <span key={k} className="block">
+                                {s.instructors_raw[i] ?? k}
+                              </span>
+                            ),
+                          )
+                        ) : (
+                          <span className="text-muted">Professor TBA</span>
+                        )}
+                      </td>
+                      {seats && (
+                        <td className={`${TD} text-right`}>
                           <SeatStatus
                             status={s.status}
                             title={s.status_at ? `Checked ${fmtDate(s.status_at)}${s.status_since ? `; ${s.status} since ${fmtDate(s.status_since)}` : ""}` : undefined}
                           />
-                        </span>
+                        </td>
                       )}
-                      <a className="inline-flex items-center gap-1 text-sm text-action underline" href={cisUrl(term, course.subject, course.number, s.crn)} target="_blank" rel="noopener noreferrer">
-                        Seats in Course Explorer
-                        <Icon name="external" />
-                      </a>
-                    </span>
-                    {s.text && (
-                      <details className="col-span-2 text-sm text-muted md:col-span-6">
-                        <summary className="cursor-pointer">Section notes</summary>
-                        <p className="mt-1 max-w-prose">{s.text}</p>
-                      </details>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+                      <td className={`${TD} text-right`}>
+                        <AddToCart subject={course.subject} number={course.number} lock={s.crn} small short />
+                      </td>
+                    </tr>
+                  ))}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
       {total > 40 && (
         <button type="button" className="mt-3 font-semibold text-action hover:underline" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
@@ -203,7 +176,7 @@ export default function SectionsList({
   );
 }
 
-/** Whether this student can take a restricted section (#81), from About you; the full text is in the row's notes. */
+/** Whether this student can take a restricted section (#81), from About you; the full text is in the section's (i). */
 function SectionRestriction({ text, status, me }: { text: string; status: string; me: import("@/lib/restrictions").AboutYou }) {
   const e = eligibility(text, status, me);
   if (e.status === "open") return null;

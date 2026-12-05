@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BUSY_CACHE_MS, loadSeats, parseAvailability, SEAT_CACHE_MS, seatChecker } from "@/lib/seats";
+import { BUSY_CACHE_MS, parseAvailability, SEAT_CACHE_MS, seatChecker } from "@/lib/seats";
 
 // Saved from Course Explorer by illini-scheduler/data (fixtures/course-explorer-web/2026-fa_CS124.html, 2026-11-16);
 // the same page its parse_availability tests read, so the two parsers agree.
@@ -87,27 +87,5 @@ describe("seatChecker", () => {
   it("says when Course Explorer has no page", async () => {
     const r = await seatChecker({ fetchFn: fake([404]).fetchFn })("2026-fa", "CS", "999");
     expect(r).toMatchObject({ ok: false, reason: "missing" });
-  });
-});
-
-describe("loadSeats (the site's button)", () => {
-  const answer = { term: "2027-sp", course: "CS 124", read_at: "2026-12-04T15:00:00Z", course_explorer: "x", sections: [], note: "" };
-  it("asks the API for one course", async () => {
-    const urls: string[] = [];
-    const f = (async (u: string) => (urls.push(u), Response.json(answer))) as unknown as typeof fetch;
-    expect(await loadSeats("2027-sp", "CS", "124", f)).toEqual(answer);
-    expect(urls[0]).toMatch(/\/functions\/v1\/api\/v1\/seats\/2027-sp\/CS\/124$/);
-  });
-
-  it("throws the API's message when Course Explorer is busy", async () => {
-    const f = (async () => Response.json({ error: { status: 503, message: "Course Explorer is busy, try again in a minute." } }, { status: 503 })) as unknown as typeof fetch;
-    await expect(loadSeats("2027-sp", "CS", "124", f)).rejects.toThrow(/busy, try again in a minute/);
-  });
-
-  it("throws a plain message when the API can't be reached", async () => {
-    const f = (async () => {
-      throw new TypeError("Failed to fetch");
-    }) as unknown as typeof fetch;
-    await expect(loadSeats("2027-sp", "CS", "124", f)).rejects.toThrow(/couldn't be reached/);
   });
 });
