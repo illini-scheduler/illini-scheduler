@@ -59,6 +59,8 @@ export type Degree = {
   double_counting: DcRule[];
   major_overlap?: OverlapRule[]; // a minor's coursework that must be distinct from the major (missing in older files)
   not_open_to?: NotOpenRule[];
+  course_map?: CatalogLink | null; // the course map its catalog page links (illini-scheduler/data#8); missing or null until read
+  sample_sequence?: CatalogLink | null; // the page's Sample Sequence tab, the same way
   groups: DegreeGroup[];
   courses: Record<string, DegreeCourse>;
   unknown: string[];
@@ -93,6 +95,25 @@ export type NotOpenRule = {
   source: string;
   caveat?: string;
 };
+
+export type CatalogLink = { url: string; label: string };
+
+/**
+ * Links to a program's plan of courses for the checklist's header (D118). The data's own links, read off the catalog
+ * page, when the catalog import has them (illini-scheduler/data#8). Until then a major gets its catalog page opened at
+ * the Sample Sequence tab (`#samplesequencetext`, the hash the catalog's pages list for it): most majors have one, and
+ * a page without it opens on its overview. Minors and certificates rarely have one, so they get none.
+ */
+export function planLinks(deg: Pick<Degree, "type" | "source" | "course_map" | "sample_sequence">): {
+  map: CatalogLink | null;
+  sequence: CatalogLink | null;
+} {
+  const major = !deg.type || deg.type === "major";
+  const fromPage = major && deg.source.startsWith("https://catalog.illinois.edu/");
+  const sequence =
+    deg.sample_sequence ?? (fromPage ? { url: `${deg.source.split("#")[0]}#samplesequencetext`, label: "Sample Sequence" } : null);
+  return { map: deg.course_map ?? null, sequence };
+}
 
 export type DegreeIndex = { id: string; type?: "major" | "minor" | "certificate"; program: string; college: string; catalog_year: string; groups: number; generated?: string; not_open_to?: NotOpenRule[] }[];
 

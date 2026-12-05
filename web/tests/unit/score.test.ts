@@ -207,7 +207,7 @@ describe("saved weights", () => {
     expect(readWeights()).toEqual(DEFAULT_WEIGHTS);
     store.set("illini-score-weights", JSON.stringify({ easiness: 9, likeability: 1.4, experience: "x" }));
     expect(readWeights()).toEqual({ ...DEFAULT_WEIGHTS, easiness: 3, likeability: 1 });
-    // the RMP-based weights saved before D118 are ignored
+    // the RMP-based weights saved before D119 are ignored
     store.set("illini-score-weights", JSON.stringify({ quality: 3, difficulty: 0, courseGpa: 1 }));
     expect(readWeights()).toEqual(DEFAULT_WEIGHTS);
     store.set("illini-score-weights", "{not json");

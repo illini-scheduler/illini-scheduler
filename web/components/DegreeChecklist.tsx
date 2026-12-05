@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { allCredits, apCredit, creditCourses, IB_LEVEL, ibCredit, isElective, isGrainger, nextTable, pickIbYear, pickYear, subOptions, testCredit, testScores, type ApSummary, type ApTable, type ApYear, type IbLevel } from "@/lib/apcredit";
-import { alsoCounts, evaluate, hoursSoFar, hydrate, needText, listedByHand, notOpenRules, options, overlapChecks, parseHours, programCourses, rankCourse, rankTeachers, trackSlug, withTrack, type Degree, type DegreeCourse, type DegreeIndex, type Evaluation, type GroupResult, type GroupStatus, type HoursSoFar, type OverlapCheck, type Ranked } from "@/lib/degree";
+import { alsoCounts, evaluate, hoursSoFar, hydrate, needText, listedByHand, notOpenRules, options, overlapChecks, parseHours, planLinks, programCourses, rankCourse, rankTeachers, trackSlug, withTrack, type Degree, type DegreeCourse, type DegreeIndex, type Evaluation, type GroupResult, type GroupStatus, type HoursSoFar, type OverlapCheck, type Ranked } from "@/lib/degree";
 import { courseHref, dataUrl, fmtDate, fmtGpa, fmtInt, termLabel } from "@/lib/format";
 import { EMPTY, MAX_MINORS, minorTick, onMineChange, pickedTrack, readMine, sameState, setTrack, STATUS_LABEL, stateFromParams, stateToParams, ticksOf, writeMine, type CourseStatus, type MyCourse, type MyState } from "@/lib/mycourses";
 import { COURSE_DRAG, finishTerms, isEmptyPlan, planTerms, type FinishAt } from "@/lib/plan";
@@ -1194,6 +1194,7 @@ function Checklist({
   const counts = (s: GroupStatus) => results.filter((r) => r.status === s).length;
   const total = results.length;
   const sections = [...new Set(results.map((r) => r.group.section || "Requirements"))];
+  const plan = planLinks(deg);
   return (
     <div>
       <header className="border-b border-line pb-5">
@@ -1203,6 +1204,24 @@ function Checklist({
             {deg.type === "certificate" ? "Program page" : "Catalog page"}
             <Icon name="external" />
           </a>
+          {plan.sequence && (
+            <>
+              {" · "}
+              <a href={plan.sequence.url} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="sample-sequence-link">
+                Sample sequence
+                <Icon name="external" />
+              </a>
+            </>
+          )}
+          {plan.map && (
+            <>
+              {" · "}
+              <a href={plan.map.url} title={plan.map.label} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="course-map-link">
+                Course map
+                <Icon name="external" />
+              </a>
+            </>
+          )}
           <span className="block text-sm">
             Read {fmtDate(deg.read_on)}.{" "}
             {minor ? (deg.total_hours ? `At least ${deg.total_hours} hours for the ${kind}.` : "") : `Minimum ${deg.total_hours ?? "–"} hours to graduate.`}

@@ -5,7 +5,7 @@
 //   experience   terms the professor has taught this course, and the workload per credit hour reviews report
 //   consistency  the professor's grades fall against spring, and year to year
 //   trend        points off only for a statistically significant decline over 4 or more terms
-// Every setting is in SCORE_CONFIG. The formula and the reasons are in docs/DECISIONS.md (D118, replacing D13.18).
+// Every setting is in SCORE_CONFIG. The formula and the reasons are in docs/DECISIONS.md (D119, replacing D13.18).
 
 /** Every adjustable setting of the score, in one place. Weights inside a group add up to 1. */
 export const SCORE_CONFIG = {

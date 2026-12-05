@@ -87,7 +87,7 @@ then this site's reviews as they come in), experience and workload (terms the pr
 and hours a week per credit hour from reviews) and consistency (fall against spring, and year to year), less
 points for a statistically significant fall in the professor's grades. No Rate My Professors data. Small samples are pulled toward an average, every score has a breakdown, and students set the
 weights. Every setting is in `SCORE_CONFIG` (`web/lib/score.ts`); the formula is in
-[docs/DECISIONS.md](docs/DECISIONS.md) D118.
+[docs/DECISIONS.md](docs/DECISIONS.md) D119.
 
 </details>
 

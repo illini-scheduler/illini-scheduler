@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- Degree checklist: a **Sample sequence** link next to a major's Catalog page opens the catalog's semester-by-semester
+  plan for it (#393).
+
 ### Changed
 
 - The **best pick score** no longer uses Rate My Professors. It is now easiness (the course's GPA, % A and
