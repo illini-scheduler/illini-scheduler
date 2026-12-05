@@ -425,3 +425,13 @@ test("a catalog class standing restriction is a prerequisite, checked against st
   await about.getByLabel("Class standing").selectOption("junior");
   await expect(line).toHaveAttribute("data-prereq", "met");
 });
+
+test("a major links its catalog page's Sample Sequence tab; a minor doesn't (D118)", async ({ page }) => {
+  await page.goto("./degree/?p=computer-science-bs");
+  const seq = page.getByTestId("sample-sequence-link");
+  await expect(seq).toHaveAttribute("href", "https://catalog.illinois.edu/undergraduate/engineering/computer-science-bs/#samplesequencetext");
+  await expect(seq).toHaveAttribute("target", "_blank");
+  await page.goto("./degree/?p=computer-science-bs&mn=history-minor");
+  await expect(page.getByRole("link", { name: "Catalog page" })).toHaveCount(2); // the major's and the minor's
+  await expect(page.getByTestId("sample-sequence-link")).toHaveCount(1); // the major's only
+});

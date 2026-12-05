@@ -2503,3 +2503,17 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   next term, not that they have open seats, and points to Check seats now on the course page (D115).
 - **D117.4 Built with the page.** The box is rendered from `geneds.json` at build time, so the home page makes no
   request for it and it changes with the nightly data.
+
+## A major's sample sequence (2026-12-04, #393, data#8)
+
+- **D118.1 Read when it can be, built until then.** The degree checklist's header links a program's plan of courses
+  next to its Catalog page. illini-scheduler/data's catalog import now reads two links off each catalog page,
+  `course_map` and `sample_sequence` (data#15), but catalog.illinois.edu answers it with an AWS WAF challenge, so no
+  degree file has them yet. Until one does, `planLinks` in `web/lib/degree.ts` builds a major's link as its catalog
+  page plus `#samplesequencetext`, the hash the catalog's own pages list for that tab, so the link opens it.
+- **D118.2 Majors only.** Most major pages have a Sample Sequence tab; a page without one opens on its overview, so
+  the link still lands on the right program. Minors and certificates rarely have one, and a certificate's page may not
+  be in the catalog, so they get no link until the data says they have one.
+- **D118.3 Course maps wait for the data.** A course map's address can't be worked out from the program's name (CS's
+  is Grainger's `cs-map`, Mechanical Engineering's `mechanical-map`), so the Course map link shows only when the
+  import has read it off the page. data#8 tracks the import, due 2027-02-04.

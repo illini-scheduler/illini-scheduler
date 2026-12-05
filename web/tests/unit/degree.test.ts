@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accepts, alsoCounts, canShare, evaluate, hydrate, needText, options, rankCourse, type Degree, type DegreeCourse, type DegreeGroup } from "@/lib/degree";
+import { accepts, alsoCounts, canShare, evaluate, hydrate, needText, options, planLinks, rankCourse, type Degree, type DegreeCourse, type DegreeGroup } from "@/lib/degree";
 import { checkPrereq, parsePrereq } from "@/lib/prereq";
 import { decodeCourses, decodeState, encodeCourses, encodeState, MAX_MINORS, stateFromParams, stateToParams, ticksOf, type MyCourse } from "@/lib/mycourses";
 import { DEFAULT_WEIGHTS } from "@/lib/score";
@@ -300,5 +300,23 @@ describe("hydrate", () => {
     expect(full.groups.find((g) => g.id === "hum")!.eligible).toEqual(["HIST 100", "PHIL 101"]);
     expect(full.groups.find((g) => g.id === "fin-400")!.eligible).toEqual([]); // range groups keep the exported list
     expect(Object.keys(full.courses).sort()).toEqual(["ECON 102", "FIN 411", "HIST 100", "PHIL 101"]);
+  });
+});
+
+describe("planLinks (D118)", () => {
+  const cs = "https://catalog.illinois.edu/undergraduate/engineering/computer-science-bs/";
+  it("opens a major's catalog page at its Sample Sequence tab until the data has the links", () => {
+    expect(planLinks({ source: cs })).toEqual({ map: null, sequence: { url: `${cs}#samplesequencetext`, label: "Sample Sequence" } });
+    expect(planLinks({ type: "major", source: cs, course_map: null, sample_sequence: null }).sequence?.url).toBe(`${cs}#samplesequencetext`);
+  });
+  it("uses the links read off the catalog page when there are some", () => {
+    const map = { url: "https://grainger.illinois.edu/academics/undergraduate/majors-and-minors/cs-map", label: "dynamic and static curricular maps" };
+    const seq = { url: `${cs}#samplesequencetext`, label: "Sample Sequence" };
+    expect(planLinks({ source: cs, course_map: map, sample_sequence: seq })).toEqual({ map, sequence: seq });
+  });
+  it("gives minors, certificates and pages off the catalog none", () => {
+    expect(planLinks({ type: "minor", source: "https://catalog.illinois.edu/undergraduate/las/minors/history/" })).toEqual({ map: null, sequence: null });
+    expect(planLinks({ type: "certificate", source: "https://las.illinois.edu/x" }).sequence).toBeNull();
+    expect(planLinks({ source: "https://giesbusiness.illinois.edu/finance" }).sequence).toBeNull();
   });
 });

@@ -165,6 +165,10 @@ update this page in the same pull request.
   illini-scheduler/data's `pipeline/catalog_import.py` from the 2026-2027 catalog. Seven were checked by hand, line by line, against their catalog pages: Computer Science,
   Psychology (its main page; the ten concentrations are imported), Economics, Mechanical Engineering, Finance,
   Accountancy, and Finance + Data Science. The others say they were read automatically.
+- **Sample sequence links are built, not read.** A major's Sample sequence link opens its catalog page at the Sample
+  Sequence tab (DECISIONS D118). A major whose page has no such tab opens on the page's overview. Course maps (like
+  Grainger's curricular maps) aren't linked yet: the catalog import that reads both links off each page is blocked by
+  the catalog's bot check (illini-scheduler/data#8).
 - **Prose rules aren't checked.** Requirements the catalog states in words (advanced electives, CS focus areas,
   supporting course work) show the catalog's wording and a checkbox you tick yourself. Where the catalog is precise,
   hand-checked majors count them instead (CS technical electives: 18 hours of CS 397 and 400-level courses, minus the

@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- Degree checklist: a **Sample sequence** link next to a major's Catalog page opens the catalog's semester-by-semester
+  plan for it (#393).
+
 ## [0.21.0] - 2026-12-04
 
 ### Added
