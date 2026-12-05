@@ -106,7 +106,7 @@ update this page in the same pull request.
 ## Rate My Professors
 
 - **No official API.** The pipeline uses the same queries the RMP website uses, rate limited and cached (asked again
-  after 7 days, used for up to 90). If RMP changes them, ratings stop updating until the pipeline is fixed.
+  once a semester, used for up to 240 days, D120). If RMP changes them, ratings stop updating until the pipeline is fixed.
 - **Coverage.** Every professor a course page shows is looked up, next term's first. New lookups are capped at 20
   minutes per nightly run, so coverage keeps growing over several nights (DECISIONS D18.6). Instructors without a
   match show a search link.
