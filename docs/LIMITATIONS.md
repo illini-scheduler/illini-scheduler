@@ -65,12 +65,12 @@ update this page in the same pull request.
 - **Final exams** appear only after Course Explorer publishes them (usually around mid-term). Each course's exams are
   read at most once a week, and the first week after they're published only some courses have them (D116.4). Exams a department or instructor schedules itself (CBTF exams, take-home finals) aren't in that schedule, so
   the builder lists those courses as having no final listed and can't check them for conflicts.
-- **Calendar export (.ics)** uses the Registrar's academic calendar for each loaded term (`web/lib/terms.ts`, copied
-  by hand with the source and read date): first and last day of instruction, the 8-week halves, and all-campus holidays
+- **Calendar export (.ics)** uses the Registrar's academic calendar for each loaded term, read every night (meta.json
+  `term_dates`, D131) with the source and read date: first and last day of instruction, the 8-week halves, and all-campus holidays
   and breaks, which are left out as `EXDATE`s. Final exams are added as one-off events when they're listed (a box
   next to Download .ics turns them off), and a class that meets on a different
-  schedule than Course Explorer lists won't match. A term the Registrar hasn't published gets estimated dates, and the
-  builder and every exported event say so.
+  schedule than Course Explorer lists won't match. A term the Registrar hasn't published, or whose calendar page the
+  nightly couldn't read, gets dates estimated from the usual pattern, and the builder and every exported event say so.
 - **Search by CRN** covers the next and the current term only.
 - **Building locations** come from OpenStreetMap (`buildings.json`, #93). About 97% of next term's in-person
   meetings have one; a building OSM doesn't have (the School of Information Sciences building, the Veterinary
@@ -194,6 +194,9 @@ update this page in the same pull request.
   illini-scheduler/data's `pipeline/catalog_import.py` from the 2026-2027 catalog. Seven were checked by hand, line by line, against their catalog pages: Computer Science,
   Psychology (its main page; the ten concentrations are imported), Economics, Mechanical Engineering, Finance,
   Accountancy, and Finance + Data Science. The others say they were read automatically.
+- **One catalog year.** Each program shows the catalog year its requirements come from. When the catalog moves to a new
+  year, the importer re-reads every program and the checklist shows the new year's requirements (D131.3); a student
+  who entered under an earlier catalog may follow that year's, which the catalog's archive and DARS have.
 - **Sample sequence links are built, not read.** A major's Sample sequence link opens its catalog page at the Sample
   Sequence tab (DECISIONS D118). A major whose page has no such tab opens on the page's overview. Course maps (like
   Grainger's curricular maps) aren't linked yet: the catalog import that reads both links off each page is blocked by

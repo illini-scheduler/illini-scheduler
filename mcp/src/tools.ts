@@ -12,7 +12,7 @@ import { NOBODY, parseRestrictions } from "../../web/lib/restrictions";
 import { bundleOpen, clashingPairs, DEFAULT_PREFS, explainEmpty, generate, locksToBlame, summaryLine, warnings, type Prefs, type Schedule } from "../../web/lib/schedule";
 import { DEFAULT_WEIGHTS } from "../../web/lib/score";
 import { search } from "../../web/lib/search";
-import { TERM_DATES } from "../../web/lib/terms";
+import { termDates } from "../../web/lib/terms";
 import type { Course, GenedRow, Meta, SearchCourse, SearchIndex, Section } from "../../web/lib/types";
 
 export const CHECK_NOTE = "Unofficial data; confirm sections, seats and restrictions in Course Explorer and Self-Service before registering.";
@@ -53,7 +53,7 @@ export function unknownGeneds(wanted: string[]): string[] {
 
 export function termInfo(meta: Meta, site: string) {
   const term = (t: string) => {
-    const d = TERM_DATES[t];
+    const d = termDates(t, meta.term_dates);
     return {
       id: t,
       label: termLabel(t),

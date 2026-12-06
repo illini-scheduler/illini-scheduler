@@ -1,7 +1,7 @@
 // iCalendar export with weekly recurrences (RFC 5545), America/Chicago time zone.
 import type { Schedule } from "./schedule";
 import { finalsOf } from "./finals";
-import { breakNames, TERM_DATES } from "./terms";
+import { breakNames, termDates, type ExportedTermDates } from "./terms";
 
 const BYDAY: [number, string, number][] = [
   [1, "MO", 1],
@@ -77,8 +77,14 @@ const VTIMEZONE = [
 ];
 
 /** `finals`: also add each course's final exam (Course Explorer's final-exam schedule) as a one-off event. */
-export function buildIcs(schedule: Schedule, term: string, termLabel: string, now = new Date(), opts: { finals?: boolean } = {}): string {
-  const dates = TERM_DATES[term];
+export function buildIcs(
+  schedule: Schedule,
+  term: string,
+  termLabel: string,
+  now = new Date(),
+  opts: { finals?: boolean; termDates?: Record<string, ExportedTermDates> | null } = {},
+): string {
+  const dates = termDates(term, opts.termDates);
   if (!dates) throw new Error(`No instruction dates for ${term}`);
   const stamp = `${ymd(now)}T${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}Z`;
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Illini Scheduler//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${esc(termLabel)} classes`, ...VTIMEZONE];

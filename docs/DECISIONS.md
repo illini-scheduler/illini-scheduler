@@ -2736,3 +2736,38 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   open and Escape or a tap elsewhere closes it; days without problems aren't tab stops (360 bars would be). The Now
   list (open incidents and maintenance) is gone, since today's bar holds the same; maintenance not yet started has no
   bar, so it stays listed as Maintenance coming up. Replaces the bars' `title` tooltips (D126.2).
+
+## Rollovers that need no one (2026-12-06, #33, #108, #109, #110)
+
+- **D131.1 The nightly works out the terms.** illini-scheduler/data's `pipeline/terms.py` runs before each nightly
+  read: the newest fall or spring term Course Explorer has published (its page lists subjects) is the next term, the
+  term before it the current one, the newest published winter the coming winter, and the offering history the 10 fall
+  and spring terms up to the next one with the summers and winters after the first of those springs (the same 18 terms
+  as the hand-kept list today). The site moves to Spring and Fall 2027 the night after Course Explorer publishes Fall
+  2027. It never goes back past the pair the site serves, so a night Course Explorer can't be read changes nothing, and
+  a new term Wade's mirror doesn't have yet waits for a night inside the 3am to 7am Central window. No release is
+  needed: the site reads the terms from `meta.json`. `term-watch.yml` now opens an issue only if a newer term is
+  published and the site still hasn't moved to it.
+- **D131.2 Term dates from the Registrar each night.** `pipeline/registrar.py` finds each term's calendar on the
+  Registrar's calendars index by its name and reads the first and last day of instruction, the 8-week parts of term
+  and the holidays and breaks in between, into `meta.json` `term_dates`; its tests check it reads exactly what
+  `web/lib/terms.ts` copied by hand from the same pages. `termDates()` takes the export first, then the hand copies,
+  then `estimateTermDates()`, the pattern every calendar from Fall 2024 to Spring 2027 follows (it gives Fall 2026's and
+  Spring 2027's real dates), marked as an estimate.
+- **D131.3 The catalog's new year by pull request, one year kept.** On the 1st of each month `catalog.yml` asks whether
+  the catalog's title names a newer year; once it does, it re-reads every program, deletes generated files for programs
+  the new catalog no longer lists (never a hand-checked one), and opens a pull request listing programs added, renamed
+  and dropped and the hand-checked files to compare with their new pages, which it merges when CI passes. The site
+  keeps one catalog year, the newest: keeping each year's 466 files would double the data for students who mostly
+  entered under the newest catalog, and a student under an older one has the catalog's archive and DARS. Each program
+  already shows its year. Hand-checked files keep their own year until someone checks them. If Actions can't open pull
+  requests in the data repository (a repository setting), it opens an issue with a link to the branch instead.
+- **D131.4 Dependabot monthly.** Weekly updates opened 24 pull requests on 2026-11-29 (#289 to #327), one per major
+  bump per folder, and 18 of them were closed unmerged. Now: monthly, npm in two pull requests across `web/`, `mcp/` and
+  `api/` (minor and patch; majors), and one each for pip and GitHub Actions in both repositories. Security updates still
+  come when GitHub finds a vulnerability.
+- **D131.5 AP, IB and test credit stay by hand.** CITL's tool writes its rows as free text ("MATH 220, MATH231",
+  "3 with a subscore of 0/no subscore or 1, 2, or 3", "CHEM 102 & 104 LECTURE ONLY"), and the hand copies carry `fix`
+  notes where its pages disagree, so code can't turn a new year into credit students act on without a person reading
+  it. `citl-watch.yml` already notices the new year and opens the issue (#109), and the newest year's tables stay in
+  use until then.

@@ -1,14 +1,17 @@
-# Weekly update pull requests (#279). Minor and patch updates come as one pull request per folder; a major update
-# (such as Next 16) comes on its own, so it can be reviewed and tested by itself. Branches start with dependabot/,
-# which CI's branch name check accepts.
+# Monthly update pull requests (#279, D131.4): at most two a month for npm (one for minor and patch updates, one for
+# major ones, each across web/, mcp/ and api/), one for pip and one for GitHub Actions. Security updates still come
+# when GitHub finds a vulnerability. Branches start with dependabot/, which CI's branch name check accepts.
 version: 2
 updates:
   - package-ecosystem: npm
     directories: ["/web", "/mcp", "/api"]
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+      major:
+        update-types: [major]
     ignore:
       # The site, CI and the API run Node 22, so the types stay on 22.x (DECISIONS D80.2)
       - dependency-name: "@types/node"
@@ -18,13 +21,15 @@ updates:
         update-types: ["version-update:semver-major"]
   - package-ecosystem: pip
     directory: "/"
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      all:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: "/"
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
     groups:
       actions:
         patterns: ["*"]
