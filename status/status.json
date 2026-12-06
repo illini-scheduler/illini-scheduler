@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-05T22:30:00Z",
+  "updated_at": "2026-12-06T19:35:21Z",
   "banner": null,
   "components": [
     {
@@ -37,6 +37,11 @@
       "resolved_at": null,
       "auto": "data-backup",
       "updates": [
+        {
+          "at": "2026-12-06T19:35:21Z",
+          "status": "identified",
+          "text": "The December 6 read of Course Explorer didn't run: GitHub started it at 11:17am Central, after Course Explorer's 3am to 7am window, so the site still uses the backup copy. Restrictions and some professors are still missing: check Course Explorer before registering. From tonight the read starts at 3:05am Central on its own, so the data should be complete on the morning of December 7."
+        },
         {
           "at": "2026-12-05T22:30:00Z",
           "status": "identified",
