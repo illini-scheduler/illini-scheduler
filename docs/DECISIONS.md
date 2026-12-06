@@ -2665,3 +2665,16 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   `banner`, `maintenance`) and a manual `status.yml` run post updates, each signed with `--by`. AI agents follow
   docs/STATUS.md: post within 30 minutes, only what they've checked, and ask a person before deploying without the
   checks.
+
+## Top gen-eds as pages, and a centred sign-in page (2026-12-05)
+
+- **D125.1 4 courses a page, 4 pages.** `topGenedPages` in `web/lib/geneds.ts` takes each category's top 4
+  (`topGeneds`, D117), every category's #1 first, then the #2s, and splits them into pages of 4, at most 4 pages.
+  A row is the course alone (code, title, GPA): no category name or rank. The title is cut to one line so the box
+  keeps its height as pages change. Replaces D123.1's one row per category.
+- **D125.2 No page buttons; a pause icon.** `TopGenedsRotator` moves to the next page every 5 seconds and round
+  again. The "Showing 1 2 3 4" buttons are gone; a pause icon (Play once paused, with the name as its label) sits at
+  the box's top right. Hover, focus and reduced motion still stop it (WCAG 2.2.2). All gen-eds is a button under the
+  list that doesn't move.
+- **D125.3 Sign in is centred.** The sign-in page's heading, text and sign-in box sit in the middle of the page; the
+  text inside the box stays left-aligned.

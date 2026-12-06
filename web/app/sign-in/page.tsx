@@ -9,10 +9,11 @@ export const metadata: Metadata = {
 
 const LINK = "text-action underline hover:text-action-dark";
 
-/** The sign-in page (#390): what signing in is for and what's kept, then a button per provider that's on. */
+/** The sign-in page (#390): what signing in is for and what's kept, then a button per provider that's on, both
+ * centred on the page (D125.3). */
 export default function SignInPage() {
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6 py-4 text-center">
       <header>
         <h1 className="font-display text-2xl font-bold text-heading">Sign in</h1>
         <p className="mt-2">
@@ -33,7 +34,9 @@ export default function SignInPage() {
           ).
         </p>
       </header>
-      <SignIn />
+      <div className="mx-auto w-full max-w-sm text-left">
+        <SignIn />
+      </div>
     </div>
   );
 }

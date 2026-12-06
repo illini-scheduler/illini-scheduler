@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyFilters, DEFAULT_FILTERS as DF, filtersFromQuery, filtersToQuery, fitsTimes, hasTimeRules, matches, sortRows, timesFit, topGeneds } from "@/lib/geneds";
+import { applyFilters, DEFAULT_FILTERS as DF, filtersFromQuery, filtersToQuery, fitsTimes, hasTimeRules, matches, sortRows, timesFit, topGeneds, topGenedPages } from "@/lib/geneds";
 import { timeRulesSummary } from "@/lib/prefs";
 import { DEFAULT_PREFS } from "@/lib/schedule";
 const DEFAULT_FILTERS = { ...DF, minStudents: 0, openNext: false };
@@ -176,5 +176,16 @@ describe("home page Top gen-eds", () => {
     const rows = ["A", "B", "C", "D", "E", "F"].map((s, i) => row({ ...big, s, cats: ["HUM"], gpa: 3.9 - i / 10 }));
     expect(topGeneds(rows, null)[0].rows.map((r) => r.s)).toEqual(["A", "B", "C", "D"]);
     expect(topGeneds(rows, null, 2)[0].rows.map((r) => r.s)).toEqual(["A", "B"]);
+  });
+
+  it("pages of 4 courses, every category's #1 first, then the #2s, at most 4 pages, without categories (D125)", () => {
+    const rows = ["LA", "QR1", "SS", "LS", "US", "COMP1"].flatMap((c, k) =>
+      [0, 1, 2, 3, 4].map((i) => row({ ...big, s: `${c}${i}`, codes: [c], cats: [c], gpa: 3.9 - i / 10 - k / 100 })),
+    );
+    const pages = topGenedPages(rows, null);
+    expect(pages.map((p) => p.length)).toEqual([4, 4, 4, 4]);
+    expect(pages.flat().map((p) => p.s).slice(0, 7)).toEqual(["COMP10", "US0", "LA0", "LS0", "QR10", "SS0", "COMP11"]);
+    expect(Object.keys(pages[0][0]).sort()).toEqual(["gpa", "n", "s", "t"]);
+    expect(topGenedPages([], null)).toEqual([]);
   });
 });

@@ -99,46 +99,53 @@ test("the home page is the search and often-searched courses, with no Just opene
   await expect(page.getByRole("heading", { name: "Everything you need before registration" })).toHaveCount(0);
 });
 
-test("Top gen-eds rotates through each category's top 4, and stops on hover, on Pause, or at a picked rank (D123)", async ({ page }) => {
+test("Top gen-eds moves through 4 pages of 4 courses on its own, and stops on hover or on the pause icon (D123, D125)", async ({ page }) => {
   await page.clock.install(); // fake time: no real 5-second waits
   await page.goto("./");
   const box = page.getByTestId("home-top-geneds");
   const list = box.getByTestId("top-geneds-list");
-  await expect(list).toHaveAttribute("data-rank", "1");
-  test.skip(!(await box.getByTestId("top-geneds-controls").count()), "every category has one pick in this build");
+  await expect(list).toHaveAttribute("data-page", "1");
+  await expect(box).not.toContainText("Showing");
+  await expect(box.getByRole("button", { name: /number \d pick/ })).toHaveCount(0);
+  const pause = box.getByRole("button", { name: "Pause" });
+  test.skip(!(await pause.count()), "one page of picks in this build");
+  await expect(pause).toHaveText(""); // an icon, not the word
   await page.mouse.move(0, 0);
   await expect(list).toHaveAttribute("data-moving", "true"); // running in the browser
+  const first = await list.getByRole("listitem").first().textContent();
   await page.clock.runFor(5000);
-  await expect(list).toHaveAttribute("data-rank", "2");
-  await expect(list.getByRole("listitem").first()).toContainText(/, #\d/);
+  await expect(list).toHaveAttribute("data-page", "2");
+  await expect(list.getByRole("listitem").first()).not.toHaveText(first ?? "");
   // the pointer in the box holds it
   await list.hover();
   await expect(list).toHaveAttribute("data-moving", "false");
   await page.clock.runFor(12000);
-  await expect(list).toHaveAttribute("data-rank", "2");
-  // a numbered button jumps to that rank; Pause keeps it there after the pointer and focus leave
-  await box.getByRole("button", { name: "Show each category's number 4 pick" }).click();
-  await expect(list).toHaveAttribute("data-rank", "4");
-  await box.getByRole("button", { name: "Pause" }).click();
+  await expect(list).toHaveAttribute("data-page", "2");
+  // the pause icon keeps it there after the pointer and focus leave
+  await pause.click();
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.clock.runFor(12000);
-  await expect(list).toHaveAttribute("data-rank", "4");
+  await expect(list).toHaveAttribute("data-page", "2");
   await box.getByRole("button", { name: "Play" }).click();
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expect(list).toHaveAttribute("data-moving", "true");
+  await page.clock.runFor(10000);
+  await expect(list).toHaveAttribute("data-page", "4");
   await page.clock.runFor(5000);
-  await expect(list).toHaveAttribute("data-rank", "1"); // after #4 it starts again at #1
+  await expect(list).toHaveAttribute("data-page", "1"); // after page 4 it starts again at 1
 });
 
-test("the home page's Top gen-eds box: one course per category at a time, each linked, then All gen-eds (D117)", async ({ page }) => {
+test("the home page's Top gen-eds box: up to 4 courses a page, just the course, then an All gen-eds button (D117, D125)", async ({ page }) => {
   await page.goto("./");
   const box = page.getByTestId("home-top-geneds");
   await expect(box.getByRole("heading", { name: /^Top gen-eds for / })).toBeVisible();
+  await expect(box).not.toContainText("one at a time");
   const rows = box.getByTestId("top-geneds-list").getByRole("listitem");
   expect(await rows.count()).toBeGreaterThan(0);
-  expect(await rows.count()).toBeLessThanOrEqual(6);
+  expect(await rows.count()).toBeLessThanOrEqual(4);
+  await expect(rows.first()).not.toContainText(/#\d|Composition|Cultural Studies|Humanities/); // no category or rank
   await expect(rows.first().getByRole("link")).toHaveAttribute("href", /\/course\/[A-Z]+\/\w+\/?$/);
   await expect(box).not.toContainText(/open seats/i); // seats aren't tracked (D114)
   await box.getByRole("link", { name: "All gen-eds" }).click();

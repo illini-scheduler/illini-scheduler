@@ -14,8 +14,9 @@ history).
 
 - Degree checklist: a **Sample sequence** link next to a major's Catalog page opens the catalog's semester-by-semester
   plan for it (#393).
-- **Top gen-eds** on the home page shows the 4 best picks in each category, one at a time, rotating every 5 seconds.
-  Hover or Pause stops it, and 1 to 4 pick a rank.
+- **Top gen-eds** on the home page shows 4 top gen-ed courses at a time and moves to the next 4 every 5 seconds, over
+  4 pages. Hovering or the pause icon stops it, and **All gen-eds** stays at the bottom.
+- The **Sign in** page is centred.
 - A **Status** page (`/status/`, in the footer) shows whether the website, the course data, the API and reviews are
   working, with each incident's updates and, afterwards, what happened. A banner at the top of every page shows
   planned maintenance, an open problem, or that tonight's sections came from the backup copy of Course Explorer

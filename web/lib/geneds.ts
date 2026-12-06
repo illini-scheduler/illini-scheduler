@@ -177,3 +177,27 @@ export function topGeneds(rows: GenedRow[], priors: ScorePriors | null | undefin
   }
   return out;
 }
+
+/** Courses a page, and pages, in the Top gen-eds box (D125). */
+const PER_PAGE = 4;
+const PAGES = 4;
+
+export type TopGenedPick = { s: string; n: string; t: string; gpa: number | null };
+
+/**
+ * The best-ranked gen-eds for the coming term (D117), where Just opened used to be: each category's top 4, taken in
+ * turn (every category's #1, then every #2...) so a page mixes categories, 4 courses a page over 4 rotating pages
+ * (D123, D125). Built with the page, from geneds.json: no request when the page opens, and no seat status (D114).
+ */
+export function topGenedPages(rows: GenedRow[], priors: ScorePriors | null | undefined): TopGenedPick[][] {
+  const cats = topGeneds(rows, priors, PAGES);
+  const picks: TopGenedPick[] = [];
+  for (let rank = 0; rank < PAGES; rank++)
+    for (const c of cats) {
+      const r = c.rows[rank];
+      if (r) picks.push({ s: r.s, n: r.n, t: r.t, gpa: r.gpa });
+    }
+  const pages: TopGenedPick[][] = [];
+  for (let i = 0; i < picks.length && pages.length < PAGES; i += PER_PAGE) pages.push(picks.slice(i, i + PER_PAGE));
+  return pages;
+}
