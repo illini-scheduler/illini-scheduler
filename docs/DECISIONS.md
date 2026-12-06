@@ -2661,7 +2661,7 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   run, asking 3 times before a failure counts. It owns the incidents it opens (`auto`) and resolves them when they
   pass; a failed deploy is `quiet`, on the status page but not in the banner, since the site still works. A new
   incident fails the run once so GitHub emails the maintainers. It commits to `main` as GitHub Actions.
-- **D124.5 People and AI agents write the words.** `tools/status.py` (`open`, `update`, `resolve`, `report`,
+- **D124.5 People and AI agents write the words.** (Signing replaced by D126.1.) `tools/status.py` (`open`, `update`, `resolve`, `report`,
   `banner`, `maintenance`) and a manual `status.yml` run post updates, each signed with `--by`. AI agents follow
   docs/STATUS.md: post within 30 minutes, only what they've checked, and ask a person before deploying without the
   checks.
@@ -2678,3 +2678,14 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   list that doesn't move.
 - **D125.3 Sign in is centred.** The sign-in page's heading, text and sign-in box sit in the middle of the page; the
   text inside the box stays left-aligned.
+
+## Status page: unsigned updates and 90-day bars (2026-12-05)
+
+- **D126.1 Updates aren't signed** (replaces D124.5's `--by`). An update says what students see, what to do and when
+  it should be fixed, never who wrote it, whether a person, the check or an AI tool. `tools/status.py` and
+  `status.yml` take no `--by`, and the file's updates have no `by`; git history keeps who changed it.
+- **D126.2 A bar a day for 90 days.** Each part of the site on the status page has 90 bars, today on the right
+  (`dailyBars` in `web/lib/status.ts`): the worst state an incident or maintenance window gave it that day, in
+  Central time, green when nothing did. Quiet incidents don't colour a bar. Hovering a bar names the day and the
+  incidents; screen readers get one label with the number of days with problems. There's no uptime percentage: the
+  file knows incidents, not minutes of downtime.

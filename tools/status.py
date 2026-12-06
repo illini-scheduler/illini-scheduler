@@ -10,8 +10,8 @@
     python -m tools.status banner --clear
     python -m tools.status maintenance --id ID --title T --components site --starts ISO --ends ISO --text T
 
-Every writing command takes `--by NAME`: the person, or the AI agent ("Claude Code"), whose words the update is. The
-site (web/lib/status.ts) reads the same file, from its build and live from GitHub.
+Updates say what's wrong and what to do, not who wrote them (D126.1); git history has that. The site
+(web/lib/status.ts) reads the same file, from its build and live from GitHub.
 """
 from __future__ import annotations
 
@@ -41,7 +41,6 @@ STALE = timedelta(hours=48)
 PHASES = ("investigating", "identified", "monitoring", "resolved")
 IMPACTS = ("minor", "major", "maintenance")
 LEVELS = ("info", "maintenance", "warning", "outage")
-CHECKER = "Status check"
 
 Fetch = Callable[[str, dict[str, str]], tuple[int, bytes]]
 
@@ -118,20 +117,20 @@ def find(s: dict[str, Any], iid: str) -> dict[str, Any]:
     raise SystemExit(f"No incident {iid!r}. Open ones: {live or 'none'}")
 
 
-def open_incident(s: dict[str, Any], *, iid: str, title: str, impact: str, components: list[str], text: str, by: str,
+def open_incident(s: dict[str, Any], *, iid: str, title: str, impact: str, components: list[str], text: str,
                   now: datetime, auto: str | None = None, quiet: bool = False) -> dict[str, Any]:
     if any(i["id"] == iid for i in s["incidents"]):
         raise SystemExit(f"An incident {iid!r} already exists: post an update to it instead")
     inc = {"id": iid, "title": title, "impact": impact, "components": components, "started_at": iso(now),
            "resolved_at": None, "auto": auto, "quiet": quiet,
-           "updates": [{"at": iso(now), "status": "investigating", "text": text, "by": by}], "report": None}
+           "updates": [{"at": iso(now), "status": "investigating", "text": text}], "report": None}
     s["incidents"].insert(0, inc)
     return inc
 
 
-def add_update(s: dict[str, Any], iid: str, status: str, text: str, by: str, now: datetime) -> dict[str, Any]:
+def add_update(s: dict[str, Any], iid: str, status: str, text: str, now: datetime) -> dict[str, Any]:
     inc = find(s, iid)
-    inc["updates"].insert(0, {"at": iso(now), "status": status, "text": text, "by": by})
+    inc["updates"].insert(0, {"at": iso(now), "status": status, "text": text})
     inc["resolved_at"] = iso(now) if status == "resolved" else None  # an update after resolved reopens it
     return inc
 
@@ -252,13 +251,13 @@ def reconcile(s: dict[str, Any], found: list[Finding], ran: set[str], now: datet
         iid, n = f"{now:%Y-%m-%d}-{f.key}", 2
         while any(i["id"] == iid for i in s["incidents"]):
             iid, n = f"{now:%Y-%m-%d}-{f.key}-{n}", n + 1
-        open_incident(s, iid=iid, title=f.title, impact=f.impact, components=[f.component], text=f.text, by=CHECKER,
+        open_incident(s, iid=iid, title=f.title, impact=f.impact, components=[f.component], text=f.text,
                       now=now, auto=f.key, quiet=f.quiet)
         opened.append(iid)
     keys = {f.key for f in found}
     for key, inc in open_auto.items():
         if key in ran and key not in keys:
-            add_update(s, inc["id"], "resolved", RESOLVED.get(key, "The check passes again."), CHECKER, now)
+            add_update(s, inc["id"], "resolved", RESOLVED.get(key, "Working again."), now)
             resolved.append(inc["id"])
     return opened, resolved
 
@@ -293,8 +292,6 @@ def main(argv: list[str] | None = None, now: datetime | None = None, fetch: Fetc
     m = sub.add_parser("maintenance")
     for x in (o, u, r, rep, m):
         x.add_argument("--id", required=True)
-    for x in (o, u, r, rep, b, m):
-        x.add_argument("--by", default="Maintainers")
     for x in (o, u, r, b, m):
         x.add_argument("--text", required=x is not b)
     o.add_argument("--title", required=True)
@@ -331,11 +328,11 @@ def main(argv: list[str] | None = None, now: datetime | None = None, fetch: Fetc
         return 0
     if a.cmd == "open":
         open_incident(s, iid=a.id, title=a.title, impact=a.impact, components=a.components.split(","), text=a.text,
-                      by=a.by, now=now, quiet=a.quiet)
+                      now=now, quiet=a.quiet)
     elif a.cmd == "update":
-        add_update(s, a.id, a.status, a.text, a.by, now)
+        add_update(s, a.id, a.status, a.text, now)
     elif a.cmd == "resolve":
-        inc = add_update(s, a.id, "resolved", a.text, a.by, now)
+        inc = add_update(s, a.id, "resolved", a.text, now)
         if a.report:
             inc["report"] = a.report
     elif a.cmd == "report":

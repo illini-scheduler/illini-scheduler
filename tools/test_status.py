@@ -61,19 +61,19 @@ def test_backup_data_opens_one_incident_naming_the_terms_and_resolves_it_when_th
     assert check(s) == ([], ["2026-12-06-data-backup"])
     assert inc["resolved_at"] == "2026-12-06T15:00:00Z"
     assert [u["status"] for u in inc["updates"]] == ["resolved", "investigating"]
-    assert inc["updates"][0]["by"] == st.CHECKER
+    assert "by" not in inc["updates"][0]  # updates aren't signed (D126.1)
 
 
 def test_an_incident_opened_by_hand_is_the_checks_when_auto_names_it():
     s = empty()
-    st.open_incident(s, iid="mine", title="Data", impact="minor", components=["data"], text="Looking", by="Me", now=NOW,
+    st.open_incident(s, iid="mine", title="Data", impact="minor", components=["data"], text="Looking", now=NOW,
                      auto="data-backup")
     assert check(s) == ([], ["mine"])
 
 
 def test_a_check_that_could_not_run_never_resolves():
     s = empty()
-    st.open_incident(s, iid="x", title="Data", impact="minor", components=["data"], text="t", by="Me", now=NOW,
+    st.open_incident(s, iid="x", title="Data", impact="minor", components=["data"], text="t", now=NOW,
                      auto="data-backup")
     # the site is down, so meta.json can't be read: the data incident stays open and the site one opens
     opened, resolved = check(s, site=503)
@@ -106,14 +106,13 @@ def test_the_command_line_writes_a_timeline(tmp_path: Path):
     p.write_text(json.dumps(empty()), encoding="utf-8")
     run = lambda *a: st.main(list(a), now=NOW, path=p)  # noqa: E731
     run("open", "--id", "outage", "--title", "Search is down", "--impact", "major", "--components", "site",
-        "--text", "Looking into it", "--by", "Claude Code")
+        "--text", "Looking into it")
     run("update", "--id", "outage", "--status", "identified", "--text", "A bad deploy")
     run("resolve", "--id", "outage", "--text", "Fixed", "--report", "What happened")
     run("banner", "--level", "maintenance", "--text", "Down for 10 minutes at 9pm", "--until", "2026-12-07T04:00:00Z")
     s = json.loads(p.read_text(encoding="utf-8"))
     inc = s["incidents"][0]
     assert [u["status"] for u in inc["updates"]] == ["resolved", "identified", "investigating"]
-    assert inc["updates"][-1]["by"] == "Claude Code"
     assert inc["report"] == "What happened"
     assert inc["resolved_at"] == s["updated_at"] == "2026-12-06T15:00:00Z"
     assert s["banner"]["level"] == "maintenance"
