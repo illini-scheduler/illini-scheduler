@@ -12,7 +12,8 @@ export type Impact = "minor" | "major" | "maintenance";
 export type Phase = "investigating" | "identified" | "monitoring" | "resolved";
 export type Level = "info" | "maintenance" | "warning" | "outage";
 export type Component = { id: string; name: string; about?: string };
-export type Update = { at: string; status: Phase; text: string; by?: string };
+/** What's wrong and what to do, never who wrote it (D126.1). */
+export type Update = { at: string; status: Phase; text: string };
 export type Incident = {
   id: string;
   title: string;
@@ -108,6 +109,44 @@ export function bannerFor(s: Status | null, notice: string | null, now = Date.no
   if (open[0]) return { level: open[0].impact === "major" ? "outage" : "warning", text: `${open[0].title}.`, key: `incident:${open[0].id}:${open[0].updates.length}` };
   if (notice) return { level: "warning", text: notice, key: `notice:${notice}` };
   return null;
+}
+
+/** A day in Champaign's time zone, "2026-12-05": the status page's bars count days the way students live them. */
+export function centralDay(t: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+}
+
+export type DayBar = { day: string; state: State; titles: string[] };
+
+/**
+ * One bar a day for a part of the site, oldest first, the last one today (D126.2): the worst state an incident or a
+ * maintenance window gave it that day, with their titles. Quiet incidents (site updates paused, the site still
+ * working) don't colour a day.
+ */
+export function dailyBars(s: Status, component: string, now = Date.now(), days = 90): DayBar[] {
+  const rank: Record<State, number> = { operational: 0, maintenance: 1, degraded: 2, outage: 3 };
+  const [y, m, d] = centralDay(now).split("-").map(Number);
+  const bars: DayBar[] = Array.from({ length: days }, (_, i) => ({
+    day: new Date(Date.UTC(y, m - 1, d - (days - 1 - i))).toISOString().slice(0, 10),
+    state: "operational" as State,
+    titles: [],
+  }));
+  const mark = (from: number, to: number, st: State, title: string) => {
+    if (Number.isNaN(from)) return;
+    const a = centralDay(from);
+    const b = centralDay(Math.min(Number.isNaN(to) ? now : to, now));
+    for (const bar of bars)
+      if (bar.day >= a && bar.day <= b) {
+        if (rank[st] > rank[bar.state]) bar.state = st;
+        bar.titles.push(title);
+      }
+  };
+  for (const i of s.incidents)
+    if (!i.quiet && i.components.includes(component))
+      mark(Date.parse(i.started_at), i.resolved_at ? Date.parse(i.resolved_at) : now, i.impact === "major" ? "outage" : i.impact === "maintenance" ? "maintenance" : "degraded", i.title);
+  for (const w of s.maintenance)
+    if (w.components.includes(component) && Date.parse(w.starts_at) <= now) mark(Date.parse(w.starts_at), Date.parse(w.ends_at), "maintenance", w.title);
+  return bars;
 }
 
 /** The source label the data repository gives a term read from the Course Explorer API (its tools/check_export.py). */

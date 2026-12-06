@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { bannerFor, componentStates, dataNotice, overall, parseStatus, pastIncidents, type Incident, type Status } from "@/lib/status";
+import { bannerFor, componentStates, dailyBars, dataNotice, overall, parseStatus, pastIncidents, type Incident, type Status } from "@/lib/status";
 
 const NOW = Date.parse("2026-12-06T15:00:00Z");
 const base = (): Status => ({
@@ -62,6 +62,25 @@ describe("status file (D124)", () => {
     expect(bannerFor(s, null, NOW)?.text).toBe("Move. Back soon."); // the banner ran out
     s.banner.until = null;
     expect(bannerFor(s, null, NOW)).toMatchObject({ level: "info", text: "Hello" });
+  });
+
+  it("dailyBars: 90 days in Central time, today last, each the worst state that day; quiet incidents don't count (D126.2)", () => {
+    const s = {
+      ...base(),
+      incidents: [
+        inc({ id: "a", started_at: "2026-12-03T15:00:00Z", resolved_at: "2026-12-04T15:00:00Z" }), // Dec 3 to Dec 4, partly
+        inc({ id: "b", impact: "major", started_at: "2026-12-04T05:00:00Z", resolved_at: "2026-12-04T05:30:00Z" }), // Dec 3, 11pm CT: down
+        inc({ id: "q", quiet: true, components: ["site"] }),
+      ],
+    };
+    const bars = dailyBars(s, "data", NOW);
+    expect(bars).toHaveLength(90);
+    expect(bars.at(-1)?.day).toBe("2026-12-06");
+    expect(bars[0].day).toBe("2026-09-08");
+    const by = Object.fromEntries(bars.map((b) => [b.day, b.state]));
+    expect([by["2026-12-02"], by["2026-12-03"], by["2026-12-04"], by["2026-12-05"]]).toEqual(["operational", "outage", "degraded", "operational"]);
+    expect(bars.find((b) => b.day === "2026-12-03")?.titles).toEqual(["Broken", "Broken"]);
+    expect(dailyBars(s, "site", NOW).every((b) => b.state === "operational")).toBe(true);
   });
 
   it("dataNotice names the terms that came from the backup copy, and nothing when both came from the API", () => {

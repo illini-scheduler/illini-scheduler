@@ -39,9 +39,6 @@ on:
       report:
         description: What happened and what changed (resolve, optional)
         default: ""
-      by:
-        description: Who writes it (a person, or the AI agent, e.g. Claude Code)
-        default: Maintainers
 
 permissions:
   contents: write # commits status/status.json
@@ -71,16 +68,15 @@ jobs:
           STATUS: ${{ inputs.status }}
           TEXT: ${{ inputs.text }}
           REPORT: ${{ inputs.report }}
-          BY: ${{ inputs.by || 'Maintainers' }}
         run: |
           case "$ACTION" in
             check) args=(check) ;;
-            open) args=(open --id "$ID" --title "$TITLE" --impact "$IMPACT" --components "$COMPONENTS" --text "$TEXT" --by "$BY") ;;
-            update) args=(update --id "$ID" --status "$STATUS" --text "$TEXT" --by "$BY") ;;
-            resolve) args=(resolve --id "$ID" --text "$TEXT" --by "$BY"); [ -n "$REPORT" ] && args+=(--report "$REPORT") ;;
-            report) args=(report --id "$ID" --text "$TEXT" --by "$BY") ;;
-            banner) args=(banner --level "$STATUS" --text "$TEXT" --by "$BY") ;;
-            clear-banner) args=(banner --clear --by "$BY") ;;
+            open) args=(open --id "$ID" --title "$TITLE" --impact "$IMPACT" --components "$COMPONENTS" --text "$TEXT") ;;
+            update) args=(update --id "$ID" --status "$STATUS" --text "$TEXT") ;;
+            resolve) args=(resolve --id "$ID" --text "$TEXT"); [ -n "$REPORT" ] && args+=(--report "$REPORT") ;;
+            report) args=(report --id "$ID" --text "$TEXT") ;;
+            banner) args=(banner --level "$STATUS" --text "$TEXT") ;;
+            clear-banner) args=(banner --clear) ;;
           esac
           python -m tools.status "${args[@]}" | tee out.txt
           grep -q '^opened ' out.txt && echo "opened=true" >> "$GITHUB_OUTPUT" || true

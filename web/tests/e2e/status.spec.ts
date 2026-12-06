@@ -44,8 +44,8 @@ test("an open incident is the banner, and the status page shows its timeline fro
         started_at: "2026-12-05T20:00:00Z",
         resolved_at: null,
         updates: [
-          { at: "2026-12-05T20:30:00Z", status: "identified", text: "A bad deploy broke search.", by: "Claude Code" },
-          { at: "2026-12-05T20:00:00Z", status: "investigating", text: "Looking into it.", by: "Status check" },
+          { at: "2026-12-05T20:30:00Z", status: "identified", text: "A bad deploy broke search." },
+          { at: "2026-12-05T20:00:00Z", status: "investigating", text: "Looking into it." },
         ],
       },
     ],
@@ -55,5 +55,14 @@ test("an open incident is the banner, and the status page shows its timeline fro
   await expect(page.getByTestId("status-overall")).toHaveText("Part of the site is down.");
   await expect(page.getByTestId("status-component").filter({ hasText: "Website" })).toContainText("Down");
   const card = page.getByTestId("status-incident").filter({ hasText: "Search is down" });
-  await expect(card.getByRole("listitem")).toHaveText([/^Cause found.*Claude Code\s*A bad deploy broke search\.$/, /^Investigating.*Status check\s*Looking into it\.$/]);
+  await expect(card.getByRole("listitem")).toHaveText([/^Cause found Dec 5, 2:30 PM CT\s*A bad deploy broke search\.$/, /^Investigating Dec 5, 2:00 PM CT\s*Looking into it\.$/]);
+  await expect(page.getByRole("main")).not.toContainText(/Claude|Status check/); // updates say what's wrong, not who wrote them (D126.1)
+  // 90 bars a part of the site, today last: the open outage makes Website's today red, Course data's stays green
+  const site = page.getByTestId("status-component").filter({ hasText: "Website" }).getByTestId("status-bars");
+  await expect(site.locator("span")).toHaveCount(90);
+  await expect(site.locator("span").last()).toHaveAttribute("data-state", "outage");
+  await expect(site.locator("span").last()).toHaveAttribute("title", /: Down\. Search is down$/);
+  await expect(site).toHaveAttribute("aria-label", /^Website, the last 90 days: \d+ days? with problems$/);
+  const data = page.getByTestId("status-component").filter({ hasText: "Course data" }).getByTestId("status-bars");
+  await expect(data.locator("span").last()).toHaveAttribute("data-state", "operational");
 });

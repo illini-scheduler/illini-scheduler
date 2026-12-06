@@ -24,8 +24,8 @@ tools may read its data. Last updated 2026-12-05. Change this page in the same p
   the tests prove what it reads.
 
 - **AI agents may post status updates** ([STATUS.md](STATUS.md)): open an incident, add updates, resolve it and write
-  its report with `tools/status.py` or `status.yml`, signed with `--by` (for example "Claude Code") so students see who
-  wrote it. They write only what they have checked, and ask a person before deploying without the checks.
+  its report with `tools/status.py` or `status.yml`. Updates aren't signed, by people or AI tools; git history shows
+  who changed the file. Agents write only what they have checked, and ask a person before deploying without the checks.
 
 ## Students' data
 

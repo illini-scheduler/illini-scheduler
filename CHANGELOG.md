@@ -18,7 +18,7 @@ history).
   4 pages. Hovering or the pause icon stops it, and **All gen-eds** stays at the bottom.
 - The **Sign in** page is centred.
 - A **Status** page (`/status/`, in the footer) shows whether the website, the course data, the API and reviews are
-  working, with each incident's updates and, afterwards, what happened. A banner at the top of every page shows
+  working, with a bar for each of the last 90 days, each incident's updates and, afterwards, what happened. A banner at the top of every page shows
   planned maintenance, an open problem, or that tonight's sections came from the backup copy of Course Explorer
   (without restrictions and some professors). Hide closes it.
 

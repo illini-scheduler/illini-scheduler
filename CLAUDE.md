@@ -109,8 +109,8 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
 
 **When something breaks**
 
-- Follow [docs/STATUS.md](docs/STATUS.md): post an incident with `python -m tools.status open ... --by "<your tool>"`
-  within 30 minutes, update it as you learn more, and resolve it with a report. Write only what you have checked. Ask
+- Follow [docs/STATUS.md](docs/STATUS.md): post an incident with `python -m tools.status open ...` within 30
+  minutes (what students see and what to do, never who wrote it), update it as you learn more, and resolve it with a report. Write only what you have checked. Ask
   the person before deploying with `skip_checks` or starting the data repository's workflows.
 
 **Code**

@@ -6,7 +6,9 @@ sign of trouble to the report afterwards. The rules behind it are DECISIONS D124
 ## What students see
 
 - **The status page** (`/status/`): each part of the site (Website, Course data, API and AI apps, Reviews) as
-  Working, Partly working, Maintenance or Down; open incidents and maintenance with every update; and the last 90
+  Working, Partly working, Maintenance or Down, with a bar for each of the last 90 days (green, yellow for partly
+  working, red for down, blue for maintenance; today on the right, and hovering a bar names the day and the
+  incident); open incidents and maintenance with every update; and the last 90
   days, each with its report. The footer links it.
 - **The banner** at the top of every page: a banner someone set, maintenance under way, the worst open incident, or
   the build's own notice that its data came from the backup copy of Course Explorer. Hide closes it while the student moves around
@@ -35,7 +37,7 @@ Both read one file, [`status/status.json`](../status/status.json): the copy in t
       "resolved_at": null,
       "auto": "data-backup",
       "quiet": false,
-      "updates": [{ "at": "...", "status": "identified", "text": "...", "by": "Claude Code" }],
+      "updates": [{ "at": "...", "status": "identified", "text": "..." }],
       "report": null
     }
   ]
@@ -47,7 +49,7 @@ Both read one file, [`status/status.json`](../status/status.json): the copy in t
 | `impact` | `minor` (Partly working, a yellow banner), `major` (Down, a red banner) or `maintenance` |
 | `updates` | Newest first. `status` is `investigating`, `identified` (cause found), `monitoring` (fixed, watching) or `resolved` |
 | `auto` | The check that owns the incident: it resolves the incident when the check passes again. Set it on an incident you open by hand for a problem the check also sees, so it doesn't open a second one |
-| `quiet` | On the status page only, not in the banner (site updates paused: the site still works) |
+| `quiet` | On the status page only, not in the banner or the bars (site updates paused: the site still works) |
 | `report` | After it's resolved: what happened, why, and what changed so it doesn't happen again |
 | `banner.until` | When the banner stops showing on its own; `null` keeps it until it's cleared |
 
@@ -70,10 +72,15 @@ resolves its own incident when it passes again. A failure is asked 3 times, 20 s
 When the check opens an incident, the workflow run fails once on purpose, so GitHub emails the people who watch the
 repository's Actions. It commits as GitHub Actions, which the `main` ruleset lets through.
 
+## How to write updates
+
+Say what students see, what to do instead, and when it should be fixed. No names: an update never says who wrote it
+(a person, a bot or an AI tool); git history keeps that. Short sentences, no blame, no jargon.
+
 ## When something breaks
 
 The same steps for a maintainer and for an AI agent working for one. An AI agent writes only what it has checked,
-signs every update with `--by` (for example `--by "Claude Code"`), and asks its person before deploying without the
+and asks its person before deploying without the
 checks or touching the data repository.
 
 1. **Look.** `python -m tools.status show`, the latest `pages.yml` and data repository `nightly.yml` runs
@@ -82,10 +89,9 @@ checks or touching the data repository.
    to do instead:
    ```sh
    python -m tools.status open --id 2026-12-06-search-down --title "Course search isn't working" \
-     --impact major --components site --text "Searching shows no courses. Course pages still open from their links." \
-     --by "Claude Code"
+     --impact major --components site --text "Searching shows no courses. Course pages still open from their links."
    ```
-   Or, without a clone: `gh workflow run status.yml -f action=open -f id=... -f title=... -f impact=major -f components=site -f text=... -f by="Claude Code"`.
+   Or, without a clone: `gh workflow run status.yml -f action=open -f id=... -f title=... -f impact=major -f components=site -f text=...`.
    If the check already opened one, post updates to its id instead of opening another.
 3. **Update** each time something changes (`identified` when the cause is found, `monitoring` once a fix is live):
    `python -m tools.status update --id ... --status identified --text "..."`.

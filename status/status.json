@@ -40,8 +40,7 @@
         {
           "at": "2026-12-05T22:30:00Z",
           "status": "identified",
-          "text": "The nightly read of Course Explorer started after its 3am to 7am Central window, so both terms came from the backup copy. It has no section notes, so restrictions aren't shown, and some courses (like MATH 221) have no professors. Check restrictions in Course Explorer before registering. The next read in the window, early on December 6, should bring them back.",
-          "by": "Claude Code"
+          "text": "The nightly read of Course Explorer started after its 3am to 7am Central window, so both terms came from the backup copy. It has no section notes, so restrictions aren't shown, and some courses (like MATH 221) have no professors. The next read, early on December 6, should fix it."
         }
       ],
       "report": null,
@@ -61,17 +60,15 @@
         {
           "at": "2026-12-05T21:45:00Z",
           "status": "resolved",
-          "text": "The site is up to date again. It worked the whole time on its last version.",
-          "by": "Claude Code"
+          "text": "Site updates are back. The site kept working on its last version throughout."
         },
         {
           "at": "2026-12-05T20:35:00Z",
           "status": "identified",
-          "text": "Every deploy stopped at its browser tests, because 8 of them need the section notes and professors the backup data lacks.",
-          "by": "Claude Code"
+          "text": "Deploys stopped at their browser tests, which need the section notes and professors the backup data lacks."
         }
       ],
-      "report": "A deploy goes out only when every browser test passes. The nightly data started hours late, used the backup copy, and 8 tests that check professors and restrictions failed, so no change reached the site from 12:33pm to 3:45pm Central. It was deployed by hand without the checks. Since then the data repository tries the read once an hour in the window and never publishes the backup over Course Explorer data; the site shows a notice when its data came from the backup; and the tests that need full data skip instead of blocking a deploy when the data says it came from the backup.",
+      "report": "From 12:33pm to 3:45pm Central no update reached the site, which kept working on its last version. The nightly data read ran late and used the backup copy, and 8 browser tests that need its missing section notes and professors failed, which stops a deploy. The site was deployed by hand to end it. Since then those tests skip when the data came from the backup copy, the site says so in a banner, and the data repository retries the read every hour in its window and never replaces Course Explorer data with the backup.",
       "quiet": true
     }
   ]
