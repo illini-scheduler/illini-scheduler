@@ -17,6 +17,7 @@ export const STORED: Stored[] = [
     what: "My courses (taken, credit, in progress), AP and IB scores, your major and minors, boxes you ticked, and your four-year plan",
     where: "Degree checklist",
   },
+  { key: "illini-scheduler:banner-hidden:v1", what: "Which status banners you hid, so they stay hidden (no more than 20)", where: "The banner at the top of every page" },
   { key: "illini-scheduler:reviews:v1", what: "Your reviews (course, term, answers and comment) and whether each was posted", where: "Reviews" },
   {
     key: "illini-scheduler:sign-in:v1",

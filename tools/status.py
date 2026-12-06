@@ -6,7 +6,7 @@
     python -m tools.status update --id ID --status investigating|identified|monitoring|resolved --text T
     python -m tools.status resolve --id ID --text T [--report R]
     python -m tools.status report --id ID --text R
-    python -m tools.status banner --level info|maintenance|warning|outage --text T [--until 2026-12-06T12:00:00Z]
+    python -m tools.status banner --level info|operational|maintenance|warning|outage --text T [--until 2026-12-06T12:00:00Z]
     python -m tools.status banner --clear
     python -m tools.status maintenance --id ID --title T --components site --starts ISO --ends ISO --text T
 
@@ -40,7 +40,7 @@ API_SOURCE = "cis-api"  # the data repository's label for a term read from the C
 STALE = timedelta(hours=48)
 PHASES = ("investigating", "identified", "monitoring", "resolved")
 IMPACTS = ("minor", "major", "maintenance")
-LEVELS = ("info", "maintenance", "warning", "outage")
+LEVELS = ("info", "operational", "maintenance", "warning", "outage")
 
 Fetch = Callable[[str, dict[str, str]], tuple[int, bytes]]
 

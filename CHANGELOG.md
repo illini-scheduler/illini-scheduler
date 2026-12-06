@@ -27,6 +27,9 @@ history).
 
 ### Changed
 
+- The status banner: **Hide** now keeps it hidden in your browser until a different problem comes up, instead of
+  only until you reload. It's green when something has just been fixed, yellow when part of the site is partly
+  working and red when it's down.
 - The header: **Degree checklist** and **Schedule builder** are now in one **Plan** menu, **Reviews** is a tab of its
   own again, and **Sign in** is a plain link instead of a menu.
 - The **best pick score** no longer uses Rate My Professors. It is now easiness (the course's GPA, % A and

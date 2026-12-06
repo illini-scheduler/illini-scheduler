@@ -10,7 +10,8 @@ export const STATUS_URL = "https://raw.githubusercontent.com/illini-scheduler/il
 
 export type Impact = "minor" | "major" | "maintenance";
 export type Phase = "investigating" | "identified" | "monitoring" | "resolved";
-export type Level = "info" | "maintenance" | "warning" | "outage";
+/** The banner's colour (D129): operational green, warning yellow, outage red; info and maintenance blue. */
+export type Level = "info" | "operational" | "maintenance" | "warning" | "outage";
 export type Component = { id: string; name: string; about?: string };
 /** What's wrong and what to do, never who wrote it (D126.1). */
 export type Update = { at: string; status: Phase; text: string };
@@ -44,7 +45,7 @@ export type State = "operational" | "maintenance" | "degraded" | "outage";
 
 const PHASES: Phase[] = ["investigating", "identified", "monitoring", "resolved"];
 const IMPACTS: Impact[] = ["minor", "major", "maintenance"];
-const LEVELS: Level[] = ["info", "maintenance", "warning", "outage"];
+const LEVELS: Level[] = ["info", "operational", "maintenance", "warning", "outage"];
 
 /** The parsed file, or null when it isn't a status file this code understands (a bad edit never breaks a page). */
 export function parseStatus(x: unknown): Status | null {
@@ -95,19 +96,29 @@ export function pastIncidents(s: Status, now = Date.now(), days = 90): Incident[
     .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
 }
 
+/** How long a fixed incident shows as a green banner after it's resolved (D129). */
+export const FIXED_MS = 24 * 3600000;
+
 /**
  * What the banner at the top of every page says, if anything: the banner someone set (until it runs out), else a
  * maintenance window in progress, else the worst open incident (its title only: the updates are on the status page),
- * else the build's own data notice (dataNotice).
- * `key` changes when the message does, so a student who closed one banner still sees the next.
+ * else the build's own data notice (dataNotice), else a green "Fixed" for an incident resolved in the last day.
+ * `key` names the message, not its wording or its updates (D129): Hide keeps it hidden for good, and only another
+ * incident, the same one turning into an outage, or a new message shows a banner again.
  */
 export function bannerFor(s: Status | null, notice: string | null, now = Date.now()): { level: Level; text: string; key: string } | null {
   if (s?.banner && (!s.banner.until || Date.parse(s.banner.until) > now)) return { ...s.banner, key: `banner:${s.banner.text}` };
   const m = s ? activeMaintenance(s, now)[0] : undefined;
   if (m) return { level: "maintenance", text: `${m.title}. ${m.text}`, key: `maintenance:${m.id}` };
   const open = s ? openIncidents(s).filter((i) => !i.quiet).sort((a, b) => (a.impact === "major" ? -1 : 0) - (b.impact === "major" ? -1 : 0)) : [];
-  if (open[0]) return { level: open[0].impact === "major" ? "outage" : "warning", text: `${open[0].title}.`, key: `incident:${open[0].id}:${open[0].updates.length}` };
+  if (open[0]) return { level: open[0].impact === "major" ? "outage" : "warning", text: `${open[0].title}.`, key: `incident:${open[0].id}:${open[0].impact}` };
   if (notice) return { level: "warning", text: notice, key: `notice:${notice}` };
+  const fixed = s?.incidents
+    .filter((i) => !i.quiet && i.resolved_at && now - Date.parse(i.resolved_at) < FIXED_MS && Date.parse(i.resolved_at) <= now)
+    .sort((a, b) => Date.parse(b.resolved_at!) - Date.parse(a.resolved_at!))[0];
+  // the resolving update says what works again ("Both terms come from Course Explorer again..."); else the title
+  const said = fixed?.updates.find((u) => u.status === "resolved")?.text;
+  if (fixed) return { level: "operational", text: said ?? `${fixed.title}.`, key: `fixed:${fixed.id}` };
   return null;
 }
 
