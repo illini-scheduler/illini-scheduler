@@ -127,6 +127,13 @@ Build information. Read it first to learn the current and next term.
 | `live_url` | string | URL of `live.json`, which is no longer written (#408) |
 | `n_courses` | number | Course files in `course/` |
 | `history_terms` | string[] | Every term in the offering history, oldest first |
+| `term_dates.<term>.start` | string | First day of instruction (POT 1 and A), from the Registrar's academic calendar for the current and next term; a term whose calendar couldn't be read is left out (DECISIONS D131) |
+| `term_dates.<term>.end` | string | Last day of instruction (POT 1 and B) |
+| `term_dates.<term>.a_end` | string | Last day of POT A, the first 8 weeks |
+| `term_dates.<term>.b_start` | string | First day of POT B, the second 8 weeks |
+| `term_dates.<term>.breaks` | string[][] | Days with no classes inside the term: `[first day, last day, name]` |
+| `term_dates.<term>.source` | string | The calendar page read |
+| `term_dates.<term>.read_on` | string | When it was read |
 | `score_priors.subject_gpa.<subject>` | number | Student-weighted recent GPA of the subject |
 | `score_priors.campus_gpa` | number | Student-weighted recent GPA of campus |
 | `score_priors.rmp.quality` | number | Mean RMP quality of rated UIUC instructors |

@@ -167,6 +167,8 @@ export type Meta = {
   repo_url: string;
   n_courses: number;
   history_terms: string[];
+  /** each live term's instruction dates, read from the Registrar's calendar by the nightly build (D131); missing in older builds */
+  term_dates?: Record<string, import("./terms").ExportedTermDates>;
   /** averages the "best pick" score shrinks small samples toward (pipeline/export.py score_priors) */
   score_priors?: import("./score").ScorePriors | null;
 };

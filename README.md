@@ -230,7 +230,7 @@ This repository's workflows:
 | `release.yml` | A new version reaching `main` | Tags that commit `vX.Y.Z`, publishes the GitHub release from CHANGELOG.md, attaches the MCP server package and publishes it to GitHub Packages as `@illini-scheduler/illini-scheduler-mcp` |
 | `branch-cleanup.yml` | A pull request merged, manual | Deletes the merged branch; a manual run deletes older merged branches |
 | `commands.yml` | A `/no-checks-pr` comment on a pull request, from one of the five contributors in the locked `.github/pr-command-users.txt` | Skips `test` and `e2e` on the pull request ([CONTRIBUTING.md](CONTRIBUTING.md)) |
-| `dependabot.yml` | Mondays | Dependabot opens update pull requests for `web/`, `mcp/`, `api/`, the Python packages and the workflows' actions: minor and patch updates grouped, each major update on its own (none for `@types/node` or TypeScript, DECISIONS D80) |
+| `dependabot.yml` | Monthly | Dependabot opens update pull requests for `web/`, `mcp/`, `api/`, the Python packages and the workflows' actions: for npm one for minor and patch updates and one for majors, across the three folders; one each for pip and actions (none for `@types/node` or TypeScript majors, DECISIONS D80, D131.4) |
 
 ## Contributing
 

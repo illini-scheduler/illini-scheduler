@@ -27,6 +27,9 @@ history).
 
 ### Changed
 
+- New terms come to the site on their own: the night after Course Explorer publishes a new fall or spring term, course
+  pages, the schedule builder and the gen-ed finder move to it, and calendar export dates come from the Registrar's
+  calendar each night. A new catalog year's degree requirements follow the same way.
 - The **Status** page: hover over or tap a day's bar to see that day's problems, every update and what happened. The
   separate "Now" list is gone.
 - The status banner: **Hide** now keeps it hidden in your browser until a different problem comes up, instead of

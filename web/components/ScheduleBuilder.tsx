@@ -44,7 +44,7 @@ import {
   type Schedule,
 } from "@/lib/schedule";
 import type { ScorePriors } from "@/lib/score";
-import { breakNames, tabTerms, TERM_DATES } from "@/lib/terms";
+import { breakNames, tabTerms, termDates, type ExportedTermDates } from "@/lib/terms";
 import { useWeights } from "@/lib/weights";
 import { scheduleSummary } from "@/lib/askai";
 import { setBuildings } from "@/lib/walk";
@@ -67,6 +67,7 @@ type MetaLite = {
   rmpAvailable: boolean;
   rmpPrior?: number | null;
   scorePriors?: ScorePriors | null;
+  termDates?: Record<string, ExportedTermDates> | null;
 };
 type W = keyof Prefs["weights"];
 
@@ -467,6 +468,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   };
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setPrefs((p) => ({ ...p, [k]: v }));
   const setW = (k: W, v: number) => setPrefs((p) => ({ ...p, weights: { ...p.weights, [k]: v } }));
+  const dates = termDates(term, meta.termDates);
   const termOptions = [meta.next_term, meta.current_term].filter((t, i, a) => a.indexOf(t) === i);
   const missing = result ? result.emptyCourses.map((k) => ({ key: k, why: explainEmpty(inputs.find((x) => x.key === k)!, term, prefs) })) : [];
   const clashes = result && !result.schedules.length ? clashingPairs(inputs, term, prefs) : [];
@@ -1261,10 +1263,10 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                         <Info label="How Expected GPA and the calendar dates are worked out">
                           Expected GPA uses each section&apos;s instructor GPA for that course (GPA dataset), else the course average:{" "}
                           {sched.bundles.map((b) => `${b.course} ${b.gpa === null ? "no data" : fmtGpa(b.gpa)}`).join(", ")}.
-                          {TERM_DATES[term] &&
-                            (TERM_DATES[term].estimated
-                              ? ` Calendar dates are estimates (${TERM_DATES[term].start} to ${TERM_DATES[term].end}); the Registrar hasn't published this term's calendar yet.`
-                              : ` Calendar export: ${TERM_DATES[term].start} to ${TERM_DATES[term].end}, skipping ${breakNames(TERM_DATES[term])}, from the Registrar's academic calendar.`)}{" "}
+                          {dates &&
+                            (dates.estimated
+                              ? ` Calendar dates are estimates (${dates.start} to ${dates.end}); the Registrar hasn't published this term's calendar yet.`
+                              : ` Calendar export: ${dates.start} to ${dates.end}, skipping ${breakNames(dates)}, from the Registrar's academic calendar.`)}{" "}
                           Seats and restrictions: confirm in Self-Service.
                         </Info>
                       )}
@@ -1397,7 +1399,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                     onClick={() => {
                       try {
                         setIcsError(null);
-                        const ics = buildIcs(sched, term, termLabel(term), new Date(), { finals: icsFinals });
+                        const ics = buildIcs(sched, term, termLabel(term), new Date(), { finals: icsFinals, termDates: meta.termDates });
                         const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
                         const a = document.createElement("a");
                         a.href = url;
