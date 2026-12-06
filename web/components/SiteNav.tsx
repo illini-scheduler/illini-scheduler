@@ -5,7 +5,8 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import CartCount from "./CartCount";
 import Logo from "./Logo";
 import SearchBox from "./SearchBox";
-import { NAV } from "@/lib/nav";
+import { NAV, PLAN_MENU } from "@/lib/nav";
+import { isContributor } from "@/lib/team";
 import Icon from "./ui/Icon";
 import useSession from "./useSession";
 import { signOut } from "@/lib/session";
@@ -16,7 +17,10 @@ function isCurrent(path: string, href: string): boolean {
   return p.startsWith(href);
 }
 
-type Panel = "menu" | "search" | "account" | null;
+type Panel = "menu" | "search" | "account" | "plan" | null;
+
+/** The contributors' page (D127), linked from the account menu for contributors only. */
+const CONTRIBUTORS_PATH = "/contributors/";
 
 /** The sign-in page (#390), which comes back to the page you were on. */
 const SIGN_IN_PATH = "/sign-in/";
@@ -32,9 +36,11 @@ const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test
  * it publishes its visible height as `--site-header` so sticky bars below it (the course page's "On this page") sit
  * underneath instead of being covered. Escape or a tap outside closes the menu or the search and returns focus to the
  * button that opened it; "/" opens the search from anywhere that isn't a text field.
- * Signed in with an Illinois account (#379), the header shows it: the NetID opens a row with the full address, Your data
- * and Sign out (in the menu on phones). Signed out, the same spot is a Sign in link to the sign-in page (#384, #390),
- * which comes back here; it shows until the page has loaded, so the header doesn't change width when signed out.
+ * The degree checklist and the schedule builder share the Plan tab, a menu (D127.1); Reviews is a tab of its own.
+ * Signed in with an Illinois account (#379), the header shows it: the NetID opens a row with the full address, Your data,
+ * Contributors for a contributor (D127) and Sign out (in the menu on phones). Signed out, the same spot is a Sign in
+ * link to the sign-in page (#384, #390), which comes back here; it shows until the page has loaded, so the header
+ * doesn't change width when signed out.
  */
 export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string; winter?: boolean }) {
   const path = usePathname() ?? "/";
@@ -46,7 +52,19 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
   const menuBtn = useRef<HTMLButtonElement>(null);
   const deskSearchTab = useRef<HTMLAnchorElement>(null);
   const accountBtn = useRef<HTMLButtonElement>(null);
+  const planBtn = useRef<HTMLButtonElement>(null);
   const session = useSession();
+  const [contributor, setContributor] = useState(false);
+  const email = session?.email ?? null;
+  useEffect(() => {
+    let gone = false;
+    setContributor(false);
+    if (email) isContributor(email).then((yes) => !gone && setContributor(yes), () => {});
+    return () => {
+      gone = true;
+    };
+  }, [email]);
+  const planHere = PLAN_MENU.hrefs.some((h) => isCurrent(path, h));
   const netid = session?.email.split("@")[0] ?? "";
   const signInHere = isCurrent(path, SIGN_IN_PATH);
   const signInHref = signInHere ? SIGN_IN_PATH : `${SIGN_IN_PATH}?${new URLSearchParams({ back: path })}`;
@@ -63,7 +81,14 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
     if (!refocus) return;
     // phones: the Course search row sits in the menu, which is closed now, so focus goes back to Menu
     const desk = deskSearchTab.current?.offsetParent ? deskSearchTab.current : null;
-    (was === "account" && accountBtn.current?.offsetParent ? accountBtn.current : was === "search" && desk ? desk : menuBtn.current)?.focus();
+    (was === "account" && accountBtn.current?.offsetParent
+      ? accountBtn.current
+      : was === "plan" && planBtn.current?.offsetParent
+        ? planBtn.current
+        : was === "search" && desk
+          ? desk
+          : menuBtn.current
+    )?.focus();
   };
 
   // Escape, a tap outside, and the "/" shortcut
@@ -165,70 +190,109 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
         <div className="hidden items-stretch lg:flex">
           <nav aria-label="Main">
             <ul className="flex h-full divide-x divide-white/25 border-x border-white/25">
-              {NAV.filter((n) => n.href !== "/reviews/").map((n) => (
+              {NAV.filter((n) => n.href === "/" || n.href === "/geneds/").map((n) => (
+                <li key={n.href}>{item(n, false)}</li>
+              ))}
+              <li className="relative flex">
+                <button
+                  ref={planBtn}
+                  type="button"
+                  className={`flex h-full items-center gap-2 px-3 whitespace-nowrap xl:px-4 ${planHere || panel === "plan" ? "bg-white/10 font-semibold" : "hover:bg-white/5"} ${planHere ? "shadow-[inset_0_-4px_0_var(--color-orange)]" : ""}`}
+                  aria-expanded={panel === "plan"}
+                  aria-controls="nav-plan-panel"
+                  data-testid="nav-plan"
+                  onClick={() => toggle("plan")}
+                >
+                  <Icon name={PLAN_MENU.icon} className={planHere ? "text-white" : "text-white/70"} />
+                  {PLAN_MENU.label}
+                  <CartCount />
+                  <Icon name={panel === "plan" ? "chevronUp" : "chevronDown"} className="text-white/70" />
+                </button>
+                <ul
+                  id="nav-plan-panel"
+                  hidden={panel !== "plan"}
+                  className="absolute top-full left-0 z-50 w-64 divide-y divide-white/20 border border-white/25 border-t-0 bg-navy shadow-lg"
+                  data-testid="nav-plan-panel"
+                >
+                  {NAV.filter((n) => PLAN_MENU.hrefs.includes(n.href)).map((n) => (
+                    <li key={n.href}>
+                      <Link
+                        href={n.href}
+                        aria-current={isCurrent(path, n.href) ? "page" : undefined}
+                        className={`flex min-h-11 items-center gap-3 px-4 py-2 ${isCurrent(path, n.href) ? "bg-white/10 font-semibold" : "hover:bg-white/5 hover:underline"}`}
+                      >
+                        <Icon name={n.icon} className="text-white/70" />
+                        {n.label}
+                        {n.href === "/schedule/" && <CartCount />}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+              {NAV.filter((n) => n.href === "/reviews/").map((n) => (
                 <li key={n.href}>{item(n, false)}</li>
               ))}
             </ul>
           </nav>
-          <div className="relative flex items-stretch border-r border-white/25">
-            <button
-              ref={accountBtn}
-              type="button"
-              className={`flex items-center gap-2 px-3 whitespace-nowrap xl:px-4 ${panel === "account" || signInHere ? "bg-white/10 font-semibold" : "hover:bg-white/5"} ${session ? "font-semibold" : ""}`}
-              aria-expanded={panel === "account"}
-              aria-controls="account-panel"
-              aria-haspopup="true"
-              {...(session && { "aria-label": `Signed in as ${session.email}`, title: `Signed in as ${session.email}` })}
-              data-testid={session ? "account-button" : "sign-in-menu"}
-              onClick={() => toggle("account")}
-            >
-              <Icon name={panel === "account" ? "x" : "user"} className="text-white/70" />
-              {session ? netid : "Sign in"}
-              <Icon name={panel === "account" ? "chevronUp" : "chevronDown"} className="text-white/70" />
-            </button>
-            <div
-              id="account-panel"
-              hidden={panel !== "account"}
-              className="absolute top-full right-0 z-50 w-72 divide-y divide-white/20 border border-white/25 border-t-0 bg-navy shadow-lg"
-              data-testid="account-panel"
-            >
-              {session ? (
+          {session ? (
+            <div className="relative flex items-stretch border-r border-white/25">
+              <button
+                ref={accountBtn}
+                type="button"
+                className={`flex items-center gap-2 px-3 font-semibold whitespace-nowrap xl:px-4 ${panel === "account" ? "bg-white/10" : "hover:bg-white/5"}`}
+                aria-expanded={panel === "account"}
+                aria-controls="account-panel"
+                aria-haspopup="true"
+                aria-label={`Signed in as ${session.email}`}
+                title={`Signed in as ${session.email}`}
+                data-testid="account-button"
+                onClick={() => toggle("account")}
+              >
+                <Icon name={panel === "account" ? "x" : "user"} className="text-white/70" />
+                {netid}
+                <Icon name={panel === "account" ? "chevronUp" : "chevronDown"} className="text-white/70" />
+              </button>
+              <div
+                id="account-panel"
+                hidden={panel !== "account"}
+                className="absolute top-full right-0 z-50 w-72 divide-y divide-white/20 border border-white/25 border-t-0 bg-navy shadow-lg"
+                data-testid="account-panel"
+              >
                 <p className="px-4 py-3">
                   Signed in as <strong className="break-all">{session.email}</strong>
                 </p>
-              ) : (
-                <Link
-                  href={signInHref}
-                  aria-current={signInHere ? "page" : undefined}
-                  className={`flex min-h-11 items-center gap-3 px-4 py-2 ${signInHere ? "bg-white/10 font-semibold" : "hover:bg-white/5 hover:underline"}`}
-                  data-testid="sign-in-link"
-                >
-                  <Icon name="user" className="text-white/70" />
-                  Sign in
+                <Link href="/your-data/" className="flex min-h-11 items-center gap-3 px-4 py-2 hover:bg-white/5 hover:underline">
+                  <Icon name="lock" className="text-white/70" />
+                  Your data
                 </Link>
-              )}
-              <Link
-                href="/reviews/"
-                aria-current={isCurrent(path, "/reviews/") ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-3 px-4 py-2 ${isCurrent(path, "/reviews/") ? "bg-white/10 font-semibold" : "hover:bg-white/5 hover:underline"}`}
-              >
-                <Icon name="award" className="text-white/70" />
-                Reviews
-              </Link>
-              {session && (
-                <>
-                  <Link href="/your-data/" className="flex min-h-11 items-center gap-3 px-4 py-2 hover:bg-white/5 hover:underline">
-                    <Icon name="lock" className="text-white/70" />
-                    Your data
+                {contributor && (
+                  <Link
+                    href={CONTRIBUTORS_PATH}
+                    aria-current={isCurrent(path, CONTRIBUTORS_PATH) ? "page" : undefined}
+                    className={`flex min-h-11 items-center gap-3 px-4 py-2 ${isCurrent(path, CONTRIBUTORS_PATH) ? "bg-white/10 font-semibold" : "hover:bg-white/5 hover:underline"}`}
+                    data-testid="contributors-link"
+                  >
+                    <Icon name="sliders" className="text-white/70" />
+                    Contributors
                   </Link>
-                  <button type="button" className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left font-semibold hover:bg-white/5 hover:underline" onClick={leave}>
-                    <Icon name="x" className="text-white/70" />
-                    Sign out
-                  </button>
-                </>
-              )}
+                )}
+                <button type="button" className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left font-semibold hover:bg-white/5 hover:underline" onClick={leave}>
+                  <Icon name="x" className="text-white/70" />
+                  Sign out
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <Link
+              href={signInHref}
+              aria-current={signInHere ? "page" : undefined}
+              className={`flex items-center gap-2 border-r border-white/25 px-3 whitespace-nowrap xl:px-4 ${signInHere ? "bg-white/10 font-semibold shadow-[inset_0_-4px_0_var(--color-orange)]" : "hover:bg-white/5 hover:underline"}`}
+              data-testid="sign-in-link"
+            >
+              <Icon name="user" className={signInHere ? "text-white" : "text-white/70"} />
+              Sign in
+            </Link>
+          )}
         </div>
         <div className="flex items-center gap-2 lg:hidden">
           <button ref={menuBtn} type="button" className={btn} aria-expanded={panel === "menu"} aria-controls="mobile-nav" onClick={() => toggle("menu")}>
@@ -252,6 +316,11 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
               <Link href="/your-data/" className="font-semibold underline">
                 Your data
               </Link>
+              {contributor && (
+                <Link href={CONTRIBUTORS_PATH} className="font-semibold underline" data-testid="contributors-mobile">
+                  Contributors
+                </Link>
+              )}
               <button type="button" className="font-semibold underline" onClick={leave}>
                 Sign out
               </button>

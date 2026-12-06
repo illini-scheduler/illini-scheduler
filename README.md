@@ -63,8 +63,9 @@ UTC.
 <details>
 <summary><strong>Every page in detail</strong></summary>
 
-The header has four tabs: **Course search**, **Gen-ed finder**, **Degree checklist** and **Schedule builder**, then a
-Sign in menu with **Reviews** under it (your NetID, Your data and Sign out once you're signed in).
+The header has **Course search**, **Gen-ed finder**, a **Plan** menu with the **Degree checklist** and the **Schedule
+builder**, and **Reviews**, then **Sign in** (your NetID once you're signed in, with Your data, Contributors for
+contributors, and Sign out).
 
 | Page | What it answers |
 | --- | --- |
@@ -81,7 +82,8 @@ the last 90 days with reports; a banner on every page shows maintenance, an open
 **Privacy** (`/privacy/`), **Your data** (`/your-data/`: after an Illinois sign-in, every row the review database holds
 for you, exactly as stored, beside what everyone sees, plus everything saved in this browser, each with Delete) and
 **Terms** (`/terms/`). **Sign in** (`/sign-in/`) has a button for each way to sign in with an Illinois account (Google,
-and Microsoft once it's on).
+and Microsoft once it's on). **Contributors** (`/contributors/`, not in search engines) shows contributors, once
+signed in, the status, the course data's source, the review queue, the last run of each workflow and backend links.
 
 **Best pick score.** One score per professor and course, 0 to 100, from four parts: easiness (the course's GPA,
 % A and withdrawals, recent terms first, and how the professor compares on each), likeability (teaching awards,

@@ -176,8 +176,8 @@ for light and dark backgrounds) are in [docs/brand/](brand/README.md).
 
 ### Navigation
 
-- Four tabs, in the order students use them: Course search, Gen-ed finder, Degree checklist, Schedule builder, then
-  the Sign in menu with Reviews in it (D84). On phones Reviews is the fifth row of the menu. The labels say what the page does, not just its topic ("Degree" told you nothing about what's
+- In the order students use them: Course search, Gen-ed finder, a Plan menu (Degree checklist, Schedule builder, with
+  the cart count on the tab), Reviews, then Sign in (D127.1). On phones the menu lists all five pages as rows. The labels say what the page does, not just its topic ("Degree" told you nothing about what's
   there). The list lives in `web/lib/nav.ts` and feeds the header, the phone menu and the footer (D61, D73, D84). Just
   opened, which the footer used to add, came down with seat tracking (D114).
 - Hairline dividers (white at 25%) between items so each one reads as its own target, and a 16px line icon before
@@ -250,6 +250,7 @@ picked).
 | Status (`/status/`) | Know whether something is broken and what to do instead | One sentence for the whole site, then each part of the site with Working, Partly working, Maintenance or Down and a bar for each of the last 90 days, then Now (open incidents and maintenance, each update newest first) | The same, stacked |
 | Just opened (`/opened/`) | Learn that seats aren't tracked, and where to go instead | A heading and three short paragraphs: why, Course Explorer's closed-to-open email, and the schedule builder link (D114.4) | The same |
 | Reviews | See what students say about a class and its professors, or review one I took | Find reviews (the class box) and Write a review side by side. With a class: its professors on the left (with a box to find one by name above more than 8), the picked professor's reviews by source on the right, after a note when they teach only restricted sections. The form (`?write=1`) fits down to Post review: class, term, professor, hours, major, attendance, take again and difficulty on the left; tags and the comment on the right | Find reviews, then Write a review; then professors, then their reviews |
+| Contributors (`/contributors/`) | See the backend at a glance, as a contributor | Signed out, a Sign in link and why. Signed in as a contributor: the API version, then Status (open incidents), Course data (the build's and site-data's term sources), Reviews (counts and the queue, each with its comment and reasons), Workflows (each one's last run) and Links. Anyone else sees the API's refusal | The same, stacked; the workflow table scrolls sideways |
 | Your data (`/your-data/`) | See everything the site holds about me, as stored, and delete any of it | On the review server: signed out, one Sign in button and why; signed in, the address with Sign out, the reviewer ID, the tables' columns, then each review as stored beside what everyone sees, with Delete. In this browser below: each saved item with Show and Delete, then Delete everything | The same, stacked; each review's two tables one above the other |
 | Schedule builder | Turn my courses into a schedule I can register | Left: Your courses, three must-haves in view (No classes before, Done by, Days off) with "More options", and the priority presets. Right: the summary numbers, the Week / Finals week / Getting there tabs, the calendar and its section rows | Your courses, the must-haves in one line, then the schedule |
 
@@ -265,12 +266,12 @@ picked).
    reading it first.
 5. **One place per thing.** When two blocks show the same information, keep one and link to it from the other (a
    section's seats live in Course Explorer; the course page links each section there).
-6. **Four tabs and a menu.** The header holds Course search, Gen-ed finder, Degree checklist and Schedule builder, then
-   the Sign in menu with Reviews (Part 4, D73, D84).
-   A new page goes in the footer unless it replaces one of them. After the four tabs the header has one dropdown. Signed out it's Sign in, which opens a
-   link to the sign-in page (`/sign-in/`, #384, #390, which comes back to the page you were on) with Reviews right
-   under it. Signed in (#379) it's the NetID, which opens the address, Reviews, Your data and Sign out. On phones
-   Reviews is a tab in the menu, and Sign in or the address with Your data and Sign out are at its end.
+6. **Four tabs, a Plan menu and the account.** The header holds Course search, Gen-ed finder, Plan (a menu with the
+   Degree checklist and the Schedule builder) and Reviews (Part 4, D73, D127.1).
+   A new page goes in the footer unless it replaces one of them. Signed out, the last item is a Sign in link to the
+   sign-in page (`/sign-in/`, #384, #390, which comes back to the page you were on). Signed in (#379) it's the NetID,
+   which opens the address, Your data, Contributors for a contributor (D127) and Sign out. On phones Sign in or the
+   address with Your data, Contributors and Sign out are at the end of the menu.
 7. **Say where it goes.** Every issue that adds to a page names the page, the block it joins, and what it replaces or
    hides ("Where it goes" in the issue templates). Every pull request that changes a page shows it before and after
    at 1280px and 375px.

@@ -273,6 +273,24 @@ npx supabase test db                        # the pgTAP tests
 npx supabase db stop
 ```
 
+### Contributors' page
+
+`/contributors/` (D127) shows a contributor, after an Illinois sign-in, the status file, where the build's and the
+latest export's terms came from, the review database's counts and queue, the last run of each workflow
+(`WORKFLOWS` in `web/lib/team.ts`, from GitHub's public API in the contributor's browser) and links to the Supabase
+dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
+checks the SHA-256 of the lower-case address against `CONTRIBUTOR_HASHES` in `web/lib/team.ts`, and answers 403 to
+anyone else (keeping their sign-in). It reads `public.reported_reviews()` and `public.course_review_summaries` with
+the service key; it never returns a reviewer's or reporter's hash. Decisions on the queue are still made in the SQL
+editor (Moderating reviews).
+
+To add a contributor, add the hash of their address to `CONTRIBUTOR_HASHES` and merge to `main`, which deploys the
+API and the site:
+
+```sh
+printf %s "netid@illinois.edu" | sha256sum
+```
+
 ## Pausing
 
 Supabase pauses a free project after 7 days with too little database activity; "a few user requests to the database

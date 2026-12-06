@@ -14,6 +14,7 @@ import { fromQuery } from "./query";
 import { REPORT_REASONS } from "../../web/lib/reviews";
 import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
+import { isContributor, type TeamOverview } from "../../web/lib/team";
 
 export type ApiOptions = {
   /** a prefix every path has, like Supabase's function name ("/api"); it's removed before routing */
@@ -152,7 +153,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -379,6 +380,34 @@ const ROUTES: Route[] = [
         }
       }
       return json({ status: "signed_out" }, 200, NO_STORE);
+    },
+  },
+  {
+    // The contributors' page (D127): only a contributor's sign-in (web/lib/team.ts) gets the database's counts and the
+    // review queue. Anyone else's sign-in is kept, as it is for Your data, and gets a 403.
+    method: "GET",
+    path: /^\/v1\/team$/,
+    limited: true,
+    run: async ({ request, reviews }) => {
+      if (!reviews?.team) return error(503, "The contributors' page isn't set up on this server yet.");
+      const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+      if (!token) return error(401, "Sign in with your @illinois.edu account to open the contributors' page.");
+      let who;
+      try {
+        who = await reviews.student(token);
+      } catch {
+        return meFailed("sign-in check");
+      }
+      if (!who) return error(401, "Your sign-in has expired. Sign in again.");
+      if (!(await isContributor(who.email, reviews.contributors))) return error(403, "This page is for Illini Scheduler's contributors. Ask a maintainer to add your address.");
+      let db;
+      try {
+        db = await reviews.team();
+      } catch {
+        return meFailed("team overview");
+      }
+      const body: TeamOverview = { email: who.email, version, reviews: { approved: db.approved, courses: db.courses, waiting: db.queue.length, queue: db.queue } };
+      return json(body, 200, NO_STORE);
     },
   },
   {

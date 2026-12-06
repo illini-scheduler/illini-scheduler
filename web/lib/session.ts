@@ -3,6 +3,7 @@
 // never in localStorage. The address shown in the header is read from the token in the browser. Sign out asks the API
 // to delete the sign-in (POST /v1/me/signout), and the database deletes any sign-in older than two hours anyway.
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
+import type { TeamOverview } from "./team";
 
 export const SESSION_KEY = "illini-scheduler:sign-in:v1";
 /** The one-time check for a sign-in this tab started (startSignIn), until Supabase sends the student back. */
@@ -116,12 +117,13 @@ export type MyData = {
 
 export type Answer<T> = { ok: true; value: T } | { ok: false; message: string; signIn: boolean };
 
-async function call<T>(method: string, path: string, token: string, fetcher: typeof fetch): Promise<Answer<T>> {
+/** `ends`: the answers that mean the sign-in is gone (a 403 from GET /v1/team only means "not a contributor"). */
+async function call<T>(method: string, path: string, token: string, fetcher: typeof fetch, ends: number[] = [401, 403]): Promise<Answer<T>> {
   try {
     const res = await fetcher(`${API_URL}${path}`, { method, headers: { Authorization: `Bearer ${token}` } });
     const body = (await res.json().catch(() => null)) as (T & { error?: { message?: string } }) | null;
     if (res.ok && body) return { ok: true, value: body };
-    const signIn = res.status === 401 || res.status === 403;
+    const signIn = ends.includes(res.status);
     if (signIn) clearSession();
     return { ok: false, message: body?.error?.message ?? `The server answered ${res.status}.`, signIn };
   } catch {
@@ -131,6 +133,8 @@ async function call<T>(method: string, path: string, token: string, fetcher: typ
 
 /** Every row the database holds under this sign-in's reviewer ID. */
 export const loadMyData = (token: string, fetcher: typeof fetch = fetch) => call<MyData>("GET", "/v1/me", token, fetcher);
+/** The contributors' page (GET /v1/team, D127): the database's counts and the review queue, for a contributor only. */
+export const loadTeam = (token: string, fetcher: typeof fetch = fetch) => call<TeamOverview>("GET", "/v1/team", token, fetcher, [401]);
 /** Delete one of the student's reviews by its id (`public_id`). */
 export const deleteMyReview = (token: string, id: string, fetcher: typeof fetch = fetch) =>
   call<{ deleted: number }>("DELETE", `/v1/me/reviews/${encodeURIComponent(id)}`, token, fetcher);

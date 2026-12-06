@@ -77,8 +77,7 @@ const RMP = {
 
 test("the first view offers both: find reviews and write one", async ({ page }) => {
   await page.goto("./");
-  await page.getByTestId("sign-in-menu").click();
-  await page.getByTestId("account-panel").getByRole("link", { name: "Reviews" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Reviews" }).click(); // its own tab (D127.1)
   await expect(page.getByRole("heading", { name: "Reviews", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Find reviews" })).toBeInViewport();
   await expect(page.getByRole("combobox", { name: "Class" })).toBeInViewport();

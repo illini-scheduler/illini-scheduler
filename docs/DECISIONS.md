@@ -2689,3 +2689,17 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   Central time, green when nothing did. Quiet incidents don't colour a bar. Hovering a bar names the day and the
   incidents; screen readers get one label with the number of days with problems. There's no uptime percentage: the
   file knows incidents, not minutes of downtime.
+
+## A contributors' page, and a Plan menu in the header (2026-12-06)
+
+- **D127 Contributors see the backend on one page.** `/contributors/` puts the status, the course data's sources (the
+  build's and site-data's), the review queue, each workflow's last run and the Supabase links in one place, after an
+  Illinois sign-in. The API decides who sees the database's part: `GET /v1/team` answers only a sign-in whose address
+  hashes to one in `CONTRIBUTOR_HASHES` (`web/lib/team.ts`); the browser's own check only decides whether the header
+  shows the link. The list holds SHA-256 hashes, not addresses, so the repository doesn't publish contributors'
+  addresses; a hash of a known NetID can still be checked, so the list isn't a secret, only not plain text. The page
+  reads; decisions on reviews stay in the SQL editor with `decide_review`. It isn't in search engines (`noindex`).
+- **D127.1 A Plan menu, and Reviews a tab again.** The header is Course search, Gen-ed finder, Plan (a menu with the
+  Degree checklist and the Schedule builder, the cart count on the tab), Reviews, then the account. Replaces D84's
+  Reviews in the Sign in menu: signed out, Sign in is a plain link to the sign-in page; signed in, the NetID menu has
+  Your data, Contributors (contributors only) and Sign out. On phones the menu still lists every page as a row.

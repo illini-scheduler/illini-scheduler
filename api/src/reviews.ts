@@ -6,6 +6,7 @@
 // which needs the same sign-in, so one person can't hide a review alone).
 import { contactProblem, postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
 import { filterComment } from "../../web/lib/wordfilter";
+import type { QueuedReview } from "../../web/lib/team";
 
 /**
  * A review as the database takes it: the answers, the keyed hash of who wrote it, and whether the comment had a slur
@@ -44,7 +45,14 @@ export type ReviewConfig = {
   hashKey: string;
   /** false when this address has posted or reported too often (limit.ts); no limit when left out */
   limit?: (key: string) => boolean;
+  /** the contributors' page (GET /v1/team, D127): how many reviews show, and the queue; 503 when left out */
+  team?: () => Promise<TeamDb>;
+  /** the contributors' address hashes (default: CONTRIBUTOR_HASHES in web/lib/team.ts); tests pass their own */
+  contributors?: readonly string[];
 };
+
+/** What the database tells the contributors' page: counts and the queue, never a reviewer's or reporter's hash. */
+export type TeamDb = { approved: number; courses: number; queue: QueuedReview[] };
 
 /** Only addresses at the university count. */
 export const ILLINOIS = /^[^@\s]+@illinois\.edu$/i;
@@ -109,7 +117,7 @@ export function fromIllinoisTenant(u: AuthUser): boolean {
 }
 
 /** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */
-export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> {
+export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> & { team: () => Promise<TeamDb> } {
   const base = projectUrl.replace(/\/+$/, "");
   const call = async (fn: string, args: unknown): Promise<unknown> => {
     const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
@@ -141,6 +149,14 @@ export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher:
       const out = await call("delete_my_rows", { who: reviewer, one: id });
       if (typeof out === "number" && Number.isInteger(out)) return out;
       throw new Error("delete_my_rows gave an unexpected answer");
+    },
+    team: async () => {
+      const queue = await call("reported_reviews", {});
+      const res = await fetcher(`${base}/rest/v1/course_review_summaries?select=reviews`, { headers: serviceHeaders(serviceKey) });
+      if (!res.ok) throw new Error(`course_review_summaries answered ${res.status}`);
+      const rows = (await res.json()) as { reviews?: unknown }[];
+      if (!Array.isArray(queue) || !Array.isArray(rows)) throw new Error("the team overview gave an unexpected answer");
+      return { approved: rows.reduce((n, r) => n + (Number(r.reviews) || 0), 0), courses: rows.length, queue: queue as QueuedReview[] };
     },
     forget: async (id) => {
       const res = await fetcher(`${base}/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: "DELETE", headers: serviceHeaders(serviceKey) });

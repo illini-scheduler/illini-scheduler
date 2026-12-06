@@ -6,6 +6,7 @@ import { memoryLimiter } from "../src/limit";
 import { checkReview, fromIllinoisTenant, ILLINOIS_TENANT, reportReason, reviewerHash, serviceKeyFrom, supabaseReviews, type MyRows, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
 import type { ReviewPost } from "../../web/lib/reviews";
 import { rot13 } from "../../web/lib/wordfilter";
+import { addressHash, CONTRIBUTOR_HASHES, isContributor, type QueuedReview } from "../../web/lib/team";
 
 // POST /v1/reviews (#132, D100) on the MCP server's test data: CS 124 is taught by challen|geoffrey and lewis|colleen.
 const DATA = path.join(import.meta.dirname, "..", "..", "mcp", "test", "fixtures", "data");
@@ -280,6 +281,92 @@ describe("Your data: /v1/me (#378)", () => {
     expect(res.status).toBe(503);
     expect(JSON.stringify(logged.mock.calls)).not.toMatch(/illinois|netid|[0-9a-f]{64}/i);
     logged.mockRestore();
+  });
+});
+
+describe("the contributors' page: GET /v1/team (D127)", () => {
+  const QUEUED: QueuedReview = {
+    id: ID,
+    subject: "CS",
+    number: "124",
+    term: "2026-fa",
+    professor: null,
+    comment: "A comment someone reported.",
+    tags: [],
+    status: "approved",
+    status_reason: null,
+    reasons: ["Spam or fake"],
+    reports: 1,
+    first_reported: "2026-12-05T12:00:00Z",
+  };
+  async function team({ who = STUDENT as Student | null, fails = false, on = true } = {}) {
+    const cfg = {
+      store: vi.fn(),
+      report: vi.fn(),
+      student: vi.fn(async (token: string) => (token === "good" ? who : null)),
+      forget: vi.fn(),
+      mine: vi.fn(),
+      deleteMine: vi.fn(),
+      hashKey: KEY,
+      contributors: [await addressHash("netid2@illinois.edu")],
+      team: on
+        ? vi.fn(async () => {
+            if (fails) throw new Error("down");
+            return { approved: 12, courses: 4, queue: [QUEUED] };
+          })
+        : undefined,
+    };
+    const api = createApi(() => dataSource(DATA), { reviews: cfg as never });
+    const get = (token: string | null = "good") => api.fetch(new Request("https://api.test/v1/team", { headers: token ? { Authorization: `Bearer ${token}` } : {} }));
+    return { cfg, get };
+  }
+
+  it("answers a contributor's sign-in with the counts and the queue, and keeps the sign-in", async () => {
+    const { cfg, get } = await team();
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    const body = await res.json();
+    expect(body).toMatchObject({ email: STUDENT.email, reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED] } });
+    expect(typeof body.version).toBe("string");
+    expect(cfg.forget).not.toHaveBeenCalled();
+  });
+
+  it("refuses no sign-in, an expired one and anyone who isn't a contributor, without reading the database", async () => {
+    const t = await team();
+    expect((await t.get(null)).status).toBe(401);
+    expect((await t.get("bad")).status).toBe(401);
+    const other = await team({ who: { id: "u2", email: "someone@illinois.edu" } });
+    const res = await other.get();
+    expect(res.status).toBe(403);
+    expect(await message(res)).toMatch(/contributors/);
+    expect(other.cfg.team).not.toHaveBeenCalled();
+    expect(other.cfg.forget).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 when the database can't be read or the page isn't set up", async () => {
+    expect((await (await team({ fails: true })).get()).status).toBe(503);
+    expect((await (await team({ on: false })).get()).status).toBe(503);
+  });
+
+  it("isContributor compares the trimmed, lower-case address's SHA-256 with the list", async () => {
+    expect(await addressHash("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    const list = [await addressHash("a@illinois.edu")];
+    expect(await isContributor(" A@Illinois.edu ", list)).toBe(true);
+    expect(await isContributor("b@illinois.edu", list)).toBe(false);
+    expect(CONTRIBUTOR_HASHES.every((h) => /^[0-9a-f]{64}$/.test(h))).toBe(true);
+  });
+
+  it("supabaseReviews.team: the queue from reported_reviews and the counts from course_review_summaries", async () => {
+    const calls: string[] = [];
+    const fetcher = vi.fn(async (url: string, init: RequestInit = {}) => {
+      calls.push(`${init.method ?? "GET"} ${url}`);
+      if (url.endsWith("/rpc/reported_reviews")) return new Response(JSON.stringify([QUEUED]));
+      return new Response(JSON.stringify([{ reviews: 3 }, { reviews: 2 }]));
+    });
+    const s = supabaseReviews("https://x.supabase.co", "k", fetcher as unknown as typeof fetch);
+    expect(await s.team()).toEqual({ approved: 5, courses: 2, queue: [QUEUED] });
+    expect(calls).toEqual(["POST https://x.supabase.co/rest/v1/rpc/reported_reviews", "GET https://x.supabase.co/rest/v1/course_review_summaries?select=reviews"]);
   });
 });
 

@@ -67,7 +67,6 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await page.goto("./");
   await expect(page.getByTestId("account-button")).toHaveCount(0);
   // signed out: the header offers Sign in, to the sign-in page and back here (#384, #390)
-  await page.getByTestId("sign-in-menu").click();
   const signIn = page.getByTestId("sign-in-link");
   await expect(signIn).toHaveText("Sign in");
   await expect(signIn).toHaveAttribute("href", /\/sign-in\/\?back=%2F$/);
@@ -112,7 +111,6 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await account.click();
   await page.getByTestId("account-panel").getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByTestId("account-button")).toHaveCount(0);
-  await page.getByTestId("sign-in-menu").click();
   await expect(page.getByTestId("sign-in-link")).toBeVisible();
   expect(b.signedOut).toEqual([`Bearer ${TOKEN}`]);
   expect(await page.evaluate(() => sessionStorage.getItem("illini-scheduler:sign-in:v1"))).toBeNull();
@@ -195,7 +193,6 @@ test("an expired sign-in isn't shown as signed in", async ({ page }) => {
   await page.goto("./your-data/");
   await expect(page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois account" })).toBeVisible();
   await expect(page.getByTestId("account-button")).toHaveCount(0);
-  await page.getByTestId("sign-in-menu").click();
   await expect(page.getByTestId("sign-in-link")).toBeVisible();
 });
 

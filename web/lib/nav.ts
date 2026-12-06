@@ -2,7 +2,8 @@ import type { IconName } from "@/components/ui/Icon";
 
 /** The main pages, in two words, in the order a student uses them (site header). The gen-ed finder is a tab of its own
  * again, next to Course search (DECISIONS D73). Just opened came down with seat tracking (D114). Summer classes are in
- * the gen-ed finder, course pages and search, not a page of their own (#121). Reviews is a fifth tab (#128, D84). */
+ * the gen-ed finder, course pages and search, not a page of their own (#121). Reviews is a tab of its own again, not
+ * in the Sign in menu (#128, D127.1). */
 export const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Course search", icon: "search" },
   { href: "/geneds/", label: "Gen-ed finder", icon: "layers" },
@@ -10,6 +11,9 @@ export const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/schedule/", label: "Schedule builder", icon: "calendar" },
   { href: "/reviews/", label: "Reviews", icon: "award" },
 ];
+
+/** The header's Plan menu (D127.1): the degree checklist and the schedule builder share one tab on wide screens. */
+export const PLAN_MENU: { label: string; icon: IconName; hrefs: string[] } = { label: "Plan", icon: "calendar", hrefs: ["/degree/", "/schedule/"] };
 
 /** The footer's link groups. External links start with https. */
 export const FOOTER: { title: string; links: { href: string; label: string }[] }[] = [

@@ -189,6 +189,18 @@ export function openApi(version: string, origin: string) {
           responses: { "200": { description: "`{\"status\": \"signed_out\"}`" } },
         },
       },
+      "/v1/team": {
+        get: {
+          operationId: "teamOverview",
+          summary:
+            "The contributors' page (D127): how many reviews show, on how many courses, and the queue of reported reviews (never who wrote or reported them). Needs a contributor's sign-in (Authorization: Bearer)",
+          responses: {
+            "200": { description: "`email`, `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`)" },
+            "401": { description: "No sign-in, or it expired" },
+            "403": { description: "Not a contributor's address" },
+          },
+        },
+      },
     },
     components: {
       schemas: {

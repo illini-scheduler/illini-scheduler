@@ -37,7 +37,11 @@ test("a CRN typed in the schedule builder adds the course with that section lock
 test("the nav names every page in two words and marks the current one", async ({ page }) => {
   await page.goto("./geneds/");
   const nav = page.getByRole("navigation", { name: "Main" });
-  for (const label of ["Course search", "Gen-ed finder", "Degree checklist", "Schedule builder"]) await expect(nav.getByRole("link", { name: label })).toBeVisible();
+  for (const label of ["Course search", "Gen-ed finder", "Reviews"]) await expect(nav.getByRole("link", { name: label })).toBeVisible();
+  // the degree checklist and the schedule builder are in the Plan menu (D127.1)
+  await page.getByTestId("nav-plan").click();
+  for (const label of ["Degree checklist", "Schedule builder"]) await expect(nav.getByRole("link", { name: label })).toBeVisible();
+  await page.keyboard.press("Escape");
   // the footer lists the same pages
   const footer = page.getByRole("navigation", { name: "Footer" });
   await expect(footer.getByRole("link", { name: "Gen-ed finder" })).toBeVisible();

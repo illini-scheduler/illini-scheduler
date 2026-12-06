@@ -17,6 +17,9 @@ history).
 - **Top gen-eds** on the home page shows 4 top gen-ed courses at a time and moves to the next 4 every 5 seconds, over
   4 pages. Hovering or the pause icon stops it, and **All gen-eds** stays at the bottom.
 - The **Sign in** page is centred.
+- A **Contributors** page (`/contributors/`) for the people who build the site: after an Illinois sign-in it shows
+  the status, where tonight's course data came from, the review queue, the last run of each workflow and links to the
+  backend. Only contributors' addresses can open it.
 - A **Status** page (`/status/`, in the footer) shows whether the website, the course data, the API and reviews are
   working, with a bar for each of the last 90 days, each incident's updates and, afterwards, what happened. A banner at the top of every page shows
   planned maintenance, an open problem, or that tonight's sections came from the backup copy of Course Explorer
@@ -24,6 +27,8 @@ history).
 
 ### Changed
 
+- The header: **Degree checklist** and **Schedule builder** are now in one **Plan** menu, **Reviews** is a tab of its
+  own again, and **Sign in** is a plain link instead of a menu.
 - The **best pick score** no longer uses Rate My Professors. It is now easiness (the course's GPA, % A and
   withdrawals, recent terms counting more, and how the professor compares), likeability (teaching awards, adjusted
   for how common they are in the department, then reviews posted on this site, which count more from 5, 10 and 20
