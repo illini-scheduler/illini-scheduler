@@ -55,13 +55,39 @@ describe("status file (D124)", () => {
     expect(bannerFor(s, null, NOW)).toBeNull();
     expect(bannerFor(s, "Backup data.", NOW)).toMatchObject({ level: "warning", text: "Backup data." });
     s.incidents = [inc({ title: "Minor" }), inc({ id: "big", title: "Major", impact: "major" }), inc({ id: "q", title: "Quiet", impact: "major", quiet: true })];
-    expect(bannerFor(s, "Backup data.", NOW)).toMatchObject({ level: "outage", text: "Major.", key: "incident:big:1" });
+    expect(bannerFor(s, "Backup data.", NOW)).toMatchObject({ level: "outage", text: "Major.", key: "incident:big:major" });
     s.maintenance = [{ id: "m", title: "Move", components: ["site"], starts_at: "2026-12-06T14:00:00Z", ends_at: "2026-12-06T16:00:00Z", text: "Back soon." }];
     expect(bannerFor(s, null, NOW)).toMatchObject({ level: "maintenance", text: "Move. Back soon." });
     s.banner = { level: "info", text: "Hello", until: "2026-12-06T14:59:00Z" };
     expect(bannerFor(s, null, NOW)?.text).toBe("Move. Back soon."); // the banner ran out
     s.banner.until = null;
     expect(bannerFor(s, null, NOW)).toMatchObject({ level: "info", text: "Hello" });
+  });
+
+  it("the banner's key names the incident, not its updates, so Hide lasts until another incident or an outage (D129)", () => {
+    const s = base();
+    s.incidents = [inc({ id: "x", title: "Data" })];
+    const first = bannerFor(s, null, NOW)!.key;
+    s.incidents[0].updates = [...s.incidents[0].updates, { at: "2026-12-06T14:00:00Z", status: "monitoring", text: "Better." }];
+    expect(bannerFor(s, null, NOW)!.key).toBe(first); // a new update doesn't bring a hidden banner back
+    s.incidents[0].impact = "major";
+    expect(bannerFor(s, null, NOW)).toMatchObject({ level: "outage" });
+    expect(bannerFor(s, null, NOW)!.key).not.toBe(first); // turning into an outage does
+    s.incidents.push(inc({ id: "y", title: "Other", impact: "major" }));
+    expect(new Set(s.incidents.map((i) => bannerFor({ ...s, incidents: [i] }, null, NOW)!.key)).size).toBe(2);
+  });
+
+  it("a green Fixed banner for a day after an incident is resolved, saying what works again (D129)", () => {
+    const s = base();
+    const done = (at: string, quiet = false) =>
+      inc({ id: `r${at}`, title: "Missing restrictions", resolved_at: at, quiet, updates: [{ at, status: "resolved", text: "Both terms come from Course Explorer again." }] });
+    s.incidents = [done("2026-12-06T10:00:00Z")];
+    expect(bannerFor(s, null, NOW)).toMatchObject({ level: "operational", text: "Both terms come from Course Explorer again.", key: "fixed:r2026-12-06T10:00:00Z" });
+    expect(bannerFor(s, "Backup data.", NOW)).toMatchObject({ level: "warning" }); // anything still wrong comes first
+    s.incidents = [done("2026-12-04T10:00:00Z")];
+    expect(bannerFor(s, null, NOW)).toBeNull(); // over a day ago
+    s.incidents = [done("2026-12-06T10:00:00Z", true)];
+    expect(bannerFor(s, null, NOW)).toBeNull(); // quiet incidents never had a banner
   });
 
   it("dailyBars: 90 days in Central time, today last, each the worst state that day; quiet incidents don't count (D126.2)", () => {

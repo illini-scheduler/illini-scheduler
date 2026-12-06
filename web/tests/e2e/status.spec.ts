@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { STATUS_URL, type Status } from "../../lib/status";
+import { needsFullData } from "./full-data";
 
 const FILE: Status = JSON.parse(fs.readFileSync(path.join(process.cwd(), "..", "status", "status.json"), "utf8"));
 
@@ -31,6 +32,52 @@ test("the banner shows the live status file's message on every page, and Hide ke
   await page.getByRole("contentinfo").getByRole("link", { name: "Gen-ed finder" }).click(); // moving around the site
   await expect(page).toHaveURL(/\/geneds\/$/);
   await expect(page.getByTestId("status-banner")).toHaveCount(0);
+  await page.reload(); // and through a reload (D129)
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId("status-banner")).toHaveCount(0);
+});
+
+const incident = (id: string, impact: "minor" | "major", over: object = {}) => ({
+  id,
+  title: `Incident ${id}`,
+  impact,
+  components: ["data"],
+  started_at: "2026-12-05T20:00:00Z",
+  resolved_at: null,
+  updates: [{ at: "2026-12-05T20:00:00Z", status: "identified" as const, text: "Looking into it." }],
+  ...over,
+});
+
+test("Hide lasts through new updates and reloads; another incident shows the banner again (D129)", async ({ page }) => {
+  let file: Partial<Status> = { incidents: [incident("a", "minor")] };
+  await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
+  await page.route(STATUS_URL, (r) => r.fulfill({ json: { ...FILE, maintenance: [], banner: null, ...file } }));
+  await page.goto("./geneds/");
+  const banner = page.getByTestId("status-banner");
+  await expect(banner).toHaveAttribute("data-level", "warning");
+  await banner.getByRole("button", { name: "Hide" }).click();
+  await expect(banner).toBeHidden();
+  // a new update on the same incident: still hidden
+  file = { incidents: [incident("a", "minor", { updates: [{ at: "2026-12-05T21:00:00Z", status: "monitoring", text: "Better." }, ...incident("a", "minor").updates] })] };
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId("status-banner")).toHaveCount(0);
+  // a different incident: shown, and red when it's an outage
+  file = { incidents: [incident("b", "major")] };
+  await page.reload();
+  await expect(banner).toContainText("Outage: Incident b.");
+  await expect(banner).toHaveAttribute("data-level", "outage");
+  expect(await page.evaluate(() => localStorage.getItem("illini-scheduler:banner-hidden:v1"))).toContain("incident:a:minor");
+});
+
+test("a resolved incident shows a green Fixed banner with what works again (D129)", async ({ page }) => {
+  needsFullData(); // with backup data, the yellow data notice comes first
+  const at = new Date(Date.now() - 3600000).toISOString();
+  await live(page, { incidents: [incident("c", "minor", { resolved_at: at, updates: [{ at, status: "resolved", text: "Both terms come from Course Explorer again." }] })] });
+  await page.goto("./");
+  const banner = page.getByTestId("status-banner");
+  await expect(banner).toContainText("Fixed: Both terms come from Course Explorer again.");
+  await expect(banner).toHaveAttribute("data-level", "operational");
 });
 
 test("an open incident is the banner, and the status page shows its timeline from the live file", async ({ page }) => {

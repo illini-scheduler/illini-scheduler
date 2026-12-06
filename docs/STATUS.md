@@ -10,9 +10,13 @@ sign of trouble to the report afterwards. The rules behind it are DECISIONS D124
   working, red for down, blue for maintenance; today on the right, and hovering a bar names the day and the
   incident); open incidents and maintenance with every update; and the last 90
   days, each with its report. The footer links it.
-- **The banner** at the top of every page: a banner someone set, maintenance under way, the worst open incident, or
-  the build's own notice that its data came from the backup copy of Course Explorer. Hide closes it while the student moves around
-  the site, without storing anything; a reload or the next update shows it again.
+- **The banner** at the top of every page: a banner someone set, maintenance under way, the worst open incident, the
+  build's own notice that its data came from the backup copy of Course Explorer, or, for a day after an incident is
+  resolved, a green "Fixed" with its resolving update. Green when something's fixed, yellow when part of the site is
+  partly working, red when it's down, blue for maintenance and other news (D129). Hide keeps that message hidden in
+  the student's browser (`illini-scheduler:banner-hidden:v1`, on Your data) through reloads and new updates; another
+  incident, or the same one turning into an outage, shows a banner again. So write the resolving update as what works
+  again: it's the green banner's text.
 
 Both read one file, [`status/status.json`](../status/status.json): the copy in the build, then the live one from GitHub
 (`raw.githubusercontent.com`, cached for up to 5 minutes), so an update shows without a deploy. Pushing a change to

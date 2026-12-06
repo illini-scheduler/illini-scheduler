@@ -2714,3 +2714,16 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   repository. Each job is scheduled at both UTC hours and runs only in the one that is the right Central hour, so it
   follows daylight saving time. GitHub's schedules stay as backups. A paused project starts nothing (keepalive.yml
   keeps it awake).
+
+## The banner: Hide that lasts, and green, yellow and red (2026-12-06)
+
+- **D129 Hide lasts until another incident.** Replaces D124.1's Hide, which lasted until a reload or the next update,
+  so a student who hid the backup-data banner saw it on every visit for days. A banner's key is now the incident and
+  its impact (`incident:<id>:<impact>`), the maintenance window, the set banner's text, the data notice or the fixed
+  incident, not its updates; `StatusBanner` keeps the last 20 hidden keys in localStorage
+  (`illini-scheduler:banner-hidden:v1`, listed on Your data). A new update doesn't bring it back; another incident, or
+  the same one becoming an outage, does.
+- **D129.1 Green, yellow, red.** Red (`outage`) for a major incident, yellow (`warning`) for a minor one or the data
+  notice, and green (`operational`, new) for a day after an incident is resolved, with its resolving update as the text
+  ("Fixed: Both terms come from Course Explorer again..."). Info and maintenance stay blue. A set banner may use
+  `operational` too. Quiet incidents get no banner, green or otherwise.

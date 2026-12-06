@@ -14,7 +14,8 @@ test("the footer links to the privacy page, which lists what's stored and delete
   await expect(page).toHaveURL(/\/privacy\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
   const table = page.getByTestId("stored-keys");
-  await expect(table.locator("tbody tr")).toHaveCount(10);
+  await expect(table.locator("tbody tr")).toHaveCount(11);
+  await expect(table).toContainText("illini-scheduler:banner-hidden:v1"); // the banners you hid (D129)
   // the watch list went with Just opened (#409): listed as no longer saved, and already deleted on the first page
   await expect(page.getByTestId("retired-keys")).toContainText("illini-scheduler:watch:v1");
   expect(await page.evaluate(() => localStorage.getItem("illini-scheduler:watch:v1"))).toBeNull();
