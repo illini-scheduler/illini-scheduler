@@ -34,6 +34,7 @@ contributors. Setup and commands are in the [README](../README.md), and planned 
 | --- | --- | --- |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Branches, commits, pull requests, versions and how a release is made | Before your first pull request or release |
 | [ISSUES-AND-PRS.md](ISSUES-AND-PRS.md) | How to write an issue (task, parent, data, bug) and a pull request: titles, templates, labels, milestones, assignees | Before opening your first issue or pull request |
+| [../SECURITY.md](../SECURITY.md) | How to report a vulnerability privately, what's in scope and what isn't, and the rules for testing | Before reporting a security problem, or when one is reported to you |
 | [AI-USE.md](AI-USE.md) | How AI tools are used to build the site, what the site sends to them (nothing), and how AI tools may read its data | Before using an AI coding tool here |
 | [../AGENTS.md](../AGENTS.md) | The instructions AI coding tools read, copied to `CLAUDE.md` for Claude Code | Changing how AI tools should work in this repository |
 

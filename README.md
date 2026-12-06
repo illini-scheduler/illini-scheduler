@@ -260,6 +260,7 @@ organization, and don't create that repository, until the site has its own domai
 | [docs/API.md](docs/API.md) | Every public JSON file and field, and the HTTP API |
 | [docs/BACKEND.md](docs/BACKEND.md) | The HTTP API and review database on Supabase |
 | [illini-scheduler/data](https://github.com/illini-scheduler/data) | The pipeline, the degree and credit data formats (`docs/DEGREE-DATA.md`, `docs/AP-CREDIT.md`) and the fixtures |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability privately, and what's in scope |
 | [docs/README.md](docs/README.md) | The full index |
 
 ## Licence
