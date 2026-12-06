@@ -106,6 +106,8 @@ describe("status file (D124)", () => {
     const by = Object.fromEntries(bars.map((b) => [b.day, b.state]));
     expect([by["2026-12-02"], by["2026-12-03"], by["2026-12-04"], by["2026-12-05"]]).toEqual(["operational", "outage", "degraded", "operational"]);
     expect(bars.find((b) => b.day === "2026-12-03")?.titles).toEqual(["Broken", "Broken"]);
+    expect(bars.find((b) => b.day === "2026-12-03")?.ids).toEqual(["a", "b"]); // the hover card's incidents (D130)
+    expect(bars.find((b) => b.day === "2026-12-05")?.ids).toEqual([]);
     expect(dailyBars(s, "site", NOW).every((b) => b.state === "operational")).toBe(true);
   });
 

@@ -27,6 +27,8 @@ history).
 
 ### Changed
 
+- The **Status** page: hover over or tap a day's bar to see that day's problems, every update and what happened. The
+  separate "Now" list is gone.
 - The status banner: **Hide** now keeps it hidden in your browser until a different problem comes up, instead of
   only until you reload. It's green when something has just been fixed, yellow when part of the site is partly
   working and red when it's down.

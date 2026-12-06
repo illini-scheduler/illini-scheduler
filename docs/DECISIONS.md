@@ -2727,3 +2727,12 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   notice, and green (`operational`, new) for a day after an incident is resolved, with its resolving update as the text
   ("Fixed: Both terms come from Course Explorer again..."). Info and maintenance stay blue. A set banner may use
   `operational` too. Quiet incidents get no banner, green or otherwise.
+
+## The status page: a day's incidents on its bar (2026-12-06)
+
+- **D130 Hover or tap a bar instead of the Now list.** Each day's bar opens a card under the bars with the incidents
+  and maintenance that touched it (`DayBar.ids` from `dailyBars`): each incident's parts of the site, when, every
+  update newest first and the report. Hover shows it; a day with problems is a button, so a tap or Enter keeps it
+  open and Escape or a tap elsewhere closes it; days without problems aren't tab stops (360 bars would be). The Now
+  list (open incidents and maintenance) is gone, since today's bar holds the same; maintenance not yet started has no
+  bar, so it stays listed as Maintenance coming up. Replaces the bars' `title` tooltips (D126.2).
