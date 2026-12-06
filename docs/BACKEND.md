@@ -273,6 +273,34 @@ npx supabase test db                        # the pgTAP tests
 npx supabase db stop
 ```
 
+### Starting the nightly runs
+
+GitHub starts scheduled workflows late or skips them (on 2026-12-06 none of the data read's four hourly tries ran in
+Course Explorer's 3am to 7am Central window), so the database starts the two that matter (D128,
+`supabase/migrations/20261206000000_start_nightly.sql`). Two pg_cron jobs call `private.start_workflow`, which asks
+GitHub's API to run a workflow on `main` through pg_net:
+
+| Job | When (Central) | Starts |
+| --- | --- | --- |
+| `start-nightly-data` | 3:05am | illini-scheduler/data `nightly.yml`, the data read (about 40 minutes) |
+| `start-site-deploy` | 5:00am | `pages.yml`, the deploy with that data |
+
+pg_cron runs in UTC, so each job is scheduled at both UTC hours its Central time can be and does nothing in the wrong
+one. A run started this way always reads; the GitHub schedules stay as backups and skip once today's data is in.
+
+It needs a fine-grained GitHub token in Supabase Vault, set once and again before it expires:
+
+1. github.com/settings/personal-access-tokens/new: resource owner illini-scheduler, only the repositories `data`
+   and `illini-scheduler`, permission **Actions: Read and write** and nothing else, expiry at most a year.
+2. In the project's SQL editor, `select vault.create_secret('<token>', 'github_actions_token');` (to replace it:
+   `select vault.update_secret((select id from vault.secrets where name = 'github_actions_token'), '<token>');`).
+
+To check: `select private.start_workflow('illini-scheduler/illini-scheduler', 'pages.yml', extract(hour from now() at time zone 'America/Chicago')::int);`
+starts a deploy now and answers `started` (`no_token` without the secret). GitHub's answer is in
+`select status_code, content from net._http_response order by created desc limit 5;` for 6 hours: 204 worked, 401 is a
+bad or expired token, 403 a token without Actions: write, 404 a repository the token can't see. The jobs' runs are in
+`cron.job_run_details`.
+
 ### Contributors' page
 
 `/contributors/` (D127) shows a contributor, after an Illinois sign-in, the status file, where the build's and the

@@ -2703,3 +2703,14 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   Degree checklist and the Schedule builder, the cart count on the tab), Reviews, then the account. Replaces D84's
   Reviews in the Sign in menu: signed out, Sign in is a plain link to the sign-in page; signed in, the NetID menu has
   Your data, Contributors (contributors only) and Sign out. On phones the menu still lists every page as a row.
+
+## The database starts the nightly runs (2026-12-06)
+
+- **D128 pg_cron, not GitHub's schedule, starts the data read and the deploy.** GitHub ran none of the data read's
+  hourly tries in Course Explorer's 3am to 7am Central window on 2026-12-06 (one ran at 11:17am and stopped, as it
+  should), so the site kept the backup copy, without restrictions, another day. The Supabase database, already awake
+  for sign-ins, starts `nightly.yml` at 3:05am and `pages.yml` at 5:00am Central through GitHub's workflow_dispatch,
+  with a fine-grained token limited to Actions on the two repositories, kept in Supabase Vault, never in the
+  repository. Each job is scheduled at both UTC hours and runs only in the one that is the right Central hour, so it
+  follows daylight saving time. GitHub's schedules stay as backups. A paused project starts nothing (keepalive.yml
+  keeps it awake).
