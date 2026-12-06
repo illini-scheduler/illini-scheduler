@@ -127,7 +127,8 @@ export function centralDay(t: number): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
 }
 
-export type DayBar = { day: string; state: State; titles: string[] };
+/** `ids`: the incidents and maintenance windows that touched the day, which its hover card shows (D130). */
+export type DayBar = { day: string; state: State; titles: string[]; ids: string[] };
 
 /**
  * One bar a day for a part of the site, oldest first, the last one today (D126.2): the worst state an incident or a
@@ -141,8 +142,9 @@ export function dailyBars(s: Status, component: string, now = Date.now(), days =
     day: new Date(Date.UTC(y, m - 1, d - (days - 1 - i))).toISOString().slice(0, 10),
     state: "operational" as State,
     titles: [],
+    ids: [],
   }));
-  const mark = (from: number, to: number, st: State, title: string) => {
+  const mark = (from: number, to: number, st: State, title: string, id: string) => {
     if (Number.isNaN(from)) return;
     const a = centralDay(from);
     const b = centralDay(Math.min(Number.isNaN(to) ? now : to, now));
@@ -150,13 +152,14 @@ export function dailyBars(s: Status, component: string, now = Date.now(), days =
       if (bar.day >= a && bar.day <= b) {
         if (rank[st] > rank[bar.state]) bar.state = st;
         bar.titles.push(title);
+        bar.ids.push(id);
       }
   };
   for (const i of s.incidents)
     if (!i.quiet && i.components.includes(component))
-      mark(Date.parse(i.started_at), i.resolved_at ? Date.parse(i.resolved_at) : now, i.impact === "major" ? "outage" : i.impact === "maintenance" ? "maintenance" : "degraded", i.title);
+      mark(Date.parse(i.started_at), i.resolved_at ? Date.parse(i.resolved_at) : now, i.impact === "major" ? "outage" : i.impact === "maintenance" ? "maintenance" : "degraded", i.title, i.id);
   for (const w of s.maintenance)
-    if (w.components.includes(component) && Date.parse(w.starts_at) <= now) mark(Date.parse(w.starts_at), Date.parse(w.ends_at), "maintenance", w.title);
+    if (w.components.includes(component) && Date.parse(w.starts_at) <= now) mark(Date.parse(w.starts_at), Date.parse(w.ends_at), "maintenance", w.title, w.id);
   return bars;
 }
 

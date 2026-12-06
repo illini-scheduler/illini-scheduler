@@ -8,8 +8,8 @@ sign of trouble to the report afterwards. The rules behind it are DECISIONS D124
 - **The status page** (`/status/`): each part of the site (Website, Course data, API and AI apps, Reviews) as
   Working, Partly working, Maintenance or Down, with a bar for each of the last 90 days (green, yellow for partly
   working, red for down, blue for maintenance; today on the right, and hovering a bar names the day and the
-  incident); open incidents and maintenance with every update; and the last 90
-  days, each with its report. The footer links it.
+  incident); hovering or tapping a day's bar opens a card with that day's incidents, every update and the report, and
+  its maintenance (D130); maintenance coming up; and the last 90 days, each with its report. The footer links it.
 - **The banner** at the top of every page: a banner someone set, maintenance under way, the worst open incident, the
   build's own notice that its data came from the backup copy of Course Explorer, or, for a day after an incident is
   resolved, a green "Fixed" with its resolving update. Green when something's fixed, yellow when part of the site is

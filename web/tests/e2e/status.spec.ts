@@ -17,7 +17,13 @@ test("the status page lists each part of the site and the incidents in status/st
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Status");
   await expect(page.getByTestId("status-component")).toHaveCount(FILE.components.length);
   for (const c of FILE.components) await expect(page.getByTestId("status-component").filter({ hasText: c.name })).toBeVisible();
-  for (const i of FILE.incidents.filter((i) => !i.resolved_at)) await expect(page.getByRole("heading", { name: i.title })).toBeVisible();
+  // an open incident is on today's bar of each part it touches (D130); a quiet one colours no bar
+  for (const i of FILE.incidents.filter((i) => !i.resolved_at && !i.quiet))
+    for (const c of i.components) {
+      const name = FILE.components.find((x) => x.id === c)!.name;
+      const today = page.getByTestId("status-component").filter({ hasText: name }).getByTestId("status-bars").locator("[data-state]").last();
+      expect(await today.getAttribute("aria-label")).toContain(i.title);
+    }
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Status" })).toHaveAttribute("href", /\/status\/$/);
 });
 
@@ -101,15 +107,33 @@ test("an open incident is the banner, and the status page shows its timeline fro
   await expect(page.getByTestId("status-banner")).toContainText("Outage: Search is down.");
   await expect(page.getByTestId("status-overall")).toHaveText("Part of the site is down.");
   await expect(page.getByTestId("status-component").filter({ hasText: "Website" })).toContainText("Down");
-  const card = page.getByTestId("status-incident").filter({ hasText: "Search is down" });
-  await expect(card.getByRole("listitem")).toHaveText([/^Cause found Dec 5, 2:30 PM CT\s*A bad deploy broke search\.$/, /^Investigating Dec 5, 2:00 PM CT\s*Looking into it\.$/]);
-  await expect(page.getByRole("main")).not.toContainText(/Claude|Status check/); // updates say what's wrong, not who wrote them (D126.1)
   // 90 bars a part of the site, today last: the open outage makes Website's today red, Course data's stays green
   const site = page.getByTestId("status-component").filter({ hasText: "Website" }).getByTestId("status-bars");
-  await expect(site.locator("span")).toHaveCount(90);
-  await expect(site.locator("span").last()).toHaveAttribute("data-state", "outage");
-  await expect(site.locator("span").last()).toHaveAttribute("title", /: Down\. Search is down$/);
+  await expect(site.locator("[data-state]")).toHaveCount(90);
+  const today = site.locator("[data-state]").last();
+  await expect(today).toHaveAttribute("data-state", "outage");
+  await expect(today).toHaveAttribute("aria-label", /: Down\. Search is down$/);
   await expect(site).toHaveAttribute("aria-label", /^Website, the last 90 days: \d+ days? with problems$/);
   const data = page.getByTestId("status-component").filter({ hasText: "Course data" }).getByTestId("status-bars");
-  await expect(data.locator("span").last()).toHaveAttribute("data-state", "operational");
+  await expect(data.locator("[data-state]").last()).toHaveAttribute("data-state", "operational");
+  // no Now list: hovering today's bar shows the incident with every update (D130)
+  await expect(page.getByRole("heading", { name: "Now" })).toHaveCount(0);
+  await today.hover();
+  const card = page.getByTestId("status-day");
+  await expect(card).toContainText("Search is down");
+  await expect(card.locator("ol > li")).toHaveText([/^Cause found Dec 5, 2:30 PM CT\s*A bad deploy broke search\.$/, /^Investigating Dec 5, 2:00 PM CT\s*Looking into it\.$/]);
+  await expect(page.getByRole("main")).not.toContainText(/Claude|Status check/); // updates say what's wrong, not who wrote them (D126.1)
+  await page.mouse.move(0, 0);
+  await expect(card).toHaveCount(0);
+  // a tap (or Enter) keeps it open; Escape closes it
+  await today.click();
+  await page.mouse.move(0, 0);
+  await expect(page.getByTestId("status-day")).toContainText("Search is down");
+  await expect(today).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("status-day")).toHaveCount(0);
+  // a day with nothing wrong says so on hover, and isn't a button
+  await data.locator("[data-state]").last().hover();
+  await expect(page.getByTestId("status-day")).toContainText("No incidents.");
+  await expect(data.getByRole("button")).toHaveCount(0);
 });
