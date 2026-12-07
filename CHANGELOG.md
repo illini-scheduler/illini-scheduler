@@ -47,6 +47,8 @@ history).
 
 ### Changed
 
+- The **Reviews** page: searching a class now shows **all its reviews** first, with the sort and filter bar, under
+  **All professors** at the top of the professor list. Pick a professor to see only theirs (#437).
 - The **best pick score** is curved around 50, so the strongest professors show in the high 80s instead of the mid
   70s, and weak ones go lower. Once a course has reviews, a professor rated 4 stars or more stays in the high 80s, and
   how good students say the class was counts toward likeability. **How the score is worked out** shows the curve.

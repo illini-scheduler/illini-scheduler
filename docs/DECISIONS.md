@@ -2937,3 +2937,12 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   them.
 - **D137.2 Shown and filtered.** A TA review shows "A teaching assistant" where a professor's name would be, and the
   filter's Professor list offers it as `by=ta` once a review has it.
+
+## Reviews page: every review of a class first (2026-12-08, #437)
+
+- **D138.1 All professors comes first.** Searching a class used to stop at "Pick a professor to see their reviews.",
+  so a student had to open each professor in turn to read what a class is like. Now "All professors" sits above the
+  professors and is picked to start (no `prof` in the link), showing the course page's Student reviews: the mean
+  quality, the course tags picked most, the grade totals and the sort and filter bar with its professor filter. Its
+  Write a review opens the form in place. Picking a professor shows their reviews by source as before (D84), and All
+  professors goes back.
