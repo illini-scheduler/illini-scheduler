@@ -5,6 +5,9 @@
 //   experience   terms the professor has taught this course, and the workload per credit hour reviews report
 //   consistency  the professor's grades fall against spring, and year to year
 //   trend        points off only for a statistically significant decline over 4 or more terms
+// Then a curve (D134): the weighted average is stretched around 50, so with no reviews the best picks land in the high
+// 80s instead of the mid 70s. The stretch eases a little over a professor's first 20 reviews, as their stars replace
+// the neutral 50 likeability starts at, and then stays: a professor rated 4 stars or more stays in the high 80s.
 // Every setting is in SCORE_CONFIG. The formula and the reasons are in docs/DECISIONS.md (D119, replacing D13.18).
 
 /** Every adjustable setting of the score, in one place. Weights inside a group add up to 1. */
@@ -51,6 +54,13 @@ export const SCORE_CONFIG = {
   /** a review's 0 to 100: would take again, and good tags against bad ones */
   W_AGAIN: 0.7,
   W_TAGS: 0.3,
+  /** once reviews rate the class 1 to 5 (D133.1, D134.3): quality, would take again and tags; they add up to 1 */
+  W_Q_QUALITY: 0.45,
+  W_Q_AGAIN: 0.35,
+  W_Q_TAGS: 0.2,
+  /** mean stars that score 0 and 100 on the quality part: 4 stars is 86, 4.5 and up is 100 */
+  QUALITY_ZERO: 1,
+  QUALITY_FULL: 4.5,
   /** C: with fewer than REVIEW_TIERS[0].from reviews, reviews count n / (n + C) against the awards */
   C: 20,
   /** from this many reviews on: reviews' share of likeability, and likeability's weight in the total */
@@ -102,6 +112,16 @@ export const SCORE_CONFIG = {
 
   /** written summaries of reviews only from this many reviews of a course */
   MIN_REVIEWS: 4,
+
+  // The curve (D134). shown = PIVOT + (average - PIVOT) * stretch, kept to 0 to 100. With no reviews the stretch is
+  // CURVE_STRETCH: today's highest average (75) shows as 88, a typical 62 as 68, and anything under 50 goes lower. It
+  // eases in a straight line to CURVE_FLOOR at CURVE_REVIEWS reviews (where the review weights stop changing, D119)
+  // and stays there, so more good reviews never lower a score. Easiness rarely passes 0.8, so without the floor a
+  // professor with all 5-star reviews would top out near 80.
+  CURVE_PIVOT: 50,
+  CURVE_STRETCH: 1.52,
+  CURVE_FLOOR: 1.4,
+  CURVE_REVIEWS: 20,
 };
 
 export type ScoreConfig = typeof SCORE_CONFIG;
@@ -145,8 +165,11 @@ export type ScoreInput = {
 
 export type TermGpa = { term: string; gpa: number | null; students: number; course?: number | null };
 
-/** `hours`: their mean hours a week, lectures included (0 to 40 on the review form). */
-export type ReviewStats = { n: number; againPercent: number; good: number; bad: number; hours?: number | null };
+/**
+ * `hours`: their mean hours a week, lectures included (0 to 40 on the review form). `quality`: mean stars (1 to 5) over
+ * the reviews that have them, null when none do (reviews posted before #426).
+ */
+export type ReviewStats = { n: number; againPercent: number; good: number; bad: number; hours?: number | null; quality?: number | null };
 
 export type ScorePart = {
   key: keyof ScoreWeights | "consistency";
@@ -156,8 +179,17 @@ export type ScorePart = {
   lines: string[]; // what went into it, in words
 };
 
-/** `penalty`: points taken off the weighted parts for a significant decline (trend), null when there's none. */
-export type ScoreResult = { score: number | null; parts: ScorePart[]; missing: string[]; penalty?: { points: number; lines: string[] } | null };
+/**
+ * `penalty`: points taken off for a significant decline (trend), null when there's none. `curve`: the weighted average
+ * before the curve, the stretch used, the curved value before any penalty, and a line saying so (D134); null when there's no score.
+ */
+export type ScoreResult = {
+  score: number | null;
+  parts: ScorePart[];
+  missing: string[];
+  penalty?: { points: number; lines: string[] } | null;
+  curve?: { average: number; stretch: number; curved: number; line: string } | null;
+};
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 // With no prior (no data to average), the measured value is used as is.
@@ -245,11 +277,23 @@ export function awardScore(input: ScoreInput, priors: ScorePriors, cfg: ScoreCon
   return 50 + 50 * clamp01(points / taught / cfg.AWARD_RATE_FOR_MAX);
 }
 
-/** One review set on 0 to 100. */
+/** Mean stars (1 to 5) on 0 to 100: QUALITY_ZERO is 0, QUALITY_FULL and up 100, so 4 stars is 86 and 3 is 57. */
+export const qualityScore = (q: number, cfg: ScoreConfig = SCORE_CONFIG) => 100 * clamp01((q - cfg.QUALITY_ZERO) / (cfg.QUALITY_FULL - cfg.QUALITY_ZERO));
+
+/** One review set on 0 to 100: with star ratings, mostly the stars (D134.3); without, would take again and the tags. */
 export function reviewScore(r: ReviewStats, cfg: ScoreConfig = SCORE_CONFIG): number {
   const tags = r.good + r.bad > 0 ? (100 * r.good) / (r.good + r.bad) : 50;
+  if (r.quality != null) return cfg.W_Q_QUALITY * qualityScore(r.quality, cfg) + cfg.W_Q_AGAIN * r.againPercent + cfg.W_Q_TAGS * tags;
   return cfg.W_AGAIN * r.againPercent + cfg.W_TAGS * tags;
 }
+
+/** How much the curve stretches a score backed by n reviews: CURVE_STRETCH with none, CURVE_FLOOR from CURVE_REVIEWS on. */
+export const curveStretch = (n: number, cfg: ScoreConfig = SCORE_CONFIG) =>
+  cfg.CURVE_STRETCH - (cfg.CURVE_STRETCH - cfg.CURVE_FLOOR) * Math.min(1, Math.max(0, n) / cfg.CURVE_REVIEWS);
+
+/** The curve (D134): a weighted average (0 to 100) stretched around CURVE_PIVOT for n reviews, kept to 0 to 100. */
+export const curved = (average: number, n: number, cfg: ScoreConfig = SCORE_CONFIG) =>
+  Math.min(100, Math.max(0, cfg.CURVE_PIVOT + (average - cfg.CURVE_PIVOT) * curveStretch(n, cfg)));
 
 /** Reviews' share of likeability for n reviews: n / (n + C) below the first tier, then the tier's share. */
 export function reviewShare(n: number, cfg: ScoreConfig = SCORE_CONFIG): number {
@@ -271,7 +315,9 @@ export function likeability(input: ScoreInput, priors: ScorePriors, cfg: ScoreCo
   const r = input.reviews && n > 0 ? reviewScore(input.reviews, cfg) : 50;
   const lines = [
     input.awards?.length ? `Teaching awards: ${input.awards.length} (${Math.round(a)} of 100, adjusted for how common they are in ${input.subject})` : "No teaching awards on record (counted as 50 of 100)",
-    n > 0 ? `${n} review${n === 1 ? "" : "s"} on this site: ${Math.round(r)} of 100, counting ${Math.round(share * 100)}% against the awards` : "No reviews on this site yet",
+    n > 0
+      ? `${n} review${n === 1 ? "" : "s"} on this site${input.reviews?.quality != null ? `, ${input.reviews.quality.toFixed(1)} stars on average` : ""}: ${Math.round(r)} of 100, counting ${Math.round(share * 100)}% against the awards`
+      : "No reviews on this site yet",
   ];
   return { value: ((1 - share) * a + share * r) / 100, lines };
 }
@@ -407,8 +453,19 @@ export function scoreOf(input: ScoreInput, priors: ScorePriors, w: ScoreWeights 
     tr && tr.significant
       ? { points: tr.points, lines: [`Professor's GPA falling ${Math.abs(tr.slope).toFixed(2)} a term over their last ${tr.df + 2} terms (significant, t = ${tr.t === -Infinity ? "−∞" : tr.t.toFixed(1)})`] }
       : null;
-  const score = Math.max(0, Math.round(100 * parts.reduce((a, p) => a + p.weight * p.value, 0) - (penalty?.points ?? 0)));
-  return { score, parts, missing, penalty };
+  const average = 100 * parts.reduce((a, p) => a + p.weight * p.value, 0);
+  const n = input.reviews?.n ?? 0;
+  const stretch = curveStretch(n, cfg);
+  const curve = {
+    average,
+    stretch,
+    curved: curved(average, n, cfg),
+    line: `Curved: the weighted average ${Math.round(average)} is stretched ${stretch.toFixed(2)} times its distance from ${cfg.CURVE_PIVOT}${
+      n >= cfg.CURVE_REVIEWS ? "" : `, easing to ${cfg.CURVE_FLOOR.toFixed(2)} at ${cfg.CURVE_REVIEWS} reviews (${n ? `${n} so far` : "none yet"})`
+    }`,
+  };
+  const score = Math.max(0, Math.round(curve.curved - (penalty?.points ?? 0)));
+  return { score, parts, missing, penalty, curve };
 }
 
 /** Whether a course has enough reviews for a written summary of them. */

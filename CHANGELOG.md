@@ -12,6 +12,7 @@ history).
 
 ### Added
 
+- Reviews now ask **which professor you had**: it's required whenever the course lists its professors.
 - Reviews ask **how good the class was** (1 to 5 stars), your **grade** (optional, and never shown on your review:
   only as counts by letter once 5 students give one) and up to 5 **tags about the course** (Curved exams, Lots of
   reading, Participation, Projects, Lots of quizzes, Weekly homework). The form says a posted review can't be changed
@@ -38,6 +39,9 @@ history).
 
 ### Changed
 
+- The **best pick score** is curved around 50, so the strongest professors show in the high 80s instead of the mid
+  70s, and weak ones go lower. Once a course has reviews, a professor rated 4 stars or more stays in the high 80s, and
+  how good students say the class was counts toward likeability. **How the score is worked out** shows the curve.
 - New terms come to the site on their own: the night after Course Explorer publishes a new fall or spring term, course
   pages, the schedule builder and the gen-ed finder move to it, and calendar export dates come from the Registrar's
   calendar each night. A new catalog year's degree requirements follow the same way.

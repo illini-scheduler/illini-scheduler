@@ -311,6 +311,7 @@ test("a review that couldn't be posted stays here, and posts later after signing
   await page.goto("./reviews/?write=1&course=CS124");
   const form = page.getByRole("form", { name: "Write a review" });
   await form.getByLabel("When you took it").selectOption({ label: "Fall 2025" });
+  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
   await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("6");
   await form.getByText("Non-major", { exact: true }).click();
@@ -329,6 +330,7 @@ test("a review that couldn't be posted stays here, and posts later after signing
   expect(b.tokens).toEqual(["Bearer test-token", "Bearer test-token"]);
   // a second review of the same course and term isn't offered
   await form.getByLabel("When you took it").selectOption({ label: "Fall 2025" });
+  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
   await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("6");
   await form.getByText("Non-major", { exact: true }).click();
@@ -347,6 +349,7 @@ test("a comment with an email address or phone number isn't posted, and the form
   const form = page.getByRole("form", { name: "Write a review" });
   await form.getByRole("combobox", { name: "Course" }).fill("CS 124");
   await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
   await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("9");
   await form.getByText("Major", { exact: true }).click();
@@ -392,10 +395,11 @@ test("write a review of a course, post it, and keep it in this browser through a
   await expect(page.getByTestId("review-course")).toContainText("Introduction to Computer Science I");
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("alert")).toHaveText(
-    "Add the term you took it, how good the class was (1 to 5), hours a week (0 to 40), whether it's for your major, attendance, difficulty, whether you'd take it again.",
+    "Add the term you took it, the professor you had, how good the class was (1 to 5), hours a week (0 to 40), whether it's for your major, attendance, difficulty, whether you'd take it again.",
   );
 
   await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
 
   await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("8");
@@ -414,7 +418,7 @@ test("write a review of a course, post it, and keep it in this browser through a
   await form.getByLabel(/Your review/).fill("Weekly quizzes. Start the MPs early.");
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
-  expect(b.posted[0]).toMatchObject({ professor: null, tags: ["Clear lectures", "Hard exams"], comment: "Weekly quizzes. Start the MPs early." });
+  expect(b.posted[0]).toMatchObject({ professor: "lewis|colleen", tags: ["Clear lectures", "Hard exams"], comment: "Weekly quizzes. Start the MPs early." });
 
   const drafts = page.getByTestId("review-drafts");
   await expect(drafts.locator(":scope > ul > li")).toHaveCount(1);
@@ -436,6 +440,7 @@ test("before Google sign-in is turned on, Post review keeps the review and says 
   const form = page.getByRole("form", { name: "Write a review" });
   await expect(form).toContainText("Posting opens once sign-in is set up.");
   await form.getByLabel("When you took it").selectOption({ label: "Fall 2025" });
+  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
   await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("6");
   await form.getByText("Non-major", { exact: true }).click();
@@ -485,6 +490,7 @@ test("quality, an optional grade and course tags are asked and posted; the form 
   await expect(page.getByTestId("course-tag-options").getByRole("button")).toHaveText(["Curved exams", "Lots of reading", "Participation", "Projects", "Lots of quizzes", "Weekly homework"]);
 
   await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
   await form.getByRole("radio", { name: "5, excellent" }).check({ force: true });
   await expect(form.getByText("Overall quality: Excellent")).toBeVisible();
   await grade.selectOption("A-");
@@ -523,9 +529,27 @@ test("a draft saved before quality was asked keeps, and Post it asks for quality
   await expect(form.getByRole("combobox", { name: "Course" })).toHaveValue("CS 124");
   expect(b.posted).toHaveLength(0);
   await form.getByRole("radio", { name: "3, good" }).check({ force: true });
+  // it named no professor, and CS 124 lists some: the form asks for one (D133.7)
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Add the professor you had.");
+  expect(b.posted).toHaveLength(0);
+  await form.getByLabel("Professor", { exact: true }).selectOption("challen|geoffrey");
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
-  expect(b.posted[0]).toMatchObject({ quality: 3, hours: 8 });
+  expect(b.posted[0]).toMatchObject({ quality: 3, hours: 8, professor: "challen|geoffrey" });
+});
+
+test("a draft with quality but no professor opens in the form, which asks for the professor (D133.7)", async ({ page }) => {
+  await page.addInitScript(() => {
+    const d = { s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, quality: 4, grade: null, courseTags: [], tags: [], comment: "", saved: "2026-12-01" };
+    if (!localStorage.getItem("illini-scheduler:reviews:v1")) localStorage.setItem("illini-scheduler:reviews:v1", JSON.stringify([d]));
+  });
+  await page.goto("./reviews/?write=1");
+  await page.getByTestId("review-drafts").getByRole("button", { name: "Post it" }).click();
+  const form = page.getByRole("form", { name: "Write a review" });
+  await expect(form.getByRole("alert")).toHaveText("Pick the professor you had, then post it.");
+  await expect(form.getByTestId("review-todo")).toContainText("the professor you had");
+  await expect(form.getByLabel("Professor", { exact: true })).toHaveValue("");
 });
 
 /** Reviews of CS 124 to sort and filter: terms, quality, tags and professors differ. */

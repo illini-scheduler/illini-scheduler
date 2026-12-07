@@ -181,13 +181,24 @@ export function contactProblem(comment: string): string | null {
 /** What `missing` says when there's no quality rating. */
 export const QUALITY_GAP = "how good the class was (1 to 5)";
 
-/** What's missing before a draft can be saved, in the order the form asks; [] when it's complete. */
+/** What `missing` says when a course lists professors and none was picked. */
+export const PROF_GAP = "the professor you had";
+
+/**
+ * What's missing before a draft can be saved, in the order the form asks; [] when it's complete. `profsListed` is how
+ * many professors the form lists for the course (`courseProfs`): when it lists any, the professor is required (D133.7).
+ * The API counts them from the course file; without the course (drafts, `postProblems`) it's 0.
+ */
 export function missing(
-  d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "major" | "attendance" | "difficulty" | "again" | "quality" | "grade" | "courseTags" | "tags" | "comment">,
+  d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "major" | "attendance" | "difficulty" | "again" | "quality" | "grade" | "courseTags" | "tags" | "comment"> & {
+    prof?: string | null;
+  },
+  profsListed = 0,
 ): string[] {
   const out: string[] = [];
   if (!d.s || !d.n) out.push("the course");
   if (!d.term) out.push("the term you took it");
+  if (profsListed > 0 && !d.prof) out.push(PROF_GAP);
   if (d.quality === null || !Number.isInteger(d.quality) || d.quality < 1 || d.quality > 5) out.push(QUALITY_GAP);
   if (d.hours === null || !Number.isInteger(d.hours) || d.hours < 0 || d.hours > MAX_HOURS) out.push(`hours a week (0 to ${MAX_HOURS})`);
   if (d.major === null) out.push("whether it's for your major");
@@ -703,16 +714,22 @@ export function profSummary(list: PublicReview[], key: string): ProfSummary | nu
 
 /**
  * A course's reviews as the best-pick score counts them (lib/score.ts): for each professor how many, % would take
- * again, mean hours a week and how many good and bad tags were picked (reviews that name no professor are left out),
+ * again, mean stars (of the reviews that have them), mean hours a week and how many good and bad tags were picked (reviews that name no professor are left out),
  * and the mean hours a week over all of the course's reviews.
  */
 export function reviewStats(list: PublicReview[] | null | undefined): CourseReviews {
   const byProf: Record<string, ReviewStats> = {};
   const all = list ?? [];
   const courseHours = all.length ? all.reduce((a, r) => a + r.hours, 0) / all.length : null;
+  // how many of each professor's reviews have stars, for their mean quality
+  const rated_: Record<string, number> = {};
   for (const r of all) {
     if (!r.professor) continue;
-    const s = (byProf[r.professor] ??= { n: 0, againPercent: 0, good: 0, bad: 0, hours: 0 });
+    const s = (byProf[r.professor] ??= { n: 0, againPercent: 0, good: 0, bad: 0, hours: 0, quality: null });
+    if (typeof r.quality === "number") {
+      const rated = (rated_[r.professor] = (rated_[r.professor] ?? 0) + 1);
+      s.quality = ((s.quality ?? 0) * (rated - 1) + r.quality) / rated;
+    }
     s.againPercent = (s.againPercent * s.n + (r.again ? 100 : 0)) / (s.n + 1);
     s.hours = ((s.hours ?? 0) * s.n + r.hours) / (s.n + 1);
     s.n += 1;

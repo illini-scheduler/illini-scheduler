@@ -28,7 +28,9 @@ update this page in the same pull request.
   form and the terms say so, D133.5), but can delete it on the Your data page (#379) and post it again; deleting leaves
   a note of its course and term so limits still hold (D105.4). A review's grade never shows with it, only as counts by
   letter once 5 reviews of the course or professor give one (D133.2), but someone watching the counts as a new review
-  appears can tell its letter. Grades are what students say they got, not checked against anything.
+  appears can tell its letter. Grades are what students say they got, not checked against anything. The professor
+  is required where the course lists any (D133.7), but the list is who teaches it now or taught it in the last 3
+  years in the GPA data, which lags a term, so a professor new last term may be missing and can't be picked.
   The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
   questions may still change (D84, #131). A comment with an email address or phone number is refused, including ten
   digits in a row and addresses spelled out ("netid at illinois dot edu"), and curse words and slurs are starred out
@@ -131,6 +133,8 @@ update this page in the same pull request.
 
 ## Best pick score
 
+- **The score is curved (D134).** A score is the weighted average stretched about 1.4 to 1.5 times its distance from
+  50, so 88 means "among the best here", not "88% good", and two scores 10 apart were about 7 apart before the curve.
 - **Awards are the campus lists only.** Teachers Ranked as Excellent (to Summer 2025) and the ISG FLEX Award (from
   Fall 2025), since Fall 2020, at most 6 per professor, for any course they taught. Research, service and
   long-service awards aren't in any source we read, so `SCORE_CONFIG.AWARD_KIND` has weights for them that nothing
