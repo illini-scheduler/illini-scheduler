@@ -2990,3 +2990,16 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   browser, without the form until you edit one. What the database holds stays on Your data.
 - **D141.3 The reviewer ID comes with a warning.** Your data says not to show the keyed hash to anyone: anyone with it
   can ask a maintainer to delete every review and report stored under it.
+
+## Fewer workflows, and the footer's contributors refresh weekly (2026-12-07)
+
+- **D142.1 Two workflows go.** `branch-cleanup.yml` deleted a merged pull request's branch, which the repository's
+  "Automatically delete head branches" setting already does; its manual sweep of older branches was rarely needed.
+  `keepalive.yml` pinged the database twice a day; that ping is now a job in `review-checks.yml`, which already ran
+  twice a day, so the database is still called twice a day. The owner asked for fewer workflows.
+- **D142.2 The footer's contributors refresh every Monday.** `contributors.yml` runs `tools/contributors.py`, which
+  sums commits across both repositories, leaves out bots, keeps the names already written, gives a new contributor
+  their GitHub profile name (or login) and saves their avatar at 96 px. Nobody is taken off. Workflows here may not
+  open pull requests (the repository's Actions setting is off), and checks don't start on a pull request a workflow
+  opens anyway, so it pushes `chore/contributors-refresh` and keeps one issue with the link for a person to open it.
+  The issue closes on the first run after the change is on `main`.
