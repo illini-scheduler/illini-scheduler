@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DegreeIndex } from "@/lib/degree";
-import { byCollege, searchPrograms, shortCollege, shortProgramName, words } from "@/lib/programs";
+import { byCollege, searchPrograms, shortProgramName, words } from "@/lib/programs";
 
 const LAS = "College of Liberal Arts and Sciences";
 const ENG = "The Grainger College of Engineering";
@@ -95,14 +95,6 @@ describe("minors and colleges", () => {
     expect(searchPrograms(M, "minor").length).toBe(3);
   });
 
-  it("shortens college names for the college filter", () => {
-    expect(shortCollege("College of Agricultural, Consumer and Environmental Sciences")).toBe("ACES");
-    expect(shortCollege(GIES)).toBe("Gies Business");
-    expect(shortCollege(ENG)).toBe("Grainger Engineering");
-    expect(shortCollege("College of Applied Health Sciences")).toBe("Applied Health Sciences");
-    expect(shortCollege("School of Information Sciences")).toBe("Information Sciences");
-    expect(shortCollege("Office of the Provost")).toBe("Office of the Provost");
-  });
 });
 
 describe("shortProgramName (the degree checklist's step 1 summary)", () => {

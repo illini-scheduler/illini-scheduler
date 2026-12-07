@@ -18,6 +18,7 @@ const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   number: "124",
   term: "2026-fa",
   professor: "challen|geoffrey",
+  ta: false,
   hours: 10,
   major: true,
   attendance: "required",
@@ -104,6 +105,7 @@ describe("POST /v1/reviews", () => {
       "quality",
       "reviewer",
       "subject",
+      "ta",
       "tags",
       "term",
     ]);
@@ -173,6 +175,14 @@ describe("POST /v1/reviews", () => {
     expect(res.status).toBe(400);
     expect(await message(res)).toBe("Pick the professor you had for CS 124.");
     expect(cfg.store).not.toHaveBeenCalled();
+  });
+
+  it("takes a class taught by a teaching assistant, with no professor, but not both (D137)", async () => {
+    const { saved, post } = setup();
+    expect((await post(review({ professor: null, ta: true }))).status).toBe(201);
+    expect(saved[0]).toMatchObject({ professor: null, ta: true });
+    expect(await message(await post(review({ ta: true })))).toMatch(/a professor or a teaching assistant, not both/);
+    expect(saved).toHaveLength(1);
   });
 
   it("refuses a comment with an email address or a phone number (#134)", async () => {

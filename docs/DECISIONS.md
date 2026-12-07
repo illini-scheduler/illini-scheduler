@@ -1377,7 +1377,8 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   buildings directly, and a transfer suggestion that misses its connection is worse than none.
 - **D50.5 Where you live.** OpenStreetMap's named residence halls, houses and apartment buildings, or any class
   building, saved as a name in `illini-scheduler:home:v1` (this browser only, never in share links, like About you).
-  "Use where I am now" asks the browser each time and keeps the position in the page only. Dropping a pin came with
+  "Use where I am now" asked the browser each time and kept the position in the page only; it was removed (D139.1).
+  Dropping a pin came with
   the map (D51.5). OSM's points named "... Residence Hall" duplicate the drawn hall complexes and are left out.
 - **D50.6 Between classes.** Asked for on #96 (2026-11-19): when the next class is too far to walk in the gap, the
   tab shows the bus that makes it, or how late walking would be. Back-to-back walking times in the calendar are Map 2
@@ -2557,7 +2558,8 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   experience by 0, 0.5, 1 and 1.5, consistency stays as configured, and the weights are scaled back to 1. Weights saved under the old
   keys are ignored. A course with no grade data has no score, rather than one from awards alone.
 - **D119.7 Written summaries need `MIN_REVIEWS` = 4.** `showSummary` is for a written summary of a course's
-  reviews; the reviews themselves still show from the first (D101).
+  reviews; the reviews themselves still show from the first (D101). No page ever showed one, and both were removed
+  (D139.2).
 - **D119.8 Consistency: 3.5%, from the professor's grades term by term.** Each term is the professor's GPA in the
   course minus the course's GPA that term, so a change across the course or campus (2020) isn't counted against
   them. Fall against spring, 0.5% of the total: the gap between their students-weighted fall and spring means, with
@@ -2925,3 +2927,34 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   and the review form after a post, so the next page shows what the database holds. A review deleted from another tab
   or device shows on an open page for up to a minute: one request per course page a minute is far below what the
   database serves, and anything shorter would only save a request nobody notices. Reloading always shows the current list.
+
+## Reviews: a class taught by a teaching assistant (2026-12-08)
+
+- **D137.1 "A teaching assistant (TA)" in the Professor list.** Some sections are taught by a TA, who isn't in the
+  course file, so the required professor (D134.7) left those students nothing true to pick. The form lists "A teaching
+  assistant (TA)" after the professors, for every course, including those that list no professor. The review is
+  posted with `professor` null and `ta` true (`private.reviews.ta`, which can't be true with a professor), so it counts
+  for the course but for no professor: not their reviews, grade totals or best pick score (`reviewStats` skips reviews
+  with no professor). The TA's name isn't asked: it isn't in any data we read, and naming a student could point to
+  them.
+- **D137.2 Shown and filtered.** A TA review shows "A teaching assistant" where a professor's name would be, and the
+  filter's Professor list offers it as `by=ta` once a review has it.
+
+## Reviews page: every review of a class first (2026-12-08, #437)
+
+- **D138.1 All professors comes first.** Searching a class used to stop at "Pick a professor to see their reviews.",
+  so a student had to open each professor in turn to read what a class is like. Now "All professors" sits above the
+  professors and is picked to start (no `prof` in the link), showing the course page's Student reviews: the mean
+  quality, the course tags picked most, the grade totals and the sort and filter bar with its professor filter. Its
+  Write a review opens the form in place. Picking a professor shows their reviews by source as before (D84), and All
+  professors goes back.
+
+## A lighter site (2026-12-07)
+
+- **D139.1 No "Use where I am now".** Getting there's button asked the browser for its position once. The owner
+  found the position it gave too far off to plan from, so the walking and bus times started from the wrong place
+  while looking right. A hall, a building or a dropped pin (D51.5) is where the student says, so those stay. The site no longer calls `navigator.geolocation` anywhere, and the privacy page says so.
+- **D139.2 Code nothing uses is deleted, not kept for later.** Removed because no page, the MCP server or the API
+  called them: `courseSummary` (Ask your AI already left course pages), `sectionsToWatch`, `showSummary` and
+  `MIN_REVIEWS` (D119.7), `shortCollege`, `fmtDelta`, `GENED_CATEGORY_NAMES`, `HOUR_RULES_READ`, and the bell, bolt,
+  rss and sun icons. Each had only its own unit test. git history keeps them if a page needs one again.

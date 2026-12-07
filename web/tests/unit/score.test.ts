@@ -12,7 +12,6 @@ import {
   reviewShare,
   SCORE_CONFIG,
   scoreOf,
-  showSummary,
   type ScoreInput,
   type ScorePriors,
 } from "@/lib/score";
@@ -194,11 +193,6 @@ describe("reviews against awards", () => {
     expect(s.a.bad).toBe(1);
     expect(s.a.hours).toBe(10);
     expect(courseHours).toBe(6);
-  });
-
-  it("hide written summaries until a course has MIN_REVIEWS", () => {
-    expect(showSummary(SCORE_CONFIG.MIN_REVIEWS - 1)).toBe(false);
-    expect(showSummary(SCORE_CONFIG.MIN_REVIEWS)).toBe(true);
   });
 });
 

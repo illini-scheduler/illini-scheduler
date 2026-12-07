@@ -18,6 +18,9 @@ history).
 ### Added
 
 - Reviews now ask **which professor you had**: it's required whenever the course lists its professors.
+- Took a class with a **teaching assistant** instead of a professor? Pick **A teaching assistant (TA)** in the
+  Professor list. The review says so and can be filtered by it, and it doesn't count toward any professor's reviews or
+  score.
 - Reviews ask **how good the class was** (1 to 5 stars), your **grade** (optional, and never shown on your review:
   only as counts by letter once 5 students give one) and up to 5 **tags about the course** (Curved exams, Lots of
   reading, Participation, Projects, Lots of quizzes, Weekly homework). The form says a posted review can't be changed
@@ -44,6 +47,8 @@ history).
 
 ### Changed
 
+- The **Reviews** page: searching a class now shows **all its reviews** first, with the sort and filter bar, under
+  **All professors** at the top of the professor list. Pick a professor to see only theirs (#437).
 - The **best pick score** is curved around 50, so the strongest professors show in the high 80s instead of the mid
   70s, and weak ones go lower. Once a course has reviews, a professor rated 4 stars or more stays in the high 80s, and
   how good students say the class was counts toward likeability. **How the score is worked out** shows the curve.
@@ -83,6 +88,8 @@ history).
 - Course pages: the note saying when a term's sections usually come out, and the "Took this course?" line. Rating a
   professor stays in their row.
 - Course pages: **Check seats now**. The Course Explorer button opens the course there, which shows open sections.
+- Getting there: **Use where I am now**. Its location was often far off, so trips started from the wrong place.
+  Pick a hall or building, or drop a pin, instead. The site no longer asks your browser for your location.
 
 ## [0.21.0] - 2026-12-04
 

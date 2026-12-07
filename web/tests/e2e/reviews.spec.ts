@@ -86,7 +86,7 @@ test("the first view offers both: find reviews and write one", async ({ page }) 
   await expect(page.getByRole("button", { name: "Write a review" })).toBeInViewport();
 });
 
-test("find reviews: search a class, pick a professor, see their reviews by source", async ({ page, baseURL }) => {
+test("find reviews: search a class, see all its reviews, pick a professor, see their reviews by source", async ({ page, baseURL }) => {
   await backend(page, baseURL);
   await page.route("**/data/course/CS/124.json", async (route) => {
     const res = await route.fetch();
@@ -110,7 +110,10 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(profs).toHaveCount(2);
   await expect(profs.nth(0)).toContainText(/^(C\.|Colleen) LewisTeaching Spring 2027/);
   await expect(profs.nth(1)).toContainText("Geoffrey ChallenTeaching Fall 2026, RMP 4.4 from 31");
-  await expect(results).toContainText("Pick a professor to see their reviews.");
+  // All professors comes first and is picked to start: every review of the class (#437)
+  const all = page.getByTestId("review-all-profs");
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(results.getByTestId("student-reviews")).toContainText("No reviews of CS 124 yet.");
 
   await profs.filter({ hasText: "Geoffrey Challen" }).click();
   await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
@@ -128,6 +131,25 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(page.getByTestId("prof-rmp")).toContainText(/No Rate My Professors profile matched to (C\.|Colleen) Lewis\./);
   await page.goBack();
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
+  // and back to every review
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(page).not.toHaveURL(/prof=/);
+  await expect(results.getByTestId("student-reviews")).toBeVisible();
+});
+
+test("a class's All professors view lists every review, filters by professor, and writes one in place (#437)", async ({ page, baseURL }) => {
+  await backend(page, baseURL, [approved("challen|geoffrey", "Start the MPs early."), approved("lewis|colleen", "Go to office hours."), approved(null, "Fine class.")]);
+  await page.goto("./reviews/?course=CS124");
+  const box = page.getByTestId("review-course-results").getByTestId("student-reviews");
+  await expect(box.getByTestId("public-review")).toHaveCount(3);
+  await expect(box).toContainText("Student reviews (3)");
+  await expect(box.getByRole("link", { name: "By professor" })).toHaveCount(0);
+  await box.getByTestId("review-prof").selectOption("lewis|colleen");
+  await expect(box.getByTestId("public-review")).toHaveCount(1);
+  await expect(box).toContainText("Go to office hours.");
+  await box.getByRole("button", { name: "Write a review" }).click();
+  await expect(page.getByRole("form", { name: "Write a review" }).getByRole("combobox", { name: "Course" })).toHaveValue("CS 124");
 });
 
 test("a class with many professors has a box to find one by name", async ({ page }) => {
@@ -278,7 +300,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   // what was sent: the answers and the professor's key, with the sign-in; nothing about who the student is in the body
   expect(b.posted).toHaveLength(1);
   const sent = b.posted[0];
-  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "grade", "hours", "major", "number", "professor", "quality", "subject", "tags", "term"]);
+  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "grade", "hours", "major", "number", "professor", "quality", "subject", "ta", "tags", "term"]);
   expect(sent).toMatchObject({
     subject: "CS",
     number: "124",
@@ -537,6 +559,25 @@ test("a draft saved before quality was asked keeps, and Post it asks for quality
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
   expect(b.posted[0]).toMatchObject({ quality: 3, hours: 8, professor: "challen|geoffrey" });
+});
+
+test("a class taught by a teaching assistant: pick it in the Professor list, and it's posted with no professor (D137)", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL);
+  await page.goto("./reviews/?write=1&course=CS124");
+  const form = page.getByRole("form", { name: "Write a review" });
+  await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Professor", { exact: true }).selectOption({ label: "A teaching assistant (TA)" });
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
+  await form.getByLabel("Hours a week on this class").fill("6");
+  await form.getByText("Major", { exact: true }).click();
+  await form.getByText("Required", { exact: true }).click();
+  await form.getByRole("radio", { name: "3, average" }).check({ force: true });
+  await form.getByText("Yes", { exact: true }).click();
+  await expect(form.getByText("Ready to post")).toBeVisible();
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  expect(b.posted[0]).toMatchObject({ professor: null, ta: true });
+  await expect(page.getByTestId("review-drafts")).toContainText("A teaching assistant");
 });
 
 test("a draft with quality but no professor opens in the form, which asks for the professor (D134.7)", async ({ page }) => {

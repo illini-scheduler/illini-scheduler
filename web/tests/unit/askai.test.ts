@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseSummary, scheduleSummary } from "@/lib/askai";
+import { scheduleSummary } from "@/lib/askai";
 import type { Schedule } from "@/lib/schedule";
 import type { Course, Section } from "@/lib/types";
 
@@ -17,22 +17,6 @@ const COURSE = {
 } as unknown as Course;
 
 describe("Ask your AI summaries", () => {
-  it("a course: GPA, gen eds, prerequisite, lectures with CRN, times, instructor and RMP, and a starter question", () => {
-    const t = courseSummary(COURSE, "2027-sp");
-    expect(t.split("\n")).toEqual([
-      "CS 124: Introduction to Computer Science I (3 hours), University of Illinois Urbana-Champaign.",
-      "Average GPA 3.59 over the last 8 fall and spring terms (12000 students).",
-      "Gen eds: Quantitative Reasoning I.",
-      "Prerequisite: None.",
-      "Spring 2027 lectures:",
-      "- AL1 (CRN 12345): MWF 9:00am-9:50am, Geoffrey Challen, Rate My Professors 4.4/5 from 210 ratings, Open",
-      "From Illini Scheduler (https://illini-scheduler.github.io/illini-scheduler/course/CS/124/); check Course Explorer before registering.",
-      "",
-      "Question: Is CS 124 a good fit for me, and which section would you pick? Ask me what you need to know about my goals and schedule.",
-    ]);
-    expect(courseSummary(COURSE, "2027-fa")).toContain("Not offered in Fall 2027");
-  });
-
   it("a schedule: every section, the stats and the must-haves", () => {
     const s = COURSE.terms["2027-sp"].sections;
     const sched = {

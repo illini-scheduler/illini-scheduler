@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cisUrl, dataUrl, daysStr, fmtDate, fmtDelta, fmtGpa, fmtTime, gpaRelease, rmpRateUrl, termLabel, termOrder, treLabel, trimTrailingSlashes } from "@/lib/format";
+import { cisUrl, dataUrl, daysStr, fmtDate, fmtGpa, fmtTime, gpaRelease, rmpRateUrl, termLabel, termOrder, treLabel, trimTrailingSlashes } from "@/lib/format";
 
 describe("trimTrailingSlashes", () => {
   it("drops the slashes at the end, keeping as many characters as asked", () => {
@@ -53,8 +53,6 @@ describe("format", () => {
   it("numbers never show NaN", () => {
     expect(fmtGpa(null)).toBe("–");
     expect(fmtGpa(NaN)).toBe("–");
-    expect(fmtDelta(0.001)).toBe("±0.00");
-    expect(fmtDelta(-0.13)).toBe("−0.13");
   });
   it("course explorer links", () => {
     expect(cisUrl("2027-sp", "CS", "124", "71571")).toBe("https://courses.illinois.edu/schedule/2027/spring/CS/124?sectionId=71571");

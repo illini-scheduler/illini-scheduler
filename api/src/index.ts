@@ -272,8 +272,8 @@ const ROUTES: Route[] = [
         return error(502, "The course data couldn't be read. Try again in a minute.");
       }
       if (r.professor && !course.instructors[r.professor]) return error(400, `That professor isn't listed for ${r.subject} ${r.number}.`);
-      // the professor is required when the Reviews page lists any for the course (D134.7)
-      if (!r.professor) {
+      // the professor is required when the Reviews page lists any for the course (D134.7); a teaching assistant counts (D137)
+      if (!r.professor && !r.ta) {
         let current: string;
         try {
           current = (await asker.src.read<Meta>("meta.json")).current_term;
