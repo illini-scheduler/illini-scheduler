@@ -1302,7 +1302,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
               ) : view === "finals" ? (
                 <FinalsWeek schedule={sched} colorOf={colorOf} termName={termLabel(term)} />
               ) : (
-                <GettingThere schedule={sched} termName={termLabel(term)} />
+                <GettingThere schedule={sched} termName={termLabel(term)} dates={dates} />
               )}
               <ul className="border-t border-line" data-testid="schedule-sections">
                 {sched.bundles.flatMap((b) =>

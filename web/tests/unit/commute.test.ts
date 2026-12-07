@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arriveBy, bikeMinutes, decodePin, departAfter, encodePin, homeChoices, metres, planDay, rides, stopsForDay, walkMinutes, type BuildingMap, type Transit } from "@/lib/commute";
+import { arriveBy, bikeMinutes, decodePin, departAfter, encodePin, homeChoices, metres, nearestStop, nextClass, planDay, rides, stopsForDay, walkMinutes, type BuildingMap, type Transit } from "@/lib/commute";
 
 // A made-up line due north: home at the south end, a class building 1.7 km north, a stop beside each.
 const LON = -88.23;
@@ -195,5 +195,32 @@ describe("dropped pins (#96)", () => {
     expect(decodePin("pin:41.878,-87.630")).toBeNull();
     expect(decodePin("pin:40.1,-88.2;alert(1)")).toBeNull();
     expect(decodePin(null)).toBeNull();
+  });
+});
+
+describe("live buses: the class you're in or going to, and its stop (#97)", () => {
+  const today = [
+    { course: "CS 124", s: 9 * 60, e: 9 * 60 + 50, b: "Far North Bldg" },
+    { course: "MATH 231", s: 11 * 60, e: 11 * 60 + 50, b: "Near Home Bldg" },
+    { course: "ART 100", s: 14 * 60, e: 14 * 60 + 50, b: "Nowhere Bldg" }, // no location
+  ];
+  it("is the class happening now, else the next one", () => {
+    expect(nextClass(today, B, 9 * 60 + 20)).toMatchObject({ course: "CS 124", state: "now", building: { name: "Far North Building" } });
+    expect(nextClass(today, B, 10 * 60)).toMatchObject({ course: "MATH 231", state: "next" });
+    expect(nextClass(today, B, 7 * 60)).toMatchObject({ course: "CS 124", state: "next" });
+  });
+  it("prefers the class in progress over a later one, and ignores one with no location", () => {
+    const overlap = [...today, { course: "CHEM 102", s: 9 * 60 + 30, e: 10 * 60, b: "Near Home Bldg" }];
+    expect(nextClass(overlap, B, 9 * 60 + 40)?.course).toBe("CS 124");
+    expect(nextClass(today, B, 13 * 60)).toBeNull(); // the 2pm class has no building location
+  });
+  it("is null after the last class", () => {
+    expect(nextClass(today, B, 15 * 60)).toBeNull();
+    expect(nextClass([], B, 8 * 60)).toBeNull();
+  });
+  it("finds the timetable's stop nearest a building, and none when it's a long walk", () => {
+    expect(nearestStop(transit(), { lat: 40.115, lon: LON })).toMatchObject({ name: "North stop", lat: 40.1147, lon: LON });
+    expect(nearestStop(transit(), { lat: 40.13, lon: LON })).toBeNull();
+    expect(nearestStop(transit({ stops: [] }), { lat: 40.115, lon: LON })).toBeNull();
   });
 });

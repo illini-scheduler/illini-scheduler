@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { estimateTermDates, TERM_DATES, tabTerms, termAfter, termDates } from "@/lib/terms";
+import { estimateTermDates, inSession, TERM_DATES, tabTerms, termAfter, termDates } from "@/lib/terms";
 
 // Course pages' term tabs (#140): this term, next term, and the next summer and fall.
 it("tabTerms lists this term, the next, and the next summer and fall in order", () => {
@@ -30,4 +30,15 @@ it("termDates: the nightly export's Registrar dates first, then the hand copy, t
   expect(termDates("2026-fa", exported)).toBe(TERM_DATES["2026-fa"]);
   expect(termDates("2027-fa")).toMatchObject({ start: "2027-08-23", estimated: true });
   expect(termDates("2027-su")).toBeNull();
+});
+
+it("inSession is true on days of instruction only: inside the term and outside its breaks (#97)", () => {
+  const d = TERM_DATES["2026-fa"];
+  expect(inSession(d, d.start)).toBe(true);
+  expect(inSession(d, d.end)).toBe(true);
+  expect(inSession(d, "2026-08-01")).toBe(false);
+  expect(inSession(d, "2026-12-21")).toBe(false);
+  const [from, to] = d.breaks[0];
+  expect(inSession(d, from)).toBe(false);
+  expect(inSession(d, to)).toBe(false);
 });

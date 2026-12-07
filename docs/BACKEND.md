@@ -123,6 +123,17 @@ The deploy job also makes sure the function secret `REVIEWER_HASH_KEY` exists, a
 `openssl rand -hex 32` the first time. The value is never printed and never in the repository. Don't change it once
 reviews are posted: every student would then get a new hash, and could review a course and term again.
 
+**Live bus times** (`GET /v1/departures`, #97) need the function secret `MTD_API_KEY`: the key MTD's developer site
+(developer.mtd.org) issues to the project owner. An admin sets it once, from their own terminal or the dashboard
+(Edge Functions, Secrets), never in an issue, a chat or the repository:
+
+```sh
+npx supabase secrets set MTD_API_KEY=<the key> --project-ref gdohyixadwipbmeennlt
+```
+
+Without it the endpoint answers 503 and the site's Getting there tab says live times aren't available. The function
+logs which MTD call failed (`{"departures":"getstopsbylatlon 401"}`: a rejected key shows up as 401), never a location or the key. To check it: `curl "$API/v1/departures?lat=40.1097&lon=-88.2272"`.
+
 
 ## Limits
 
