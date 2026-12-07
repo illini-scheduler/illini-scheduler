@@ -2774,6 +2774,8 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
 
 ## Live bus departures (2026-12-07, issue #97)
 
+D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built first): live buses now read MTD's public realtime feed, with no key and no hourly limit. D132.4 and D132.5's notes on credit still hold.
+
 - **D132.1 The key stays in the API; the site asks the API.** MTD's live API needs a key (D50.1), so `GET /v1/departures`
   (`web/lib/departures.ts`, bundled with the API like the seat checker, D115) asks MTD with the function secret
   `MTD_API_KEY` and the site never sees it. Without the secret the endpoint answers 503 and the tab says live times
@@ -2819,3 +2821,40 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   line "Data provided by MTD. Illini Scheduler not affiliated with MTD" near the data, active maintenance) are met.
   Until it is confirmed, live times are running on a development key and MTD may revoke it; the owner is to ask
   contact@mtd.dev, and the answer goes in this entry.
+
+## Live buses read MTD's realtime feed (2026-12-06, issue #97)
+
+- **D133.1 Why the keyed API was dropped.** Version 2.2 of MTD's API (developer.mtd.org, D132.1) answered 401 to every key:
+  MTD opened version 3 at mtd.dev ("subject to change", announced 2026-04-09) and old keys "will not carry over".
+  Version 3 worked (D132.6) but the key has 100 requests an hour (the account page; the old docs said 1,000). That meant
+  caps of 90 an hour and 10 a minute per server instance and 15 an hour per address (D132.2, D132.3), so a few dozen
+  students at changeover could run it dry, and a campus network sharing one address could be shut out at 15.
+- **D133.2 Live buses come from MTD's public GTFS-realtime feed.** `GET /v1/departures` (`web/lib/departures.ts`,
+  `gtfsrt.ts`, `gtfs.ts`) reads `https://gtfs-rt.mtd.org/trip-updates`, which needs no key. It is about 40 KB for the
+  whole system and MTD caches it for 10 seconds (`Cache-Control: max-age=10`), so each server instance keeps it 15
+  seconds: MTD is read at most 4 times a minute however many students ask. A feed MTD made more than 2 minutes ago is
+  treated as failed rather than shown. The feed has only stop ids, trip ids and times, so routes, colours, headsigns and
+  boarding points come from MTD's static GTFS zip (`https://mtd.dev/gtfs.zip`, 2.7 MB, of which `routes.txt`,
+  `trips.txt` and `stops.txt` are read) once a day per instance. Once an instance has the tables they are served at once
+  and a refresh runs behind the ask, so a slow or failed download never makes a student wait or see "busy"; only the
+  first ask on a cold instance (about a second) waits. Nothing runs on a schedule and the page never polls: a student
+  presses a button for one stop, and a Refresh button asks again. The API's usual 60 requests a minute per address
+  applies; there are no per-address caps for MTD's sake, because there is no budget to spend. The secret `MTD_API_KEY`
+  is no longer read.
+- **D133.3 Only tracked buses, and not at their last stop.** The feed has an update for a trip only while MTD is tracking
+  its bus, so a bus MTD isn't tracking, a detour or a cancelled trip isn't there, and the card says so when none is due
+  ("MTD isn't tracking any bus due at ... in the next hour. The timetable above still applies."). `live` and `scheduled`
+  are gone from the answer. A departure is the stop's departure time, else its arrival; a stop the feed marks skipped or
+  without data, and a trip it marks cancelled, are left out. The feed gives a trip's final stop a departure time too (its
+  last stop was the trip's real last stop in 42 of 42 trips, checked against `stop_times.txt`), so each trip's last stop
+  is left out: nobody boards a bus that is ending its trip there. A bus that left up to 30 seconds ago still shows as
+  due. Minutes are whole minutes rounded down, so a bus 2 minutes 50 seconds away says 2 and a student hurries rather
+  than misses it. Checked against MTD's API version 3 at the same moment (Illini Union): the same buses, within a minute.
+  Stop groups are left out of the places a coordinate can match (`location_type` 1, or named as another stop's parent).
+- **D133.4 MTD's license (mtd.dev/license, last updated 2026-02-24).** Anyone may use MTD's data for personal,
+  educational, research or development use, but a public website needs MTD's written confirmation, in advance, that its
+  distribution standards (mtd.dev/license/distribution) are met: a privacy policy (the privacy page), a support
+  contact, WCAG 2.2 AA, the credit line "Data provided by MTD. Illini Scheduler not affiliated with MTD" near the data
+  (shown with the times), and active maintenance. The realtime feed is among the services the license covers. We haven't
+  asked yet: the owner decided to email contact@mtd.dev after 1.0.0 (#430), while the site is a prerelease. Until MTD
+  confirms, live buses run without it and MTD may revoke access at any time; the answer goes in this entry.
