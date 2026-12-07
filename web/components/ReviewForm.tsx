@@ -193,8 +193,22 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
  * and a comment, laid out to fit one screen at 1280px. "Post review" keeps it in this browser, sends the student to sign
  * in with their Illinois account, and posts it when they come back (#132, D100). Each sign-in posts one review.
  */
-export default function ReviewForm({ currentTerm, initialCode = "", initialProf = "" }: { currentTerm: string; initialCode?: string; initialProf?: string }) {
+/**
+ * `mine` (the My reviews page, /reviews/mine/): only the student's reviews, with the form opening when they edit one.
+ */
+export default function ReviewForm({
+  currentTerm,
+  initialCode = "",
+  initialProf = "",
+  mine = false,
+}: {
+  currentTerm: string;
+  initialCode?: string;
+  initialProf?: string;
+  mine?: boolean;
+}) {
   const id = useId();
+  const [editing, setEditing] = useState(false);
   const [index, setIndex] = useState<SearchIndex | null>(null);
   const [form, setForm] = useState<Form>({ ...EMPTY, code: initialCode, prof: initialProf });
   const starred = useMemo(() => {
@@ -327,6 +341,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     });
     setMsg(null);
     setSaved(null);
+    setEditing(true);
     window.scrollTo({ top: 0 });
   };
 
@@ -356,6 +371,12 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
 
   return (
     <div className="space-y-6">
+      {mine && editing && (
+        <button type="button" className="inline-flex items-center gap-1 font-semibold text-action hover:underline" onClick={() => setEditing(false)}>
+          Back to my reviews
+        </button>
+      )}
+      {(!mine || editing) && (
       <form
         className="grid grid-cols-1 gap-x-6 gap-y-3 rounded bg-panel p-4 lg:grid-cols-2"
         aria-labelledby={`${id}-h`}
@@ -627,13 +648,29 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
           )}
         </div>
       </form>
+      )}
+      {mine && msg && !editing && (
+        <p className="text-sm" role="alert">
+          {msg}
+        </p>
+      )}
 
       <section aria-labelledby={`${id}-drafts`} data-testid="review-drafts">
-        <h2 id={`${id}-drafts`} className="font-display text-xl font-bold text-heading">
+        <h2 id={`${id}-drafts`} className={mine ? "sr-only" : "font-display text-xl font-bold text-heading"}>
           Your reviews
         </h2>
         {!drafts.length ? (
-          <p className="mt-2 text-muted">None yet. A review you post shows here, in this browser only.</p>
+          <p className="mt-2 text-muted">
+            None yet. A review you post shows here, in this browser only.
+            {mine && (
+              <>
+                {" "}
+                <Link href="/reviews/?write=1" className="font-semibold text-action underline">
+                  Write a review
+                </Link>
+              </>
+            )}
+          </p>
         ) : (
           <ul className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
             {drafts.map((d) => (

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import CoursePicker from "./CoursePicker";
 import ReviewForm, { DraftCard, useCourse } from "./ReviewForm";
 import { loadIndex } from "./SearchBox";
-import RmpMeters from "./course/RmpMeters";
 import StudentReviews from "./course/StudentReviews";
 import { GradeSummary, ReviewFilterBar, Stars, TagChips, useReviewFilter } from "./ReviewFilters";
 import Icon from "./ui/Icon";
@@ -67,7 +66,7 @@ const taught = (p: CourseProf) =>
 /**
  * The Reviews page (#128): first, both options, finding reviews and writing one. Finding goes course, then every review
  * of it (All professors, first and picked to start, #437), then a professor's reviews: students' approved reviews
- * posted here (#132), your own, and Rate My Professors, kept apart.
+ * posted here (#132) and Rate My Professors' written ones in one list, then your own.
  */
 export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
   const id = useId();
@@ -456,45 +455,66 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
       )}
 
       <div data-testid="our-reviews">
-        <h4 className="font-semibold">Illini Scheduler reviews</h4>
+        <h4 className="font-semibold">Reviews</h4>
         {ours === undefined ? (
           <p className="text-sm text-muted">Loading students&apos; reviews...</p>
         ) : ours === null ? (
-          <p className="text-sm text-muted">Students&apos; reviews couldn&apos;t be loaded right now. Try again later.</p>
-        ) : !ours.length ? (
-          <p className="text-sm text-muted">
-            No reviews of {here} yet.
-          </p>
+          <p className="text-sm text-muted">Students&apos; reviews on Illini Scheduler couldn&apos;t be loaded right now. Try again later.</p>
         ) : (
-          <>
-            <GradeSummary subject={course.subject} number={course.number} professor={prof.key} />
-            {forProfAll.length > 1 && <ReviewFilterBar list={forProfAll} shown={forProf.length} value={{ ...filter, prof: "" }} onChange={setFilter} />}
-            {forProf.length ? (
-              <ul className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-2">
-                {forProf.map((r) => (
+          ours.length > 0 && (
+            <>
+              <GradeSummary subject={course.subject} number={course.number} professor={prof.key} />
+              {forProfAll.length > 1 && <ReviewFilterBar list={forProfAll} shown={forProf.length} value={{ ...filter, prof: "" }} onChange={setFilter} />}
+              {forProfAll.length > 0 && !forProf.length && <p className="mt-2 text-sm text-muted">No reviews of {prof.name} match these filters.</p>}
+            </>
+          )
+        )}
+        {others && reviews.length > 0 && <p className="mt-2 text-sm text-muted">Rate My Professors has no written reviews of {prof.name} for {here} yet, so theirs for other courses follow.</p>}
+        {forProf.length || reviews.length ? (
+          <ul className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-2" data-testid="prof-review-list">
+            {forProf.map((r) => (
+              <PublicCard key={r.id} r={r} />
+            ))}
+            {shown.map((r, i) => (
+              <li key={`rmp-${i}`} className="space-y-1 rounded border border-line bg-white p-3" data-testid="rmp-review">
+                <p className="text-sm text-muted">
+                  Rate My Professors, {r.mine ? r.code : <span className="font-semibold text-ink">written for {r.code || "another course"}</span>}
+                  {r.date ? `, ${fmtDate(r.date)}` : ""}
+                </p>
+                <blockquote>{r.text}</blockquote>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          ours !== undefined && <p className="text-sm text-muted">No reviews of {prof.name} for {here} yet.</p>
+        )}
+        {reviews.length > 4 && (
+          <button type="button" className="mt-2 font-semibold text-action hover:underline" onClick={() => setAll((v) => !v)} aria-expanded={all}>
+            {all ? "Show fewer Rate My Professors reviews" : `Show ${reviews.length - 4} more from Rate My Professors`}
+          </button>
+        )}
+        <p className="mt-2 text-sm" data-testid="prof-rmp">
+          {prof.rmp ? (
+            <a href={prof.rmp.url} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
+              Their Rate My Professors page
+            </a>
+          ) : (
+            <span className="text-muted">No Rate My Professors profile matched to {prof.name}.</span>
+          )}
+        </p>
+        {rest.length > 0 && (
+          <div className="mt-2">
+            <button type="button" className="font-semibold text-action hover:underline" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
+              {showRest ? "Hide" : "Show"} {rest.length} other {rest.length === 1 ? "review" : "reviews"} of {here}
+            </button>
+            {showRest && (
+              <ul className="mt-1 grid grid-cols-1 gap-2 xl:grid-cols-2">
+                {rest.map((r) => (
                   <PublicCard key={r.id} r={r} />
                 ))}
               </ul>
-            ) : forProfAll.length ? (
-              <p className="mt-2 text-sm text-muted">No reviews of {prof.name} match these filters.</p>
-            ) : (
-              <p className="text-sm text-muted">None that name {prof.name} yet.</p>
             )}
-            {rest.length > 0 && (
-              <div className="mt-2">
-                <button type="button" className="font-semibold text-action hover:underline" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
-                  {showRest ? "Hide" : "Show"} {rest.length} other {rest.length === 1 ? "review" : "reviews"} of {here}
-                </button>
-                {showRest && (
-                  <ul className="mt-1 grid grid-cols-1 gap-2 xl:grid-cols-2">
-                    {rest.map((r) => (
-                      <PublicCard key={r.id} r={r} />
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-          </>
+          </div>
         )}
       </div>
 
@@ -509,43 +529,6 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
           </ul>
         </div>
       )}
-
-      <div data-testid="prof-rmp">
-        <h4 className="font-semibold">Rate My Professors</h4>
-        {prof.rmp ? (
-          <>
-            <RmpMeters rmp={prof.rmp} />
-            <p className="mt-1 text-sm">
-              <a href={prof.rmp.url} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
-                Their Rate My Professors page
-              </a>
-            </p>
-            {others && <p className="mt-2 text-sm text-muted">No written reviews for {here} yet. Their reviews for other courses:</p>}
-            {reviews.length ? (
-              <ul className="mt-2 space-y-3">
-                {shown.map((r, i) => (
-                  <li key={i} className="max-w-prose">
-                    <p className="text-sm text-muted">
-                      {r.mine ? r.code : <span className="font-semibold text-ink">Written for {r.code || "another course"}</span>}
-                      {r.date ? `, ${fmtDate(r.date)}` : ""}
-                    </p>
-                    <blockquote className="mt-0.5 border-l-2 border-line pl-3">{r.text}</blockquote>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-1 text-sm text-muted">No written reviews.</p>
-            )}
-            {reviews.length > 4 && (
-              <button type="button" className="mt-2 font-semibold text-action hover:underline" onClick={() => setAll((v) => !v)} aria-expanded={all}>
-                {all ? "Show fewer reviews" : `Show ${reviews.length - 4} more`}
-              </button>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted">No Rate My Professors profile matched to {prof.name}.</p>
-        )}
-      </div>
     </section>
   );
 }

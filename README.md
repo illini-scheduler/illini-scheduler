@@ -58,13 +58,13 @@ UTC.
   four-year plan.
 - **Schedule builder.** Every conflict-free combination of your courses, ranked by what you care about, with
   must-haves, locked sections, finals week, `.ics` export, MTD bus and bike directions, and up to 10 saved plans.
-- **Reviews.** Read and write anonymous course reviews after an Illinois sign-in, kept apart from Rate My Professors.
+- **Reviews.** Read and write anonymous course reviews after an Illinois sign-in, listed with Rate My Professors' written reviews; **My reviews** keeps the ones you wrote.
 
 <details>
 <summary><strong>Every page in detail</strong></summary>
 
 The header has **Course search**, **Gen-ed finder**, a **Plan** menu with the **Degree checklist** and the **Schedule
-builder**, and **Reviews**, then **Sign in** (your NetID once you're signed in, with Your data, Contributors for
+builder**, and **Reviews**, then **Sign in** (your NetID once you're signed in, with My reviews, Your data, Contributors for
 contributors, and Sign out).
 
 | Page | What it answers |

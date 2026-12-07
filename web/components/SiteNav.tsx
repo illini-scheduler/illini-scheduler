@@ -19,6 +19,8 @@ function isCurrent(path: string, href: string): boolean {
 
 type Panel = "menu" | "search" | "account" | "plan" | null;
 
+/** The student's own reviews (ReviewForm's `mine` mode), linked from the account menu. */
+const MY_REVIEWS_PATH = "/reviews/mine/";
 /** The contributors' page (D127), linked from the account menu for contributors only. */
 const CONTRIBUTORS_PATH = "/contributors/";
 
@@ -37,7 +39,7 @@ const typing = (el: Element | null) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test
  * underneath instead of being covered. Escape or a tap outside closes the menu or the search and returns focus to the
  * button that opened it; "/" opens the search from anywhere that isn't a text field.
  * The degree checklist and the schedule builder share the Plan tab, a menu (D127.1); Reviews is a tab of its own.
- * Signed in with an Illinois account (#379), the header shows it: the NetID opens a row with the full address, Your data,
+ * Signed in with an Illinois account (#379), the header shows it: the NetID opens a row with the full address, My reviews, Your data,
  * Contributors for a contributor (D127) and Sign out (in the menu on phones). Signed out, the same spot is a Sign in
  * link to the sign-in page (#384, #390), which comes back here; it shows until the page has loaded, so the header
  * doesn't change width when signed out.
@@ -261,6 +263,10 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
                 <p className="px-4 py-3">
                   Signed in as <strong className="break-all">{session.email}</strong>
                 </p>
+                <Link href={MY_REVIEWS_PATH} className="flex min-h-11 items-center gap-3 px-4 py-2 hover:bg-white/5 hover:underline" data-testid="my-reviews-link">
+                  <Icon name="award" className="text-white/70" />
+                  My reviews
+                </Link>
                 <Link href="/your-data/" className="flex min-h-11 items-center gap-3 px-4 py-2 hover:bg-white/5 hover:underline">
                   <Icon name="lock" className="text-white/70" />
                   Your data
@@ -313,6 +319,9 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
                 <Icon name="user" className="text-white/70" />
                 <span className="break-all">Signed in as {session.email}</span>
               </span>
+              <Link href={MY_REVIEWS_PATH} className="font-semibold underline" data-testid="my-reviews-mobile">
+                My reviews
+              </Link>
               <Link href="/your-data/" className="font-semibold underline">
                 Your data
               </Link>

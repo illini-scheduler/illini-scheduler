@@ -53,7 +53,7 @@ test("someone who isn't a contributor gets the API's answer, keeps their sign-in
   await expect(page.getByTestId("team-refused")).toContainText("for Illini Scheduler's contributors");
   await expect(page.getByTestId("account-button")).toHaveText("netid2");
   await page.getByTestId("account-button").click();
-  await expect(page.getByTestId("account-panel").getByRole("link")).toHaveText(["Your data"]);
+  await expect(page.getByTestId("account-panel").getByRole("link")).toHaveText(["My reviews", "Your data"]);
   await expect(page.getByTestId("contributors-link")).toHaveCount(0);
 });
 

@@ -85,6 +85,7 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await account.click();
 
   await expect(page.getByTestId("reviewer-id")).toContainText(HASH);
+  await expect(page.getByTestId("reviewer-id-warning")).toContainText("This is your keyed hash. Don't show it to anyone else.");
   await expect(page.getByTestId("delete-for-you").getByRole("link")).toHaveAttribute(
     "href",
     `mailto:illinischeduler@gmail.com?subject=Deletion%20request%3A%20reviewer%20${HASH}`,
@@ -133,6 +134,7 @@ test("375px: signed in, the menu shows the address, Your data and Sign out, with
   await page.getByRole("button", { name: "Menu" }).click();
   const row = page.getByTestId("account-mobile");
   await expect(row).toContainText(`Signed in as ${EMAIL}`);
+  await expect(row.getByRole("link", { name: "My reviews" })).toHaveAttribute("href", /\/reviews\/mine\/$/);
   await expect(row.getByRole("link", { name: "Your data" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(page.getByTestId("my-review")).toHaveCount(1);

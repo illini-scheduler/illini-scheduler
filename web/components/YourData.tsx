@@ -175,6 +175,13 @@ function ServerData() {
               HMAC-SHA256 of your address, with a key only the review server has. It&apos;s the only thing linking these rows to you: the same address
               always gives the same ID, but the ID can&apos;t be turned back into the address.
             </p>
+            <p className="mt-2 flex gap-2 rounded border border-down/40 bg-down/10 p-3 text-sm" role="note" data-testid="reviewer-id-warning">
+              <Icon name="alert" className="mt-0.5 shrink-0" />
+              <span>
+                <strong>This is your keyed hash. Don&apos;t show it to anyone else.</strong> Anyone with it can ask for every review and report stored
+                under it to be deleted.
+              </span>
+            </p>
             <p className="mt-2 flex flex-wrap items-center gap-2">
               <code className="rounded bg-panel px-1 font-mono text-xs break-all">{data.reviewer}</code>
               <CopyButton text={data.reviewer} label="ID" />

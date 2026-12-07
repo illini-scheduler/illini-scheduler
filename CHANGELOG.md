@@ -17,6 +17,7 @@ history).
 
 ### Added
 
+- **My reviews**: signed in, open it from the menu under your NetID to see, edit, post or delete the reviews you wrote.
 - Reviews now ask **which professor you had**: it's required whenever the course lists its professors.
 - Took a class with a **teaching assistant** instead of a professor? Pick **A teaching assistant (TA)** in the
   Professor list. The review says so and can be filtered by it, and it doesn't count toward any professor's reviews or
@@ -47,6 +48,9 @@ history).
 
 ### Changed
 
+- On the **Reviews** page, a professor's reviews from Illini Scheduler and Rate My Professors are now **one list**,
+  without the Rate My Professors quality and difficulty bars and scores.
+- **Your data** warns you to keep your reviewer ID (your keyed hash) to yourself.
 - The **Reviews** page: searching a class now shows **all its reviews** first, with the sort and filter bar, under
   **All professors** at the top of the professor list. Pick a professor to see only theirs (#437).
 - The **best pick score** is curved around 50, so the strongest professors show in the high 80s instead of the mid

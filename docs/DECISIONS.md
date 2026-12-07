@@ -2977,3 +2977,16 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   key `status.yml` was added and saved as `STATUS_DEPLOY_KEY` in the `status` environment (deployments from `main`
   only). Its first push, an update to the data incident, reached `main` through the ruleset with no deploy, so the
   check opens and resolves incidents by itself again.
+
+## Reviews page: one list, and My reviews (2026-12-07)
+
+- **D141.1 A professor's reviews are one list.** On the Reviews page the students' reviews posted here and Rate My
+  Professors' written reviews were two blocks with a gap between them, and Rate My Professors' quality and difficulty
+  bars (D73.3) sat above its reviews. The owner asked for one list without the bars, scores or their labels: ours
+  first, then Rate My Professors', each card saying where it's from, and a link to their page. The course page's
+  professor rows keep their bars, and the professor list keeps its "RMP 4.4 from 31". This replaces "kept apart" in
+  D84.10.
+- **D141.2 My reviews.** The account menu links `/reviews/mine/`, the form's list of the reviews saved in this
+  browser, without the form until you edit one. What the database holds stays on Your data.
+- **D141.3 The reviewer ID comes with a warning.** Your data says not to show the keyed hash to anyone: anyone with it
+  can ask a maintainer to delete every review and report stored under it.

@@ -119,12 +119,12 @@ test("find reviews: search a class, see all its reviews, pick a professor, see t
   await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
   const panel = page.getByTestId("prof-reviews");
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
-  await expect(page.getByTestId("our-reviews")).toContainText("No reviews of CS 124 yet.");
-  const rmp = page.getByTestId("prof-rmp");
-  await expect(rmp).toContainText("31 ratings (all courses)");
-  await expect(rmp.getByRole("link", { name: "Their Rate My Professors page" })).toHaveAttribute("href", RMP.url);
-  await expect(rmp).toContainText("Lectures are great and the MPs teach you a lot.");
-  await expect(rmp).not.toContainText("A review for another course."); // only this course's, when it has some
+  // one list: no reviews here yet, so Rate My Professors' written ones, with no meters or scores
+  const ours = page.getByTestId("our-reviews");
+  await expect(ours.getByTestId("rmp-review").first()).toContainText("Lectures are great and the MPs teach you a lot.");
+  await expect(ours).not.toContainText("A review for another course."); // only this course's, when it has some
+  await expect(page.getByTestId("rmp-meters")).toHaveCount(0);
+  await expect(page.getByTestId("prof-rmp").getByRole("link", { name: "Their Rate My Professors page" })).toHaveAttribute("href", RMP.url);
 
   // Lewis has no profile; Back returns to the step before
   await profs.filter({ hasText: /(C\.|Colleen) Lewis/ }).click();
@@ -450,6 +450,12 @@ test("write a review of a course, post it, and keep it in this browser through a
 
   await page.reload();
   await expect(page.getByTestId("review-drafts").locator(":scope > ul > li")).toHaveCount(1);
+  // My reviews, from the account menu: the same list, without the form
+  await page.goto("./reviews/mine/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My reviews");
+  await expect(page.getByTestId("review-drafts").locator(":scope > ul > li")).toHaveCount(1);
+  await expect(page.getByTestId("review-drafts")).toContainText("Start the MPs early.");
+  await expect(page.getByRole("button", { name: "Post review" })).toHaveCount(0);
   await page.getByRole("button", { name: "Remove your review of CS 124, Spring 2026, from this browser" }).click();
   await expect(page.getByTestId("review-drafts")).toContainText("None yet.");
   expect(b.posted).toHaveLength(1);
