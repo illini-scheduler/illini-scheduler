@@ -142,7 +142,7 @@ const ANSWER = {
     { route: "22 Illini", color: "#5a1d5a", text_color: "#ffffff", headsign: "22N Illini", minutes: 0, expected: "", scheduled: "", live: true },
     { route: "22 Illini", color: "#5a1d5a", text_color: "#ffffff", headsign: "22N Illini", minutes: 7, expected: "", scheduled: "", live: false },
   ],
-  credit: "Data provided by Champaign-Urbana Mass Transit District",
+  credit: "Data provided by MTD. Illini Scheduler not affiliated with MTD",
   note: "",
 };
 
@@ -202,7 +202,7 @@ test("press the button for the next buses at the stop nearest your class: tracke
   await expect(rows.nth(0)).toHaveAttribute("data-live", "1");
   await expect(rows.nth(1)).toContainText("7 min");
   await expect(rows.nth(1)).toContainText("scheduled");
-  await expect(card).toContainText("Data provided by Champaign-Urbana Mass Transit District");
+  await expect(card).toContainText("Data provided by MTD. Illini Scheduler not affiliated with MTD");
   expect(asked).toHaveLength(1);
   const q = new URL(asked[0]).searchParams;
   expect([...q.keys()].sort()).toEqual(["lat", "lon"]); // the stop's place, nothing about the schedule or the student

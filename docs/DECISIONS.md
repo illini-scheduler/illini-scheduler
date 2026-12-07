@@ -2782,9 +2782,9 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   fetch every stop, and the project's key has 100 requests an hour (its developer account page, read 2026-12-06; the
   docs page says 1,000, which is the default for other keys). A stop's departures are kept for 2 minutes per server
   instance, so a stop costs at most 30 calls an hour (a failed read is kept a minute, so a struggling MTD isn't asked
-  again at once), and the stop is looked up once a day with `GetStopsByLatLon`. Nothing runs on a schedule and the page
+  again at once), and MTD's list of stops is read once a day (`GET /stops`), the stop at a place being found from it here. Nothing runs on a schedule and the page
   never polls: a student presses a button for one stop, and a Refresh button asks again. The API's usual 60 requests a
-  minute per address applies on top. If MTD raises the key's limit (developer@cumtd.com), the function secret
+  minute per address applies on top. If MTD raises the key's limit (contact@mtd.dev), the function secret
   `MTD_CALLS_PER_HOUR` follows it.
 - **D132.3 Which stop.** The class you're in or going to today (the one in progress, else the next), during a day of
   instruction (`inSession`: inside the term, outside its breaks), and the timetable's stop nearest its building within
@@ -2804,6 +2804,18 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   address as for any request, and the API logs only which MTD call failed (a status number), never a location or the
   key. This is a narrow exception to "everything a student enters stays in their browser", which the owner should
   confirm before it ships.
-- **D132.5 Tracked or scheduled.** MTD's `is_monitored` is whether the bus is communicating. A departure without it
-  shows MTD's timetable time and the word "scheduled". iStop flags aren't shown: MTD's terms allow the logo only where
-  the API identifies an iStop, and nothing here needs it. MTD's credit line is shown with the times.
+- **D132.5 Tracked or scheduled.** MTD's `isRealTime` is whether the bus is communicating. A departure without it
+  shows MTD's timetable time and the word "scheduled". iStop flags (`isIStop`) aren't shown: nothing here needs
+  them. MTD's credit line is shown with the times.
+- **D132.6 MTD's API version 3, and its license (2026-12-06).** The version 2.2 API at developer.mtd.org was built
+  against first, and every call to it answered 401: MTD has opened version 3 in preview at mtd.dev (announced 2026-04-09,
+  open through July 2026 and meant to launch for the new service year), and its keys, in a header (`X-ApiKey`) rather
+  than the address, "will not carry over". The code reads `GET https://api.mtd.dev/stops` (once a day; it has no lookup
+  by place) and `GET /stops/{stopId}/departures?time=60`, with the key from mtd.dev/account/keys. Version 3 is "subject
+  to change", so a failure shows as `stops 401` or `departures 4xx` in the function's log and the tab says live times
+  aren't available. Its license (mtd.dev/license, last updated 2026-02-24) lets anyone use the data for personal,
+  educational, research or development use, but a public website needs MTD's written confirmation, in advance, that
+  its distribution standards (mtd.dev/license/distribution: a privacy policy, a support contact, WCAG 2.2 AA, the credit
+  line "Data provided by MTD. Illini Scheduler not affiliated with MTD" near the data, active maintenance) are met.
+  Until it is confirmed, live times are running on a development key and MTD may revoke it; the owner is to ask
+  contact@mtd.dev, and the answer goes in this entry.

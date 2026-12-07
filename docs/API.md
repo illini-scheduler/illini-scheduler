@@ -837,7 +837,7 @@ show `credit` next to the times.
 | `read_at` | string | When MTD was read (ISO 8601, UTC) |
 | `departures[]` | object | Up to 6 in the next hour, soonest first: `route` ("22 Illini"), `color` and `text_color` ("#5a1d5a", or "" when MTD gave none), `headsign`, `minutes` (0 when due), `expected` and `scheduled` (ISO 8601 with MTD's offset), `live` |
 | `departures[].live` | boolean | false when MTD isn't tracking the bus: `expected` is then the timetable's time, and the site says "scheduled" |
-| `credit` | string | "Data provided by Champaign-Urbana Mass Transit District", to show with the times |
+| `credit` | string | "Data provided by MTD. Illini Scheduler not affiliated with MTD": MTD's license asks for this line next to its data, so show it with the times |
 | `note` | string | That it was read when asked, and that buses run late |
 
 400 when `lat` or `lon` is missing or outside the Champaign-Urbana area, 404 when it isn't one of the timetable's stops

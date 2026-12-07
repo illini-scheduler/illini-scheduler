@@ -249,16 +249,16 @@ describe("GET /v1/seats and check_seats (#410)", () => {
 });
 
 describe("GET /v1/departures (#97)", () => {
-  // a recorded answer in the shape of MTD's documented GetStopsByLatLon and GetDeparturesByStop
-  const STOPS = { status: { code: 200 }, stops: [{ stop_id: "IU", stop_name: "Illini Union", stop_points: [{ stop_id: "IU:1", stop_lat: 40.109, stop_lon: -88.2272, stop_name: "Illini Union (NW)" }] }] };
-  const ROUTE = { route_color: "cccccc", route_long_name: "Silver", route_short_name: "13", route_text_color: "000000" };
-  const DEPARTURES = { status: { code: 200 }, departures: [{ headsign: "13N Silver", route: ROUTE, is_monitored: true, scheduled: "2026-12-07T10:00:00-06:00", expected: "2026-12-07T10:02:00-06:00", expected_mins: 2 }] };
+  // recorded answers in the shape of MTD API v3's documented GET /stops and GET /stops/{stopId}/departures
+  const STOPS = { result: [{ type: 0, stopId: "IU", name: "Illini Union", location: { latitude: 40.109, longitude: -88.2272 }, boardingPoints: [{ stopId: "IU:1", name: "Illini Union (NW)", location: { latitude: 40.109, longitude: -88.2272 } }] }], error: null };
+  const ROUTE = { color: "cccccc", longName: "Silver", shortName: "13", textColor: "000000" };
+  const DEPARTURES = { result: [{ headsign: "13N Silver", route: ROUTE, isRealTime: true, scheduledDeparture: "2026-12-07T10:00:00-06:00", estimatedDeparture: "2026-12-07T10:02:00-06:00", minutesTillDeparture: 2 }], error: null };
   const mtd = (ok = true) => {
     const urls: string[] = [];
     const fetchFn = (async (u: string) => {
       urls.push(u);
       if (!ok) return new Response("", { status: 500 });
-      return new Response(JSON.stringify(u.includes("getstopsbylatlon") ? STOPS : DEPARTURES));
+      return new Response(JSON.stringify(new URL(u).pathname === "/stops" ? STOPS : DEPARTURES));
     }) as unknown as typeof fetch;
     return { urls, departures: departureChecker({ key: "k", fetchFn, now: () => Date.parse("2026-12-07T16:00:00Z") }) };
   };
@@ -281,10 +281,10 @@ describe("GET /v1/departures (#97)", () => {
       stop: { id: "IU:1", name: "Illini Union (NW)" },
       read_at: "2026-12-07T16:00:00.000Z",
       departures: [{ route: "13 Silver", color: "#cccccc", headsign: "13N Silver", minutes: 2, live: true }],
-      credit: "Data provided by Champaign-Urbana Mass Transit District",
+      credit: "Data provided by MTD. Illini Scheduler not affiliated with MTD",
     });
     await a.fetch(new Request("https://api.test/v1/departures?lat=40.109&lon=-88.2272"));
-    expect(urls).toHaveLength(2); // the stop, then its departures, once
+    expect(urls).toHaveLength(2); // the list of stops, then the stop's departures, once
   });
 
   it("says it's off without MTD's key", async () => {
