@@ -2790,7 +2790,7 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   are a stop in `transit.json` (to 4 decimals), so the places that can reach MTD are a few hundred, not every point in
   town. Beyond that, a security review (2026-12-07) asked that no crowd of askers could spend the key's allowance: a
   server instance makes at most 900 calls an hour to MTD (its limit is 1,000 an hour per key, and it emails when a key hits
-  it) and one address at most 12 a minute (a second review point: a
+  it) and 60 in any minute, so a burst can't spend the hour at once, and one address at most 12 a minute and 90 an hour (a second review point: a
   single client must not be able to use up everyone's share), answering "busy" past either; being over our own limit is
   never kept as a failed read, so the next ask tries again; coordinates are rounded before they key a cache; and each
   cache drops its oldest entries past 500 rather than all of them. The address is only held for the minute, never logged.

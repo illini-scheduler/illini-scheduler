@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CACHE_MAX, DEPARTURE_CACHE_MS, departureChecker, FAILED_CACHE_MS, MTD_CALLS_PER_ASKER_MINUTE, MTD_CALLS_PER_HOUR, parseDepartures, parseStopPoints } from "@/lib/departures";
+import { CACHE_MAX, DEPARTURE_CACHE_MS, departureChecker, FAILED_CACHE_MS, MTD_CALLS_PER_ASKER_HOUR, MTD_CALLS_PER_ASKER_MINUTE, MTD_CALLS_PER_HOUR, MTD_CALLS_PER_MINUTE, parseDepartures, parseStopPoints } from "@/lib/departures";
 
 // Answers shaped like MTD's documented v2.2 samples (developer.mtd.org: GetStopsByLatLon and GetDeparturesByStop).
 const STOPS = {
@@ -149,12 +149,35 @@ describe("departureChecker (#97)", () => {
   it(`makes at most ${MTD_CALLS_PER_HOUR} calls to MTD an hour in all (MTD's limit is 1,000), then says busy until the hour is up`, async () => {
     const { urls, t, check } = mtd();
     // each distinct place costs one call here (MTD finds no stop near it); each asker is its own address
-    for (let i = 0; i < MTD_CALLS_PER_HOUR; i++) await check(40.1 + (i % 90) / 10000, -88.2 - Math.floor(i / 90) / 10000, `a${i}`);
+    for (let i = 0; i < MTD_CALLS_PER_HOUR; i++) {
+      if (i % MTD_CALLS_PER_MINUTE === 0) t.ms += 61_000; // a minute's burst at a time, as the per-minute limit allows
+      await check(40.1 + (i % 90) / 10000, -88.2 - Math.floor(i / 90) / 10000, `a${i}`);
+    }
     expect(urls.length).toBe(MTD_CALLS_PER_HOUR);
     expect(await check(40.15, -88.25, "late")).toMatchObject({ ok: false, reason: "busy" });
     expect(urls.length).toBe(MTD_CALLS_PER_HOUR);
     t.ms += 3_601_000;
     expect(await check(40.15, -88.25, "late")).toMatchObject({ ok: false, reason: "missing" }); // MTD is asked again
+  });
+
+  it(`a burst can't use the hour's allowance: at most ${MTD_CALLS_PER_MINUTE} calls to MTD in a minute, then it waits`, async () => {
+    const { urls, t, check } = mtd();
+    for (let i = 0; i < MTD_CALLS_PER_MINUTE + 20; i++) await check(40.1 + (i % 90) / 10000, -88.2, `a${i}`);
+    expect(urls.length).toBe(MTD_CALLS_PER_MINUTE);
+    t.ms += 61_000;
+    expect(await check(40.15, -88.25, "later")).toMatchObject({ ok: false, reason: "missing" });
+  });
+
+  it(`lets one address cause ${MTD_CALLS_PER_ASKER_HOUR} calls an hour, spread out, not the whole allowance`, async () => {
+    const { urls, t, check } = mtd();
+    for (let i = 0; i < MTD_CALLS_PER_ASKER_HOUR; i++) {
+      t.ms += 30_000; // two a minute, under the per-minute limits
+      await check(40.1 + (i % 90) / 10000, -88.2 - Math.floor(i / 90) / 10000, "steady");
+    }
+    expect(urls.length).toBe(MTD_CALLS_PER_ASKER_HOUR);
+    t.ms += 30_000;
+    expect(await check(40.15, -88.25, "steady")).toMatchObject({ ok: false, reason: "busy" });
+    expect(await check(40.15, -88.25, "someone else")).toMatchObject({ ok: false, reason: "missing" });
   });
 
   it(`lets one address cause ${MTD_CALLS_PER_ASKER_MINUTE} calls a minute, so it can't use up everyone else's share`, async () => {

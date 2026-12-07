@@ -21,8 +21,11 @@ export const DEPARTURE_TIMEOUT_MS = 6_000;
 export const STOP_MATCH_M = 150;
 /** Most calls to MTD in any hour, from one server instance, whoever asks: MTD allows a key 1,000 an hour and emails when it's hit, so past this the answer is "busy" and no crowd of askers can spend the allowance. */
 export const MTD_CALLS_PER_HOUR = 900;
-/** Most of those one address can cause in a minute (a button press is at most 2, and cached answers cost none), so one client can't use up everyone's share. */
+/** Most calls to MTD in any minute from one server instance, so a burst can't use the hour's allowance at once. */
+export const MTD_CALLS_PER_MINUTE = 60;
+/** Most of those one address can cause in a minute (a button press is at most 2, and cached answers cost none) and in an hour (an open page asks about once a minute), so one client can't use up everyone's share. */
 export const MTD_CALLS_PER_ASKER_MINUTE = 12;
+export const MTD_CALLS_PER_ASKER_HOUR = 90;
 /** Most stops and stop reads each cache keeps; the oldest go first. */
 export const CACHE_MAX = 500;
 /** Departures returned, and how far ahead (minutes) MTD is asked to look. */
@@ -123,21 +126,33 @@ export function departureChecker({
 }: DepartureCheckerOptions): DepartureChecker {
   const busy: DepartureCheck = { ok: false, reason: "busy", message: "MTD's live times aren't available right now. Try again in a minute." };
 
-  // when this server (in the last hour) and each address (in the last minute) called MTD
+  // when this server and each address called MTD, in the last hour
   const calls: number[] = [];
   const byAsker = new Map<string, number[]>();
   /** Its own limits, not MTD's failing: told apart so they're never kept as a failed read. */
   const OVER = Symbol("over the call limit");
-  const recent = (list: number[], windowMs = 60_000) => {
-    while (list.length && now() - list[0] >= windowMs) list.shift();
+  const HOUR = 3_600_000;
+  const recent = (list: number[]) => {
+    while (list.length && now() - list[0] >= HOUR) list.shift();
     return list;
+  };
+  /** How many of the (ascending) times are within the last `ms`. */
+  const within = (list: number[], ms: number) => {
+    let n = 0;
+    for (let i = list.length - 1; i >= 0 && now() - list[i] < ms; i--) n++;
+    return n;
   };
 
   /** One call to MTD: its JSON, null when it failed (and which step failed told to `report`), or OVER when this server's own limits stopped it. */
   async function ask(method: string, params: Record<string, string>, asker: string): Promise<unknown | null | typeof OVER> {
     const mine = recent(byAsker.get(asker) ?? []);
-    if (mine.length >= MTD_CALLS_PER_ASKER_MINUTE || recent(calls, 3_600_000).length >= MTD_CALLS_PER_HOUR) {
-      report(`${method} over this server's calls a minute or an hour`);
+    if (
+      within(mine, 60_000) >= MTD_CALLS_PER_ASKER_MINUTE ||
+      mine.length >= MTD_CALLS_PER_ASKER_HOUR ||
+      within(recent(calls), 60_000) >= MTD_CALLS_PER_MINUTE ||
+      calls.length >= MTD_CALLS_PER_HOUR
+    ) {
+      report(`${method} over this server's call limits`);
       return OVER;
     }
     calls.push(now());
