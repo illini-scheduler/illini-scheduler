@@ -123,7 +123,12 @@ export default function TermsPage() {
             <Link className={LINK} href="/your-data/">
               Your data
             </Link>
-            .
+            . If you can&apos;t sign in, email the same address with your reviewer ID (shown on Your data) or the course, term and what each review
+            said, and a maintainer deletes them within 2 days (
+            <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/blob/main/docs/BACKEND.md#deleting-for-a-student`}>
+              the steps
+            </a>
+            ).
           </li>
         </ul>
         <p className="mt-2">Reviews are students&apos; opinions, not the site&apos;s. Reviews posted here may not be used to train AI models.</p>

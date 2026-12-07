@@ -273,6 +273,33 @@ npx supabase test db                        # the pgTAP tests
 npx supabase db stop
 ```
 
+### Deleting for a student
+
+A student who can't sign in, or would rather not, asks at `illinischeduler@gmail.com` (#380). The Your data page
+(`/your-data/`) gives a signed-in student a link that fills in `Deletion request: reviewer <id>` as the subject, and
+the privacy and terms pages say the same. The target is the one for removal requests: every email answered within 2
+days. Never copy a request, a reviewer ID or the sender's address into a public issue.
+
+**With a reviewer ID** (64 hex characters). The ID only comes from signing in to Your data, so having it is enough to
+act on. In the SQL editor, as the project's owner:
+
+```sql
+-- what is stored under it (counts only)
+select (select count(*) from private.reviews where reviewer = '<64 hex>') as reviews,
+       (select count(*) from private.review_reports where reporter = '<64 hex>') as reports;
+
+-- delete every review and report under it; answers how many went
+select public.delete_my_rows('<64 hex>');
+```
+
+This is what the Delete all button on Your data runs. It leaves a note per deleted review in
+`private.review_deletions` (course, term and whether reports had hidden it, never what it said), and the notes go after
+a day, except for hidden reviews. Reply that it's done, with the count.
+
+**Without one.** Find the review by course, term and what it said (`select * from course_reviews where ...`) and
+`delete` it with `public.decide_review`, as under Moderating reviews. Don't look up or share which ID wrote it, and
+don't delete a review the sender can't tie to the course, term and comment they name.
+
 ### Starting the nightly runs
 
 GitHub starts scheduled workflows late or skips them (on 2026-12-06 none of the data read's four hourly tries ran in
