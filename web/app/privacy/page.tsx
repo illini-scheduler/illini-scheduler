@@ -108,6 +108,13 @@ export default function PrivacyPage() {
             put in share links or sent anywhere. The hall or building you pick as where you live, or the pin you drop (rounded to about 100
             m), is saved in your browser only, and never in links.
           </li>
+          <li data-testid="live-buses-privacy">
+            <strong>Live buses, when you press the button.</strong> &ldquo;Show the next buses there&rdquo; (Getting there) sends the location of
+            one MTD bus stop, the one nearest the class you&apos;re in or going to, to Illini Scheduler&apos;s API, which asks MTD for its next
+            buses with the project&apos;s own key. Your schedule, your classes, where you live and where you are aren&apos;t sent, and the API
+            keeps and logs nothing about the request. Like any web host, Supabase sees your IP address. Nothing is sent until you press the button;
+            after that the page asks again each minute while it&apos;s open.
+          </li>
           <li>
             <strong>Map tiles, when you open a map.</strong> &ldquo;Show Monday&apos;s map&rdquo; (Getting there) loads the map&apos;s streets and
             labels from <a target="_blank" rel="noopener noreferrer" className={LINK} href="https://openfreemap.org/">OpenFreeMap</a>, so like any web host it sees your IP address and

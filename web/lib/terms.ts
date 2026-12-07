@@ -105,6 +105,11 @@ export function termDates(term: string, exported?: Record<string, ExportedTermDa
   return TERM_DATES[term] ?? estimateTermDates(term);
 }
 
+/** Whether `day` (YYYY-MM-DD) is a day of instruction: inside the term and not in one of its breaks. */
+export function inSession(dates: TermDates, day: string): boolean {
+  return day >= dates.start && day <= dates.end && !dates.breaks.some(([from, to]) => day >= from && day <= to);
+}
+
 /** "Labor Day and Fall Break" */
 export function breakNames(dates: TermDates): string {
   const names = dates.breaks.map(([, , name]) => name);

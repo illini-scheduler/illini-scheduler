@@ -13,6 +13,7 @@ import { openApi } from "./openapi";
 import { fromQuery } from "./query";
 import { REPORT_REASONS } from "../../web/lib/reviews";
 import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
+import { DEPARTURE_CACHE_MS, MTD_CREDIT, type DepartureAnswer, type DepartureChecker } from "../../web/lib/departures";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
 import { isContributor, type TeamOverview } from "../../web/lib/team";
 
@@ -29,6 +30,8 @@ export type ApiOptions = {
   reviews?: ReviewConfig;
   /** reads Course Explorer for GET /v1/seats and the MCP server's check_seats (web/lib/seats.ts); without it, both answer 503 */
   seats?: SeatChecker;
+  /** asks MTD for GET /v1/departures (web/lib/departures.ts, #97); without it, that answers 503 */
+  departures?: DepartureChecker;
 };
 
 const SEARCH = "GET /v1/courses?q=";
@@ -106,6 +109,7 @@ type Ctx = {
   log: NonNullable<ApiOptions["log"]>;
   reviews?: ReviewConfig;
   seats?: SeatChecker;
+  departures?: DepartureChecker;
 };
 type Route = { method: "GET" | "POST" | "DELETE"; path: RegExp; limited: boolean; run: (c: Ctx) => Response | Promise<Response> };
 
@@ -153,7 +157,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -191,6 +195,36 @@ const ROUTES: Route[] = [
       const a = await answers.seats(asker, { course: `${subject} ${number}`, term });
       if (a.ok) return json(a.value, 200, { "Cache-Control": `public, max-age=${SEAT_CACHE_MS / 1000}` });
       return error(a.status, a.message, a.status === 503 ? { "Retry-After": "60" } : {});
+    },
+  },
+  {
+    // the next MTD buses at the stop at a place (#97, D132); a stop is asked about at most once a minute
+    method: "GET",
+    path: /^\/v1\/departures$/,
+    limited: true,
+    run: async ({ url, departures }) => {
+      if (!departures) return error(503, "Live bus times aren't turned on on this server yet.");
+      const coord = (name: string) => {
+        const v = url.searchParams.get(name);
+        return v !== null && /^-?\d{1,3}(\.\d{1,8})?$/.test(v) ? Number(v) : null;
+      };
+      const lat = coord("lat");
+      const lon = coord("lon");
+      if (lat === null || lon === null) return error(400, "Give lat and lon of a stop, like ?lat=40.1097&lon=-88.2272.");
+      // nothing about where was asked is logged
+      const a = await departures(lat, lon);
+      if (a.ok) {
+        const body: DepartureAnswer = {
+          stop: a.stop,
+          read_at: a.read_at,
+          departures: a.departures,
+          credit: MTD_CREDIT,
+          note: "Read from MTD's live API when asked, and kept for a minute. A departure with live: false is MTD's timetable time, not a tracked bus. Buses run late: check MTD before you rely on one.",
+        };
+        return json(body, 200, { "Cache-Control": `public, max-age=${DEPARTURE_CACHE_MS / 2000}` });
+      }
+      if (a.reason === "busy") return error(503, a.message, { "Retry-After": "60" });
+      return error(a.reason === "missing" ? 404 : 400, a.message);
     },
   },
   {
@@ -440,7 +474,7 @@ function caller(request: Request): string {
 }
 
 /** The API's fetch handler over `sourceFor()`'s data (tests pass the MCP fixtures). */
-export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews, seats }: ApiOptions = {}) {
+export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews, seats, departures }: ApiOptions = {}) {
   return {
     async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url);
@@ -464,7 +498,7 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
       if (!route) return error(405, `${url.pathname} takes ${at.map((r) => r.method).join(" or ")}.`, { Allow: [...at.map((r) => r.method), "OPTIONS"].join(", ") });
       if (route.limited && limit && !limit(caller(request)))
         return error(429, "Too many requests: each address gets 60 a minute. Wait a minute, or download the JSON files for bulk use (docs/API.md).", { "Retry-After": "60" });
-      return route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats }, match: path.match(route.path)!, log, reviews });
+      return route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats }, match: path.match(route.path)!, log, reviews, departures });
     },
   };
 }

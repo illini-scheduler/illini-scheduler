@@ -2771,3 +2771,29 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   notes where its pages disagree, so code can't turn a new year into credit students act on without a person reading
   it. `citl-watch.yml` already notices the new year and opens the issue (#109), and the newest year's tables stay in
   use until then.
+
+## Live bus departures (2026-12-07, issue #97)
+
+- **D132.1 The key stays in the API; the site asks the API.** MTD's live API needs a key (D50.1), so `GET /v1/departures`
+  (`web/lib/departures.ts`, bundled with the API like the seat checker, D115) asks MTD with the function secret
+  `MTD_API_KEY` and the site never sees it. Without the secret the endpoint answers 503 and the tab says live times
+  aren't available, so the timetable stays the fallback and is labelled scheduled, not live.
+- **D132.2 One stop, once a minute, only when asked.** MTD says not to poll a stop more than once a minute or fetch every
+  stop. A stop's departures are kept for 60 seconds per server instance (a failed read too, so a struggling MTD isn't
+  asked again at once), and the stop is looked up once a day with `GetStopsByLatLon`. Nothing runs on a schedule: a
+  student presses a button for one stop, and the page then asks again each minute while it's open and showing. The API's
+  usual 60 requests a minute per address applies on top.
+- **D132.3 Which stop.** The class you're in or going to today (the one in progress, else the next), during a day of
+  instruction (`inSession`: inside the term, outside its breaks), and the timetable's stop nearest its building within
+  the 8-minute walk the trips use (`nearestStop`). The timetable doesn't keep MTD's stop ids, so the site sends that
+  stop's coordinates and the API takes the MTD stop point within 150 m of them, which keeps the endpoint from being an
+  open window on MTD for arbitrary places (it also refuses anywhere outside the Champaign-Urbana pin area).
+- **D132.4 What leaves the browser, and why that's allowed.** Only a stop's coordinates, from the public timetable, and
+  only after the button is pressed. Not the schedule, the courses, where the student lives or their position. The
+  stop does say which stop is nearest a class they have, so the privacy page lists it, with Supabase seeing the IP
+  address as for any request, and the API logs only which MTD call failed (a status number), never a location or the
+  key. This is a narrow exception to "everything a student enters stays in their browser", which the owner should
+  confirm before it ships.
+- **D132.5 Tracked or scheduled.** MTD's `is_monitored` is whether the bus is communicating. A departure without it
+  shows MTD's timetable time and the word "scheduled". iStop flags aren't shown: MTD's terms allow the logo only where
+  the API identifies an iStop, and nothing here needs it. MTD's credit line is shown with the times.

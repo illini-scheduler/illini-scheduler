@@ -774,6 +774,7 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | GET /v1/geneds?gened=HUM,ACP | The gen-ed finder (`credits`, `open_only`, `min_gpa_students`, `min_rmp`, `two_or_more_categories`, `sort`, `limit`) | find_geneds |
 | POST /v1/schedules | The schedule builder: a JSON body with `courses` and any must-haves and priorities | build_schedules |
 | GET /v1/seats/2027-sp/CS/124 | One course's seats, read from Course Explorer now (below) | check_seats |
+| GET /v1/departures?lat=40.1097&lon=-88.2272 | The next MTD buses at the stop at a place, read from MTD's live API now (below) | |
 | POST /v1/reviews | Post a course review, as the Reviews page does (below) | |
 | POST /v1/reviews/{id}/report | Report a review: `{"reason": "Spam or fake"}` | |
 | GET /v1/me | Your data: every row stored under your reviewer ID, as stored, and the tables' column names (below) | |
@@ -818,6 +819,27 @@ student asked about: the site doesn't track seats, and Course Explorer's owners 
 404 when the data has no sections of the course in that term (Course Explorer isn't asked). 503 with `Retry-After: 60`
 when Course Explorer is busy: it answered 202 or 429, or nothing within 8 seconds. Answers can be cached for 2
 minutes.
+
+### The next buses at a stop
+
+`GET /v1/departures?lat=&lon=` answers the next MTD buses at the stop at that place (#97, DECISIONS D132). The schedule
+builder's Getting there tab calls it when a student asks, with the location of the timetable's stop nearest their
+class (`transit.json` `stops`), never their own. The API finds the MTD stop within 150 m of that place, asks MTD's live
+API with its own key, and answers the same stop from one read for a minute, as MTD asks. Don't call it in a loop, and
+show `credit` next to the times.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stop` | object | `id` (MTD's stop point, like `IU:1`), `name`, `lat`, `lon` |
+| `read_at` | string | When MTD was read (ISO 8601, UTC) |
+| `departures[]` | object | Up to 6 in the next hour, soonest first: `route` ("22 Illini"), `color` and `text_color` ("#5a1d5a", or "" when MTD gave none), `headsign`, `minutes` (0 when due), `expected` and `scheduled` (ISO 8601 with MTD's offset), `live` |
+| `departures[].live` | boolean | false when MTD isn't tracking the bus: `expected` is then the timetable's time, and the site says "scheduled" |
+| `credit` | string | "Data provided by Champaign-Urbana Mass Transit District", to show with the times |
+| `note` | string | That it was read when asked, and that buses run late |
+
+400 when `lat` or `lon` is missing or outside the Champaign-Urbana area (MTD isn't asked), 404 when MTD has no stop
+within 150 m, and 503 with `Retry-After: 60` when MTD didn't answer or the server has no MTD key. Answers can be
+cached for 30 seconds.
 
 ### Posting a review
 

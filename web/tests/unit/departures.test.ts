@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import { DEPARTURE_CACHE_MS, departureChecker, FAILED_CACHE_MS, parseDepartures, parseStopPoints } from "@/lib/departures";
+
+// Answers shaped like MTD's documented v2.2 samples (developer.mtd.org: GetStopsByLatLon and GetDeparturesByStop).
+const STOPS = {
+  status: { code: 200, msg: "ok" },
+  stops: [
+    {
+      stop_id: "IU",
+      stop_name: "Illini Union",
+      distance: 12,
+      stop_points: [
+        { code: "MTD1", stop_id: "IU:1", stop_lat: 40.109, stop_lon: -88.2272, stop_name: "Illini Union (Northwest Corner)" },
+        { code: "MTD2", stop_id: "IU:2", stop_lat: 40.1092, stop_lon: -88.2262, stop_name: "Illini Union (Southeast Corner)" },
+      ],
+    },
+  ],
+};
+const dep = (route: Record<string, string>, mins: number, extra: Record<string, unknown> = {}) => ({
+  stop_id: "IU:1",
+  headsign: `${route.route_short_name}N ${route.route_long_name}`,
+  route,
+  trip: { trip_id: "t", trip_headsign: "NORTH" },
+  is_monitored: true,
+  is_scheduled: true,
+  scheduled: "2026-12-07T10:00:00-06:00",
+  expected: "2026-12-07T10:02:00-06:00",
+  expected_mins: mins,
+  ...extra,
+});
+const SILVER = { route_color: "cccccc", route_id: "SILVER", route_long_name: "Silver", route_short_name: "13", route_text_color: "000000" };
+const TEAL = { route_color: "006991", route_id: "TEAL", route_long_name: "Teal", route_short_name: "12", route_text_color: "ffffff" };
+const DEPARTURES = { status: { code: 200, msg: "ok" }, departures: [dep(TEAL, 9), dep(SILVER, 0), dep(SILVER, 4, { is_monitored: false })] };
+
+const KEY = "secret-test-key";
+function mtd(over: { stops?: () => Response; departures?: () => Response } = {}) {
+  const urls: string[] = [];
+  const t = { ms: Date.parse("2026-12-07T16:00:00Z") };
+  const fetchFn = (async (u: string) => {
+    urls.push(u);
+    const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
+    if (u.includes("/getstopsbylatlon?")) return over.stops?.() ?? json(STOPS);
+    if (u.includes("/getdeparturesbystop?")) return over.departures?.() ?? json(DEPARTURES);
+    return new Response("", { status: 404 });
+  }) as unknown as typeof fetch;
+  const reports: string[] = [];
+  const check = departureChecker({ key: KEY, fetchFn, now: () => t.ms, report: (w) => reports.push(w) });
+  return { urls, t, check, reports };
+}
+
+describe("parsing MTD's answers", () => {
+  it("lists every stop point of every stop", () => {
+    expect(parseStopPoints(STOPS)?.map((p) => p.id)).toEqual(["IU:1", "IU:2"]);
+  });
+  it("orders departures soonest first, with colours as #hex and live from is_monitored", () => {
+    const d = parseDepartures(DEPARTURES)!;
+    expect(d.map((x) => x.minutes)).toEqual([0, 4, 9]);
+    expect(d[0]).toMatchObject({ route: "13 Silver", color: "#cccccc", text_color: "#000000", headsign: "13N Silver", live: true });
+    expect(d[1].live).toBe(false);
+  });
+  it("is null unless MTD says 200, and skips rows it can't read", () => {
+    expect(parseDepartures({ status: { code: 400, msg: "bad key" }, departures: [] })).toBeNull();
+    expect(parseDepartures({ status: { code: 200 }, departures: [{ nope: 1 }, dep(TEAL, 3)] })).toHaveLength(1);
+    expect(parseStopPoints("html")).toBeNull();
+  });
+  it("keeps six departures at most, and ignores a colour that isn't six hex digits", () => {
+    const many = { status: { code: 200 }, departures: Array.from({ length: 9 }, (_, i) => dep({ ...TEAL, route_color: "javascript" }, i)) };
+    const d = parseDepartures(many)!;
+    expect(d).toHaveLength(6);
+    expect(d[0].color).toBe("");
+  });
+});
+
+describe("departureChecker (#97)", () => {
+  it("finds the stop point nearest the place, asks MTD for it with the key, and answers", async () => {
+    const { urls, check } = mtd();
+    const a = await check(40.1091, -88.2263);
+    expect(a).toMatchObject({ ok: true, stop: { id: "IU:2", name: "Illini Union (Southeast Corner)" }, read_at: "2026-12-07T16:00:00.000Z" });
+    expect(a.ok && a.departures.map((d) => d.route)).toEqual(["13 Silver", "13 Silver", "12 Teal"]);
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain(`key=${KEY}`);
+    expect(urls[1]).toMatch(/getdeparturesbystop\?.*stop_id=IU%3A2/);
+  });
+
+  it("never puts the key in an answer", async () => {
+    const { check } = mtd();
+    expect(JSON.stringify(await check(40.109, -88.2272))).not.toContain(KEY);
+    const down = mtd({ stops: () => new Response("", { status: 403 }) });
+    expect(JSON.stringify(await down.check(40.109, -88.2272))).not.toContain(KEY);
+  });
+
+  it("honours the one-minute cache per stop, then asks again", async () => {
+    const { urls, t, check } = mtd();
+    await check(40.109, -88.2272);
+    await check(40.109, -88.2272);
+    await check(40.109001, -88.2272); // rounds to the same place
+    expect(urls.filter((u) => u.includes("getdeparturesbystop"))).toHaveLength(1);
+    expect(urls.filter((u) => u.includes("getstopsbylatlon"))).toHaveLength(1);
+    t.ms += DEPARTURE_CACHE_MS + 1;
+    await check(40.109, -88.2272);
+    expect(urls.filter((u) => u.includes("getdeparturesbystop"))).toHaveLength(2);
+    expect(urls.filter((u) => u.includes("getstopsbylatlon"))).toHaveLength(1); // the stop is known for a day
+  });
+
+  it("shares one read among a burst of asks", async () => {
+    const { urls, check } = mtd();
+    await Promise.all([check(40.109, -88.2272), check(40.109, -88.2272), check(40.109, -88.2272)]);
+    expect(urls).toHaveLength(2);
+  });
+
+  it("says busy, once a minute, when MTD fails: an HTTP error, a bad key, text or a timeout", async () => {
+    for (const bad of [() => new Response("", { status: 500 }), () => new Response(JSON.stringify({ status: { code: 401, msg: "Invalid API key" } })), () => new Response("<html>")]) {
+      const { urls, t, check, reports } = mtd({ departures: bad });
+      expect(await check(40.109, -88.2272)).toMatchObject({ ok: false, reason: "busy" });
+      await check(40.109, -88.2272);
+      expect(urls.filter((u) => u.includes("getdeparturesbystop"))).toHaveLength(1);
+      expect(reports.length).toBeGreaterThan(0);
+      expect(reports.join()).not.toContain(KEY);
+      t.ms += FAILED_CACHE_MS + 1;
+      await check(40.109, -88.2272);
+      expect(urls.filter((u) => u.includes("getdeparturesbystop"))).toHaveLength(2);
+    }
+    const timedOut = departureChecker({ key: KEY, fetchFn: (async () => Promise.reject(new Error("timeout"))) as unknown as typeof fetch });
+    expect(await timedOut(40.109, -88.2272)).toMatchObject({ ok: false, reason: "busy" });
+  });
+
+  it("asks MTD nothing for a place outside Champaign-Urbana, and says 'missing' when no stop is near", async () => {
+    const { urls, check } = mtd();
+    expect(await check(41.88, -87.63)).toMatchObject({ ok: false, reason: "outside" });
+    expect(urls).toEqual([]);
+    expect(await check(40.12, -88.2)).toMatchObject({ ok: false, reason: "missing" });
+    expect(urls.filter((u) => u.includes("getdeparturesbystop"))).toHaveLength(0);
+  });
+
+  it("answers an empty list when no bus is due", async () => {
+    const { check } = mtd({ departures: () => new Response(JSON.stringify({ status: { code: 200 }, departures: [] })) });
+    expect(await check(40.109, -88.2272)).toMatchObject({ ok: true, departures: [] });
+  });
+});
