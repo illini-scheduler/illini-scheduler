@@ -9,6 +9,7 @@ export const CONTRIBUTOR_HASHES: readonly string[] = [
   "0de9e6f9126b5250b9fc58c564a27bd61d7e1eadc7bf62d543c2ae11ea2f615c",
   "9bbb8c8a56c17dc9aab28b7a469efb746e546302fabd2d23bdcf7333a3665c80",
   "f4d5ba44687a63b8d488a3ff8a260d1475295c0fbe727f803200046ebef0901b",
+  "d0f1ae55c1dcf02898ce696cd37291d300fa4fd08086601fd902daabcc7d2318",
 ];
 
 /** The SHA-256 of an address, trimmed and in lower case, in hex. */
