@@ -826,8 +826,9 @@ minutes.
 builder's Getting there tab calls it when a student asks, with the location of the timetable's stop nearest their
 class (`transit.json` `stops`), never their own. `lat` and `lon` must be a stop in `transit.json` (to 4 decimals, about
 11 m). The API finds the MTD stop within 150 m of it, asks MTD's live API with its own key, and answers the same stop
-from one read for a minute, as MTD asks. Each server instance makes at most 120 calls a minute to MTD, and one address can cause at most 12 of them (answers
-from the minute's cache cost none). Don't call it in a loop, and
+from one read for 2 minutes (MTD asks for no more than one a minute, and our key has 100 requests an hour). Each server
+instance makes at most 90 calls an hour to MTD and 10 in a minute, and one address can cause at most 4 a minute and 15
+an hour (answers from the cache cost none). Don't call it in a loop, and
 show `credit` next to the times.
 
 | Field | Type | Meaning |
@@ -836,12 +837,12 @@ show `credit` next to the times.
 | `read_at` | string | When MTD was read (ISO 8601, UTC) |
 | `departures[]` | object | Up to 6 in the next hour, soonest first: `route` ("22 Illini"), `color` and `text_color` ("#5a1d5a", or "" when MTD gave none), `headsign`, `minutes` (0 when due), `expected` and `scheduled` (ISO 8601 with MTD's offset), `live` |
 | `departures[].live` | boolean | false when MTD isn't tracking the bus: `expected` is then the timetable's time, and the site says "scheduled" |
-| `credit` | string | "Data provided by Champaign-Urbana Mass Transit District", to show with the times |
+| `credit` | string | "Data provided by MTD. Illini Scheduler not affiliated with MTD": MTD's license asks for this line next to its data, so show it with the times |
 | `note` | string | That it was read when asked, and that buses run late |
 
 400 when `lat` or `lon` is missing or outside the Champaign-Urbana area, 404 when it isn't one of the timetable's stops
 (MTD isn't asked) or MTD has no stop within 150 m, and 503 with `Retry-After: 60` when MTD didn't answer or the server has no MTD key. Answers can be
-cached for 30 seconds.
+cached for 60 seconds.
 
 ### Posting a review
 

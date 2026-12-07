@@ -112,8 +112,8 @@ export default function PrivacyPage() {
             <strong>Live buses, when you press the button.</strong> &ldquo;Show the next buses there&rdquo; (Getting there) sends the location of
             one MTD bus stop, the one nearest the class you&apos;re in or going to, to Illini Scheduler&apos;s API, which asks MTD for its next
             buses with the project&apos;s own key. Your schedule, your classes, where you live and where you are aren&apos;t sent, and the API
-            keeps and logs nothing about the request. Like any web host, Supabase sees your IP address. Nothing is sent until you press the button;
-            after that the page asks again each minute while it&apos;s open.
+            keeps and logs nothing about the request. Like any web host, Supabase sees your IP address. Nothing is sent until you press the button
+            (or Refresh); the page never asks on its own.
           </li>
           <li>
             <strong>Map tiles, when you open a map.</strong> &ldquo;Show Monday&apos;s map&rdquo; (Getting there) loads the map&apos;s streets and

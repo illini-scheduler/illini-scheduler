@@ -80,7 +80,7 @@ update this page in the same pull request.
   next term's trips use this term's times until MTD publishes the next. Walking times are straight-line estimates.
   Buses run late, and the timetable can't see detours or cancellations. "Buses right now" (#97) shows MTD's live next
   buses at the stop nearest the class you're in or going to, only during the term and only when you press the button;
-  it's the stop's answer for the last minute, `scheduled` marks a bus MTD isn't tracking, and it says live times
+  it's the stop's answer for the last 2 minutes (MTD gives the project's key 100 requests an hour, so a busy hour can run out and it then says live times aren't available), `scheduled` marks a bus MTD isn't tracking, and it says live times
   aren't available when MTD or the server's key isn't answering. It doesn't plan with them: the trips above still use
   the timetable. Bike times use the same
   straight-line estimate at 15 km/h plus 2 minutes to lock up, so hills, lights and finding a rack aren't counted.

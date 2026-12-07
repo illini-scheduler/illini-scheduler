@@ -95,7 +95,7 @@ export function openApi(version: string, origin: string) {
       "/v1/departures": {
         get: {
           operationId: "nextBuses",
-          summary: "The next MTD buses at the stop at a place, read from MTD's live API now; the same stop is answered from a 1-minute cache",
+          summary: "The next MTD buses at the stop at a place, read from MTD's live API now; the same stop is answered from a 2-minute cache",
           description:
             "For the schedule builder's Getting there tab (#97): pass the lat and lon of a stop in MTD's timetable (transit.json `stops`); any other place is a 404. Each departure says whether MTD is tracking the bus (`live`) or the time is its timetable's. The credit line has to be shown with the times. Off, with 503, until the server has MTD's API key.",
           parameters: [
