@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-07T20:36:30Z",
+  "updated_at": "2026-12-07T21:42:39Z",
   "banner": null,
   "components": [
     {
@@ -37,6 +37,11 @@
       "resolved_at": null,
       "auto": "data-backup",
       "updates": [
+        {
+          "at": "2026-12-07T21:42:39Z",
+          "status": "monitoring",
+          "text": "A fix is in place: the nightly read of Course Explorer now always finishes, keeps every page it gets through and fills only the rest from the backup copy. The next read starts at 3:05am Central on December 8. Until then restrictions and some professors are missing: check Course Explorer before registering."
+        },
         {
           "at": "2026-12-07T20:36:30Z",
           "status": "identified",
