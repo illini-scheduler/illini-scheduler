@@ -63,7 +63,7 @@ select pg_temp.h('c'), 'ECON', (100 + i)::text, '2026-fa', false from generate_s
 create function pg_temp.post(who text, num text) returns text language sql as $$
   select public.post_review(jsonb_build_object(
     'subject', 'ECON', 'number', num, 'term', '2026-fa', 'hours', 5, 'major', true, 'attendance', 'required',
-    'difficulty', 3, 'again', true, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', pg_temp.h(who)))
+    'difficulty', 3, 'again', true, 'quality', 3, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', pg_temp.h(who)))
 $$;
 set local role service_role;
 select is(pg_temp.post('c', '300'), 'posted', 'a student with 9 deletions today can post a tenth review');

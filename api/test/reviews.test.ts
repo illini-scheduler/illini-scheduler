@@ -23,6 +23,9 @@ const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   attendance: "required",
   difficulty: 3,
   again: true,
+  quality: 4,
+  grade: "B+",
+  course_tags: ["Curved exams"],
   tags: ["Clear lectures", "Hard exams"],
   comment: "  Weekly quizzes keep you on track.  ",
   ...p,
@@ -86,7 +89,24 @@ describe("POST /v1/reviews", () => {
   it("keeps only the fields the database has", async () => {
     const { saved, post } = setup();
     await post({ ...review(), email: "someone@illinois.edu", status: "hidden", reviewer: "f".repeat(64), flagged: true });
-    expect(Object.keys(saved[0]).sort()).toEqual(["again", "attendance", "comment", "difficulty", "flagged", "hours", "major", "number", "professor", "reviewer", "subject", "tags", "term"]);
+    expect(Object.keys(saved[0]).sort()).toEqual([
+      "again",
+      "attendance",
+      "comment",
+      "course_tags",
+      "difficulty",
+      "flagged",
+      "grade",
+      "hours",
+      "major",
+      "number",
+      "professor",
+      "quality",
+      "reviewer",
+      "subject",
+      "tags",
+      "term",
+    ]);
     expect(saved[0].reviewer).not.toBe("f".repeat(64));
     // only the filter sets flagged, never the client
     expect(saved[0].flagged).toBe(false);
@@ -115,6 +135,10 @@ describe("POST /v1/reviews", () => {
     [{ difficulty: 6 }, /difficulty/],
     [{ attendance: "sometimes" }, /attendance/],
     [{ tags: ["Mean"] }, /listed tags/],
+    [{ quality: undefined }, /how good the class was/],
+    [{ quality: 0 }, /how good the class was/],
+    [{ grade: "A++" }, /grade from the list/],
+    [{ course_tags: ["Clear lectures"] }, /listed course tags/],
     [{ comment: "x".repeat(1001) }, /comment/],
     [{ term: "fall 2026" }, /term/],
     [{ subject: "cs" }, /course/],
@@ -124,6 +148,16 @@ describe("POST /v1/reviews", () => {
     expect(res.status).toBe(400);
     expect(await message(res)).toMatch(why);
     expect(cfg.store).not.toHaveBeenCalled();
+  });
+
+  it("saves quality, the grade and course tags, and no grade or course tags as null and [] (#426)", async () => {
+    const { saved, post } = setup();
+    await post(review());
+    expect(saved[0]).toMatchObject({ quality: 4, grade: "B+", course_tags: ["Curved exams"] });
+    const { saved: plain, post: post2 } = setup();
+    const { grade: _g, course_tags: _t, ...old } = review();
+    expect((await post2(old)).status).toBe(201);
+    expect(plain[0]).toMatchObject({ grade: null, course_tags: [] });
   });
 
   it("refuses a course that isn't in the data, or a professor who isn't listed for it", async () => {

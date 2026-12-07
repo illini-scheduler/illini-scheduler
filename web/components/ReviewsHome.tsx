@@ -5,13 +5,13 @@ import CoursePicker from "./CoursePicker";
 import ReviewForm, { DraftCard, useCourse } from "./ReviewForm";
 import { loadIndex } from "./SearchBox";
 import RmpMeters from "./course/RmpMeters";
+import { GradeSummary, ReviewFilterBar, Stars, TagChips, useReviewFilter } from "./ReviewFilters";
 import Icon from "./ui/Icon";
 import { courseHref, fmtDate, fmtInt, termLabel } from "@/lib/format";
 import {
   courseProfs,
   deleteDraft,
   draftKey,
-  isGoodTag,
   loadPublicReviews,
   matchProfs,
   parseCode,
@@ -24,6 +24,8 @@ import {
   reportReview,
   takeSignIn,
   rmpReviewsFor,
+  sortCourseTags,
+  sortFilterReviews,
   sortTags,
   type CourseProf,
   type PublicReview,
@@ -214,6 +216,7 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
               </div>
               {prof ? (
                 <ProfReviews
+                  key={`${course.subject} ${course.number}|${prof.key}`}
                   course={course}
                   prof={prof}
                   drafts={drafts.filter((d) => d.s === course.subject && d.n === course.number && d.prof === prof.key)}
@@ -290,21 +293,22 @@ export function ReturnedReport() {
   );
 }
 
-/** One approved review from the public view: its tags first, then the answers and the comment. */
+/**
+ * One approved review from the public view: its quality and tags first (the course's, then the professor's), then the
+ * answers and the comment. Never a grade: grades only show as totals (GradeSummary, D132).
+ */
 export function PublicCard({ r, profName = null }: { r: PublicReview; profName?: string | null }) {
   return (
-    <li className="rounded border border-line bg-white p-3" data-testid="public-review">
-      {profName && <p className="text-sm font-semibold">{profName}</p>}
-      {r.tags.length > 0 && (
-        <ul className="flex flex-wrap gap-1" aria-label="The professor">
-          {sortTags(r.tags).map((t) => (
-            <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
-              {t}
-            </li>
-          ))}
-        </ul>
+    <li className="space-y-1 rounded border border-line bg-white p-3" data-testid="public-review">
+      {(profName || typeof r.quality === "number") && (
+        <p className={`flex flex-wrap items-center gap-x-3 text-sm ${profName ? "justify-between" : ""}`}>
+          {profName && <span className="font-semibold">{profName}</span>}
+          {typeof r.quality === "number" && <Stars n={r.quality} />}
+        </p>
       )}
-      <p className="mt-1 text-sm">
+      <TagChips tags={sortCourseTags(r.course_tags ?? [])} label="The course" />
+      <TagChips tags={sortTags(r.tags)} label="The professor" />
+      <p className="text-sm">
         {r.hours} hours a week, difficulty {r.difficulty} of 5, {r.again ? "would take it again" : "wouldn't take it again"}. {r.major ? "For their major" : "Not for their major"}, attendance{" "}
         {r.attendance === "required" ? "required" : "not required"}.
       </p>
@@ -393,7 +397,9 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
   const [all, setAll] = useState(false);
   const shown = all ? reviews : reviews.slice(0, 4);
   const ours = usePublicReviews(course.subject, course.number);
-  const forProf = (ours ?? []).filter((r) => r.professor === prof.key);
+  const [filter, setFilter] = useReviewFilter();
+  const forProfAll = (ours ?? []).filter((r) => r.professor === prof.key);
+  const forProf = sortFilterReviews(forProfAll, { ...filter, prof: "" });
   const rest = (ours ?? []).filter((r) => r.professor !== prof.key);
   const [showRest, setShowRest] = useState(false);
   return (
@@ -440,12 +446,16 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
           </p>
         ) : (
           <>
+            <GradeSummary subject={course.subject} number={course.number} professor={prof.key} />
+            {forProfAll.length > 1 && <ReviewFilterBar list={forProfAll} shown={forProf.length} value={{ ...filter, prof: "" }} onChange={setFilter} />}
             {forProf.length ? (
-              <ul className="mt-1 grid grid-cols-1 gap-2 xl:grid-cols-2">
+              <ul className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-2">
                 {forProf.map((r) => (
                   <PublicCard key={r.id} r={r} />
                 ))}
               </ul>
+            ) : forProfAll.length ? (
+              <p className="mt-2 text-sm text-muted">No reviews of {prof.name} match these filters.</p>
             ) : (
               <p className="text-sm text-muted">None that name {prof.name} yet.</p>
             )}

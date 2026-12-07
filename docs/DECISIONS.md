@@ -2771,3 +2771,33 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   notes where its pages disagree, so code can't turn a new year into credit students act on without a person reading
   it. `citl-watch.yml` already notices the new year and opens the issue (#109), and the newest year's tables stay in
   use until then.
+
+## Reviews: quality, grade, course tags, sort and filter (2026-12-07, #426)
+
+- **D132.1 Quality, required.** The form asks how good the class was overall, 1 (poor) to 5 (excellent), next to
+  difficulty: a hard class can still be excellent, which "would you take it again" doesn't say. It's required on new
+  reviews (`missing`, `postProblems`, and `post_review` refuses a review without it). Reviews posted before have none
+  and show no stars; sorting by quality puts them last. A draft saved before it was asked is kept, and Post it opens it
+  in the form to add quality first.
+- **D132.2 Grade, optional, only in totals.** A+ to F, P (pass or credit) or W (withdrew); the list starts on "Rather
+  not say". A grade is more personal than the other answers (#190), and reviews show at once with their term and
+  professor (D101), so it is never shown with its review: `course_reviews` has no `grade`, and
+  `course_review_grades` counts grades by letter (A+ to A- as A, and so on) for a course, and for each professor in it,
+  only once 5 approved reviews in it give one (`MIN_GRADES`). The student sees their own grade on their copy and on
+  Your data. Someone who watches a course page as reviews arrive can still tell a new review's letter from the change
+  in the counts (LIMITATIONS.md).
+- **D132.3 Six course tags, apart from the professor's.** `COURSE_TAGS` in `web/lib/reviews.ts`, chosen by the
+  maintainer on 2026-12-07: Curved exams, Lots of reading, Participation and Projects in green; Lots of quizzes and
+  Weekly homework in red. Up to 5, checked by `private.review_course_tags_ok`. They show before the professor's tags on
+  a review, and a course page shows the 3 picked most.
+- **D132.4 Sort and filter.** The course page's Student reviews and the Reviews page's professor view sort by newest
+  or oldest term, highest or lowest quality, hardest or easiest, and filter by term, fewest stars, a tag and (on the
+  course page) the professor. Newest goes by the term the student took it: the views have no posting time (D86.4).
+  Only what the reviews have is offered. The choices are in the link (`sort`, `term`, `stars`, `tag`, `by`; `by`
+  because the Reviews page's `prof` already names the professor picked), so a filtered list can be shared.
+- **D132.5 No edits, and the form says so.** A posted review can't be changed. Next to Post review, in bold: "You
+  can't change a review once it's posted. To fix one, delete it on Your data and post it again." The terms page says
+  the same under "No edits". Whoever adds a way to edit a posted review removes both, and updates this entry and
+  LIMITATIONS.md; a comment beside the form's note says so.
+- **D132.6 Still one screen at 1280px (D84.7).** The grade sits next to the term and professor, quality next to
+  difficulty, the comment box is 3 rows and tag chips are 28px tall, so Post review stays above 800px with tags picked.

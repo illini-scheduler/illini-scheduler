@@ -120,12 +120,13 @@ export default function PrivacyPage() {
               Your data
             </Link>{" "}
             page ask you to sign in with your Illinois account, through Google or Microsoft (whichever you pick) and Supabase. Posting sends the course, the term, the professor if you
-            picked one, your answers and your comment to the review server. The server reads your address from the sign-in only to check it ends in
+            picked one, your answers, your grade if you gave one, and your comment to the review server. The server reads your address from the sign-in only to check it ends in
             @illinois.edu, and keeps a keyed hash of it so you post one review per course and term. Your address and name aren&apos;t stored with
             the review or shown. The sign-in itself, which holds your address, stays in Supabase until you sign out (the header&apos;s Sign out
             deletes it at once) or for two hours at most; Supabase&apos;s sign-in logs may hold the address for up to a day. Like any web host,
             Supabase sees your IP address; the review server uses it only to count posts for a limit, in memory. Your review shows at once, with
-            its term and professor. Your data shows every row the database holds for you, exactly as stored, and deletes any of them; deleting a
+            its term and professor, but never your grade: grades only show as counts by letter, once 5 reviews of the course (or of that
+            professor) give one. Your data shows every row the database holds for you, exactly as stored, and deletes any of them; deleting a
             review leaves a note of its course and term (not what it said) so limits still hold. Curse words and slurs are starred out before
             your review is saved, and a maintainer checks every review someone reports, or that had a slur starred out.
           </li>

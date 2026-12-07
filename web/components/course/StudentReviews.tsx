@@ -1,18 +1,26 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Course } from "@/lib/types";
+import { meanQuality, sortFilterReviews, topCourseTags } from "@/lib/reviews";
 import { PublicCard, ReturnedReport, usePublicReviews } from "../ReviewsHome";
+import { GradeSummary, ReviewFilterBar, TagChips, useReviewFilter } from "../ReviewFilters";
 
 /**
  * Students' reviews of this course, posted on the Reviews page (#132, D101), with professor names from the course file.
- * Each can be reported here; signing in to report comes back to this page and asks to confirm (#383).
+ * Each can be reported here; signing in to report comes back to this page and asks to confirm (#383). Above them: the
+ * mean quality, the course tags picked most, the grades reviewers got once 5 give one, and a sort and filter bar (#426).
  */
 export default function StudentReviews({ course }: { course: Course }) {
   const list = usePublicReviews(course.subject, course.number);
   const [all, setAll] = useState(false);
+  const [filter, setFilter] = useReviewFilter();
   const code = `${course.subject}${course.number}`;
-  const shown = all ? (list ?? []) : (list ?? []).slice(0, 4);
+  const kept = useMemo(() => sortFilterReviews(list ?? [], filter), [list, filter]);
+  const shown = all ? kept : kept.slice(0, 4);
+  const quality = list ? meanQuality(list) : null;
+  const tags = list ? topCourseTags(list) : [];
+  const profName = (key: string) => course.instructors[key]?.name ?? "A former professor";
   return (
     <div className="mt-6 max-w-3xl" data-testid="student-reviews">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -39,14 +47,33 @@ export default function StudentReviews({ course }: { course: Course }) {
         <p className="text-sm text-muted">No reviews of {course.subject} {course.number} yet. Took it? Write the first one.</p>
       ) : (
         <>
-          <ul className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
-            {shown.map((r) => (
-              <PublicCard key={r.id} r={r} profName={r.professor ? (course.instructors[r.professor]?.name ?? null) : null} />
-            ))}
-          </ul>
-          {list.length > 4 && (
+          {(quality || tags.length > 0) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="review-overview">
+              {quality && (
+                <span className="tnum">
+                  <span className="font-semibold">Quality {quality.mean.toFixed(1)} of 5</span>{" "}
+                  <span className="text-muted">
+                    from {quality.n} review{quality.n === 1 ? "" : "s"}
+                  </span>
+                </span>
+              )}
+              <TagChips tags={tags} label="Course tags picked most" />
+            </div>
+          )}
+          <GradeSummary subject={course.subject} number={course.number} />
+          {list.length > 1 && <ReviewFilterBar list={list} shown={kept.length} value={filter} onChange={setFilter} profName={profName} />}
+          {kept.length ? (
+            <ul className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+              {shown.map((r) => (
+                <PublicCard key={r.id} r={r} profName={r.professor ? (course.instructors[r.professor]?.name ?? null) : null} />
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-muted">No reviews match these filters.</p>
+          )}
+          {kept.length > 4 && (
             <button type="button" className="mt-2 font-semibold text-action hover:underline" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-              {all ? "Show fewer reviews" : `Show all ${list.length} reviews`}
+              {all ? "Show fewer reviews" : `Show all ${kept.length} reviews`}
             </button>
           )}
         </>

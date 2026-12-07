@@ -164,8 +164,9 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
   the review at the third. Only the service role may call them, so only the API writes.
 - `public.course_reviews` and `public.course_review_summaries`: what anyone can read, at
   `https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
-  without the reviewer, the status or when it was posted, and `id` is random. Since D101 every approved review shows,
-  with its term and professor. The Reviews page and course pages read `course_reviews` with the publishable key
+  without the reviewer, the status, the grade or when it was posted, and `id` is random. Since D101 every approved
+  review shows, with its term and professor. `public.course_review_grades` counts the grades reviews gave by letter,
+  for a course (`professor` null) and each professor in it, only once 5 approved reviews give one (D132.2). The Reviews page and course pages read `course_reviews` with the publishable key
   (`web/lib/backend.ts`), and the gen-ed finder reads every row of `course_review_summaries` once a visit for its
   Student reviews column (#133).
 

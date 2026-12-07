@@ -17,7 +17,7 @@ const SUPABASE_HOST = "gdohyixadwipbmeennlt.supabase.co";
  * reports are kept too; the course_reviews view answers `reviews`. Any other request that could carry what the student
  * typed is kept in `other`.
  */
-async function backend(page: Page, baseURL: string | undefined, reviews: unknown[] = [], google = true) {
+async function backend(page: Page, baseURL: string | undefined, reviews: unknown[] = [], google = true, grades: unknown[] = []) {
   const b = { status: 201, posted: [] as Record<string, unknown>[], tokens: [] as (string | null)[], reports: [] as string[], other: [] as string[] };
   const preflight = (route: Route) => route.request().method() === "OPTIONS" && route.fulfill({ status: 204, headers: CORS });
   await page.route("**/auth/v1/settings", async (route) => (await preflight(route)) || route.fulfill({ json: { external: { google } }, headers: CORS }));
@@ -38,6 +38,7 @@ async function backend(page: Page, baseURL: string | undefined, reviews: unknown
     await route.fulfill({ json: { status: "reported" }, headers: CORS });
   });
   await page.route("**/rest/v1/course_reviews*", async (route) => (await preflight(route)) || route.fulfill({ json: reviews, headers: CORS }));
+  await page.route("**/rest/v1/course_review_grades*", async (route) => (await preflight(route)) || route.fulfill({ json: grades, headers: CORS }));
   page.on("request", (r) => {
     if (sends(r, baseURL) && new URL(r.url()).host !== SUPABASE_HOST) b.other.push(`${r.method()} ${r.url()}`);
   });
@@ -261,6 +262,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   await expect(form.getByRole("combobox", { name: "Course" })).toHaveValue("CS 124");
   await expect(form.getByLabel(/Professor/)).toHaveValue("challen|geoffrey");
   await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("9");
   await form.getByText("Major", { exact: true }).click();
   await form.getByText("Required", { exact: true }).click();
@@ -276,8 +278,22 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   // what was sent: the answers and the professor's key, with the sign-in; nothing about who the student is in the body
   expect(b.posted).toHaveLength(1);
   const sent = b.posted[0];
-  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "difficulty", "hours", "major", "number", "professor", "subject", "tags", "term"]);
-  expect(sent).toMatchObject({ subject: "CS", number: "124", term: "2026-sp", professor: "challen|geoffrey", hours: 9, major: true, attendance: "required", difficulty: 3, again: true, tags: ["Engaging"] });
+  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "grade", "hours", "major", "number", "professor", "quality", "subject", "tags", "term"]);
+  expect(sent).toMatchObject({
+    subject: "CS",
+    number: "124",
+    term: "2026-sp",
+    professor: "challen|geoffrey",
+    hours: 9,
+    major: true,
+    attendance: "required",
+    difficulty: 3,
+    again: true,
+    quality: 4,
+    grade: null,
+    course_tags: [],
+    tags: ["Engaging"],
+  });
   expect(b.tokens).toEqual(["Bearer test-token"]);
   expect(b.other).toEqual([]);
 
@@ -295,6 +311,7 @@ test("a review that couldn't be posted stays here, and posts later after signing
   await page.goto("./reviews/?write=1&course=CS124");
   const form = page.getByRole("form", { name: "Write a review" });
   await form.getByLabel("When you took it").selectOption({ label: "Fall 2025" });
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("6");
   await form.getByText("Non-major", { exact: true }).click();
   await form.getByText("Not required", { exact: true }).click();
@@ -312,6 +329,7 @@ test("a review that couldn't be posted stays here, and posts later after signing
   expect(b.tokens).toEqual(["Bearer test-token", "Bearer test-token"]);
   // a second review of the same course and term isn't offered
   await form.getByLabel("When you took it").selectOption({ label: "Fall 2025" });
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("6");
   await form.getByText("Non-major", { exact: true }).click();
   await form.getByText("Not required", { exact: true }).click();
@@ -329,6 +347,7 @@ test("a comment with an email address or phone number isn't posted, and the form
   const form = page.getByRole("form", { name: "Write a review" });
   await form.getByRole("combobox", { name: "Course" }).fill("CS 124");
   await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("9");
   await form.getByText("Major", { exact: true }).click();
   await form.getByText("Required", { exact: true }).click();
@@ -373,10 +392,12 @@ test("write a review of a course, post it, and keep it in this browser through a
   await expect(page.getByTestId("review-course")).toContainText("Introduction to Computer Science I");
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("alert")).toHaveText(
-    "Add the term you took it, hours a week (0 to 40), whether it's for your major, attendance, difficulty, whether you'd take it again.",
+    "Add the term you took it, how good the class was (1 to 5), hours a week (0 to 40), whether it's for your major, attendance, difficulty, whether you'd take it again.",
   );
 
   await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("8");
   await form.getByText("Non-major", { exact: true }).click();
   await form.getByText("Not required", { exact: true }).click();
@@ -415,6 +436,7 @@ test("before Google sign-in is turned on, Post review keeps the review and says 
   const form = page.getByRole("form", { name: "Write a review" });
   await expect(form).toContainText("Posting opens once sign-in is set up.");
   await form.getByLabel("When you took it").selectOption({ label: "Fall 2025" });
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("6");
   await form.getByText("Non-major", { exact: true }).click();
   await form.getByText("Not required", { exact: true }).click();
@@ -443,7 +465,135 @@ test("1280px: the whole form fits on the first screen, without scrolling", async
   const save = page.getByRole("button", { name: "Post review" });
   await expect(save).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Add Clear lectures" }).click();
+  await page.getByRole("button", { name: "Add Curved exams" }).click();
   await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("no-edit-note")).toBeInViewport();
+});
+
+test("quality, an optional grade and course tags are asked and posted; the form says a posted review can't be changed (#426)", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL);
+  await page.goto("./reviews/?write=1&course=CS124");
+  const form = page.getByRole("form", { name: "Write a review" });
+  await expect(page.getByTestId("no-edit-note")).toHaveText("You can't change a review once it's posted. To fix one, delete it on Your data and post it again.");
+  await expect(page.getByTestId("no-edit-note").getByRole("link", { name: "Your data" })).toHaveAttribute("href", /\/your-data\/$/);
+  // the grade starts on "Rather not say", and says it's never shown on the review
+  const grade = form.getByLabel(/Your grade/);
+  await expect(grade).toHaveValue("");
+  await expect(grade.locator("option").first()).toHaveText("Rather not say");
+  await expect(grade).toHaveAccessibleDescription("Your grade is never shown on your review, only in totals once 5 students give one.");
+  // course tags: green and red, apart from the professor's
+  await expect(page.getByTestId("course-tag-options").getByRole("button")).toHaveText(["Curved exams", "Lots of reading", "Participation", "Projects", "Lots of quizzes", "Weekly homework"]);
+
+  await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByRole("radio", { name: "5, excellent" }).check({ force: true });
+  await expect(form.getByText("Overall quality: Excellent")).toBeVisible();
+  await grade.selectOption("A-");
+  await form.getByLabel("Hours a week on this class").fill("7");
+  await form.getByText("Major", { exact: true }).click();
+  await form.getByText("Required", { exact: true }).click();
+  await form.getByRole("radio", { name: "2, easy" }).check({ force: true });
+  await form.getByText("Yes", { exact: true }).click();
+  await form.getByRole("button", { name: "Add Weekly homework" }).click();
+  await form.getByRole("button", { name: "Add Curved exams" }).click();
+  await form.getByRole("button", { name: "Add Engaging" }).click();
+  await expect(page.getByTestId("picked-tags").getByRole("button")).toHaveText(["Curved exams", "Weekly homework", "Engaging"]);
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  expect(b.posted[0]).toMatchObject({ quality: 5, grade: "A-", course_tags: ["Curved exams", "Weekly homework"], tags: ["Engaging"] });
+
+  // your own copy shows the grade to you, and says it's only shown in totals
+  const mine = page.getByTestId("review-drafts");
+  await expect(mine.getByTestId("review-quality")).toContainText("Quality 5 of 5");
+  await expect(mine.getByRole("list", { name: "The course" }).getByRole("listitem")).toHaveText(["Curved exams", "Weekly homework"]);
+  await expect(mine).toContainText("Your grade: A- (shown only in totals).");
+});
+
+test("a draft saved before quality was asked keeps, and Post it asks for quality first (#426)", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL);
+  await page.addInitScript(() => {
+    const old = { s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, tags: [], comment: "", saved: "2026-11-29" };
+    if (!localStorage.getItem("illini-scheduler:reviews:v1")) localStorage.setItem("illini-scheduler:reviews:v1", JSON.stringify([old]));
+  });
+  await page.goto("./reviews/?write=1");
+  const mine = page.getByTestId("review-drafts");
+  await expect(mine.getByTestId("review-status")).toContainText("not posted.");
+  await mine.getByRole("button", { name: "Post it" }).click();
+  const form = page.getByRole("form", { name: "Write a review" });
+  await expect(form.getByRole("alert")).toHaveText("Add how good the class was (1 to 5), then post it.");
+  await expect(form.getByRole("combobox", { name: "Course" })).toHaveValue("CS 124");
+  expect(b.posted).toHaveLength(0);
+  await form.getByRole("radio", { name: "3, good" }).check({ force: true });
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  expect(b.posted[0]).toMatchObject({ quality: 3, hours: 8 });
+});
+
+/** Reviews of CS 124 to sort and filter: terms, quality, tags and professors differ. */
+const varied = () => [
+  { ...approved("challen|geoffrey", "Old and great"), term: "2025-fa", quality: 5, difficulty: 2, course_tags: ["Curved exams"] },
+  { ...approved(null, "Hard and poor"), term: "2026-sp", quality: 1, difficulty: 5, tags: ["Hard exams"], course_tags: ["Weekly homework"] },
+  { ...approved("lewis|colleen", "From before stars"), term: "2026-fa", quality: null, difficulty: 4, course_tags: [] },
+  { ...approved("challen|geoffrey", "Good with homework"), term: "2026-sp", quality: 4, difficulty: 1, course_tags: ["Weekly homework", "Curved exams"] },
+  { ...approved(null, "Fine"), term: "2025-fa", quality: 3, difficulty: 3, course_tags: [] },
+];
+const comments = (box: import("@playwright/test").Locator) => box.getByTestId("public-review").locator("p.whitespace-pre-line").allTextContents();
+
+test("a course page's reviews sort and filter, the choices stay in the link, and grades show only as totals (#426)", async ({ page, baseURL }) => {
+  const grades = [{ subject: "CS", number: "124", professor: null, graded: 12, a: 7, b: 3, c: 1, d: 0, f: 0, pass: 0, withdrew: 1 }];
+  await backend(page, baseURL, varied(), true, grades);
+  await page.goto("./course/CS/124/");
+  const box = page.getByTestId("student-reviews");
+  await expect(box.getByRole("heading", { name: "Student reviews (5)" })).toBeVisible();
+  await expect(box.getByTestId("review-overview")).toContainText("Quality 3.3 of 5 from 4 reviews");
+  await expect(box.getByRole("list", { name: "Course tags picked most" }).getByRole("listitem")).toHaveText(["Curved exams", "Weekly homework"]);
+  await expect(box.getByTestId("review-grades")).toHaveText("Grades reviewers got (from 12, as they told us): A 58%, B 25%, C 8%, W 8%");
+  await box.getByRole("button", { name: "Show all 5 reviews" }).click();
+  // newest term first by default
+  expect(await comments(box)).toEqual(["From before stars", "Hard and poor", "Good with homework", "Old and great", "Fine"]);
+  await expect(box.getByTestId("public-review").first().getByTestId("review-quality")).toHaveCount(0);
+  await expect(box.getByTestId("public-review").nth(1).getByTestId("review-quality")).toContainText("Quality 1 of 5");
+  // no review shows a grade
+  for (const card of await box.getByTestId("public-review").all()) await expect(card).not.toContainText(/grade/i);
+
+  await box.getByTestId("review-sort").selectOption({ label: "Highest quality" });
+  expect(await comments(box)).toEqual(["Old and great", "Good with homework", "Fine", "Hard and poor", "From before stars"]);
+  await box.getByTestId("review-tag").selectOption("Weekly homework");
+  expect(await comments(box)).toEqual(["Good with homework", "Hard and poor"]);
+  await expect(box.getByTestId("review-filter-count")).toContainText("2 of 5 reviews");
+  await box.getByTestId("review-prof").selectOption({ label: "Geoffrey Challen" });
+  expect(await comments(box)).toEqual(["Good with homework"]);
+  await expect(page).toHaveURL(/\?sort=best&tag=Weekly\+homework&by=challen%7Cgeoffrey$/);
+
+  // a link keeps them
+  await page.reload();
+  await expect(box.getByTestId("review-sort")).toHaveValue("best");
+  await expect(box.getByTestId("public-review")).toHaveCount(1);
+  await box.getByRole("button", { name: "Clear filters" }).click();
+  await expect(box.getByTestId("public-review")).toHaveCount(4);
+  await expect(page).toHaveURL(/\?sort=best$/);
+  await box.getByTestId("review-stars").selectOption({ label: "4 stars and up" });
+  await box.getByTestId("review-term").selectOption({ label: "Fall 2025" });
+  expect(await comments(box)).toEqual(["Old and great"]);
+  await box.getByTestId("review-term").selectOption({ label: "Fall 2026" });
+  await expect(box).toContainText("No reviews match these filters.");
+});
+
+test("on the Reviews page, a professor's reviews sort and filter, with their grades once there are enough (#426)", async ({ page, baseURL }) => {
+  const grades = [{ subject: "CS", number: "124", professor: "challen|geoffrey", graded: 5, a: 3, b: 1, c: 0, d: 0, f: 0, pass: 1, withdrew: 0 }];
+  await backend(page, baseURL, varied(), true, grades);
+  await page.goto("./reviews/?course=CS124&prof=challen%7Cgeoffrey");
+  const ours = page.getByTestId("our-reviews");
+  await expect(ours.getByTestId("review-grades")).toContainText("A 60%, B 20%, Pass 20%");
+  expect(await comments(ours)).toEqual(["Good with homework", "Old and great"]);
+  // no professor filter here: the list is one professor's
+  await expect(ours.getByTestId("review-prof")).toHaveCount(0);
+  await ours.getByTestId("review-sort").selectOption({ label: "Oldest term" });
+  expect(await comments(ours)).toEqual(["Old and great", "Good with homework"]);
+  await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey&sort=old$/);
+  // picking another professor starts their list unfiltered
+  await page.getByTestId("review-profs").getByRole("button", { name: /Colleen Lewis/ }).click();
+  await expect(page).toHaveURL(/prof=lewis%7Ccolleen$/);
+  await expect(ours.getByTestId("review-grades")).toHaveCount(0);
 });
 
 test("375px, signed out: every review has an Ask for removal email with its id, on the Reviews page and a course page (#394)", async ({ page, baseURL }) => {

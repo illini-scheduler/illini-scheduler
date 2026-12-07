@@ -322,6 +322,7 @@ function HereSummary({ p, course }: { p: ProfEntry; course: Course }) {
     <div className="mb-5" data-testid="prof-here">
       <h4 className="font-semibold text-heading">Students on this site</h4>
       <p className="tnum">
+        {sum.quality !== null && <>Quality {sum.quality.toFixed(1)} of 5, </>}
         {sum.againPercent}% would take again, difficulty {sum.difficulty.toFixed(1)} of 5, {sum.hours.toFixed(1)} hours a week, from {sum.reviews} review
         {sum.reviews === 1 ? "" : "s"} of {course.subject} {course.number}.
       </p>

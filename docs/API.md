@@ -823,7 +823,9 @@ minutes.
 
 `POST /v1/reviews` takes the Reviews page's answers (#132): `subject`, `number`, `term` (`2026-fa`), `professor` (the
 key in the course file, like `challen|geoffrey`, or null), `hours` (0 to 40), `major`, `attendance` (`required` or
-`optional`), `difficulty` (1 to 5), `again`, `tags` (up to 5 from the page's list), `comment` (up to 1,000
+`optional`), `difficulty` (1 to 5), `again`, `quality` (1 to 5, required), `grade` (`A+` to `F`, `P` for pass or
+credit, `W` for withdrew, or null), `course_tags` (up to 5 from the page's course list), `tags` (up to 5 from the
+page's professor list), `comment` (up to 1,000
 characters, with no email address or phone number, written out or not; curse words and slurs are saved starred
 out, like `sh*t`), with `Authorization: Bearer <token>` from a Supabase sign-in with an `@illinois.edu` Google account. It
 answers 201 with `{"status": "posted"}`, 400 naming what to fix, 401 without a valid sign-in, 403 for another domain,
@@ -841,8 +843,11 @@ deleted every hour (D105).
 
 Approved reviews are read from Supabase's REST API with the publishable key: `GET
 https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.CS&number=eq.124` with the header
-`apikey: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v`. It lists every approved review with its term and
-`professor` (null when the student picked none), and never who wrote it (BACKEND.md, The database).
+`apikey: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v`. It lists every approved review with its term,
+`professor` (null when the student picked none), `quality` (null for reviews posted before it was asked) and
+`course_tags`, and never who wrote it or their grade (BACKEND.md, The database). `course_review_grades` (same filters)
+has a row for the course (`professor` null) and for each professor once 5 approved reviews give a grade: `graded`, and
+counts `a`, `b`, `c`, `d`, `f` (each letter with its plus and minus), `pass` and `withdrew`.
 
 ## Keeping this page up to date
 

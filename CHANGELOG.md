@@ -12,6 +12,14 @@ history).
 
 ### Added
 
+- Reviews ask **how good the class was** (1 to 5 stars), your **grade** (optional, and never shown on your review:
+  only as counts by letter once 5 students give one) and up to 5 **tags about the course** (Curved exams, Lots of
+  reading, Participation, Projects, Lots of quizzes, Weekly homework). The form says a posted review can't be changed
+  (#426).
+- Reviews on a course page and on the Reviews page can be **sorted** by term, quality or difficulty and **filtered**
+  by term, stars, tag and professor; the choices stay in the link. A course page shows the average quality, the
+  course tags picked most and the grades reviewers got (#426).
+
 - Degree checklist: a **Sample sequence** link next to a major's Catalog page opens the catalog's semester-by-semester
   plan for it (#393).
 - **Top gen-eds** on the home page shows 4 top gen-ed courses at a time and moves to the next 4 every 5 seconds, over

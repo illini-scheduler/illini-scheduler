@@ -31,6 +31,12 @@ export type ReviewDraft = {
   /** 1 (easy) to 5 (hard) */
   difficulty: number | null;
   again: boolean | null;
+  /** how good the class was overall, 1 (poor) to 5 (excellent); null only on drafts saved before it was asked (#426) */
+  quality: number | null;
+  /** the grade the student got, or null when they'd rather not say; only ever shown in totals (#426, D132) */
+  grade: Grade | null;
+  /** up to MAX_TAGS of COURSE_TAGS: how the course is run */
+  courseTags: string[];
   comment: string;
   /** when it was last saved, an ISO date */
   saved: string;
@@ -54,9 +60,29 @@ export const TAGS: { good: readonly string[]; bad: readonly string[] } = {
 };
 export const MAX_TAGS = 5;
 const TAG_SET = new Set([...TAGS.good, ...TAGS.bad]);
-/** Good tags first, then bad, each in TAGS order. */
-export const sortTags = (tags: string[]) => [...TAGS.good, ...TAGS.bad].filter((t) => tags.includes(t));
-export const isGoodTag = (t: string) => TAGS.good.includes(t);
+
+/**
+ * One-tap descriptions of how the course is run, apart from the professor's teaching (#426, D132): green for what most
+ * students take as good news, red for the rest. Up to MAX_TAGS, shown before the professor's tags.
+ */
+export const COURSE_TAGS: { good: readonly string[]; bad: readonly string[] } = {
+  good: ["Curved exams", "Lots of reading", "Participation", "Projects"],
+  bad: ["Lots of quizzes", "Weekly homework"],
+};
+const COURSE_TAG_SET = new Set([...COURSE_TAGS.good, ...COURSE_TAGS.bad]);
+
+/** Good tags first, then bad, each in their list's order (TAGS, or COURSE_TAGS). */
+export const sortTags = (tags: string[], list: typeof TAGS = TAGS) => [...list.good, ...list.bad].filter((t) => tags.includes(t));
+export const sortCourseTags = (tags: string[]) => sortTags(tags, COURSE_TAGS);
+export const isGoodTag = (t: string) => TAGS.good.includes(t) || COURSE_TAGS.good.includes(t);
+
+/** How good the class was overall, 1 to 5 (#426). */
+export const QUALITY = ["Poor", "Fair", "Good", "Very good", "Excellent"] as const;
+
+/** The grades a student can give (#426): letters, pass or credit, and withdrew. "Rather not say" is null. */
+export const GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F", "P", "W"] as const;
+export type Grade = (typeof GRADES)[number];
+export const gradeLabel = (g: Grade) => (g === "P" ? "Pass or credit" : g === "W" ? "Withdrew (W)" : g);
 
 /**
  * The course dropdown: every course for a subject ("CS" lists CS 100 up), courses whose number starts with what's
@@ -152,16 +178,24 @@ export function contactProblem(comment: string): string | null {
   return `Take the ${found.join(" and ")} out of your comment: reviews can't include contact details.`;
 }
 
+/** What `missing` says when there's no quality rating. */
+export const QUALITY_GAP = "how good the class was (1 to 5)";
+
 /** What's missing before a draft can be saved, in the order the form asks; [] when it's complete. */
-export function missing(d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "major" | "attendance" | "difficulty" | "again" | "tags" | "comment">): string[] {
+export function missing(
+  d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "major" | "attendance" | "difficulty" | "again" | "quality" | "grade" | "courseTags" | "tags" | "comment">,
+): string[] {
   const out: string[] = [];
   if (!d.s || !d.n) out.push("the course");
   if (!d.term) out.push("the term you took it");
+  if (d.quality === null || !Number.isInteger(d.quality) || d.quality < 1 || d.quality > 5) out.push(QUALITY_GAP);
   if (d.hours === null || !Number.isInteger(d.hours) || d.hours < 0 || d.hours > MAX_HOURS) out.push(`hours a week (0 to ${MAX_HOURS})`);
   if (d.major === null) out.push("whether it's for your major");
   if (d.attendance === null || !ATTENDANCE.some(([a]) => a === d.attendance)) out.push("attendance");
   if (d.difficulty === null || d.difficulty < 1 || d.difficulty > 5) out.push("difficulty");
   if (d.again === null) out.push("whether you'd take it again");
+  if (d.grade !== null && !(GRADES as readonly string[]).includes(d.grade)) out.push("a grade from the list, or none");
+  if (!Array.isArray(d.courseTags) || d.courseTags.length > MAX_TAGS || d.courseTags.some((t) => !COURSE_TAG_SET.has(t))) out.push(`at most ${MAX_TAGS} of the listed course tags`);
   if (!Array.isArray(d.tags) || d.tags.length > MAX_TAGS || d.tags.some((t) => !TAG_SET.has(t))) out.push(`at most ${MAX_TAGS} of the listed tags`);
   if (d.comment.length > MAX_COMMENT) out.push(`a comment under ${MAX_COMMENT} characters`);
   return out;
@@ -181,12 +215,21 @@ const valid = (d: unknown): d is ReviewDraft => {
     (r.hours === null || typeof r.hours === "number") &&
     (r.difficulty === null || typeof r.difficulty === "number") &&
     (r.again === null || typeof r.again === "boolean") &&
+    (r.quality === null || typeof r.quality === "number") &&
+    (r.grade === null || typeof r.grade === "string") &&
+    Array.isArray(r.courseTags) &&
     (r.major === null || typeof r.major === "boolean") &&
     (r.attendance === null || typeof r.attendance === "string") &&
     (r.posted === undefined || typeof r.posted === "string") &&
     Array.isArray(r.tags) &&
-    missing(r as ReviewDraft).length === 0
+    complete(r as ReviewDraft)
   );
+};
+
+/** Complete, or complete but for the quality rating, which drafts saved before #426 don't have: the form asks for it before posting one. */
+const complete = (d: ReviewDraft) => {
+  const gaps = missing(d);
+  return gaps.length === 0 || (d.quality === null && gaps.length === 1 && gaps[0] === QUALITY_GAP);
 };
 
 /** One draft per course and term, like the posted reviews will be (#132). */
@@ -196,9 +239,9 @@ export function readDrafts(): ReviewDraft[] {
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? "[]");
     if (!Array.isArray(parsed)) return [];
-    // drafts saved before the professor question have no professor
-    const withProf = parsed.map((d: unknown) => (d && typeof d === "object" && !("prof" in d) ? { ...d, prof: null, profName: null } : d));
-    return withProf.filter(valid).slice(0, MAX_DRAFTS);
+    // drafts saved before the professor question have no professor, and those before #426 no quality, grade or course tags
+    const filled = parsed.map((d: unknown) => (d && typeof d === "object" ? { prof: null, profName: null, quality: null, grade: null, courseTags: [], ...d } : d));
+    return filled.filter(valid).slice(0, MAX_DRAFTS);
   } catch {
     return [];
   }
@@ -349,6 +392,12 @@ export type ReviewPost = {
   attendance: Attendance;
   difficulty: number;
   again: boolean;
+  /** 1 (poor) to 5 (excellent) */
+  quality: number;
+  /** null when the student would rather not say */
+  grade: Grade | null;
+  /** from COURSE_TAGS */
+  course_tags: string[];
   tags: string[];
   comment: string;
 };
@@ -368,6 +417,9 @@ export function toPost(d: ReviewDraft): ReviewPost {
     attendance: d.attendance ?? "optional",
     difficulty: d.difficulty ?? 0,
     again: d.again ?? false,
+    quality: d.quality ?? 0,
+    grade: d.grade,
+    course_tags: sortCourseTags(d.courseTags),
     tags: sortTags(d.tags),
     comment: d.comment.trim(),
   };
@@ -388,6 +440,9 @@ export function postProblems(x: unknown): string[] {
   if (typeof r.again !== "boolean") out.push("whether you'd take it again");
   if (typeof r.difficulty !== "number" || !Number.isInteger(r.difficulty)) out.push("difficulty");
   if (typeof r.comment !== "string") out.push("a comment, as text");
+  if (typeof r.quality !== "number" || !Number.isInteger(r.quality)) out.push(QUALITY_GAP);
+  if (r.grade != null && typeof r.grade !== "string") out.push("a grade from the list, or none");
+  if (r.course_tags !== undefined && (!Array.isArray(r.course_tags) || r.course_tags.some((t) => typeof t !== "string"))) out.push("course tags, as a list");
   if (!Array.isArray(r.tags) || r.tags.some((t) => typeof t !== "string")) out.push("tags, as a list");
   if (out.length) return out;
   return missing({
@@ -399,6 +454,9 @@ export function postProblems(x: unknown): string[] {
     attendance: typeof r.attendance === "string" ? (r.attendance as Attendance) : null,
     difficulty: r.difficulty as number,
     again: r.again as boolean,
+    quality: r.quality as number,
+    grade: (r.grade ?? null) as Grade | null,
+    courseTags: (r.course_tags ?? []) as string[],
     tags: r.tags as string[],
     comment: r.comment as string,
   });
@@ -570,6 +628,10 @@ export type PublicReview = {
   comment: string;
   /** the professor's key, or null when the student didn't pick one */
   professor?: string | null;
+  /** 1 to 5; null for a review posted before it was asked (#426) */
+  quality?: number | null;
+  /** from COURSE_TAGS */
+  course_tags?: string[];
 };
 
 const publicReviews = new Map<string, Promise<PublicReview[] | null>>();
@@ -617,7 +679,7 @@ export function loadReviewSummaries(fetcher: typeof fetch = fetch): Promise<Map<
 }
 
 /** What students said about one professor in a course, from the reviews that name them (#155). */
-export type ProfSummary = { reviews: number; againPercent: number; difficulty: number; hours: number; tags: string[] };
+export type ProfSummary = { reviews: number; againPercent: number; difficulty: number; hours: number; tags: string[]; quality: number | null };
 
 /** Averages over a course's public reviews that picked professor `key`; null when none did. Tags are the ones picked
  * most, at most 3, ties in TAGS order. */
@@ -635,6 +697,7 @@ export function profSummary(list: PublicReview[], key: string): ProfSummary | nu
     difficulty: avg((r) => r.difficulty),
     hours: avg((r) => r.hours),
     tags,
+    quality: meanQuality(mine)?.mean ?? null,
   };
 }
 
@@ -659,4 +722,156 @@ export function reviewStats(list: PublicReview[] | null | undefined): CourseRevi
     }
   }
   return { byProf, courseHours };
+}
+
+/** The ways a course's reviews can be sorted (#426), as kept in the link's `sort`. */
+export const REVIEW_SORTS = [
+  ["new", "Newest term"],
+  ["old", "Oldest term"],
+  ["best", "Highest quality"],
+  ["worst", "Lowest quality"],
+  ["hard", "Hardest"],
+  ["easy", "Easiest"],
+] as const;
+export type ReviewSort = (typeof REVIEW_SORTS)[number][0];
+
+/** What a reader picked to sort and filter a course's reviews by; "" or 0 for no filter. `prof` is a professor's key. */
+export type ReviewFilter = { sort: ReviewSort; term: string; stars: number; tag: string; prof: string };
+export const NO_FILTER: ReviewFilter = { sort: "new", term: "", stars: 0, tag: "", prof: "" };
+
+/**
+ * The sort and filters kept in a link (#426): `sort`, `term`, `stars` (the fewest stars, 2 to 5), `tag` and `by` (the
+ * professor's key; the Reviews page's `prof` is the professor already picked). Anything it can't read is left out.
+ */
+export function readFilter(q: URLSearchParams): ReviewFilter {
+  const sort = REVIEW_SORTS.find(([k]) => k === q.get("sort"))?.[0] ?? NO_FILTER.sort;
+  const term = /^\d{4}-(sp|su|fa|wi)$/.test(q.get("term") ?? "") ? q.get("term")! : "";
+  const stars = Number(q.get("stars"));
+  const tag = q.get("tag") ?? "";
+  return {
+    sort,
+    term,
+    stars: Number.isInteger(stars) && stars >= 2 && stars <= 5 ? stars : 0,
+    tag: TAG_SET.has(tag) || COURSE_TAG_SET.has(tag) ? tag : "",
+    prof: (q.get("by") ?? "").slice(0, 121),
+  };
+}
+
+/** The link's other parameters with `f` in place of any sort and filters it had; those left at their default are left out. */
+export function writeFilter(q: URLSearchParams, f: ReviewFilter): URLSearchParams {
+  const out = new URLSearchParams(q);
+  const set = (k: string, v: string) => (v ? out.set(k, v) : out.delete(k));
+  set("sort", f.sort === NO_FILTER.sort ? "" : f.sort);
+  set("term", f.term);
+  set("stars", f.stars ? String(f.stars) : "");
+  set("tag", f.tag);
+  set("by", f.prof);
+  return out;
+}
+
+export const isFiltered = (f: ReviewFilter) => Boolean(f.term || f.stars || f.tag || f.prof);
+
+/** A term's place in time, newest highest; -1 when it can't be read. */
+const termOrder = (t: string | null) => termRank(t ?? "") ?? -1;
+
+/**
+ * A course's reviews with the reader's filters and sort (#426). The view has no posting time (D86.4), so "newest" goes
+ * by the term the student took it. Reviews with no quality rating (posted before it was asked) come last when sorting
+ * by quality. Ties keep the view's order, by the random id.
+ */
+export function sortFilterReviews<R extends PublicReview>(list: R[], f: ReviewFilter): R[] {
+  const kept = list.filter(
+    (r) =>
+      (!f.term || r.term === f.term) &&
+      (!f.stars || (r.quality ?? 0) >= f.stars) &&
+      (!f.tag || r.tags.includes(f.tag) || (r.course_tags ?? []).includes(f.tag)) &&
+      (!f.prof || r.professor === f.prof),
+  );
+  const q = (r: R) => r.quality ?? null;
+  const by: Record<ReviewSort, (a: R, b: R) => number> = {
+    new: (a, b) => termOrder(b.term) - termOrder(a.term),
+    old: (a, b) => termOrder(a.term) - termOrder(b.term),
+    best: (a, b) => (q(a) === null ? 1 : 0) - (q(b) === null ? 1 : 0) || (q(b) ?? 0) - (q(a) ?? 0),
+    worst: (a, b) => (q(a) === null ? 1 : 0) - (q(b) === null ? 1 : 0) || (q(a) ?? 0) - (q(b) ?? 0),
+    hard: (a, b) => b.difficulty - a.difficulty,
+    easy: (a, b) => a.difficulty - b.difficulty,
+  };
+  return kept.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) => by[f.sort](a, b) || i - j).map(([r]) => r);
+}
+
+/** What the filters can offer for a course's reviews: the terms (newest first), the tags picked (course tags first) and the professors named. */
+export function filterOptions(list: PublicReview[]): { terms: string[]; tags: string[]; profs: string[] } {
+  const terms = [...new Set(list.flatMap((r) => (r.term ? [r.term] : [])))].sort((a, b) => termOrder(b) - termOrder(a));
+  const picked = new Set(list.flatMap((r) => [...(r.course_tags ?? []), ...r.tags]));
+  const tags = [...sortCourseTags([...picked]), ...sortTags([...picked])];
+  const profs = [...new Set(list.flatMap((r) => (r.professor ? [r.professor] : [])))];
+  return { terms, tags, profs };
+}
+
+/** Mean quality over the reviews that have one, to one decimal, and how many; null when none do. */
+export function meanQuality(list: PublicReview[]): { mean: number; n: number } | null {
+  const qs = list.flatMap((r) => (typeof r.quality === "number" ? [r.quality] : []));
+  return qs.length ? { mean: Math.round((10 * qs.reduce((a, b) => a + b, 0)) / qs.length) / 10, n: qs.length } : null;
+}
+
+/** The course tags picked most over a course's reviews, at most `max`, ties in COURSE_TAGS order. */
+export function topCourseTags(list: PublicReview[], max = 3): string[] {
+  const count = new Map<string, number>();
+  for (const r of list) for (const t of r.course_tags ?? []) count.set(t, (count.get(t) ?? 0) + 1);
+  const order = sortCourseTags([...count.keys()]);
+  return [...order].sort((a, b) => count.get(b)! - count.get(a)! || order.indexOf(a) - order.indexOf(b)).slice(0, max);
+}
+
+/** Reviews must give a grade this many times before a course's or a professor's grades show (#426, D132). */
+export const MIN_GRADES = 5;
+
+/**
+ * The grades reviewers gave, by letter, for a course (`professor` null) or a professor in it: one row of the
+ * public.course_review_grades view, which has rows only once MIN_GRADES reviews give a grade. A+ to A- count as `a`,
+ * and so on; `pass` is P, `withdrew` is W.
+ */
+export type GradeCounts = {
+  subject: string;
+  number: string;
+  professor: string | null;
+  graded: number;
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  f: number;
+  pass: number;
+  withdrew: number;
+};
+
+const GRADE_GROUPS = [
+  ["a", "A"],
+  ["b", "B"],
+  ["c", "C"],
+  ["d", "D"],
+  ["f", "F"],
+  ["pass", "Pass"],
+  ["withdrew", "W"],
+] as const;
+
+/** A row's grades as shares of those graded, largest letter first, leaving out letters nobody gave: [["A", 58], ["B", 25]...]. */
+export function gradeShares(g: GradeCounts): [string, number][] {
+  if (!g.graded) return [];
+  return GRADE_GROUPS.filter(([k]) => g[k] > 0).map(([k, label]) => [label, Math.round((100 * g[k]) / g.graded)]);
+}
+
+const gradeRows = new Map<string, Promise<GradeCounts[] | null>>();
+/** A course's grade counts (the whole course, and each professor with enough), read once per page; null when they can't be read. */
+export function loadReviewGrades(s: string, n: string, fetcher: typeof fetch = fetch): Promise<GradeCounts[] | null> {
+  const k = `${s} ${n}`;
+  let p = gradeRows.get(k);
+  if (!p) {
+    const q = new URLSearchParams({ subject: `eq.${s}`, number: `eq.${n}`, select: "*" });
+    p = fetcher(`${SUPABASE_URL}/rest/v1/course_review_grades?${q}`, { headers: { apikey: PUBLISHABLE_KEY } })
+      .then((r) => (r.ok ? (r.json() as Promise<GradeCounts[]>) : null))
+      .catch(() => null);
+    gradeRows.set(k, p);
+    void p.then((x) => x === null && gradeRows.delete(k));
+  }
+  return p;
 }

@@ -32,13 +32,25 @@ import {
   saveDraft,
   sortTags,
   TAGS,
+  COURSE_TAGS,
+  QUALITY_GAP,
+  filterOptions,
+  gradeShares,
+  loadReviewGrades,
+  meanQuality,
+  NO_FILTER,
+  readFilter,
+  sortFilterReviews,
+  topCourseTags,
+  writeFilter,
   toPost,
+  type GradeCounts,
   type ReviewDraft,
   type PublicReview,
 } from "@/lib/reviews";
 import type { Course, Instructor, Rmp, SearchCourse, SearchIndex } from "@/lib/types";
 
-const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, tags: [], comment: "", saved: "2026-11-29", ...p });
+const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, quality: 4, grade: null, courseTags: [], tags: [], comment: "", saved: "2026-11-29", ...p });
 
 describe("parseCode", () => {
   it("reads a course code with or without a space or hyphen, in any case", () => {
@@ -67,15 +79,24 @@ describe("missing", () => {
     expect(missing(draft())).toEqual([]);
   });
   it("names each missing answer in the form's order", () => {
-    expect(missing(draft({ s: "", n: "", term: "", hours: null, major: null, attendance: null, difficulty: null, again: null }))).toEqual([
+    expect(missing(draft({ s: "", n: "", term: "", hours: null, major: null, attendance: null, difficulty: null, again: null, quality: null }))).toEqual([
       "the course",
       "the term you took it",
+      "how good the class was (1 to 5)",
       "hours a week (0 to 40)",
       "whether it's for your major",
       "attendance",
       "difficulty",
       "whether you'd take it again",
     ]);
+  });
+  it("needs quality from 1 to 5; a grade and course tags are optional but only from the lists (#426)", () => {
+    expect(missing(draft({ quality: 0 }))).toEqual([QUALITY_GAP]);
+    expect(missing(draft({ quality: 4.5 }))).toEqual([QUALITY_GAP]);
+    expect(missing(draft({ grade: "A-", courseTags: ["Curved exams", "Weekly homework"] }))).toEqual([]);
+    expect(missing(draft({ grade: "E" as never }))).toEqual(["a grade from the list, or none"]);
+    expect(missing(draft({ courseTags: ["Clear lectures"] }))).toEqual(["at most 5 of the listed course tags"]);
+    expect(missing(draft({ courseTags: [...COURSE_TAGS.good, ...COURSE_TAGS.bad] }))).toEqual(["at most 5 of the listed course tags"]);
   });
   it("rejects hours out of range or not whole, and a comment that's too long", () => {
     expect(missing(draft({ hours: 41 }))).toEqual(["hours a week (0 to 40)"]);
@@ -302,6 +323,17 @@ describe("drafts in this browser", () => {
     expect(readDrafts()).toEqual([draft()]);
   });
 
+  it("keeps a draft saved before #426 with no quality, grade or course tags, and an incomplete one that only lacks quality", () => {
+    const old: Partial<ReviewDraft> = draft();
+    delete old.quality;
+    delete old.grade;
+    delete old.courseTags;
+    store["illini-scheduler:reviews:v1"] = JSON.stringify([old]);
+    expect(readDrafts()).toEqual([draft({ quality: null })]);
+    store["illini-scheduler:reviews:v1"] = JSON.stringify([draft({ quality: null, again: null })]);
+    expect(readDrafts()).toEqual([]);
+  });
+
   it("drops stored entries that aren't complete drafts, and survives a broken value", () => {
     store["illini-scheduler:reviews:v1"] = JSON.stringify([draft(), { s: "CS" }, draft({ difficulty: 9 }), "x"]);
     expect(readDrafts()).toEqual([draft()]);
@@ -332,10 +364,19 @@ describe("posting a review (#132, D100)", () => {
       attendance: "optional",
       difficulty: 3,
       again: true,
+      quality: 4,
+      grade: null,
+      course_tags: [],
       tags: ["Clear lectures", "Hard exams"],
       comment: "ok",
     });
     expect(postProblems(body())).toEqual([]);
+  });
+
+  it("sends quality, the grade and course tags in the lists' order (#426)", () => {
+    const b = toPost(draft({ quality: 5, grade: "B+", courseTags: ["Weekly homework", "Curved exams"] }));
+    expect(b).toMatchObject({ quality: 5, grade: "B+", course_tags: ["Curved exams", "Weekly homework"] });
+    expect(postProblems(b)).toEqual([]);
   });
 
   it("names what's wrong with a body", () => {
@@ -345,6 +386,14 @@ describe("posting a review (#132, D100)", () => {
     expect(postProblems(body({ difficulty: 2.5 }))).toEqual(["difficulty"]);
     expect(postProblems(body({ hours: 41 }))).toEqual(["hours a week (0 to 40)"]);
     expect(postProblems(body({ tags: ["Mean"] }))).toEqual(["at most 5 of the listed tags"]);
+    expect(postProblems(body({ quality: undefined }))).toEqual([QUALITY_GAP]);
+    expect(postProblems(body({ quality: 6 }))).toEqual([QUALITY_GAP]);
+    expect(postProblems(body({ grade: 3 }))).toEqual(["a grade from the list, or none"]);
+    expect(postProblems(body({ grade: "Z" }))).toEqual(["a grade from the list, or none"]);
+    expect(postProblems(body({ course_tags: "Projects" }))).toEqual(["course tags, as a list"]);
+    expect(postProblems(body({ course_tags: ["Mean"] }))).toEqual(["at most 5 of the listed course tags"]);
+    // a body without course tags or a grade, like one from before #426 plus quality, is fine
+    expect(postProblems(body({ course_tags: undefined, grade: undefined }))).toEqual([]);
   });
 
   it("signs in with Google and comes back to post the review named in the address", () => {
@@ -477,12 +526,85 @@ describe("posting a review (#132, D100)", () => {
     const r = (professor: string | null, again: boolean, difficulty: number, hours: number, tags: string[]) =>
       ({ id: "x", subject: "CS", number: "124", term: null, major: true, attendance: "required", comment: "", professor, again, difficulty, hours, tags }) as PublicReview;
     const list = [r("a|b", true, 3, 10, ["Tough grader", "Clear lectures"]), r("a|b", false, 4, 5, ["Tough grader"]), r("a|b", true, 2, 6, []), r(null, false, 5, 30, ["Tough grader"])];
-    expect(profSummary(list, "a|b")).toEqual({ reviews: 3, againPercent: 67, difficulty: 3, hours: 7, tags: ["Tough grader", "Clear lectures"] });
+    expect(profSummary(list, "a|b")).toEqual({ reviews: 3, againPercent: 67, difficulty: 3, hours: 7, tags: ["Tough grader", "Clear lectures"], quality: null });
+    list[0].quality = 5;
+    list[1].quality = 2;
+    expect(profSummary(list, "a|b")?.quality).toBe(3.5);
     expect(profSummary(list, "c|d")).toBeNull();
   });
 
   it("a posted review is still a valid saved review", () => {
     const list = saveDraft([], draft({ posted: "2026-12-01" }));
     expect(readDrafts()).toEqual(list);
+  });
+});
+
+describe("sorting and filtering reviews (#426)", () => {
+  const r = (id: string, p: Partial<PublicReview>) =>
+    ({ id, subject: "CS", number: "124", term: "2026-fa", hours: 5, major: true, attendance: "optional", difficulty: 3, again: true, tags: [], comment: "", professor: null, quality: 3, course_tags: [], ...p }) as PublicReview;
+  const list = [
+    r("a", { term: "2025-fa", quality: 5, difficulty: 2, professor: "x|y", course_tags: ["Curved exams"] }),
+    r("b", { term: "2026-sp", quality: 1, difficulty: 5, tags: ["Hard exams"] }),
+    r("c", { term: "2026-fa", quality: null, difficulty: 4, professor: "x|y" }),
+    r("d", { term: "2026-sp", quality: 4, difficulty: 1, course_tags: ["Weekly homework", "Curved exams"] }),
+  ];
+  const ids = (f: Partial<typeof NO_FILTER>) => sortFilterReviews(list, { ...NO_FILTER, ...f }).map((x) => x.id);
+
+  it("sorts by term, quality (unrated last) and difficulty, ties in the view's order", () => {
+    expect(ids({})).toEqual(["c", "b", "d", "a"]);
+    expect(ids({ sort: "old" })).toEqual(["a", "b", "d", "c"]);
+    expect(ids({ sort: "best" })).toEqual(["a", "d", "b", "c"]);
+    expect(ids({ sort: "worst" })).toEqual(["b", "d", "a", "c"]);
+    expect(ids({ sort: "hard" })).toEqual(["b", "c", "a", "d"]);
+    expect(ids({ sort: "easy" })).toEqual(["d", "a", "c", "b"]);
+  });
+
+  it("filters by term, fewest stars, a course or professor tag, and the professor", () => {
+    expect(ids({ term: "2026-sp" })).toEqual(["b", "d"]);
+    expect(ids({ stars: 4 })).toEqual(["d", "a"]);
+    expect(ids({ tag: "Curved exams" })).toEqual(["d", "a"]);
+    expect(ids({ tag: "Hard exams" })).toEqual(["b"]);
+    expect(ids({ prof: "x|y", sort: "old" })).toEqual(["a", "c"]);
+    expect(ids({ term: "2024-fa" })).toEqual([]);
+  });
+
+  it("offers only the terms, tags and professors the reviews have", () => {
+    expect(filterOptions(list)).toEqual({ terms: ["2026-fa", "2026-sp", "2025-fa"], tags: ["Curved exams", "Weekly homework", "Hard exams"], profs: ["x|y"] });
+    expect(topCourseTags(list)).toEqual(["Curved exams", "Weekly homework"]);
+    expect(meanQuality(list)).toEqual({ mean: 3.3, n: 3 });
+    expect(meanQuality([r("e", { quality: null })])).toBeNull();
+  });
+
+  it("keeps the sort and filters in the link, next to its other parameters", () => {
+    const f = { sort: "best", term: "2026-sp", stars: 4, tag: "Curved exams", prof: "x|y" } as const;
+    const q = writeFilter(new URLSearchParams("course=CS124"), f);
+    expect(q.toString()).toBe("course=CS124&sort=best&term=2026-sp&stars=4&tag=Curved+exams&by=x%7Cy");
+    expect(readFilter(q)).toEqual(f);
+    expect(writeFilter(q, NO_FILTER).toString()).toBe("course=CS124");
+    expect(readFilter(new URLSearchParams("sort=loud&term=fall&stars=9&tag=Mean"))).toEqual(NO_FILTER);
+  });
+});
+
+describe("grades reviewers gave (#426, D132)", () => {
+  const row: GradeCounts = { subject: "CS", number: "124", professor: null, graded: 12, a: 7, b: 3, c: 1, d: 0, f: 0, pass: 0, withdrew: 1 };
+
+  it("shows shares by letter, leaving out letters nobody gave", () => {
+    expect(gradeShares(row)).toEqual([
+      ["A", 58],
+      ["B", 25],
+      ["C", 8],
+      ["W", 8],
+    ]);
+    expect(gradeShares({ ...row, graded: 0 })).toEqual([]);
+  });
+
+  it("reads a course's rows from course_review_grades with the publishable key, once per page", async () => {
+    const ok = vi.fn(async () => new Response(JSON.stringify([row]), { status: 200 }));
+    expect(await loadReviewGrades("CS", "124", ok as unknown as typeof fetch)).toEqual([row]);
+    const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_review_grades?subject=eq.CS&number=eq.124&select=*");
+    expect(init.headers).toEqual({ apikey: expect.stringMatching(/^sb_publishable_/) });
+    await loadReviewGrades("CS", "124", ok as unknown as typeof fetch);
+    expect(ok).toHaveBeenCalledTimes(1);
   });
 });

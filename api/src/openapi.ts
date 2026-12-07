@@ -111,7 +111,7 @@ export function openApi(version: string, origin: string) {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["subject", "number", "term", "hours", "major", "attendance", "difficulty", "again", "tags", "comment"],
+                  required: ["subject", "number", "term", "hours", "major", "attendance", "difficulty", "again", "quality", "tags", "comment"],
                   properties: {
                     subject: { type: "string", pattern: "^[A-Z]{2,5}$" },
                     number: { type: "string", pattern: "^[0-9]{3}$" },
@@ -122,7 +122,13 @@ export function openApi(version: string, origin: string) {
                     attendance: { enum: ["required", "optional"] },
                     difficulty: { type: "integer", minimum: 1, maximum: 5 },
                     again: { type: "boolean", description: "Would take it again" },
-                    tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "From the Reviews page's list" },
+                    quality: { type: "integer", minimum: 1, maximum: 5, description: "How good the class was overall, 1 poor to 5 excellent" },
+                    grade: {
+                      enum: ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F", "P", "W", null],
+                      description: "The grade the student got (P pass or credit, W withdrew), or null. Never shown on the review, only in course_review_grades' totals",
+                    },
+                    course_tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "About the course, from the Reviews page's list" },
+                    tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "About the professor, from the Reviews page's list" },
                     comment: { type: "string", maxLength: 1000 },
                   },
                 },

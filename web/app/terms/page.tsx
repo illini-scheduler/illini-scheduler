@@ -98,7 +98,15 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>What&apos;s shown.</strong> Your answers, your comment, the term and the professor if you picked one. Never your name or address. In a
-            small class the term and professor may still point to you, so leave out anything that only you would know.
+            small class the term and professor may still point to you, so leave out anything that only you would know. Your grade, if you give
+            one, is never shown with your review: only counts by letter, once 5 reviews of the course (or of that professor) give a grade.
+          </li>
+          <li data-testid="terms-no-edit">
+            <strong>No edits.</strong> A review can&apos;t be changed once it&apos;s posted. To fix one, delete it on{" "}
+            <Link className={LINK} href="/your-data/">
+              Your data
+            </Link>{" "}
+            and post it again.
           </li>
           <li>
             <strong>Write about the course and the teaching:</strong> the workload, the exams, how it&apos;s graded, what you wish you&apos;d known.

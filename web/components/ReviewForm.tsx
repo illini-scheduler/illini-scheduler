@@ -7,12 +7,16 @@ import Icon from "./ui/Icon";
 import Info from "./ui/Info";
 import { filterComment } from "@/lib/wordfilter";
 import { fmtDate, termLabel } from "@/lib/format";
+import { Stars, TagChips } from "./ReviewFilters";
 import {
   ATTENDANCE,
   contactProblem,
+  COURSE_TAGS,
   courseProfs,
   deleteDraft,
   draftKey,
+  gradeLabel,
+  GRADES,
   isGoodTag,
   loadCourse,
   MAX_COMMENT,
@@ -27,18 +31,21 @@ import {
   takeSignIn,
   readDrafts,
   recentTerms,
+  QUALITY,
   saveDraft,
+  sortCourseTags,
   sortTags,
   TAGS,
   type Attendance,
+  type Grade,
   type ReviewDraft,
 } from "@/lib/reviews";
 import { clearSession, readSession, saveSession } from "@/lib/session";
 import type { Course, SearchIndex } from "@/lib/types";
 
 const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
-/** Answers a review needs: course, term, hours, major, attendance, difficulty and would-take-again (lib/reviews.ts missing). */
-const REQUIRED = 7;
+/** Answers a review needs: course, term, quality, hours, major, attendance, difficulty and would-take-again (lib/reviews.ts missing). */
+const REQUIRED = 8;
 
 type Form = {
   code: string;
@@ -49,14 +56,18 @@ type Form = {
   attendance: Attendance | null;
   difficulty: number | null;
   again: boolean | null;
+  quality: number | null;
+  /** "" for rather not say */
+  grade: Grade | "";
+  courseTags: string[];
   tags: string[];
   comment: string;
 };
-const EMPTY: Form = { code: "", term: "", prof: "", hours: "", major: null, attendance: null, difficulty: null, again: null, tags: [], comment: "" };
+const EMPTY: Form = { code: "", term: "", prof: "", hours: "", major: null, attendance: null, difficulty: null, again: null, quality: null, grade: "", courseTags: [], tags: [], comment: "" };
 
 const good = "border-up/40 bg-up/10 text-up hover:border-up";
 const bad = "border-down/40 bg-down/10 text-down hover:border-down";
-const tagClass = (t: string) => `inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-sm font-semibold ${isGoodTag(t) ? good : bad}`;
+const tagClass = (t: string) => `inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 text-sm font-semibold ${isGoodTag(t) ? good : bad}`;
 const choice =
   "inline-flex min-h-9 cursor-pointer items-center justify-center rounded border border-line bg-white px-3 text-sm font-semibold text-action has-[:checked]:border-action has-[:checked]:bg-action-tint has-[:checked]:text-heading has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action";
 
@@ -137,18 +148,19 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
           </button>
         </span>
       </div>
-      {d.tags.length > 0 && (
-        <ul className="mt-1 flex flex-wrap gap-1" aria-label="The professor" data-testid="draft-tags">
-          {d.tags.map((t) => (
-            <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
-              {t}
-            </li>
-          ))}
-        </ul>
+      {d.quality !== null && (
+        <p className="mt-1">
+          <Stars n={d.quality} />
+        </p>
       )}
+      <div className="mt-1 space-y-1">
+        <TagChips tags={sortCourseTags(d.courseTags)} label="The course" />
+        <TagChips tags={d.tags} label="The professor" testId="draft-tags" />
+      </div>
       <p className="mt-1 text-sm">
         {d.hours} hours a week, difficulty {d.difficulty} of 5, {d.again ? "would take it again" : "wouldn't take it again"}. {d.major ? "For their major" : "Not for their major"}, attendance{" "}
         {d.attendance === "required" ? "required" : "not required"}.
+        {d.grade && <> Your grade: {gradeLabel(d.grade)} (shown only in totals).</>}
       </p>
       {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
       {d.posted ? (
@@ -213,6 +225,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     setSaved(null);
   };
   const toggleTag = (t: string) => set({ tags: form.tags.includes(t) ? form.tags.filter((x) => x !== t) : form.tags.length < MAX_TAGS ? [...form.tags, t] : form.tags });
+  const toggleCourseTag = (t: string) =>
+    set({ courseTags: form.courseTags.includes(t) ? form.courseTags.filter((x) => x !== t) : form.courseTags.length < MAX_TAGS ? [...form.courseTags, t] : form.courseTags });
 
   /**
    * Posts a complete review and keeps it here, marked posted, or unposted with why. It uses the sign-in this tab already
@@ -268,6 +282,9 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
       attendance: form.attendance,
       difficulty: form.difficulty,
       again: form.again,
+      quality: form.quality,
+      grade: form.grade || null,
+      courseTags: sortCourseTags(form.courseTags),
       tags: sortTags(form.tags),
       // curse words and slurs are starred out here and again by the API (#376), so the draft matches what's posted
       comment: filterComment(form.comment.trim()).text,
@@ -283,7 +300,21 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
   };
 
   const edit = (d: ReviewDraft) => {
-    setForm({ code: `${d.s} ${d.n}`, term: d.term, prof: d.prof ?? "", hours: d.hours === null ? "" : String(d.hours), major: d.major, attendance: d.attendance, difficulty: d.difficulty, again: d.again, tags: d.tags, comment: d.comment });
+    setForm({
+      code: `${d.s} ${d.n}`,
+      term: d.term,
+      prof: d.prof ?? "",
+      hours: d.hours === null ? "" : String(d.hours),
+      major: d.major,
+      attendance: d.attendance,
+      difficulty: d.difficulty,
+      again: d.again,
+      quality: d.quality,
+      grade: d.grade ?? "",
+      courseTags: d.courseTags,
+      tags: d.tags,
+      comment: d.comment,
+    });
     setMsg(null);
     setSaved(null);
     window.scrollTo({ top: 0 });
@@ -301,12 +332,15 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     attendance: form.attendance,
     difficulty: form.difficulty,
     again: form.again,
+    quality: form.quality,
+    grade: form.grade || null,
+    courseTags: form.courseTags,
     tags: form.tags,
     comment: form.comment,
   });
   const answered = REQUIRED - Math.min(todo.length, REQUIRED);
   const step1 = Boolean(code) && Boolean(form.term);
-  const step2 = !todo.some((t) => /hours|major|attendance|difficulty|again/.test(t));
+  const step2 = !todo.some((t) => /hours|major|attendance|difficulty|again|how good/.test(t));
 
   return (
     <div className="space-y-6">
@@ -340,7 +374,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
         <div className="space-y-4">
           <Step n={1} title="The class" done={step1}>
             <CoursePicker id={id} index={index} value={form.code} onChange={(code) => set({ code, prof: code === form.code ? form.prof : "" })} />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div>
                 <label htmlFor={`${id}-term`} className="block text-sm font-semibold">
                   When you took it
@@ -373,7 +407,29 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                   ))}
                 </select>
               </div>
+              <div>
+                <label htmlFor={`${id}-grade`} className="block text-sm font-semibold">
+                  Your grade <span className="font-normal text-muted">(optional)</span>
+                </label>
+                <select
+                  id={`${id}-grade`}
+                  className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5"
+                  value={form.grade}
+                  aria-describedby={`${id}-grade-hint`}
+                  onChange={(e) => set({ grade: e.target.value as Grade | "" })}
+                >
+                  <option value="">Rather not say</option>
+                  {GRADES.map((g) => (
+                    <option key={g} value={g}>
+                      {gradeLabel(g)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
+            <p id={`${id}-grade-hint`} className="text-sm text-muted">
+              Your grade is never shown on your review, only in totals once 5 students give one.
+            </p>
           </Step>
 
           <Step n={2} title="How it went" done={step2}>
@@ -423,23 +479,47 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                 onChange={(again) => set({ again })}
               />
             </div>
-            <Choices
-              legend={<>Difficulty{form.difficulty ? `: ${DIFFICULTY[form.difficulty - 1]}` : " (1 very easy, 5 very hard)"}</>}
-              name={`${id}-difficulty`}
-              options={DIFFICULTY.map((label, i) => [i + 1, String(i + 1), `${i + 1}, ${label.toLowerCase()}`])}
-              value={form.difficulty}
-              onChange={(difficulty) => set({ difficulty })}
-            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Choices
+                legend={<>Overall quality{form.quality ? `: ${QUALITY[form.quality - 1]}` : " (1 poor, 5 excellent)"}</>}
+                name={`${id}-quality`}
+                options={QUALITY.map((label, i) => [i + 1, String(i + 1), `${i + 1}, ${label.toLowerCase()}`])}
+                value={form.quality}
+                onChange={(quality) => set({ quality })}
+              />
+              <Choices
+                legend={<>Difficulty{form.difficulty ? `: ${DIFFICULTY[form.difficulty - 1]}` : " (1 very easy, 5 very hard)"}</>}
+                name={`${id}-difficulty`}
+                options={DIFFICULTY.map((label, i) => [i + 1, String(i + 1), `${i + 1}, ${label.toLowerCase()}`])}
+                value={form.difficulty}
+                onChange={(difficulty) => set({ difficulty })}
+              />
+            </div>
           </Step>
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <Step n={3} title="The professor and your words" done={form.tags.length > 0 || form.comment.trim() !== ""}>
+          <Step n={3} title="Tags and your words" done={form.courseTags.length > 0 || form.tags.length > 0 || form.comment.trim() !== ""}>
+            <fieldset>
+              <legend className="text-sm font-semibold">
+                The course <span className="font-normal text-muted">(up to {MAX_TAGS}, optional)</span>
+              </legend>
+              <div className="mt-1 flex flex-wrap gap-1" data-testid="course-tag-options">
+                {[...COURSE_TAGS.good, ...COURSE_TAGS.bad]
+                  .filter((t) => !form.courseTags.includes(t))
+                  .map((t) => (
+                    <button key={t} type="button" className={`${tagClass(t)} disabled:opacity-40`} disabled={form.courseTags.length >= MAX_TAGS} onClick={() => toggleCourseTag(t)} aria-label={`Add ${t}`}>
+                      <Icon name="plus" />
+                      {t}
+                    </button>
+                  ))}
+              </div>
+            </fieldset>
             <fieldset>
               <legend className="text-sm font-semibold">
                 The professor <span className="font-normal text-muted">(up to {MAX_TAGS}, optional)</span>
               </legend>
-              <div className="mt-1 flex flex-wrap gap-1.5" data-testid="tag-options">
+              <div className="mt-1 flex flex-wrap gap-1" data-testid="tag-options">
                 {[...unpicked(TAGS.good), ...unpicked(TAGS.bad)].map((t) => (
                   <button key={t} type="button" className={`${tagClass(t)} disabled:opacity-40`} disabled={form.tags.length >= MAX_TAGS} onClick={() => toggleTag(t)} aria-label={`Add ${t}`}>
                     <Icon name="plus" />
@@ -453,8 +533,14 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                 Your review <span className="font-normal text-muted">(optional)</span>
               </label>
               <div className="mt-1 flex flex-col rounded border border-line bg-white focus-within:border-action">
-                {form.tags.length > 0 && (
+                {form.courseTags.length + form.tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 border-b border-line p-2" data-testid="picked-tags">
+                    {sortCourseTags(form.courseTags).map((t) => (
+                      <button key={t} type="button" className={tagClass(t)} onClick={() => toggleCourseTag(t)} aria-label={`Remove ${t}`}>
+                        {t}
+                        <Icon name="x" />
+                      </button>
+                    ))}
                     {sortTags(form.tags).map((t) => (
                       <button key={t} type="button" className={tagClass(t)} onClick={() => toggleTag(t)} aria-label={`Remove ${t}`}>
                         {t}
@@ -465,9 +551,9 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                 )}
                 <textarea
                   id={`${id}-comment`}
-                  rows={4}
+                  rows={3}
                   maxLength={MAX_COMMENT}
-                  className="min-h-24 w-full resize-y rounded bg-white px-3 py-2 placeholder:text-muted focus:outline-none"
+                  className="min-h-20 w-full resize-y rounded bg-white px-3 py-2 placeholder:text-muted focus:outline-none"
                   placeholder="How the course is run, the exams, what you wish you'd known. About the course and the teaching, nothing personal."
                   value={form.comment}
                   onChange={(e) => set({ comment: e.target.value })}
@@ -485,7 +571,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
             </div>
           </Step>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
             <button
               type="submit"
               disabled={posting !== null}
@@ -495,6 +581,18 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
               {posting ? "Posting..." : "Post review"}
             </button>
             <p className="min-w-0 flex-1 text-sm text-muted">
+              {/*
+                Posted reviews can't be edited (#426, DECISIONS D132.5, LIMITATIONS.md). If you add a way to edit a posted
+                review, remove this note, and update D132.5, LIMITATIONS.md ("Reviews prove a student, not the class") and
+                the terms page's "No edits" rule to match.
+              */}
+              <span className="font-semibold text-ink" data-testid="no-edit-note">
+                You can&apos;t change a review once it&apos;s posted. To fix one, delete it on{" "}
+                <Link className="text-action underline hover:text-action-dark" href="/your-data/">
+                  Your data
+                </Link>{" "}
+                and post it again.
+              </span>{" "}
               {todo.length > 0 && <span data-testid="review-todo">Still to do: {todo.join(", ")}. </span>}
               {signInOn === false ? "Posting opens once sign-in is set up." : "Sign in with your Illinois account. No name is shown."}{" "}
               <Link className="text-action underline hover:text-action-dark" href="/terms/#reviews">
@@ -529,7 +627,14 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                 d={d}
                 onEdit={() => edit(d)}
                 onDelete={() => setDrafts(deleteDraft(drafts, draftKey(d)))}
-                onPost={() => void send(d, drafts)}
+                onPost={() => {
+                  // saved before quality was asked (#426): the form asks for it first
+                  if (d.quality === null) {
+                    edit(d);
+                    return setMsg("Add how good the class was (1 to 5), then post it.");
+                  }
+                  void send(d, drafts);
+                }}
                 posting={posting === draftKey(d)}
               />
             ))}

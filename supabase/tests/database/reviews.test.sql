@@ -100,7 +100,7 @@ create function pg_temp.bad(col text, val text)
 returns text language plpgsql as $$
 declare row jsonb := jsonb_build_object(
   'subject', 'CS', 'number', '125', 'term', '2026-fa', 'hours', 8, 'major', true, 'attendance', 'required',
-  'difficulty', 3, 'again', true, 'tags', '{}', 'comment', '', 'reviewer', encode(sha256('9'::bytea), 'hex'));
+  'difficulty', 3, 'again', true, 'quality', 3, 'tags', '{}', 'comment', '', 'reviewer', encode(sha256('9'::bytea), 'hex'));
 begin
   row := row || jsonb_build_object(col, val::jsonb);
   insert into private.reviews (subject, number, term, hours, major, attendance, difficulty, again, tags, comment, reviewer)
@@ -137,32 +137,32 @@ set local role service_role;
 select is(
   public.post_review(jsonb_build_object(
     'subject', 'PSYC', 'number', '100', 'term', '2026-fa', 'professor', 'smith|jo', 'hours', 6, 'major', false,
-    'attendance', 'optional', 'difficulty', 2, 'again', true, 'tags', jsonb_build_array('Engaging', 'Organized'),
+    'attendance', 'optional', 'difficulty', 2, 'again', true, 'quality', 3, 'tags', jsonb_build_array('Engaging', 'Organized'),
     'comment', 'Good intro.', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
   'posted', 'post_review saves a complete review'
 );
 select is(
   public.post_review(jsonb_build_object(
     'subject', 'PSYC', 'number', '100', 'term', '2026-fa', 'hours', 9, 'major', false, 'attendance', 'optional',
-    'difficulty', 4, 'again', false, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+    'difficulty', 4, 'again', false, 'quality', 3, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
   'duplicate', 'the same browser cannot post a second review of the course for that term'
 );
 select is(
   public.post_review(jsonb_build_object(
     'subject', 'PSYC', 'number', '100', 'term', '2026-sp', 'hours', 41, 'major', false, 'attendance', 'optional',
-    'difficulty', 4, 'again', false, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+    'difficulty', 4, 'again', false, 'quality', 3, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
   'invalid', 'a review that breaks a check is refused, not an error'
 );
 select is(
   public.post_review(jsonb_build_object(
     'subject', 'PSYC', 'number', '100', 'term', '2026-sp', 'hours', 4, 'major', false, 'attendance', 'optional',
-    'difficulty', 4, 'again', false, 'tags', '"Engaging"'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+    'difficulty', 4, 'again', false, 'quality', 3, 'tags', '"Engaging"'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
   'invalid', 'tags that are not a list are refused'
 );
 select is(
   public.post_review(jsonb_build_object(
     'subject', 'PSYC', 'number', '100', 'term', '2026-sp', 'professor', 'no pipe', 'hours', 4, 'major', false,
-    'attendance', 'optional', 'difficulty', 4, 'again', false, 'tags', '[]'::jsonb, 'comment', '',
+    'attendance', 'optional', 'difficulty', 4, 'again', false, 'quality', 3, 'tags', '[]'::jsonb, 'comment', '',
     'reviewer', encode(sha256('p1'::bytea), 'hex'))),
   'invalid', 'a professor that is not a course-file key is refused'
 );
@@ -171,14 +171,14 @@ begin
   for i in 1..9 loop
     perform public.post_review(jsonb_build_object(
       'subject', 'ECON', 'number', (100 + i)::text, 'term', '2026-fa', 'hours', 5, 'major', true,
-      'attendance', 'required', 'difficulty', 3, 'again', true, 'tags', '[]'::jsonb, 'comment', '',
+      'attendance', 'required', 'difficulty', 3, 'again', true, 'quality', 3, 'tags', '[]'::jsonb, 'comment', '',
       'reviewer', encode(sha256('p1'::bytea), 'hex')));
   end loop;
 end $$;
 select is(
   public.post_review(jsonb_build_object(
     'subject', 'ECON', 'number', '200', 'term', '2026-fa', 'hours', 5, 'major', true, 'attendance', 'required',
-    'difficulty', 3, 'again', true, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
+    'difficulty', 3, 'again', true, 'quality', 3, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256('p1'::bytea), 'hex'))),
   'too_many', 'an eleventh review from one browser in a day is refused'
 );
 reset role;
@@ -281,7 +281,7 @@ select is(public.unchecked_report_count(), 1, 'the deleted review is off the que
 select is(
   public.post_review(jsonb_build_object(
     'subject', 'HIST', 'number', '100', 'term', '2026-fa', 'hours', 5, 'major', false, 'attendance', 'optional',
-    'difficulty', 2, 'again', true, 'tags', '[]'::jsonb, 'comment', 'A s**** in it.', 'flagged', true,
+    'difficulty', 2, 'again', true, 'quality', 3, 'tags', '[]'::jsonb, 'comment', 'A s**** in it.', 'flagged', true,
     'reviewer', encode(sha256('flag'::bytea), 'hex'))),
   'posted', 'a review with a slur starred out still posts'
 );

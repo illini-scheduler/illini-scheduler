@@ -24,8 +24,11 @@ update this page in the same pull request.
   class. Reviews show at once; every reported review waits for a maintainer, and three reports hide it until then
   (BACKEND.md, Moderating reviews; #383). The target is a check within 2 days, kept by volunteers, so it can take
   longer. Reviews show at once with their term and
-  professor (D101), so in a small class a review may point to who wrote it. A student can't edit a posted review, but can
-  delete it on the Your data page (#379); deleting leaves a note of its course and term so limits still hold (D105.4).
+  professor (D101), so in a small class a review may point to who wrote it. A student can't edit a posted review (the
+  form and the terms say so, D132.5), but can delete it on the Your data page (#379) and post it again; deleting leaves
+  a note of its course and term so limits still hold (D105.4). A review's grade never shows with it, only as counts by
+  letter once 5 reviews of the course or professor give one (D132.2), but someone watching the counts as a new review
+  appears can tell its letter. Grades are what students say they got, not checked against anything.
   The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
   questions may still change (D84, #131). A comment with an email address or phone number is refused, including ten
   digits in a row and addresses spelled out ("netid at illinois dot edu"), and curse words and slurs are starred out
