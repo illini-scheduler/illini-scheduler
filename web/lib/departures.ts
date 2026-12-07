@@ -21,6 +21,8 @@ export const DEPARTURE_TIMEOUT_MS = 6_000;
 export const STOP_MATCH_M = 150;
 /** Most calls to MTD in any minute, from one server instance, whoever asks: past it the answer is "busy", so no crowd of askers can spend MTD's allowance on the key. */
 export const MTD_CALLS_PER_MINUTE = 120;
+/** Most of those one address can cause in a minute (a button press is at most 2, and cached answers cost none), so one client can't use up everyone's share. */
+export const MTD_CALLS_PER_ASKER_MINUTE = 12;
 /** Most stops and stop reads each cache keeps; the oldest go first. */
 export const CACHE_MAX = 500;
 /** Departures returned, and how far ahead (minutes) MTD is asked to look. */
@@ -49,8 +51,8 @@ export type DepartureCheck =
   | { ok: true; stop: StopPoint; read_at: string; departures: Departure[] }
   | { ok: false; reason: "busy" | "missing" | "outside"; message: string };
 
-/** `check(lat, lon)`: the next buses at the MTD stop at that place, or the cached answer from the last minute. */
-export type DepartureChecker = (lat: number, lon: number) => Promise<DepartureCheck>;
+/** `check(lat, lon, asker)`: the next buses at the MTD stop at that place, or the cached answer from the last minute. `asker` is the address the request came from, for MTD_CALLS_PER_ASKER_MINUTE only: it isn't kept past the minute or logged. */
+export type DepartureChecker = (lat: number, lon: number, asker?: string) => Promise<DepartureCheck>;
 
 export type DepartureCheckerOptions = {
   /** MTD's API key: sent only to MTD, never returned or logged */
@@ -121,15 +123,31 @@ export function departureChecker({
 }: DepartureCheckerOptions): DepartureChecker {
   const busy: DepartureCheck = { ok: false, reason: "busy", message: "MTD's live times aren't available right now. Try again in a minute." };
 
-  /** One call to MTD: its JSON, or null (and which step failed told to `report`). */
+  // when this server (and each address) called MTD in the last minute
   const calls: number[] = [];
-  async function ask(method: string, params: Record<string, string>): Promise<unknown | null> {
-    while (calls.length && now() - calls[0] >= 60_000) calls.shift();
-    if (calls.length >= MTD_CALLS_PER_MINUTE) {
-      report(`${method} over the ${MTD_CALLS_PER_MINUTE} calls a minute this server makes`);
-      return null;
+  const byAsker = new Map<string, number[]>();
+  /** Its own limits, not MTD's failing: told apart so they're never kept as a failed read. */
+  const OVER = Symbol("over the call limit");
+  const recent = (list: number[]) => {
+    while (list.length && now() - list[0] >= 60_000) list.shift();
+    return list;
+  };
+
+  /** One call to MTD: its JSON, null when it failed (and which step failed told to `report`), or OVER when this server's own limits stopped it. */
+  async function ask(method: string, params: Record<string, string>, asker: string): Promise<unknown | null | typeof OVER> {
+    const mine = recent(byAsker.get(asker) ?? []);
+    if (mine.length >= MTD_CALLS_PER_ASKER_MINUTE || recent(calls).length >= MTD_CALLS_PER_MINUTE) {
+      report(`${method} over this server's calls a minute`);
+      return OVER;
     }
     calls.push(now());
+    mine.push(now());
+    byAsker.delete(asker); // re-added last: the map's oldest asker is the one longest quiet
+    byAsker.set(asker, mine);
+    for (const [a, list] of byAsker) {
+      if (byAsker.size <= CACHE_MAX && recent(list).length) break;
+      byAsker.delete(a);
+    }
     const url = `${MTD_API}/${method}?${new URLSearchParams({ key, ...params })}`;
     try {
       const res = await fetchFn(url, { headers: { "User-Agent": userAgent, Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
@@ -150,7 +168,8 @@ export function departureChecker({
 
   // answered or in flight, by stop; a burst of asks for one stop shares one read
   type Entry<T> = { at: number; ttl: number; value: Promise<T> };
-  const memo = <T>(cache: Map<string, Entry<T>>, k: string, ttl: number, run: () => Promise<T>, failed: (v: T) => boolean): Promise<T> => {
+  /** After a read: "failed" keeps it only FAILED_CACHE_MS, "drop" not at all (our own limit said no: the next ask may try). */
+  const memo = <T>(cache: Map<string, Entry<T>>, k: string, ttl: number, run: () => Promise<T>, outcome: (v: T) => "ok" | "failed" | "drop"): Promise<T> => {
     const hit = cache.get(k);
     if (hit && now() - hit.at < hit.ttl) return hit.value;
     for (const [other, v] of cache) if (now() - v.at >= v.ttl) cache.delete(other);
@@ -158,46 +177,50 @@ export function departureChecker({
     const entry: Entry<T> = { at: now(), ttl, value: run() };
     cache.set(k, entry);
     void entry.value.then((v) => {
-      if (failed(v)) entry.ttl = FAILED_CACHE_MS;
+      const o = outcome(v);
+      if (o === "failed") entry.ttl = FAILED_CACHE_MS;
+      else if (o === "drop" && cache.get(k) === entry) cache.delete(k);
     });
     return entry.value;
   };
 
-  const stops = new Map<string, Entry<StopPoint | "busy" | "missing">>();
-  const reads = new Map<string, Entry<{ at: number; list: Departure[] | null }>>();
+  const stops = new Map<string, Entry<StopPoint | "busy" | "over" | "missing">>();
+  const reads = new Map<string, Entry<{ at: number; list: Departure[] | null; over?: boolean }>>();
 
-  const findStop = (lat: number, lon: number) =>
+  const findStop = (lat: number, lon: number, asker: string) =>
     memo(
       stops,
       `${lat},${lon}`,
       STOP_CACHE_MS,
-      async (): Promise<StopPoint | "busy" | "missing"> => {
-        const points = parseStopPoints(await ask("getstopsbylatlon", { lat: String(lat), lon: String(lon), count: "3" }));
+      async (): Promise<StopPoint | "busy" | "over" | "missing"> => {
+        const raw = await ask("getstopsbylatlon", { lat: String(lat), lon: String(lon), count: "3" }, asker);
+        if (raw === OVER) return "over";
+        const points = parseStopPoints(raw);
         if (!points) return "busy";
         let best: StopPoint | null = null;
         for (const p of points) if (!best || metres({ lat, lon }, p) < metres({ lat, lon }, best)) best = p;
         return best && metres({ lat, lon }, best) <= STOP_MATCH_M ? best : "missing";
       },
-      (v) => typeof v === "string",
+      (v) => (v === "over" ? "drop" : typeof v === "string" ? "failed" : "ok"),
     );
 
-  return async (askedLat, askedLon) => {
+  return async (askedLat, askedLon, asker = "unknown") => {
     // about 11 m: the same place is one key, one lookup and one query, however many digits were sent
     const lat = Math.round(askedLat * 1e4) / 1e4;
     const lon = Math.round(askedLon * 1e4) / 1e4;
     if (!inPinArea(lat, lon)) return { ok: false, reason: "outside", message: "That's outside the Champaign-Urbana area MTD serves." };
-    const stop = await findStop(lat, lon);
-    if (stop === "busy") return busy;
+    const stop = await findStop(lat, lon, asker);
+    if (stop === "busy" || stop === "over") return busy;
     if (stop === "missing") return { ok: false, reason: "missing", message: "MTD has no stop there." };
     const read = await memo(
       reads,
       stop.id,
       DEPARTURE_CACHE_MS,
       async () => {
-        const list = parseDepartures(await ask("getdeparturesbystop", { stop_id: stop.id, pt: String(DEPARTURE_LOOKAHEAD), count: String(DEPARTURE_COUNT) }));
-        return { at: now(), list };
+        const raw = await ask("getdeparturesbystop", { stop_id: stop.id, pt: String(DEPARTURE_LOOKAHEAD), count: String(DEPARTURE_COUNT) }, asker);
+        return raw === OVER ? { at: now(), list: null, over: true } : { at: now(), list: parseDepartures(raw) };
       },
-      (v) => v.list === null,
+      (v) => (v.over ? "drop" : v.list === null ? "failed" : "ok"),
     );
     if (!read.list) return busy;
     return { ok: true, stop, read_at: new Date(read.at).toISOString(), departures: read.list };

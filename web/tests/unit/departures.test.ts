@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CACHE_MAX, DEPARTURE_CACHE_MS, departureChecker, FAILED_CACHE_MS, MTD_CALLS_PER_MINUTE, parseDepartures, parseStopPoints } from "@/lib/departures";
+import { CACHE_MAX, DEPARTURE_CACHE_MS, departureChecker, FAILED_CACHE_MS, MTD_CALLS_PER_ASKER_MINUTE, MTD_CALLS_PER_MINUTE, parseDepartures, parseStopPoints } from "@/lib/departures";
 
 // Answers shaped like MTD's documented v2.2 samples (developer.mtd.org: GetStopsByLatLon and GetDeparturesByStop).
 const STOPS = {
@@ -146,16 +146,40 @@ describe("departureChecker (#97)", () => {
     expect(urls[0]).toContain("lat=40.109&lon=-88.2272");
   });
 
-  it(`makes at most ${MTD_CALLS_PER_MINUTE} calls to MTD a minute, whoever asks, then says busy until the minute is up`, async () => {
+  it(`makes at most ${MTD_CALLS_PER_MINUTE} calls to MTD a minute in all, then says busy until the minute is up`, async () => {
     const { urls, t, check } = mtd();
-    // each distinct place costs two calls (its stop, then its departures)
-    for (let i = 0; i < MTD_CALLS_PER_MINUTE; i++) await check(40.1 + (i % 90) / 10000, -88.2 - Math.floor(i / 90) / 10000);
+    // each distinct place costs one call here (MTD finds no stop near it); each asker is its own address
+    for (let i = 0; i < MTD_CALLS_PER_MINUTE; i++) await check(40.1 + (i % 90) / 10000, -88.2 - Math.floor(i / 90) / 10000, `a${i}`);
     expect(urls.length).toBe(MTD_CALLS_PER_MINUTE);
-    expect(await check(40.15, -88.25)).toMatchObject({ ok: false, reason: "busy" });
+    expect(await check(40.15, -88.25, "late")).toMatchObject({ ok: false, reason: "busy" });
     expect(urls.length).toBe(MTD_CALLS_PER_MINUTE);
     t.ms += 61_000;
-    expect(await check(40.15, -88.25)).toMatchObject({ ok: false, reason: "missing" }); // MTD is asked again
-    expect(urls.length).toBeGreaterThan(MTD_CALLS_PER_MINUTE);
+    expect(await check(40.15, -88.25, "late")).toMatchObject({ ok: false, reason: "missing" }); // MTD is asked again
+  });
+
+  it(`lets one address cause ${MTD_CALLS_PER_ASKER_MINUTE} calls a minute, so it can't use up everyone else's share`, async () => {
+    const { urls, check } = mtd();
+    for (let i = 0; i < MTD_CALLS_PER_ASKER_MINUTE; i++) await check(40.1 + i / 10000, -88.2, "hog");
+    expect(urls.length).toBe(MTD_CALLS_PER_ASKER_MINUTE);
+    expect(await check(40.15, -88.25, "hog")).toMatchObject({ ok: false, reason: "busy" });
+    expect(urls.length).toBe(MTD_CALLS_PER_ASKER_MINUTE);
+    // someone else is served, MTD is asked for them, and a place the hog can't have is answered for them at once
+    expect(await check(40.109, -88.2272, "student")).toMatchObject({ ok: true });
+    expect(await check(40.15, -88.25, "student")).toMatchObject({ ok: false, reason: "missing" });
+    // the hog's own cached answers still cost nothing
+    const before = urls.length;
+    expect(await check(40.109, -88.2272, "hog")).toMatchObject({ ok: true });
+    expect(urls.length).toBe(before);
+  });
+
+  it("doesn't keep 'over our own limit' as a failed read: it's tried again at once when there's room", async () => {
+    const { urls, t, check } = mtd();
+    for (let i = 0; i < MTD_CALLS_PER_ASKER_MINUTE; i++) await check(40.1 + i / 10000, -88.2, "hog");
+    expect(await check(40.109, -88.2272, "hog")).toMatchObject({ ok: false, reason: "busy" });
+    // 30 s later the hog's earlier calls are still counted, but another asker is served the very same place (not a cached "busy")
+    t.ms += 30_000;
+    expect(await check(40.109, -88.2272, "other")).toMatchObject({ ok: true });
+    expect(urls.length).toBe(MTD_CALLS_PER_ASKER_MINUTE + 2);
   });
 
   it("keeps only the newest stops once there are too many: the oldest are looked up again, a recent one isn't", async () => {
@@ -176,13 +200,13 @@ describe("departureChecker (#97)", () => {
     const stopCalls = () => urls.filter((u) => u.includes("getstopsbylatlon")).length;
     for (let i = 0; i < CACHE_MAX + 5; i++) {
       ms += 3_000; // 40 places a minute, under the 120 calls a minute
-      await check(...place(i));
+      await check(...place(i), `u${i}`); // each from its own address, under its limit
     }
     expect(stopCalls()).toBe(CACHE_MAX + 5);
-    await check(...place(CACHE_MAX + 4)); // the newest: from its cache
-    await check(...place(100)); // recent: from its cache
+    await check(...place(CACHE_MAX + 4), "v"); // the newest: from its cache
+    await check(...place(100), "v"); // recent: from its cache
     expect(stopCalls()).toBe(CACHE_MAX + 5);
-    await check(...place(0)); // the oldest were dropped, not everything: it's looked up again
+    await check(...place(0), "v"); // the oldest were dropped, not everything: it's looked up again
     expect(stopCalls()).toBe(CACHE_MAX + 6);
   });
 });

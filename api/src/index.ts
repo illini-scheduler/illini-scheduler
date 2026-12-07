@@ -202,7 +202,7 @@ const ROUTES: Route[] = [
     method: "GET",
     path: /^\/v1\/departures$/,
     limited: true,
-    run: async ({ url, departures, asker }) => {
+    run: async ({ request, url, departures, asker }) => {
       if (!departures) return error(503, "Live bus times aren't turned on on this server yet.");
       const coord = (name: string) => {
         const v = url.searchParams.get(name);
@@ -221,7 +221,7 @@ const ROUTES: Route[] = [
       }
       if (!stops.some(([, a, o]) => r4(a) === r4(lat) && r4(o) === r4(lon))) return error(404, "That isn't one of the timetable's stops (transit.json).");
       // nothing about where was asked is logged
-      const a = await departures(lat, lon);
+      const a = await departures(lat, lon, caller(request));
       if (a.ok) {
         const body: DepartureAnswer = {
           stop: a.stop,

@@ -2789,8 +2789,11 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   stop's coordinates and the API takes the MTD stop point within 150 m of them. The API only accepts coordinates that
   are a stop in `transit.json` (to 4 decimals), so the places that can reach MTD are a few hundred, not every point in
   town. Beyond that, a security review (2026-12-07) asked that no crowd of askers could spend the key's allowance: a
-  server instance makes at most 120 calls a minute to MTD, whoever asks, and answers "busy" past that; coordinates are
-  rounded before they key a cache; and each cache drops its oldest entries past 500 rather than all of them.
+  server instance makes at most 120 calls a minute to MTD and one address at most 12 of them (a second review point: a
+  single client must not be able to use up everyone's share), answering "busy" past either; being over our own limit is
+  never kept as a failed read, so the next ask tries again; coordinates are rounded before they key a cache; and each
+  cache drops its oldest entries past 500 rather than all of them. The address is only held for the minute, never logged.
+  Many addresses together can still use the 120, which is a Supabase-level problem, not this endpoint's.
 - **D132.4 What leaves the browser, and why that's allowed.** Only a stop's coordinates, from the public timetable, and
   only after the button is pressed. Not the schedule, the courses, where the student lives or their position. The
   stop does say which stop is nearest a class they have, so the privacy page lists it, with Supabase seeing the IP
