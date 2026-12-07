@@ -15,8 +15,6 @@ const env = (name: string) => (typeof Deno === "undefined" ? undefined : Deno.en
 const project = env("SUPABASE_URL");
 const serviceKey = serviceKeyFrom(env("SUPABASE_SERVICE_ROLE_KEY"), env("SUPABASE_SECRET_KEYS"));
 const hashKey = env("REVIEWER_HASH_KEY");
-const mtdKey = env("MTD_API_KEY");
-const mtdHourly = Number(env("MTD_CALLS_PER_HOUR")); // optional: MTD's limit for the key, less a few spare; NaN uses the default
 
 export default createApi(() => liveSource(env("DATA_URL")), {
   basePath: "/api",
@@ -26,14 +24,10 @@ export default createApi(() => liveSource(env("DATA_URL")), {
   reviews: project && serviceKey && hashKey ? { ...supabaseReviews(project, serviceKey), hashKey, limit: memoryLimiter(10, 3_600_000) } : undefined,
   // GET /v1/seats and check_seats: one course's Course Explorer page when asked, cached 2 minutes per instance (#410)
   seats: seatChecker({ userAgent: `illini-scheduler-api/${version} (one course's seats when a student asks; +https://github.com/illini-scheduler/illini-scheduler)` }),
-  // GET /v1/departures: one MTD stop's next buses when a student asks, cached 2 minutes per stop and under the key's 100 calls an hour (#97). Off without the secret MTD_API_KEY.
-  // Only which MTD call failed is logged, never a location or the key.
-  departures: mtdKey
-    ? departureChecker({
-        key: mtdKey,
-        callsPerHour: Number.isInteger(mtdHourly) && mtdHourly > 0 ? mtdHourly : undefined,
-        userAgent: `illini-scheduler-api/${version} (one stop's next buses when a student asks; +https://github.com/illini-scheduler/illini-scheduler)`,
-        report: (what) => console.error(JSON.stringify({ departures: `${what}` })),
-      })
-    : undefined,
+  // GET /v1/departures: one MTD stop's next buses when a student asks, from MTD's public realtime feed (no key), read at most every 15 seconds (#97).
+  // Only which step failed is logged, never a location.
+  departures: departureChecker({
+    userAgent: `illini-scheduler-api/${version} (one stop's next buses when a student asks; +https://github.com/illini-scheduler/illini-scheduler)`,
+    report: (what) => console.error(JSON.stringify({ departures: what })),
+  }),
 });

@@ -78,10 +78,7 @@ update this page in the same pull request.
   centre, not its entrances.
 - **Getting there** (#96) uses MTD's published timetable, one bus and no transfers. MTD publishes one term at a time, so
   next term's trips use this term's times until MTD publishes the next. Walking times are straight-line estimates.
-  Buses run late, and the timetable can't see detours or cancellations. "Buses right now" (#97) shows MTD's live next
-  buses at the stop nearest the class you're in or going to, only during the term and only when you press the button;
-  it's the stop's answer for the last 2 minutes (MTD gives the project's key 100 requests an hour, so a busy hour can run out and it then says live times aren't available), `scheduled` marks a bus MTD isn't tracking, and it says live times
-  aren't available when MTD or the server's key isn't answering. It doesn't plan with them: the trips above still use
+  Buses run late, and the timetable can't see detours or cancellations. "Buses right now" (#97) shows the next buses MTD is tracking at the stop nearest the class you're in or going to, only during the term and only when you press the button (or Refresh); it's the stop as MTD's realtime feed had it up to 15 seconds ago. A bus MTD isn't tracking, a detour or a cancelled trip isn't there, so "none due" doesn't mean none runs, and it says live times aren't available when MTD's feed isn't answering. It doesn't plan with them: the trips above still use
   the timetable. Bike times use the same
   straight-line estimate at 15 km/h plus 2 minutes to lock up, so hills, lights and finding a rack aren't counted.
   Driving isn't shown: campus parking needs a permit or a paid spot, and the time is mostly finding one (D110).

@@ -1,7 +1,7 @@
 "use client";
-// Live buses (#97, D132): the next MTD departures from the stop nearest the class you're in or going to, when you ask.
-// Only that stop's location goes to Illini Scheduler's API (GET /v1/departures), which asks MTD with its own key and
-// keeps each stop's answer for 2 minutes (MTD gives the key 100 requests an hour, so nothing here polls). Never your schedule, where you live or where you are.
+// Live buses (#97, D133): the next MTD departures from the stop nearest the class you're in or going to, when you ask.
+// Only that stop's location goes to Illini Scheduler's API (GET /v1/departures), which
+// reads MTD's public realtime feed at most every 15 seconds, however many students ask. Never your schedule, where you live or where you are.
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { nearestStop, nextClass } from "@/lib/commute";
@@ -98,20 +98,19 @@ export default function LiveBuses({ transit, buildings, schedule, dates }: { tra
           {answer.departures.length ? (
             <ul className="space-y-1" data-testid="live-buses-list">
               {answer.departures.map((d, i) => (
-                <li key={i} className="flex flex-wrap items-center gap-x-2" data-live={d.live ? "1" : "0"}>
+                <li key={i} className="flex flex-wrap items-center gap-x-2">
                   <Badge d={d} />
                   <span>{d.headsign}</span>
                   <strong className="tnum">{d.minutes === 0 ? "Due" : `${d.minutes} min`}</strong>
-                  {!d.live && <span className="text-sm text-muted">scheduled</span>}
                 </li>
               ))}
             </ul>
           ) : (
-            <p data-testid="live-buses-none">No buses are due at {answer.stop.name} in the next hour.</p>
+            <p data-testid="live-buses-none">MTD isn&rsquo;t tracking any bus due at {answer.stop.name} in the next hour. The timetable above still applies.</p>
           )}
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
             <span>
-              Read at {new Date(answer.read_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}; kept for 2 minutes. {answer.credit}.
+              As of {new Date(answer.read_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}. {answer.credit}.
             </span>
             <button type="button" className="inline-flex items-center gap-1 font-semibold text-action underline" onClick={() => void load()}>
               <Icon name="refresh" />
