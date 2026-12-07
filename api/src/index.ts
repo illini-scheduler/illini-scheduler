@@ -198,11 +198,11 @@ const ROUTES: Route[] = [
     },
   },
   {
-    // the next MTD buses at the stop at a place (#97, D132); a stop is asked about at most once a minute
+    // the next MTD buses at a timetable stop (#97, D132); a stop is asked about at most once a minute
     method: "GET",
     path: /^\/v1\/departures$/,
     limited: true,
-    run: async ({ url, departures }) => {
+    run: async ({ url, departures, asker }) => {
       if (!departures) return error(503, "Live bus times aren't turned on on this server yet.");
       const coord = (name: string) => {
         const v = url.searchParams.get(name);
@@ -211,6 +211,15 @@ const ROUTES: Route[] = [
       const lat = coord("lat");
       const lon = coord("lon");
       if (lat === null || lon === null) return error(400, "Give lat and lon of a stop, like ?lat=40.1097&lon=-88.2272.");
+      // only the timetable's own stops, so the places that reach MTD are a few hundred, not every point in town
+      const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+      let stops: [string, number, number][];
+      try {
+        stops = (await asker.src.read<{ stops: [string, number, number][] }>("transit.json")).stops;
+      } catch {
+        return error(502, "The bus stops couldn't be read. Try again in a minute.");
+      }
+      if (!stops.some(([, a, o]) => r4(a) === r4(lat) && r4(o) === r4(lon))) return error(404, "That isn't one of the timetable's stops (transit.json).");
       // nothing about where was asked is logged
       const a = await departures(lat, lon);
       if (a.ok) {

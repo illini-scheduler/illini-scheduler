@@ -262,11 +262,17 @@ describe("GET /v1/departures (#97)", () => {
     }) as unknown as typeof fetch;
     return { urls, departures: departureChecker({ key: "k", fetchFn, now: () => Date.parse("2026-12-07T16:00:00Z") }) };
   };
-  const ask = (departures: ReturnType<typeof mtd>["departures"] | undefined, q: string) => createApi(() => dataSource(DATA), { departures }).fetch(new Request(`https://api.test/v1/departures${q}`));
+  // the data folder plus a timetable with three stops (the API only asks MTD about the timetable's own)
+  const withStops = () => {
+    const base = dataSource(DATA);
+    const transit = { stops: [["Illini Union", 40.109, -88.2272], ["Far stop", 40.12, -88.2], ["Chicago", 41.88, -87.63]] };
+    return { ...base, read: (f: string) => (f === "transit.json" ? Promise.resolve(transit) : base.read(f)) } as typeof base;
+  };
+  const ask = (departures: ReturnType<typeof mtd>["departures"] | undefined, q: string) => createApi(withStops, { departures }).fetch(new Request(`https://api.test/v1/departures${q}`));
 
   it("answers a stop's next buses with MTD's credit, and asks MTD once for a minute", async () => {
     const { urls, departures } = mtd();
-    const a = createApi(() => dataSource(DATA), { departures });
+    const a = createApi(withStops, { departures });
     const res = await a.fetch(new Request("https://api.test/v1/departures?lat=40.109&lon=-88.2272"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("public, max-age=30");
@@ -290,6 +296,14 @@ describe("GET /v1/departures (#97)", () => {
     for (const q of ["", "?lat=40.1", "?lat=abc&lon=-88.2", "?lat=40.1&lon=-88.2;drop", "?lat=1e2&lon=-88.2"]) expect((await ask(departures, q)).status, q).toBe(400);
     expect((await ask(departures, "?lat=41.88&lon=-87.63")).status).toBe(400); // Chicago
     expect(urls).toEqual([]);
+  });
+
+  it("asks MTD nothing for a place that isn't one of the timetable's stops, however many digits it has", async () => {
+    const { urls, departures } = mtd();
+    for (let i = 0; i < 20; i++) expect((await ask(departures, `?lat=40.05${String(i).padStart(2, "0")}&lon=-88.2272`)).status).toBe(404);
+    expect(urls).toEqual([]);
+    expect((await ask(departures, "?lat=40.10900001&lon=-88.22720001")).status).toBe(200); // the same stop, rounded
+    expect(urls).toHaveLength(2);
   });
 
   it("answers 404 when MTD has no stop there", async () => {

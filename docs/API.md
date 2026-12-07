@@ -822,10 +822,11 @@ minutes.
 
 ### The next buses at a stop
 
-`GET /v1/departures?lat=&lon=` answers the next MTD buses at the stop at that place (#97, DECISIONS D132). The schedule
+`GET /v1/departures?lat=&lon=` answers the next MTD buses at a timetable stop (#97, DECISIONS D132). The schedule
 builder's Getting there tab calls it when a student asks, with the location of the timetable's stop nearest their
-class (`transit.json` `stops`), never their own. The API finds the MTD stop within 150 m of that place, asks MTD's live
-API with its own key, and answers the same stop from one read for a minute, as MTD asks. Don't call it in a loop, and
+class (`transit.json` `stops`), never their own. `lat` and `lon` must be a stop in `transit.json` (to 4 decimals, about
+11 m). The API finds the MTD stop within 150 m of it, asks MTD's live API with its own key, and answers the same stop
+from one read for a minute, as MTD asks. Each server instance makes at most 120 calls a minute to MTD, whoever asks. Don't call it in a loop, and
 show `credit` next to the times.
 
 | Field | Type | Meaning |
@@ -837,8 +838,8 @@ show `credit` next to the times.
 | `credit` | string | "Data provided by Champaign-Urbana Mass Transit District", to show with the times |
 | `note` | string | That it was read when asked, and that buses run late |
 
-400 when `lat` or `lon` is missing or outside the Champaign-Urbana area (MTD isn't asked), 404 when MTD has no stop
-within 150 m, and 503 with `Retry-After: 60` when MTD didn't answer or the server has no MTD key. Answers can be
+400 when `lat` or `lon` is missing or outside the Champaign-Urbana area, 404 when it isn't one of the timetable's stops
+(MTD isn't asked) or MTD has no stop within 150 m, and 503 with `Retry-After: 60` when MTD didn't answer or the server has no MTD key. Answers can be
 cached for 30 seconds.
 
 ### Posting a review

@@ -2786,8 +2786,11 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
 - **D132.3 Which stop.** The class you're in or going to today (the one in progress, else the next), during a day of
   instruction (`inSession`: inside the term, outside its breaks), and the timetable's stop nearest its building within
   the 8-minute walk the trips use (`nearestStop`). The timetable doesn't keep MTD's stop ids, so the site sends that
-  stop's coordinates and the API takes the MTD stop point within 150 m of them, which keeps the endpoint from being an
-  open window on MTD for arbitrary places (it also refuses anywhere outside the Champaign-Urbana pin area).
+  stop's coordinates and the API takes the MTD stop point within 150 m of them. The API only accepts coordinates that
+  are a stop in `transit.json` (to 4 decimals), so the places that can reach MTD are a few hundred, not every point in
+  town. Beyond that, a security review (2026-12-07) asked that no crowd of askers could spend the key's allowance: a
+  server instance makes at most 120 calls a minute to MTD, whoever asks, and answers "busy" past that; coordinates are
+  rounded before they key a cache; and each cache drops its oldest entries past 500 rather than all of them.
 - **D132.4 What leaves the browser, and why that's allowed.** Only a stop's coordinates, from the public timetable, and
   only after the button is pressed. Not the schedule, the courses, where the student lives or their position. The
   stop does say which stop is nearest a class they have, so the privacy page lists it, with Supabase seeing the IP

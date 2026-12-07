@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEPARTURE_CACHE_MS, departureChecker, FAILED_CACHE_MS, parseDepartures, parseStopPoints } from "@/lib/departures";
+import { CACHE_MAX, DEPARTURE_CACHE_MS, departureChecker, FAILED_CACHE_MS, MTD_CALLS_PER_MINUTE, parseDepartures, parseStopPoints } from "@/lib/departures";
 
 // Answers shaped like MTD's documented v2.2 samples (developer.mtd.org: GetStopsByLatLon and GetDeparturesByStop).
 const STOPS = {
@@ -135,5 +135,54 @@ describe("departureChecker (#97)", () => {
   it("answers an empty list when no bus is due", async () => {
     const { check } = mtd({ departures: () => new Response(JSON.stringify({ status: { code: 200 }, departures: [] })) });
     expect(await check(40.109, -88.2272)).toMatchObject({ ok: true, departures: [] });
+  });
+
+  it("treats the same place at any precision as one place", async () => {
+    const { urls, check } = mtd();
+    await check(40.109, -88.2272);
+    await check(40.10900004, -88.22720004);
+    await check(40.1090049, -88.2271951);
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain("lat=40.109&lon=-88.2272");
+  });
+
+  it(`makes at most ${MTD_CALLS_PER_MINUTE} calls to MTD a minute, whoever asks, then says busy until the minute is up`, async () => {
+    const { urls, t, check } = mtd();
+    // each distinct place costs two calls (its stop, then its departures)
+    for (let i = 0; i < MTD_CALLS_PER_MINUTE; i++) await check(40.1 + (i % 90) / 10000, -88.2 - Math.floor(i / 90) / 10000);
+    expect(urls.length).toBe(MTD_CALLS_PER_MINUTE);
+    expect(await check(40.15, -88.25)).toMatchObject({ ok: false, reason: "busy" });
+    expect(urls.length).toBe(MTD_CALLS_PER_MINUTE);
+    t.ms += 61_000;
+    expect(await check(40.15, -88.25)).toMatchObject({ ok: false, reason: "missing" }); // MTD is asked again
+    expect(urls.length).toBeGreaterThan(MTD_CALLS_PER_MINUTE);
+  });
+
+  it("keeps only the newest stops once there are too many: the oldest are looked up again, a recent one isn't", async () => {
+    expect(CACHE_MAX).toBe(500);
+    const urls: string[] = [];
+    let ms = Date.parse("2026-12-07T16:00:00Z");
+    // MTD finds a stop exactly where it's asked, so every place is a valid stop that stays cached for a day
+    const fetchFn = (async (u: string) => {
+      urls.push(u);
+      if (u.includes("/getstopsbylatlon?")) {
+        const q = new URL(u).searchParams;
+        return new Response(JSON.stringify({ status: { code: 200 }, stops: [{ stop_points: [{ stop_id: `S${q.get("lat")}`, stop_lat: Number(q.get("lat")), stop_lon: Number(q.get("lon")), stop_name: "x" }] }] }));
+      }
+      return new Response(JSON.stringify(DEPARTURES));
+    }) as unknown as typeof fetch;
+    const check = departureChecker({ key: KEY, fetchFn, now: () => ms });
+    const place = (i: number) => [40.04 + (i % 100) / 1000, -88.3 + Math.floor(i / 100) / 1000] as const; // 4 decimals, in the area
+    const stopCalls = () => urls.filter((u) => u.includes("getstopsbylatlon")).length;
+    for (let i = 0; i < CACHE_MAX + 5; i++) {
+      ms += 3_000; // 40 places a minute, under the 120 calls a minute
+      await check(...place(i));
+    }
+    expect(stopCalls()).toBe(CACHE_MAX + 5);
+    await check(...place(CACHE_MAX + 4)); // the newest: from its cache
+    await check(...place(100)); // recent: from its cache
+    expect(stopCalls()).toBe(CACHE_MAX + 5);
+    await check(...place(0)); // the oldest were dropped, not everything: it's looked up again
+    expect(stopCalls()).toBe(CACHE_MAX + 6);
   });
 });

@@ -19,6 +19,10 @@ export const FAILED_CACHE_MS = 60_000;
 export const DEPARTURE_TIMEOUT_MS = 6_000;
 /** The stop MTD finds must be this close to the place asked about: the timetable's stops are MTD's own. */
 export const STOP_MATCH_M = 150;
+/** Most calls to MTD in any minute, from one server instance, whoever asks: past it the answer is "busy", so no crowd of askers can spend MTD's allowance on the key. */
+export const MTD_CALLS_PER_MINUTE = 120;
+/** Most stops and stop reads each cache keeps; the oldest go first. */
+export const CACHE_MAX = 500;
 /** Departures returned, and how far ahead (minutes) MTD is asked to look. */
 export const DEPARTURE_COUNT = 6;
 export const DEPARTURE_LOOKAHEAD = 60;
@@ -118,7 +122,14 @@ export function departureChecker({
   const busy: DepartureCheck = { ok: false, reason: "busy", message: "MTD's live times aren't available right now. Try again in a minute." };
 
   /** One call to MTD: its JSON, or null (and which step failed told to `report`). */
+  const calls: number[] = [];
   async function ask(method: string, params: Record<string, string>): Promise<unknown | null> {
+    while (calls.length && now() - calls[0] >= 60_000) calls.shift();
+    if (calls.length >= MTD_CALLS_PER_MINUTE) {
+      report(`${method} over the ${MTD_CALLS_PER_MINUTE} calls a minute this server makes`);
+      return null;
+    }
+    calls.push(now());
     const url = `${MTD_API}/${method}?${new URLSearchParams({ key, ...params })}`;
     try {
       const res = await fetchFn(url, { headers: { "User-Agent": userAgent, Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
@@ -143,7 +154,7 @@ export function departureChecker({
     const hit = cache.get(k);
     if (hit && now() - hit.at < hit.ttl) return hit.value;
     for (const [other, v] of cache) if (now() - v.at >= v.ttl) cache.delete(other);
-    if (cache.size >= 500) cache.clear();
+    while (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!); // the oldest first, never everything
     const entry: Entry<T> = { at: now(), ttl, value: run() };
     cache.set(k, entry);
     void entry.value.then((v) => {
@@ -158,7 +169,7 @@ export function departureChecker({
   const findStop = (lat: number, lon: number) =>
     memo(
       stops,
-      `${lat.toFixed(4)},${lon.toFixed(4)}`,
+      `${lat},${lon}`,
       STOP_CACHE_MS,
       async (): Promise<StopPoint | "busy" | "missing"> => {
         const points = parseStopPoints(await ask("getstopsbylatlon", { lat: String(lat), lon: String(lon), count: "3" }));
@@ -170,7 +181,10 @@ export function departureChecker({
       (v) => typeof v === "string",
     );
 
-  return async (lat, lon) => {
+  return async (askedLat, askedLon) => {
+    // about 11 m: the same place is one key, one lookup and one query, however many digits were sent
+    const lat = Math.round(askedLat * 1e4) / 1e4;
+    const lon = Math.round(askedLon * 1e4) / 1e4;
     if (!inPinArea(lat, lon)) return { ok: false, reason: "outside", message: "That's outside the Champaign-Urbana area MTD serves." };
     const stop = await findStop(lat, lon);
     if (stop === "busy") return busy;
