@@ -146,7 +146,7 @@ can't creep back in. Classes to use:
 
 | Component | Use |
 | --- | --- |
-| `Icon` | The only icon set: chevrons, info, external, copy, check, plus, rss, award, sort, alert, search, clock, layers, cap, bolt, bell, refresh... |
+| `Icon` | The only icon set: chevrons, info, external, copy, check, plus, award, sort, alert, search, clock, layers, cap, refresh, bus, bike... |
 | `Info` | (i) button with a popover for a number's source, term range and sample size; hover, focus or tap |
 | `Stat` | One labelled number with optional sub-line and source (`<dl>` item) |
 | `Badge` | Neutral chip: gen-ed code, credit hours, "Limited data", "special" |

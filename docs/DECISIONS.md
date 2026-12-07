@@ -1377,7 +1377,8 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   buildings directly, and a transfer suggestion that misses its connection is worse than none.
 - **D50.5 Where you live.** OpenStreetMap's named residence halls, houses and apartment buildings, or any class
   building, saved as a name in `illini-scheduler:home:v1` (this browser only, never in share links, like About you).
-  "Use where I am now" asks the browser each time and keeps the position in the page only. Dropping a pin came with
+  "Use where I am now" asked the browser each time and kept the position in the page only; it was removed (D139.1).
+  Dropping a pin came with
   the map (D51.5). OSM's points named "... Residence Hall" duplicate the drawn hall complexes and are left out.
 - **D50.6 Between classes.** Asked for on #96 (2026-11-19): when the next class is too far to walk in the gap, the
   tab shows the bus that makes it, or how late walking would be. Back-to-back walking times in the calendar are Map 2
@@ -2557,7 +2558,8 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   experience by 0, 0.5, 1 and 1.5, consistency stays as configured, and the weights are scaled back to 1. Weights saved under the old
   keys are ignored. A course with no grade data has no score, rather than one from awards alone.
 - **D119.7 Written summaries need `MIN_REVIEWS` = 4.** `showSummary` is for a written summary of a course's
-  reviews; the reviews themselves still show from the first (D101).
+  reviews; the reviews themselves still show from the first (D101). No page ever showed one, and both were removed
+  (D139.2).
 - **D119.8 Consistency: 3.5%, from the professor's grades term by term.** Each term is the professor's GPA in the
   course minus the course's GPA that term, so a change across the course or campus (2020) isn't counted against
   them. Fall against spring, 0.5% of the total: the gap between their students-weighted fall and spring means, with
@@ -2946,3 +2948,13 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   quality, the course tags picked most, the grade totals and the sort and filter bar with its professor filter. Its
   Write a review opens the form in place. Picking a professor shows their reviews by source as before (D84), and All
   professors goes back.
+
+## A lighter site (2026-12-07)
+
+- **D139.1 No "Use where I am now".** Getting there's button asked the browser for its position once. The owner
+  found the position it gave too far off to plan from, so the walking and bus times started from the wrong place
+  while looking right. A hall, a building or a dropped pin (D51.5) is where the student says, so those stay. The site no longer calls `navigator.geolocation` anywhere, and the privacy page says so.
+- **D139.2 Code nothing uses is deleted, not kept for later.** Removed because no page, the MCP server or the API
+  called them: `courseSummary` (Ask your AI already left course pages), `sectionsToWatch`, `showSummary` and
+  `MIN_REVIEWS` (D119.7), `shortCollege`, `fmtDelta`, `GENED_CATEGORY_NAMES`, `HOUR_RULES_READ`, and the bell, bolt,
+  rss and sun icons. Each had only its own unit test. git history keeps them if a page needs one again.

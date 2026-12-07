@@ -1,6 +1,6 @@
 "use client";
 // Map 4 (#96): the schedule builder's "Getting there" tab. Where you live stays in this browser (never in share
-// links); "where I am now" is asked each time and never stored. Bus times: MTD's published timetable.
+// links). Bus times: MTD's published timetable.
 
 import { useEffect, useId, useMemo, useState } from "react";
 import {
@@ -14,7 +14,6 @@ import {
   writeHome,
   type BuildingMap,
   type Leg,
-  type Place,
   type Ride,
   type Transit,
 } from "@/lib/commute";
@@ -142,8 +141,6 @@ function LegItem({ leg }: { leg: Leg }) {
 export default function GettingThere({ schedule, termName, dates }: { schedule: Schedule; termName: string; dates: TermDates | null }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [homeName, setHomeName] = useState<string | null>(null);
-  const [here, setHere] = useState<Place | null>(null);
-  const [locating, setLocating] = useState<"idle" | "asking" | "denied">("idle");
   const [pinning, setPinning] = useState(false);
   const pickId = useId();
 
@@ -159,7 +156,7 @@ export default function GettingThere({ schedule, termName, dates }: { schedule: 
   const choices = useMemo(() => (data ? homeChoices(data.transit, data.buildings) : []), [data]);
   const pin = useMemo(() => decodePin(homeName), [homeName]);
   const picked = useMemo(() => pin ?? choices.flatMap((g) => g.places).find((p) => p.name === homeName) ?? null, [pin, choices, homeName]);
-  const home = here ?? picked;
+  const home = picked;
 
   const days = useMemo(() => {
     if (!data) return [];
@@ -178,26 +175,9 @@ export default function GettingThere({ schedule, termName, dates }: { schedule: 
   );
 
   function pick(name: string) {
-    setHere(null);
     setPinning(false);
     setHomeName(name || null);
     writeHome(name || null);
-  }
-
-  function useHere() {
-    if (!("geolocation" in navigator)) {
-      setLocating("denied");
-      return;
-    }
-    setLocating("asking");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setHere({ name: "where you are now", lat: pos.coords.latitude, lon: pos.coords.longitude });
-        setLocating("idle");
-      },
-      () => setLocating("denied"),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
-    );
   }
 
   if (!data) return <p className="text-muted">Loading bus times and building locations…</p>;
@@ -213,11 +193,11 @@ export default function GettingThere({ schedule, termName, dates }: { schedule: 
           <select
             id={pickId}
             className="max-w-full rounded border border-line bg-white px-2 py-1.5"
-            value={here ? "" : pin ? homeName! : (picked?.name ?? "")}
+            value={pin ? homeName! : (picked?.name ?? "")}
             onChange={(e) => pick(e.target.value)}
             data-testid="home-picker"
           >
-            <option value="">{here ? "Where you are now" : "Choose a hall or building"}</option>
+            <option value="">Choose a hall or building</option>
             {pin && <option value={homeName!}>{PIN_NAME}</option>}
             {choices.map((g) => (
               <optgroup key={g.group} label={g.group}>
@@ -230,9 +210,6 @@ export default function GettingThere({ schedule, termName, dates }: { schedule: 
             ))}
           </select>
         </label>
-        <button type="button" className="inline-flex items-center gap-1 font-semibold text-action underline" onClick={useHere} disabled={locating === "asking"}>
-          {locating === "asking" ? "Finding you…" : "Use where I am now"}
-        </button>
         <button
           type="button"
           className="inline-flex items-center gap-1 font-semibold text-action underline"
@@ -242,11 +219,9 @@ export default function GettingThere({ schedule, termName, dates }: { schedule: 
           {pin ? "Move your pin" : "Drop a pin"}
         </button>
       </div>
-      {pinning && <PinPicker start={pin ?? here} onSave={(v) => pick(v)} onCancel={() => setPinning(false)} />}
+      {pinning && <PinPicker start={pin} onSave={(v) => pick(v)} onCancel={() => setPinning(false)} />}
       <p className="text-sm text-muted">
-        Kept in this browser only and never put in share links; a pin is rounded to about 100 m. &ldquo;Where I am now&rdquo; asks your browser each
-        time and isn&rsquo;t saved.
-        {locating === "denied" && <strong className="ml-1 text-heading">Your browser didn&rsquo;t share a location; pick a place instead.</strong>}
+        Kept in this browser only and never put in share links; a pin is rounded to about 100 m.
       </p>
 
       {!home && <p>Pick where you live to see when to leave and which bus to take. Trips between classes are below either way.</p>}

@@ -110,9 +110,6 @@ export const SCORE_CONFIG = {
   /** a drop this big over the terms looked at takes all of W_TREND off */
   TREND_DROP_FOR_FULL: 0.5,
 
-  /** written summaries of reviews only from this many reviews of a course */
-  MIN_REVIEWS: 4,
-
   // The curve (D135). shown = PIVOT + (average - PIVOT) * stretch, kept to 0 to 100. With no reviews the stretch is
   // CURVE_STRETCH: today's highest average (75) shows as 88, a typical 62 as 68, and anything under 50 goes lower. It
   // eases in a straight line to CURVE_FLOOR at CURVE_REVIEWS reviews (where the review weights stop changing, D119)
@@ -467,6 +464,3 @@ export function scoreOf(input: ScoreInput, priors: ScorePriors, w: ScoreWeights 
   const score = Math.max(0, Math.round(curve.curved - (penalty?.points ?? 0)));
   return { score, parts, missing, penalty, curve };
 }
-
-/** Whether a course has enough reviews for a written summary of them. */
-export const showSummary = (reviews: number, cfg: ScoreConfig = SCORE_CONFIG) => reviews >= cfg.MIN_REVIEWS;
