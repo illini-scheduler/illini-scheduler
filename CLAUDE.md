@@ -37,7 +37,7 @@ to post (#318).
 | `web/` | Next.js 15 App Router, TypeScript, Tailwind 4. Pages in `web/app/`, components in `web/components/`, the logic (search, ranking, schedule generator, degree checks) in `web/lib/`. Vitest tests in `web/tests/unit/`, Playwright in `web/tests/e2e/` |
 | `mcp/` | The MCP server. `src/schemas.ts` (arguments) and `src/answers.ts` (answers) are shared with `api/`; search and ranking are imported from `web/lib` |
 | `api/`, `supabase/` | The HTTP API at `/v1/` and the hosted MCP server at `/mcp`, as one Supabase Edge Function that reads no database; the database's migrations and pgTAP tests in `supabase/migrations/` and `supabase/tests/` ([docs/BACKEND.md](docs/BACKEND.md)) |
-| `tools/` | Repo tooling: `release.py` (versions), `quick_test.py`, `site-data.sh` (downloads the data), `test_rulesets.py`. The only Python here |
+| `tools/` | Repo tooling: `release.py` (versions), `quick_test.py`, `site-data.sh` (downloads the data), `status.py` (the status page), `contributors.py` (the footer's list), `test_rulesets.py`. The only Python here |
 | `docs/` | Reference docs, indexed in [docs/README.md](docs/README.md). `docs/API.md` documents every exported file and field; the data repository's tests check its export against it |
 | illini-scheduler/data | Not here: the pipeline (`pipeline/`), the hand-kept data (`data/degrees/*.yaml`, AP, IB and test credit, notes...), `fixtures/`, the workflows that read sources, and the one-commit `site-data`, `live-seats` and `availability` branches. Its own CLAUDE.md covers data work |
 | `.github/` | Workflows, issue and pull request templates, CODEOWNERS, rulesets |

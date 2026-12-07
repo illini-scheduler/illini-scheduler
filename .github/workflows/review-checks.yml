@@ -3,6 +3,9 @@
 # API with the deploy job's access token), and keeps one issue up to date: opened or retitled with the number while any
 # wait, closed when none do. The repository is public, so the issue holds only the number: never a review, a reason
 # or anything about who reported it. Maintainers check them in the SQL editor (docs/BACKEND.md, Moderating reviews).
+# The same runs keep the free Supabase project from pausing (#312, D142): Supabase pauses a free project after 7 days
+# with too few database requests, so the keepalive job calls keepalive() (supabase/migrations), which reads no table
+# and returns the time, with the public key. It needs no secret, so it runs even when the count can't.
 name: Review checks
 
 on:
@@ -14,6 +17,20 @@ permissions:
   issues: write
 
 jobs:
+  keepalive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      # Public by design (DECISIONS D85.2): the publishable key can do only what row-level security allows
+      URL: https://gdohyixadwipbmeennlt.supabase.co
+      KEY: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v
+    steps:
+      - name: Call keepalive() through the REST API
+        run: |
+          curl --fail-with-body --silent --show-error --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST "$URL/rest/v1/rpc/keepalive" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'
+
   count:
     if: vars.SUPABASE_PROJECT_REF != ''
     runs-on: ubuntu-24.04

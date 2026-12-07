@@ -160,7 +160,7 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
 
 - An event trigger, `rls_auto_enable`, turns on row-level security for every table created in `public`, so a new
   table answers nothing to the public key until a migration adds its policies.
-- `keepalive()` returns the time and reads no table. `keepalive.yml` calls it so the free project doesn't pause (#312).
+- `keepalive()` returns the time and reads no table. `review-checks.yml`'s keepalive job calls it so the free project doesn't pause (#312).
 - `private.reviews` and `private.review_reports` (#318): anonymous course reviews, with the Reviews page's questions
   (`web/lib/reviews.ts`) and the same limits as check constraints, and reports for moderation (#134). The schema
   `private` isn't served by the REST API and the public key can't use it; only the service role reads or writes it.
@@ -360,8 +360,9 @@ printf %s "netid@illinois.edu" | sha256sum
 
 Supabase pauses a free project after 7 days with too little database activity; "a few user requests to the database
 each day" keeps it awake ([Project pausing](https://supabase.com/docs/guides/platform/free-project-pausing), read
-2026-11-29). The API reads GitHub Pages, not the database, so its calls may not count. `.github/workflows/keepalive.yml`
-calls `keepalive()` through the REST API with the publishable key at 05:41 and 17:41 UTC, and fails if the project
+2026-11-29). The API reads GitHub Pages, not the database, so its calls may not count. The keepalive job in
+`.github/workflows/review-checks.yml` calls `keepalive()` through the REST API with the publishable key at 02:23 and
+14:23 UTC (it was `keepalive.yml` until D142), and fails if the project
 doesn't answer (GitHub emails a failed scheduled run to whoever last changed the workflow's schedule).
 
 If it's paused anyway, the API and the database stop answering until someone in its Supabase organization opens the

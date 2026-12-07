@@ -125,7 +125,7 @@ section must match its GitHub release.
    reviewers from [`.github/CODEOWNERS`](.github/CODEOWNERS) by path. When you review, review for what the pull
    request says it does: does it do that, are the tests real, and does the CHANGELOG line read right for students.
 4. Merge with **a merge commit** (the default), so each branch's history stays readable on `main`.
-5. The branch is deleted automatically (`branch-cleanup.yml`). GitHub keeps a "Restore branch" button on the pull
+5. The branch is deleted automatically (the repository's "Automatically delete head branches" setting). GitHub keeps a "Restore branch" button on the pull
    request. Locally: `git switch main && git pull --prune && git branch -d feature/program-search`.
 
 ## Versions
