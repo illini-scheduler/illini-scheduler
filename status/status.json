@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-06T19:35:21Z",
+  "updated_at": "2026-12-07T20:36:30Z",
   "banner": null,
   "components": [
     {
@@ -37,6 +37,11 @@
       "resolved_at": null,
       "auto": "data-backup",
       "updates": [
+        {
+          "at": "2026-12-07T20:36:30Z",
+          "status": "identified",
+          "text": "The December 7 read of Course Explorer started on time at 3:05am Central, but the run's time limit stopped it at 5:35am, before it finished, so nothing new was published and the site still uses the backup copy. Restrictions and some professors are still missing: check Course Explorer before registering. We're changing the read so it keeps every page it gets through and fills only the rest from the backup. The next read starts at 3:05am Central on December 8."
+        },
         {
           "at": "2026-12-06T19:35:21Z",
           "status": "identified",
