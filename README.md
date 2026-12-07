@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://github.com/illini-scheduler/illini-scheduler/actions/workflows/ci.yml"><img src="https://github.com/illini-scheduler/illini-scheduler/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/illini-scheduler/illini-scheduler/actions/workflows/pages.yml"><img src="https://github.com/illini-scheduler/illini-scheduler/actions/workflows/pages.yml/badge.svg?branch=main" alt="Deploy"></a>
-  <a href="https://www.npmjs.com/package/illini-scheduler-mcp"><img src="https://img.shields.io/npm/v/illini-scheduler-mcp?label=MCP%20server" alt="MCP server on npm"></a>
+  <a href="https://www.npmjs.com/package/illini-scheduler-mcp"><img src="https://img.shields.io/npm/v/illini-scheduler-mcp?label=MCP%20server"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="MIT licence"></a>
 </p>
 
