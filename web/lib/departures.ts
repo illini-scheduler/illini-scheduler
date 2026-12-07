@@ -1,6 +1,7 @@
 // Live bus departures (#97, DECISIONS D132). MTD's developer API gives the next buses at a stop, but needs a key that
 // can't sit in a static page, so the API (GET /v1/departures) asks MTD with the key it keeps as the function secret
-// MTD_API_KEY, and the site asks the API. MTD asks that a stop not be polled more than once a minute and that an app
+// MTD_API_KEY, and the site asks the API. MTD gives our key 100 requests an hour (read off its developer account
+// 2026-12-06) and asks that a stop not be polled more than once a minute and that an app
 // not fetch every stop, so each stop's answer is kept for DEPARTURE_CACHE_MS and nothing here runs on a schedule: a
 // student presses a button for one stop. The site sends a stop's location from the timetable, never the student's
 // position, home or classes, and nothing here logs a location or the key.
@@ -9,8 +10,8 @@ import { inPinArea, metres } from "./commute";
 
 const MTD_API = "https://developer.mtd.org/api/v2.2/json";
 
-/** How long one read of a stop answers for it: MTD says not to poll a stop more than once a minute. */
-export const DEPARTURE_CACHE_MS = 60_000;
+/** How long one read of a stop answers for it: MTD says not to poll a stop more than once a minute, and a key has only 100 requests an hour, so 2 minutes: a stop costs 30 an hour at most. */
+export const DEPARTURE_CACHE_MS = 120_000;
 /** How long a stop's id is kept once found: stops hardly ever move. */
 export const STOP_CACHE_MS = 24 * 3_600_000;
 /** How long a failed read is kept, so a struggling MTD isn't asked again at once. */
@@ -19,13 +20,13 @@ export const FAILED_CACHE_MS = 60_000;
 export const DEPARTURE_TIMEOUT_MS = 6_000;
 /** The stop MTD finds must be this close to the place asked about: the timetable's stops are MTD's own. */
 export const STOP_MATCH_M = 150;
-/** Most calls to MTD in any hour, from one server instance, whoever asks: MTD allows a key 1,000 an hour and emails when it's hit, so past this the answer is "busy" and no crowd of askers can spend the allowance. */
-export const MTD_CALLS_PER_HOUR = 900;
+/** Most calls to MTD in any hour, from one server instance, whoever asks. MTD gives our key 100 an hour (the function secret MTD_CALLS_PER_HOUR raises it if MTD grants more), so this leaves 10 spare; past it the answer is "busy" and no crowd of askers can spend the allowance. */
+export const MTD_CALLS_PER_HOUR = 90;
 /** Most calls to MTD in any minute from one server instance, so a burst can't use the hour's allowance at once. */
-export const MTD_CALLS_PER_MINUTE = 60;
-/** Most of those one address can cause in a minute (a button press is at most 2, and cached answers cost none) and in an hour (an open page asks about once a minute), so one client can't use up everyone's share. */
-export const MTD_CALLS_PER_ASKER_MINUTE = 12;
-export const MTD_CALLS_PER_ASKER_HOUR = 90;
+export const MTD_CALLS_PER_MINUTE = 10;
+/** Most of those one address can cause in a minute (a press is at most 2, and cached answers cost none) and in an hour, so one client can't use up everyone's share. */
+export const MTD_CALLS_PER_ASKER_MINUTE = 4;
+export const MTD_CALLS_PER_ASKER_HOUR = 15;
 /** Most stops and stop reads each cache keeps; the oldest go first. */
 export const CACHE_MAX = 500;
 /** Departures returned, and how far ahead (minutes) MTD is asked to look. */
@@ -66,6 +67,9 @@ export type DepartureCheckerOptions = {
   timeoutMs?: number;
   /** told which step failed ("stops 403"), never a location, the key or MTD's address */
   report?: (what: string) => void;
+  /** this server's calls to MTD an hour and a minute (default MTD_CALLS_PER_HOUR and MTD_CALLS_PER_MINUTE) */
+  callsPerHour?: number;
+  callsPerMinute?: number;
 };
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -123,6 +127,8 @@ export function departureChecker({
   userAgent = "illini-scheduler",
   timeoutMs = DEPARTURE_TIMEOUT_MS,
   report = () => {},
+  callsPerHour = MTD_CALLS_PER_HOUR,
+  callsPerMinute = MTD_CALLS_PER_MINUTE,
 }: DepartureCheckerOptions): DepartureChecker {
   const busy: DepartureCheck = { ok: false, reason: "busy", message: "MTD's live times aren't available right now. Try again in a minute." };
 
@@ -149,8 +155,8 @@ export function departureChecker({
     if (
       within(mine, 60_000) >= MTD_CALLS_PER_ASKER_MINUTE ||
       mine.length >= MTD_CALLS_PER_ASKER_HOUR ||
-      within(recent(calls), 60_000) >= MTD_CALLS_PER_MINUTE ||
-      calls.length >= MTD_CALLS_PER_HOUR
+      within(recent(calls), 60_000) >= callsPerMinute ||
+      calls.length >= callsPerHour
     ) {
       report(`${method} over this server's call limits`);
       return OVER;

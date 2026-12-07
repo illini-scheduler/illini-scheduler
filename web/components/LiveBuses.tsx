@@ -1,9 +1,9 @@
 "use client";
 // Live buses (#97, D132): the next MTD departures from the stop nearest the class you're in or going to, when you ask.
 // Only that stop's location goes to Illini Scheduler's API (GET /v1/departures), which asks MTD with its own key and
-// keeps each stop's answer for a minute. Never your schedule, where you live or where you are.
+// keeps each stop's answer for 2 minutes (MTD gives the key 100 requests an hour, so nothing here polls). Never your schedule, where you live or where you are.
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { nearestStop, nextClass } from "@/lib/commute";
 import type { BuildingMap, Transit } from "@/lib/commute";
 import { API_URL } from "@/lib/backend";
@@ -12,8 +12,6 @@ import { fmtTime } from "@/lib/format";
 import type { Schedule } from "@/lib/schedule";
 import { inSession, type TermDates } from "@/lib/terms";
 import Icon from "./ui/Icon";
-
-const REFRESH_MS = 60_000;
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -57,18 +55,6 @@ export default function LiveBuses({ transit, buildings, schedule, dates }: { tra
       setState("failed");
     }
   }, [stopLat, stopLon]);
-
-  // once asked for, refresh each minute while the tab is showing (the API answers a stop from its cache for a minute)
-  const asked = state !== "idle";
-  const loadRef = useRef(load);
-  loadRef.current = load;
-  useEffect(() => {
-    if (!asked) return;
-    const t = setInterval(() => {
-      if (document.visibilityState === "visible") void loadRef.current();
-    }, REFRESH_MS);
-    return () => clearInterval(t);
-  }, [asked]);
 
   if (!target) return null;
   const { c, stop } = target;
@@ -125,7 +111,7 @@ export default function LiveBuses({ transit, buildings, schedule, dates }: { tra
           )}
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
             <span>
-              Read at {new Date(answer.read_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}; refreshes each minute. {answer.credit}.
+              Read at {new Date(answer.read_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}; kept for 2 minutes. {answer.credit}.
             </span>
             <button type="button" className="inline-flex items-center gap-1 font-semibold text-action underline" onClick={() => void load()}>
               <Icon name="refresh" />

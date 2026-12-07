@@ -826,8 +826,9 @@ minutes.
 builder's Getting there tab calls it when a student asks, with the location of the timetable's stop nearest their
 class (`transit.json` `stops`), never their own. `lat` and `lon` must be a stop in `transit.json` (to 4 decimals, about
 11 m). The API finds the MTD stop within 150 m of it, asks MTD's live API with its own key, and answers the same stop
-from one read for a minute, as MTD asks. Each server instance makes at most 900 calls an hour to MTD (MTD allows a key 1,000) and 60 in a minute, and one address can cause at most 12 a minute and 90 an hour (answers
-from the minute's cache cost none). Don't call it in a loop, and
+from one read for 2 minutes (MTD asks for no more than one a minute, and our key has 100 requests an hour). Each server
+instance makes at most 90 calls an hour to MTD and 10 in a minute, and one address can cause at most 4 a minute and 15
+an hour (answers from the cache cost none). Don't call it in a loop, and
 show `credit` next to the times.
 
 | Field | Type | Meaning |
@@ -841,7 +842,7 @@ show `credit` next to the times.
 
 400 when `lat` or `lon` is missing or outside the Champaign-Urbana area, 404 when it isn't one of the timetable's stops
 (MTD isn't asked) or MTD has no stop within 150 m, and 503 with `Retry-After: 60` when MTD didn't answer or the server has no MTD key. Answers can be
-cached for 30 seconds.
+cached for 60 seconds.
 
 ### Posting a review
 

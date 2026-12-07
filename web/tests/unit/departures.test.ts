@@ -205,6 +205,15 @@ describe("departureChecker (#97)", () => {
     expect(urls.length).toBe(MTD_CALLS_PER_ASKER_MINUTE + 2);
   });
 
+  it("takes the hourly limit from its option, for when MTD raises the key's 100 an hour", async () => {
+    expect(MTD_CALLS_PER_HOUR).toBe(90);
+    const urls: string[] = [];
+    const fetchFn = (async (u: string) => (urls.push(u), new Response(JSON.stringify(STOPS)))) as unknown as typeof fetch;
+    const check = departureChecker({ key: KEY, fetchFn, callsPerHour: 3, callsPerMinute: 3 });
+    for (let i = 0; i < 6; i++) await check(40.1 + i / 10000, -88.2, `a${i}`);
+    expect(urls).toHaveLength(3);
+  });
+
   it("keeps only the newest stops once there are too many: the oldest are looked up again, a recent one isn't", async () => {
     expect(CACHE_MAX).toBe(500);
     const urls: string[] = [];
@@ -218,7 +227,7 @@ describe("departureChecker (#97)", () => {
       }
       return new Response(JSON.stringify(DEPARTURES));
     }) as unknown as typeof fetch;
-    const check = departureChecker({ key: KEY, fetchFn, now: () => ms });
+    const check = departureChecker({ key: KEY, fetchFn, now: () => ms, callsPerHour: 1e6, callsPerMinute: 1e6 }); // the cache's size is what's tested, not the limits
     const place = (i: number) => [40.04 + (i % 100) / 1000, -88.3 + Math.floor(i / 100) / 1000] as const; // 4 decimals, in the area
     const stopCalls = () => urls.filter((u) => u.includes("getstopsbylatlon")).length;
     for (let i = 0; i < CACHE_MAX + 5; i++) {

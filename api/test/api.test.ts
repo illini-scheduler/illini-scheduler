@@ -270,12 +270,12 @@ describe("GET /v1/departures (#97)", () => {
   };
   const ask = (departures: ReturnType<typeof mtd>["departures"] | undefined, q: string) => createApi(withStops, { departures }).fetch(new Request(`https://api.test/v1/departures${q}`));
 
-  it("answers a stop's next buses with MTD's credit, and asks MTD once for a minute", async () => {
+  it("answers a stop's next buses with MTD's credit, and asks MTD once for 2 minutes", async () => {
     const { urls, departures } = mtd();
     const a = createApi(withStops, { departures });
     const res = await a.fetch(new Request("https://api.test/v1/departures?lat=40.109&lon=-88.2272"));
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("public, max-age=30");
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=60");
     const body = await res.json();
     expect(body).toMatchObject({
       stop: { id: "IU:1", name: "Illini Union (NW)" },

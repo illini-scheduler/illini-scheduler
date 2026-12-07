@@ -131,6 +131,10 @@ reviews are posted: every student would then get a new hash, and could review a 
 npx supabase secrets set MTD_API_KEY=<the key> --project-ref gdohyixadwipbmeennlt
 ```
 
+MTD gives the key 100 requests an hour (developer.mtd.org, account page, "Maximum Requests / Hour"), so the function
+makes at most 90 an hour and 10 a minute. If MTD grants more (the developer page says to write developer@cumtd.com),
+set the function secret `MTD_CALLS_PER_HOUR` to the new limit less a few spare.
+
 Without it the endpoint answers 503 and the site's Getting there tab says live times aren't available. The function
 logs which MTD call failed (`{"departures":"getstopsbylatlon 401"}`: a rejected key shows up as 401), never a location or the key. To check it: `curl "$API/v1/departures?lat=40.1097&lon=-88.2272"`.
 

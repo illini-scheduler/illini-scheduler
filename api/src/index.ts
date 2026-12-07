@@ -198,7 +198,7 @@ const ROUTES: Route[] = [
     },
   },
   {
-    // the next MTD buses at a timetable stop (#97, D132); a stop is asked about at most once a minute
+    // the next MTD buses at a timetable stop (#97, D132); a stop is asked about at most every 2 minutes
     method: "GET",
     path: /^\/v1\/departures$/,
     limited: true,
@@ -228,7 +228,7 @@ const ROUTES: Route[] = [
           read_at: a.read_at,
           departures: a.departures,
           credit: MTD_CREDIT,
-          note: "Read from MTD's live API when asked, and kept for a minute. A departure with live: false is MTD's timetable time, not a tracked bus. Buses run late: check MTD before you rely on one.",
+          note: "Read from MTD's live API when asked, and kept for 2 minutes. A departure with live: false is MTD's timetable time, not a tracked bus. Buses run late: check MTD before you rely on one.",
         };
         return json(body, 200, { "Cache-Control": `public, max-age=${DEPARTURE_CACHE_MS / 2000}` });
       }
