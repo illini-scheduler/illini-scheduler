@@ -826,7 +826,7 @@ minutes.
 builder's Getting there tab calls it when a student asks, with the location of the timetable's stop nearest their
 class (`transit.json` `stops`), never their own. `lat` and `lon` must be a stop in `transit.json` (to 4 decimals, about
 11 m). The API finds the MTD stop within 150 m of it, asks MTD's live API with its own key, and answers the same stop
-from one read for a minute, as MTD asks. Each server instance makes at most 120 calls a minute to MTD, and one address can cause at most 12 of them (answers
+from one read for a minute, as MTD asks. Each server instance makes at most 900 calls an hour to MTD (MTD allows a key 1,000), and one address can cause at most 12 a minute (answers
 from the minute's cache cost none). Don't call it in a loop, and
 show `credit` next to the times.
 

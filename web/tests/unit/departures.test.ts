@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CACHE_MAX, DEPARTURE_CACHE_MS, departureChecker, FAILED_CACHE_MS, MTD_CALLS_PER_ASKER_MINUTE, MTD_CALLS_PER_MINUTE, parseDepartures, parseStopPoints } from "@/lib/departures";
+import { CACHE_MAX, DEPARTURE_CACHE_MS, departureChecker, FAILED_CACHE_MS, MTD_CALLS_PER_ASKER_MINUTE, MTD_CALLS_PER_HOUR, parseDepartures, parseStopPoints } from "@/lib/departures";
 
 // Answers shaped like MTD's documented v2.2 samples (developer.mtd.org: GetStopsByLatLon and GetDeparturesByStop).
 const STOPS = {
@@ -146,14 +146,14 @@ describe("departureChecker (#97)", () => {
     expect(urls[0]).toContain("lat=40.109&lon=-88.2272");
   });
 
-  it(`makes at most ${MTD_CALLS_PER_MINUTE} calls to MTD a minute in all, then says busy until the minute is up`, async () => {
+  it(`makes at most ${MTD_CALLS_PER_HOUR} calls to MTD an hour in all (MTD's limit is 1,000), then says busy until the hour is up`, async () => {
     const { urls, t, check } = mtd();
     // each distinct place costs one call here (MTD finds no stop near it); each asker is its own address
-    for (let i = 0; i < MTD_CALLS_PER_MINUTE; i++) await check(40.1 + (i % 90) / 10000, -88.2 - Math.floor(i / 90) / 10000, `a${i}`);
-    expect(urls.length).toBe(MTD_CALLS_PER_MINUTE);
+    for (let i = 0; i < MTD_CALLS_PER_HOUR; i++) await check(40.1 + (i % 90) / 10000, -88.2 - Math.floor(i / 90) / 10000, `a${i}`);
+    expect(urls.length).toBe(MTD_CALLS_PER_HOUR);
     expect(await check(40.15, -88.25, "late")).toMatchObject({ ok: false, reason: "busy" });
-    expect(urls.length).toBe(MTD_CALLS_PER_MINUTE);
-    t.ms += 61_000;
+    expect(urls.length).toBe(MTD_CALLS_PER_HOUR);
+    t.ms += 3_601_000;
     expect(await check(40.15, -88.25, "late")).toMatchObject({ ok: false, reason: "missing" }); // MTD is asked again
   });
 
@@ -199,7 +199,7 @@ describe("departureChecker (#97)", () => {
     const place = (i: number) => [40.04 + (i % 100) / 1000, -88.3 + Math.floor(i / 100) / 1000] as const; // 4 decimals, in the area
     const stopCalls = () => urls.filter((u) => u.includes("getstopsbylatlon")).length;
     for (let i = 0; i < CACHE_MAX + 5; i++) {
-      ms += 3_000; // 40 places a minute, under the 120 calls a minute
+      ms += 10_000; // 360 places (720 calls) an hour, under the 900 an hour
       await check(...place(i), `u${i}`); // each from its own address, under its limit
     }
     expect(stopCalls()).toBe(CACHE_MAX + 5);

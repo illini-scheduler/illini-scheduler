@@ -19,8 +19,8 @@ export const FAILED_CACHE_MS = 60_000;
 export const DEPARTURE_TIMEOUT_MS = 6_000;
 /** The stop MTD finds must be this close to the place asked about: the timetable's stops are MTD's own. */
 export const STOP_MATCH_M = 150;
-/** Most calls to MTD in any minute, from one server instance, whoever asks: past it the answer is "busy", so no crowd of askers can spend MTD's allowance on the key. */
-export const MTD_CALLS_PER_MINUTE = 120;
+/** Most calls to MTD in any hour, from one server instance, whoever asks: MTD allows a key 1,000 an hour and emails when it's hit, so past this the answer is "busy" and no crowd of askers can spend the allowance. */
+export const MTD_CALLS_PER_HOUR = 900;
 /** Most of those one address can cause in a minute (a button press is at most 2, and cached answers cost none), so one client can't use up everyone's share. */
 export const MTD_CALLS_PER_ASKER_MINUTE = 12;
 /** Most stops and stop reads each cache keeps; the oldest go first. */
@@ -123,21 +123,21 @@ export function departureChecker({
 }: DepartureCheckerOptions): DepartureChecker {
   const busy: DepartureCheck = { ok: false, reason: "busy", message: "MTD's live times aren't available right now. Try again in a minute." };
 
-  // when this server (and each address) called MTD in the last minute
+  // when this server (in the last hour) and each address (in the last minute) called MTD
   const calls: number[] = [];
   const byAsker = new Map<string, number[]>();
   /** Its own limits, not MTD's failing: told apart so they're never kept as a failed read. */
   const OVER = Symbol("over the call limit");
-  const recent = (list: number[]) => {
-    while (list.length && now() - list[0] >= 60_000) list.shift();
+  const recent = (list: number[], windowMs = 60_000) => {
+    while (list.length && now() - list[0] >= windowMs) list.shift();
     return list;
   };
 
   /** One call to MTD: its JSON, null when it failed (and which step failed told to `report`), or OVER when this server's own limits stopped it. */
   async function ask(method: string, params: Record<string, string>, asker: string): Promise<unknown | null | typeof OVER> {
     const mine = recent(byAsker.get(asker) ?? []);
-    if (mine.length >= MTD_CALLS_PER_ASKER_MINUTE || recent(calls).length >= MTD_CALLS_PER_MINUTE) {
-      report(`${method} over this server's calls a minute`);
+    if (mine.length >= MTD_CALLS_PER_ASKER_MINUTE || recent(calls, 3_600_000).length >= MTD_CALLS_PER_HOUR) {
+      report(`${method} over this server's calls a minute or an hour`);
       return OVER;
     }
     calls.push(now());
