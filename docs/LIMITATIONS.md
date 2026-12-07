@@ -30,7 +30,7 @@ update this page in the same pull request.
   letter once 5 reviews of the course or professor give one (D134.2), but someone watching the counts as a new review
   appears can tell its letter. Grades are what students say they got, not checked against anything. The professor
   is required where the course lists any (D134.7), but the list is who teaches it now or taught it in the last 3
-  years in the GPA data, which lags a term, so a professor new last term may be missing and can't be picked.
+  years in the GPA data, which lags a term, so a professor new last term may be missing and can't be picked. A review deleted on another device or tab can still show on a page already open for up to a minute (D136).
   The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
   questions may still change (D84, #131). A comment with an email address or phone number is refused, including ten
   digits in a row and addresses spelled out ("netid at illinois dot edu"), and curse words and slurs are starred out

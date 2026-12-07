@@ -2804,8 +2804,8 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   only after the button is pressed. Not the schedule, the courses, where the student lives or their position. The
   stop does say which stop is nearest a class they have, so the privacy page lists it, with Supabase seeing the IP
   address as for any request, and the API logs only which MTD call failed (a status number), never a location or the
-  key. This is a narrow exception to "everything a student enters stays in their browser", which the owner should
-  confirm before it ships.
+  key. This is a narrow exception to "everything a student enters stays in their browser". The owner approved it on
+  2026-12-06, and the rule in CLAUDE.md, AGENTS.md and the README now names it.
 - **D132.5 Tracked or scheduled.** MTD's `isRealTime` is whether the bus is communicating. A departure without it
   shows MTD's timetable time and the word "scheduled". iStop flags (`isIStop`) aren't shown: nothing here needs
   them. MTD's credit line is shown with the times.
@@ -2913,3 +2913,15 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   would take again + 0.2 × % of picked tags that are good, where 1 star is 0 and 4.5 stars or more is 100
   (`qualityScore`). The mean is over the reviews that have stars. Reviews without any keep D119.4's 0.7 and 0.3. The
   likeability line in How the score is worked out shows the average stars.
+
+## A deleted review is gone everywhere (2026-12-06)
+
+- **D136.1 The page forgets its reads when a review changes.** `loadPublicReviews`, `loadReviewSummaries` and
+  `loadReviewGrades` (`web/lib/reviews.ts`) kept each read for as long as the page stayed open, so a student who deleted
+  a review on Your data and clicked through to the course page was shown the review again, from the list read before.
+  The database deleted it at once (`delete_my_rows`) and anyone else, or the same student after a reload, saw it gone.
+  The reads are now kept `REVIEWS_CACHE_MS` (60 seconds), never when they failed, and read with `cache: "no-store"` so
+  the browser's HTTP cache can't answer. `forgetPublicReviews()` empties them, and Your data calls it after any delete
+  and the review form after a post, so the next page shows what the database holds. A review deleted from another tab
+  or device shows on an open page for up to a minute: one request per course page a minute is far below what the
+  database serves, and anything shorter would only save a request nobody notices. Reloading always shows the current list.

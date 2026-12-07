@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Fixed
+
+- A review you delete on Your data is gone from course pages and the Reviews page right away. Before, a page you had
+  already opened kept showing it until you reloaded.
+
 ### Added
 
 - Reviews now ask **which professor you had**: it's required whenever the course lists its professors.

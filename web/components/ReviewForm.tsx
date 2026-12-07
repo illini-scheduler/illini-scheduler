@@ -26,6 +26,7 @@ import {
   backUrl,
   beginSignIn,
   googleSignInOn,
+  forgetPublicReviews,
   parseCode,
   postReview,
   takeSignIn,
@@ -260,6 +261,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     q.delete("post");
     window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
     if (r.ok) {
+      forgetPublicReviews(); // the course page opened next reads the list again, with this review in it
       setDrafts(saveDraft(list, { ...d, posted: new Date().toISOString().slice(0, 10) }));
       setSaved(r.duplicate ? `You already posted a review of ${what}, so this one wasn't added.` : `Posted your review of ${what}. It shows on the course page and here.`);
       return;

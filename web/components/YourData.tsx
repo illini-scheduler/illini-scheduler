@@ -7,7 +7,7 @@ import useSession from "./useSession";
 import { deletionMailto } from "@/lib/contact";
 import { fmtDate, termLabel } from "@/lib/format";
 import { RETIRED, STORED, storageFor, type Stored } from "@/lib/privacy";
-import { beginSignIn, takeSignIn } from "@/lib/reviews";
+import { beginSignIn, forgetPublicReviews, takeSignIn } from "@/lib/reviews";
 import {
   deleteAllMine,
   deleteMyReview,
@@ -145,6 +145,7 @@ function ServerData() {
 
   const del = async (run: () => ReturnType<typeof deleteAllMine>, what: string) => {
     const r = await run();
+    if (r.ok) forgetPublicReviews(); // so the course page opened next doesn't show the review that was just deleted
     setMsg(r.ok ? `Deleted ${what}.` : `Couldn't delete it: ${r.message}`);
     if (session) await load(session.token);
   };
