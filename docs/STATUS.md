@@ -74,7 +74,11 @@ resolves its own incident when it passes again. A failure is asked 3 times, 20 s
 | `deploys-failing` | The last finished `pages.yml` run on `main` failed | Website, minor, quiet |
 
 When the check opens an incident, the workflow run fails once on purpose, so GitHub emails the people who watch the
-repository's Actions. It commits as GitHub Actions, which the `main` ruleset lets through.
+repository's Actions. The workflow can't commit to `main` yet (D140): the ruleset asks for a pull request, and in an
+organization GitHub Actions can't be let through it. So when the check finds a change (an incident to open or
+resolve), the run fails and its summary shows the change to `status/status.json`; a person posts it in a pull request
+(step 6). Once an organization owner turns on deploy keys, a write deploy key saved as the `STATUS_DEPLOY_KEY` secret
+lets the workflow push it itself: the `main` ruleset already lets deploy keys through.
 
 ## How to write updates
 
@@ -95,7 +99,8 @@ checks or touching the data repository.
    python -m tools.status open --id 2026-12-06-search-down --title "Course search isn't working" \
      --impact major --components site --text "Searching shows no courses. Course pages still open from their links."
    ```
-   Or, without a clone: `gh workflow run status.yml -f action=open -f id=... -f title=... -f impact=major -f components=site -f text=...`.
+   (`gh workflow run status.yml -f action=open ...` does the same once `STATUS_DEPLOY_KEY` is set; until then it
+   fails and shows the change in its summary.)
    If the check already opened one, post updates to its id instead of opening another.
 3. **Update** each time something changes (`identified` when the cause is found, `monitoring` once a fix is live):
    `python -m tools.status update --id ... --status identified --text "..."`.
@@ -106,8 +111,10 @@ checks or touching the data repository.
 5. **Resolve with a report**: what students saw, why it happened, how long it lasted, and what changed so it won't
    happen again. Plain sentences, numbers not adjectives:
    `python -m tools.status resolve --id ... --text "Search works again." --report "..."`.
-6. **Commit** `status/status.json` to `main` (`git commit -m "Status: resolve 2026-12-06-search-down"`); the site
-   picks it up within 5 minutes. The workflow does this step itself.
+6. **Commit** `status/status.json` on a `chore/status-...` branch (`git commit -m "Status: resolve
+   2026-12-06-search-down"`), open a pull request and merge it once its checks pass; the site picks it up within 5
+   minutes, and no deploy runs. Incidents the check opened are resolved this way too, by hand, until the workflow has
+   `STATUS_DEPLOY_KEY`.
 
 ## Maintenance
 

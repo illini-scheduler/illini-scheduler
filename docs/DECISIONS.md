@@ -2958,3 +2958,15 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   called them: `courseSummary` (Ask your AI already left course pages), `sectionsToWatch`, `showSummary` and
   `MIN_REVIEWS` (D119.7), `shortCollege`, `fmtDelta`, `GENED_CATEGORY_NAMES`, `HOUR_RULES_READ`, and the bell, bolt,
   rss and sun icons. Each had only its own unit test. git history keeps them if a page needs one again.
+
+## Status changes go through pull requests (2026-12-07)
+
+- **D140.1 The status workflow doesn't push to `main` for now.** `status.yml` committed `status/status.json` to
+  `main` as GitHub Actions, but since the move to the organization the `main` ruleset can't let GitHub Actions through
+  (D89), so every change it made was refused: on 2026-12-07 an update to the data incident failed and was posted in
+  #440 instead. A token from a person's account was turned down because it stops working when it expires or the
+  person leaves. So a change the check finds fails the run, which emails the people watching Actions, and its summary
+  shows the change for a person to post in a pull request. Incidents are resolved by hand meanwhile.
+- **D140.2 A deploy key later.** The `main` ruleset lets deploy keys through, and `status.yml` checks out with the
+  `STATUS_DEPLOY_KEY` secret when it's set. Deploy keys are off for the organization; once an owner turns them on, a
+  write key titled `status.yml` saved as that secret makes the workflow push again, with no other change.

@@ -27,6 +27,8 @@ def test_main_needs_a_pull_request_and_the_ci_checks_but_no_approval_and_lets_th
     for name in ("main.json", "version-tags.json"):
         assert {"actor_id": GITHUB_ACTIONS_APP, "actor_type": "Integration", "bypass_mode": "always"} \
             in ruleset(name)["bypass_actors"]
+    # status.yml's STATUS_DEPLOY_KEY, once the organization allows deploy keys (D140)
+    assert {"actor_id": None, "actor_type": "DeployKey", "bypass_mode": "always"} in main["bypass_actors"]
 
 
 def test_codeowners_paths_exist_and_name_people():
