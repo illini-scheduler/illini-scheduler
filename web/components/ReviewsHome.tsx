@@ -194,17 +194,19 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
                     )}
                   </div>
                 )}
-                {/* every review of the class, first and picked to start (#437) */}
-                <button
-                  type="button"
-                  aria-pressed={!prof}
-                  onClick={() => go({ ...view, prof: "" }, true)}
-                  className={`mt-2 w-full rounded border px-3 py-2 text-left ${!prof ? "border-action bg-action-tint" : "border-line bg-white hover:border-action"}`}
-                  data-testid="review-all-profs"
-                >
-                  <span className="block font-semibold text-heading">All professors</span>
-                  <span className="block text-sm text-muted">Every review of {course.subject} {course.number}</span>
-                </button>
+                {/* every review of the class, first and picked to start (#437); pr-1 lines it up with the list's scroll gutter */}
+                <div className="mt-2 pr-1">
+                  <button
+                    type="button"
+                    aria-pressed={!prof}
+                    onClick={() => go({ ...view, prof: "" }, true)}
+                    className={`w-full rounded border px-3 py-2 text-left ${!prof ? "border-action bg-action-tint" : "border-line bg-white hover:border-action"}`}
+                    data-testid="review-all-profs"
+                  >
+                    <span className="block font-semibold text-heading">All professors</span>
+                    <span className="block text-sm text-muted">Every review of {course.subject} {course.number}</span>
+                  </button>
+                </div>
                 <ul className="mt-1 max-h-[28rem] space-y-1 overflow-y-auto pr-1" aria-labelledby={`${id}-profs`} data-testid="review-profs">
                   {shownProfs.map((p) => {
                     const mine = drafts.filter((d) => d.s === course.subject && d.n === course.number && d.prof === p.key).length;
