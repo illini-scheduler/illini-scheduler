@@ -86,5 +86,11 @@ test("the header slides away on the way down and comes back on the way up, above
     .toBeLessThanOrEqual(0);
   await page.mouse.wheel(0, -300);
   await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
-  await expect.poll(async () => Math.round((await strip.boundingBox())!.y)).toBe(Math.round((await header.boundingBox())!.height));
+  // read both in the same poll: the header's height read once, before it has settled, never matches (a flaky 56 vs 80)
+  await expect
+    .poll(async () => {
+      const [s, h] = await Promise.all([strip.boundingBox(), header.boundingBox()]);
+      return Math.round(s!.y) - Math.round(h!.height);
+    })
+    .toBe(0);
 });
