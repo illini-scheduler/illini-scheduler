@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Fixed
+
+- A review you delete on Your data is gone from course pages and the Reviews page right away. Before, a page you had
+  already opened kept showing it until you reloaded.
+
 ### Added
 
 - Reviews ask **how good the class was** (1 to 5 stars), your **grade** (optional, and never shown on your review:

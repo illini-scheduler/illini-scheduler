@@ -8,7 +8,9 @@ import {
   matchProfs,
   deleteDraft,
   draftKey,
+  forgetPublicReviews,
   loadPublicReviews,
+  REVIEWS_CACHE_MS,
   loadReviewSummaries,
   profSummary,
   MAX_COMMENT,
@@ -505,6 +507,31 @@ describe("posting a review (#132, D100)", () => {
     const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.STAT&number=eq.107&select=*");
     expect(init.headers).toEqual({ apikey: expect.stringMatching(/^sb_publishable_/) });
+  });
+
+  it("a review deleted or posted shows at once: forgetPublicReviews makes the next read ask again, and a read is reused for no more than a minute", async () => {
+    forgetPublicReviews();
+    const rows = [[{ id: "a" }, { id: "b" }], [{ id: "a" }]];
+    const f = vi.fn(async () => new Response(JSON.stringify(rows[Math.min(f.mock.calls.length - 1, 1)])));
+    const fetcher = f as unknown as typeof fetch;
+    expect(await loadPublicReviews("CS", "124", fetcher)).toHaveLength(2);
+    expect(await loadPublicReviews("CS", "124", fetcher)).toHaveLength(2); // reused
+    expect(f).toHaveBeenCalledTimes(1);
+    const t = Date.now();
+    forgetPublicReviews(); // what Your data does after a delete
+    expect(await loadPublicReviews("CS", "124", fetcher)).toHaveLength(1); // the deleted one is gone
+    expect(f).toHaveBeenCalledTimes(2);
+    // another tab deletes one: this page shows it after a minute at most
+    const later = vi.spyOn(Date, "now").mockReturnValue(t + REVIEWS_CACHE_MS - 1000);
+    await loadPublicReviews("CS", "124", fetcher);
+    expect(f).toHaveBeenCalledTimes(2);
+    later.mockReturnValue(t + REVIEWS_CACHE_MS + 1000);
+    await loadPublicReviews("CS", "124", fetcher);
+    expect(f).toHaveBeenCalledTimes(3);
+    later.mockRestore();
+    // the browser's own cache never answers for it either
+    expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].cache).toBe("no-store");
+    forgetPublicReviews();
   });
 
   it("loadReviewSummaries reads every course's averages in one request, keyed by code, and retries after a failure (#133)", async () => {

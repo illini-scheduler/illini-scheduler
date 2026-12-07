@@ -101,10 +101,13 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
 **Students' data and AI**
 
 - Everything a student enters stays in their browser and their share link. No page sends it to a server or calls an
-  AI API. The one exception is a review the student posts (#132): it goes through `POST /v1/reviews` to
+  AI API. There are two exceptions. A review the student posts (#132) goes through `POST /v1/reviews` to
   `private.reviews` in Supabase after a Google sign-in with an @illinois.edu address. Only a keyed hash of the address
   is stored, never the address, the sign-in is deleted after posting, and anyone sees reviews only through the
-  `course_reviews` views, which never show who wrote a review (docs/BACKEND.md, DECISIONS D86, D100, D101).
+  `course_reviews` views, which never show who wrote a review (docs/BACKEND.md, DECISIONS D86, D100, D101). And
+  when a student presses "Show the next buses there" (#97), the location of one MTD stop from the public timetable, the
+  stop nearest their class, goes to `GET /v1/departures`: never their schedule, classes, home or position, and it is
+  never logged (DECISIONS D132.4, D133; approved by the owner).
 - The MCP server and the API keep nothing between requests and never log the arguments of a call.
 
 **When something breaks**

@@ -28,7 +28,8 @@ update this page in the same pull request.
   form and the terms say so, D134.5), but can delete it on the Your data page (#379) and post it again; deleting leaves
   a note of its course and term so limits still hold (D105.4). A review's grade never shows with it, only as counts by
   letter once 5 reviews of the course or professor give one (D134.2), but someone watching the counts as a new review
-  appears can tell its letter. Grades are what students say they got, not checked against anything.
+  appears can tell its letter. Grades are what students say they got, not checked against anything. A review deleted
+  on another device or tab can still show on a page already open for up to a minute (D135).
   The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
   questions may still change (D84, #131). A comment with an email address or phone number is refused, including ten
   digits in a row and addresses spelled out ("netid at illinois dot edu"), and curse words and slurs are starred out

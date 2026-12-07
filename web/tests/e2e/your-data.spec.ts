@@ -208,3 +208,27 @@ test("a link carrying someone else's sign-in isn't used: only a sign-in this tab
   expect(await page.evaluate(() => sessionStorage.getItem("illini-scheduler:sign-in:v1"))).toBeNull();
   expect(page.url()).not.toContain("access_token");
 });
+
+test("a review deleted on Your data is gone from the course page opened next, without a reload", async ({ page }) => {
+  const b = await backend(page);
+  // sign in from the course page and come back to it, so the page stays open from here on
+  await page.goto("./sign-in/?back=%2Fcourse%2FCS%2F124%2F");
+  await page.getByTestId("sign-in").getByRole("button", { name: "Sign in with Google" }).click();
+  await expect(page).toHaveURL(/\/course\/CS\/124\/$/);
+  const reviews = page.getByTestId("student-reviews").getByTestId("public-review");
+  await expect(reviews).toHaveCount(1);
+  await expect(reviews.first()).toContainText("Start the MPs early.");
+  // to Your data inside the same page (no reload), and delete it
+  await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Your data" }).click();
+  const review = page.getByTestId("my-review");
+  await review.getByRole("button", { name: "Delete this review" }).click();
+  await review.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByTestId("your-data-msg")).toHaveText("Deleted your review of CS 124.");
+  expect(b.deleted).toEqual([ID]);
+  // back to the course page the way a student goes, by history and not a reload: the review must not come back
+  await page.goBack();
+  await expect(page).toHaveURL(/\/course\/CS\/124\/$/);
+  await expect(page.getByTestId("student-reviews")).toBeVisible();
+  await expect(page.getByTestId("student-reviews").getByTestId("public-review")).toHaveCount(0);
+  await expect(page.getByTestId("student-reviews")).not.toContainText("Start the MPs early.");
+});

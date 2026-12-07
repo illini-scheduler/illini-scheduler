@@ -634,21 +634,37 @@ export type PublicReview = {
   course_tags?: string[];
 };
 
-const publicReviews = new Map<string, Promise<PublicReview[] | null>>();
-/** A course's approved reviews, read once per page; null when they can't be read. */
+/** How long a read of the public review views is reused. A review deleted from another tab or device is gone here within this. */
+export const REVIEWS_CACHE_MS = 60_000;
+type Read<T> = { p: Promise<T | null>; at: number };
+const reads = new Map<string, Read<unknown>>();
+/** One read per key, kept for REVIEWS_CACHE_MS and never when it failed, so the next ask tries again. */
+function cachedRead<T>(key: string, load: () => Promise<T | null>): Promise<T | null> {
+  const old = reads.get(key) as Read<T> | undefined;
+  if (old && Date.now() - old.at < REVIEWS_CACHE_MS) return old.p;
+  const entry: Read<T> = { p: load(), at: Date.now() };
+  reads.set(key, entry);
+  void entry.p.then((x) => x === null && reads.get(key) === entry && reads.delete(key));
+  return entry.p;
+}
+/**
+ * Forget every review read made on this page. Called when the student deletes or posts a review, so the course page
+ * they open next shows what the database holds now, not the list read before (a deleted review must be gone everywhere).
+ */
+export function forgetPublicReviews(): void {
+  reads.clear();
+}
+// no-store: the views change whenever a review is posted or deleted, so the browser's own cache must not answer
+const readView = (path: string, fetcher: typeof fetch) => fetcher(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: PUBLISHABLE_KEY }, cache: "no-store" });
+
+/** A course's approved reviews; null when they can't be read. Reused for REVIEWS_CACHE_MS, and forgotten when the student deletes or posts one. */
 export function loadPublicReviews(s: string, n: string, fetcher: typeof fetch = fetch): Promise<PublicReview[] | null> {
-  const k = `${s} ${n}`;
-  let p = publicReviews.get(k);
-  if (!p) {
+  return cachedRead(`reviews ${s} ${n}`, () => {
     const q = new URLSearchParams({ subject: `eq.${s}`, number: `eq.${n}`, select: "*" });
-    p = fetcher(`${SUPABASE_URL}/rest/v1/course_reviews?${q}`, { headers: { apikey: PUBLISHABLE_KEY } })
+    return readView(`course_reviews?${q}`, fetcher)
       .then((r) => (r.ok ? (r.json() as Promise<PublicReview[]>) : null))
       .catch(() => null);
-    publicReviews.set(k, p);
-    // a failed read is tried again next time
-    void p.then((x) => x === null && publicReviews.delete(k));
-  }
-  return p;
+  });
 }
 
 /** One course's averages over its approved reviews (the public.course_review_summaries view, D101). */
@@ -663,19 +679,16 @@ export type ReviewSummary = {
   again_percent: number;
 };
 
-let summaries: Promise<Map<string, ReviewSummary> | null> | null = null;
-/** Every course's review summary, keyed "CS 124", read once per page; null when they can't be read, and tried again
- * next time. The view has a row only for courses with a review, so it stays one small request (#133). */
+/** Every course's review summary, keyed "CS 124"; null when they can't be read, and tried again next time. The view
+ * has a row only for courses with a review, so it stays one small request (#133). Reused like loadPublicReviews. */
 export function loadReviewSummaries(fetcher: typeof fetch = fetch): Promise<Map<string, ReviewSummary> | null> {
-  if (!summaries) {
+  return cachedRead("summaries", () => {
     const q = new URLSearchParams({ select: "subject,number,reviews,hours,difficulty,again_percent" });
-    summaries = fetcher(`${SUPABASE_URL}/rest/v1/course_review_summaries?${q}`, { headers: { apikey: PUBLISHABLE_KEY } })
+    return readView(`course_review_summaries?${q}`, fetcher)
       .then((r) => (r.ok ? (r.json() as Promise<ReviewSummary[]>) : null))
       .then((rows) => (rows ? new Map(rows.map((x) => [`${x.subject} ${x.number}`, x])) : null))
       .catch(() => null);
-    void summaries.then((x) => x === null && (summaries = null));
-  }
-  return summaries;
+  });
 }
 
 /** What students said about one professor in a course, from the reviews that name them (#155). */
@@ -860,18 +873,12 @@ export function gradeShares(g: GradeCounts): [string, number][] {
   return GRADE_GROUPS.filter(([k]) => g[k] > 0).map(([k, label]) => [label, Math.round((100 * g[k]) / g.graded)]);
 }
 
-const gradeRows = new Map<string, Promise<GradeCounts[] | null>>();
-/** A course's grade counts (the whole course, and each professor with enough), read once per page; null when they can't be read. */
+/** A course's grade counts (the whole course, and each professor with enough); null when they can't be read. Reused like loadPublicReviews. */
 export function loadReviewGrades(s: string, n: string, fetcher: typeof fetch = fetch): Promise<GradeCounts[] | null> {
-  const k = `${s} ${n}`;
-  let p = gradeRows.get(k);
-  if (!p) {
+  return cachedRead(`grades ${s} ${n}`, () => {
     const q = new URLSearchParams({ subject: `eq.${s}`, number: `eq.${n}`, select: "*" });
-    p = fetcher(`${SUPABASE_URL}/rest/v1/course_review_grades?${q}`, { headers: { apikey: PUBLISHABLE_KEY } })
+    return readView(`course_review_grades?${q}`, fetcher)
       .then((r) => (r.ok ? (r.json() as Promise<GradeCounts[]>) : null))
       .catch(() => null);
-    gradeRows.set(k, p);
-    void p.then((x) => x === null && gradeRows.delete(k));
-  }
-  return p;
+  });
 }
