@@ -123,20 +123,13 @@ The deploy job also makes sure the function secret `REVIEWER_HASH_KEY` exists, a
 `openssl rand -hex 32` the first time. The value is never printed and never in the repository. Don't change it once
 reviews are posted: every student would then get a new hash, and could review a course and term again.
 
-**Live bus times** (`GET /v1/departures`, #97) need the function secret `MTD_API_KEY`: the key MTD's developer site
-(mtd.dev, account, API keys; API version 3, in preview) issues to the project owner. An admin sets it once, from their own terminal or the dashboard
-(Edge Functions, Secrets), never in an issue, a chat or the repository:
-
-```sh
-npx supabase secrets set MTD_API_KEY=<the key> --project-ref gdohyixadwipbmeennlt
-```
-
-MTD gives the key 100 requests an hour (mtd.dev account page, "Maximum Requests / Hour"), so the function
-makes at most 90 an hour and 10 a minute. If MTD grants more (write contact@mtd.dev),
-set the function secret `MTD_CALLS_PER_HOUR` to the new limit less a few spare.
-
-Without it the endpoint answers 503 and the site's Getting there tab says live times aren't available. The function
-logs which MTD call failed (`{"departures":"stops 401"}`: a rejected key shows up as 401; keys from the old developer.mtd.org (API version 2.2) don't work), never a location or the key. To check it: `curl "$API/v1/departures?lat=40.1097&lon=-88.2272"`.
+**Live bus times** (`GET /v1/departures`, #97) need no secret: they read MTD's public realtime feed
+(`https://gtfs-rt.mtd.org/trip-updates`) and, once a day per instance, the routes, trips and stops in its static zip
+(`https://mtd.dev/gtfs.zip`, 2.7 MB). The first request after a cold start takes about a second for that download. The
+function logs which step failed (`{"departures":"feed 500"}`, `gtfs 404`, `feed unreadable`, `feed stale`: MTD hasn't
+updated the feed for 2 minutes), never a location, and the tab then says live times aren't available. To check it:
+`curl "$API/v1/departures?lat=40.110364&lon=-88.226834"` (Illini Union; any stop in `transit.json` works). The old
+secret `MTD_API_KEY` (D132.6) is no longer read and can be deleted from the dashboard.
 
 
 ## Limits

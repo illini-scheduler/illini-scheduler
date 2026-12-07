@@ -825,24 +825,22 @@ minutes.
 `GET /v1/departures?lat=&lon=` answers the next MTD buses at a timetable stop (#97, DECISIONS D132). The schedule
 builder's Getting there tab calls it when a student asks, with the location of the timetable's stop nearest their
 class (`transit.json` `stops`), never their own. `lat` and `lon` must be a stop in `transit.json` (to 4 decimals, about
-11 m). The API finds the MTD stop within 150 m of it, asks MTD's live API with its own key, and answers the same stop
-from one read for 2 minutes (MTD asks for no more than one a minute, and our key has 100 requests an hour). Each server
-instance makes at most 90 calls an hour to MTD and 10 in a minute, and one address can cause at most 4 a minute and 15
-an hour (answers from the cache cost none). Don't call it in a loop, and
-show `credit` next to the times.
+11 m). The API finds the MTD boarding point within 150 m of it and lists the buses MTD's public realtime feed
+(`gtfs-rt.mtd.org`, no key) says are coming to it. The feed is read at most every 15 seconds per server instance, however
+many students ask, so there is no limit to spend, but don't call it in a loop. Show `credit` next to the times.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `stop` | object | `id` (MTD's stop point, like `IU:1`), `name`, `lat`, `lon` |
-| `read_at` | string | When MTD was read (ISO 8601, UTC) |
-| `departures[]` | object | Up to 6 in the next hour, soonest first: `route` ("22 Illini"), `color` and `text_color` ("#5a1d5a", or "" when MTD gave none), `headsign`, `minutes` (0 when due), `expected` and `scheduled` (ISO 8601 with MTD's offset), `live` |
-| `departures[].live` | boolean | false when MTD isn't tracking the bus: `expected` is then the timetable's time, and the site says "scheduled" |
+| `stop` | object | `id` (MTD's boarding point, like `IU:1`), `name`, `lat`, `lon` |
+| `read_at` | string | When MTD made the feed this answer comes from (ISO 8601, UTC); up to about 15 seconds before the request |
+| `departures[]` | object | Up to 6 in the next hour, soonest first: `route` ("22 Illini"), `color` and `text_color` ("#5a1d5a", or "" when MTD gave none), `headsign` ("North to Lincoln Square"), `minutes` (whole minutes, 0 when due), `expected` (ISO 8601, UTC) |
 | `credit` | string | "Data provided by MTD. Illini Scheduler not affiliated with MTD": MTD's license asks for this line next to its data, so show it with the times |
-| `note` | string | That it was read when asked, and that buses run late |
+| `note` | string | That only buses MTD is tracking are listed, and that buses run late |
 
-400 when `lat` or `lon` is missing or outside the Champaign-Urbana area, 404 when it isn't one of the timetable's stops
-(MTD isn't asked) or MTD has no stop within 150 m, and 503 with `Retry-After: 60` when MTD didn't answer or the server has no MTD key. Answers can be
-cached for 60 seconds.
+Only tracked buses are listed: a bus MTD isn't tracking, a detour or a cancelled trip isn't there, so an empty list
+doesn't mean no bus runs. 400 when `lat` or `lon` is missing or outside the Champaign-Urbana area, 404 when it isn't one
+of the timetable's stops (MTD isn't asked) or MTD has no stop within 150 m, and 503 with `Retry-After: 60` when MTD's
+feed didn't answer, was unreadable or hasn't been updated for 2 minutes. Answers can be cached for 7 seconds.
 
 ### Posting a review
 

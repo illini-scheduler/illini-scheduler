@@ -30,7 +30,7 @@ export type ApiOptions = {
   reviews?: ReviewConfig;
   /** reads Course Explorer for GET /v1/seats and the MCP server's check_seats (web/lib/seats.ts); without it, both answer 503 */
   seats?: SeatChecker;
-  /** asks MTD for GET /v1/departures (web/lib/departures.ts, #97); without it, that answers 503 */
+  /** reads MTD's realtime feed for GET /v1/departures (web/lib/departures.ts, #97); without it, that answers 503 */
   departures?: DepartureChecker;
 };
 
@@ -198,11 +198,11 @@ const ROUTES: Route[] = [
     },
   },
   {
-    // the next MTD buses at a timetable stop (#97, D132); a stop is asked about at most every 2 minutes
+    // the next MTD buses at a timetable stop (#97, D132), from MTD's realtime feed, which is read at most every 15 seconds
     method: "GET",
     path: /^\/v1\/departures$/,
     limited: true,
-    run: async ({ request, url, departures, asker }) => {
+    run: async ({ url, departures, asker }) => {
       if (!departures) return error(503, "Live bus times aren't turned on on this server yet.");
       const coord = (name: string) => {
         const v = url.searchParams.get(name);
@@ -211,7 +211,7 @@ const ROUTES: Route[] = [
       const lat = coord("lat");
       const lon = coord("lon");
       if (lat === null || lon === null) return error(400, "Give lat and lon of a stop, like ?lat=40.1097&lon=-88.2272.");
-      // only the timetable's own stops, so the places that reach MTD are a few hundred, not every point in town
+      // only the timetable's own stops: the places asked about are a few hundred, not every point in town
       const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
       let stops: [string, number, number][];
       try {
@@ -221,16 +221,16 @@ const ROUTES: Route[] = [
       }
       if (!stops.some(([, a, o]) => r4(a) === r4(lat) && r4(o) === r4(lon))) return error(404, "That isn't one of the timetable's stops (transit.json).");
       // nothing about where was asked is logged
-      const a = await departures(lat, lon, caller(request));
+      const a = await departures(lat, lon);
       if (a.ok) {
         const body: DepartureAnswer = {
           stop: a.stop,
           read_at: a.read_at,
           departures: a.departures,
           credit: MTD_CREDIT,
-          note: "Read from MTD's live API when asked, and kept for 2 minutes. A departure with live: false is MTD's timetable time, not a tracked bus. Buses run late: check MTD before you rely on one.",
+          note: "Read from MTD's live feed when asked. Only buses MTD is tracking are listed: a bus it isn't tracking, or a detour, isn't here. Buses run late: check MTD before you rely on one.",
         };
-        return json(body, 200, { "Cache-Control": `public, max-age=${DEPARTURE_CACHE_MS / 2000}` });
+        return json(body, 200, { "Cache-Control": `public, max-age=${Math.floor(DEPARTURE_CACHE_MS / 2000)}` });
       }
       if (a.reason === "busy") return error(503, a.message, { "Retry-After": "60" });
       return error(a.reason === "missing" ? 404 : 400, a.message);
