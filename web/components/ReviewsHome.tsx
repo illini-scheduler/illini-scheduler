@@ -295,7 +295,7 @@ export function ReturnedReport() {
 
 /**
  * One approved review from the public view: its quality and tags first (the course's, then the professor's), then the
- * answers and the comment. Never a grade: grades only show as totals (GradeSummary, D133).
+ * answers and the comment. Never a grade: grades only show as totals (GradeSummary, D134).
  */
 export function PublicCard({ r, profName = null }: { r: PublicReview; profName?: string | null }) {
   return (

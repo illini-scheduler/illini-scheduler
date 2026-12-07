@@ -167,7 +167,7 @@ describe("POST /v1/reviews", () => {
     expect(cfg.store).not.toHaveBeenCalled();
   });
 
-  it("refuses a review with no professor when the Reviews page lists the course's (D133.7)", async () => {
+  it("refuses a review with no professor when the Reviews page lists the course's (D134.7)", async () => {
     const { cfg, post } = setup();
     const res = await post(review({ professor: null }));
     expect(res.status).toBe(400);

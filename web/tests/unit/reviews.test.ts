@@ -99,7 +99,7 @@ describe("missing", () => {
     expect(missing(draft({ courseTags: ["Clear lectures"] }))).toEqual(["at most 5 of the listed course tags"]);
     expect(missing(draft({ courseTags: [...COURSE_TAGS.good, ...COURSE_TAGS.bad] }))).toEqual(["at most 5 of the listed course tags"]);
   });
-  it("needs the professor only when the form lists the course's professors (D133.7)", () => {
+  it("needs the professor only when the form lists the course's professors (D134.7)", () => {
     expect(missing(draft({ prof: null }), 2)).toEqual([PROF_GAP]);
     expect(missing(draft({ prof: null, term: "" }), 2)).toEqual(["the term you took it", PROF_GAP]);
     expect(missing(draft({ prof: "challen|geoffrey" }), 2)).toEqual([]);
@@ -593,7 +593,7 @@ describe("sorting and filtering reviews (#426)", () => {
   });
 });
 
-describe("grades reviewers gave (#426, D133)", () => {
+describe("grades reviewers gave (#426, D134)", () => {
   const row: GradeCounts = { subject: "CS", number: "124", professor: null, graded: 12, a: 7, b: 3, c: 1, d: 0, f: 0, pass: 0, withdrew: 1 };
 
   it("shows shares by letter, leaving out letters nobody gave", () => {

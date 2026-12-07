@@ -123,16 +123,13 @@ The deploy job also makes sure the function secret `REVIEWER_HASH_KEY` exists, a
 `openssl rand -hex 32` the first time. The value is never printed and never in the repository. Don't change it once
 reviews are posted: every student would then get a new hash, and could review a course and term again.
 
-**Live bus times** (`GET /v1/departures`, #97) need the function secret `MTD_API_KEY`: the key MTD's developer site
-(developer.mtd.org) issues to the project owner. An admin sets it once, from their own terminal or the dashboard
-(Edge Functions, Secrets), never in an issue, a chat or the repository:
-
-```sh
-npx supabase secrets set MTD_API_KEY=<the key> --project-ref gdohyixadwipbmeennlt
-```
-
-Without it the endpoint answers 503 and the site's Getting there tab says live times aren't available. The function
-logs which MTD call failed (`{"departures":"getstopsbylatlon 401"}`: a rejected key shows up as 401), never a location or the key. To check it: `curl "$API/v1/departures?lat=40.1097&lon=-88.2272"`.
+**Live bus times** (`GET /v1/departures`, #97) need no secret: they read MTD's public realtime feed
+(`https://gtfs-rt.mtd.org/trip-updates`) and, once a day per instance, the routes, trips and stops in its static zip
+(`https://mtd.dev/gtfs.zip`, 2.7 MB). The first request after a cold start takes about a second for that download. The
+function logs which step failed (`{"departures":"feed 500"}`, `gtfs 404`, `feed unreadable`, `feed stale`: MTD hasn't
+updated the feed for 2 minutes), never a location, and the tab then says live times aren't available. To check it:
+`curl "$API/v1/departures?lat=40.110364&lon=-88.226834"` (Illini Union; any stop in `transit.json` works). The old
+secret `MTD_API_KEY` (D133.2) is no longer read and can be deleted from the dashboard.
 
 
 ## Limits
@@ -177,7 +174,7 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
   `https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
   without the reviewer, the status, the grade or when it was posted, and `id` is random. Since D101 every approved
   review shows, with its term and professor. `public.course_review_grades` counts the grades reviews gave by letter,
-  for a course (`professor` null) and each professor in it, only once 5 approved reviews give one (D133.2). The Reviews page and course pages read `course_reviews` with the publishable key
+  for a course (`professor` null) and each professor in it, only once 5 approved reviews give one (D134.2). The Reviews page and course pages read `course_reviews` with the publishable key
   (`web/lib/backend.ts`), and the gen-ed finder reads every row of `course_review_summaries` once a visit for its
   Student reviews column (#133).
 

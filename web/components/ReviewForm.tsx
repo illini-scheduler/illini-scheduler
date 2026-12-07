@@ -46,7 +46,7 @@ import type { Course, SearchIndex } from "@/lib/types";
 const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
 /**
  * Answers a review needs: course, term, quality, hours, major, attendance, difficulty and would-take-again
- * (lib/reviews.ts missing), and the professor when the course lists any (D133.7).
+ * (lib/reviews.ts missing), and the professor when the course lists any (D134.7).
  */
 const REQUIRED = 8;
 
@@ -588,8 +588,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
             </button>
             <p className="min-w-0 flex-1 text-sm text-muted">
               {/*
-                Posted reviews can't be edited (#426, DECISIONS D133.5, LIMITATIONS.md). If you add a way to edit a posted
-                review, remove this note, and update D133.5, LIMITATIONS.md ("Reviews prove a student, not the class") and
+                Posted reviews can't be edited (#426, DECISIONS D134.5, LIMITATIONS.md). If you add a way to edit a posted
+                review, remove this note, and update D134.5, LIMITATIONS.md ("Reviews prove a student, not the class") and
                 the terms page's "No edits" rule to match.
               */}
               <span className="font-semibold text-ink" data-testid="no-edit-note">
@@ -634,7 +634,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                 onEdit={() => edit(d)}
                 onDelete={() => setDrafts(deleteDraft(drafts, draftKey(d)))}
                 onPost={() => {
-                  // saved before quality was asked (#426), or with no professor (D133.7): the form asks first
+                  // saved before quality was asked (#426), or with no professor (D134.7): the form asks first
                   if (d.quality === null || d.prof === null) {
                     edit(d);
                     return setMsg(d.quality === null ? "Add how good the class was (1 to 5), then post it." : "Pick the professor you had, then post it.");

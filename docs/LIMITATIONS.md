@@ -25,11 +25,11 @@ update this page in the same pull request.
   (BACKEND.md, Moderating reviews; #383). The target is a check within 2 days, kept by volunteers, so it can take
   longer. Reviews show at once with their term and
   professor (D101), so in a small class a review may point to who wrote it. A student can't edit a posted review (the
-  form and the terms say so, D133.5), but can delete it on the Your data page (#379) and post it again; deleting leaves
+  form and the terms say so, D134.5), but can delete it on the Your data page (#379) and post it again; deleting leaves
   a note of its course and term so limits still hold (D105.4). A review's grade never shows with it, only as counts by
-  letter once 5 reviews of the course or professor give one (D133.2), but someone watching the counts as a new review
+  letter once 5 reviews of the course or professor give one (D134.2), but someone watching the counts as a new review
   appears can tell its letter. Grades are what students say they got, not checked against anything. The professor
-  is required where the course lists any (D133.7), but the list is who teaches it now or taught it in the last 3
+  is required where the course lists any (D134.7), but the list is who teaches it now or taught it in the last 3
   years in the GPA data, which lags a term, so a professor new last term may be missing and can't be picked.
   The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
   questions may still change (D84, #131). A comment with an email address or phone number is refused, including ten
@@ -83,10 +83,7 @@ update this page in the same pull request.
   centre, not its entrances.
 - **Getting there** (#96) uses MTD's published timetable, one bus and no transfers. MTD publishes one term at a time, so
   next term's trips use this term's times until MTD publishes the next. Walking times are straight-line estimates.
-  Buses run late, and the timetable can't see detours or cancellations. "Buses right now" (#97) shows MTD's live next
-  buses at the stop nearest the class you're in or going to, only during the term and only when you press the button;
-  it's the stop's answer for the last minute, `scheduled` marks a bus MTD isn't tracking, and it says live times
-  aren't available when MTD or the server's key isn't answering. It doesn't plan with them: the trips above still use
+  Buses run late, and the timetable can't see detours or cancellations. "Buses right now" (#97) shows the next buses MTD is tracking at the stop nearest the class you're in or going to, only during the term and only when you press the button (or Refresh); it's the stop as MTD's realtime feed had it up to 15 seconds ago. A bus MTD isn't tracking, a detour or a cancelled trip isn't there, so "none due" doesn't mean none runs, and it says live times aren't available when MTD's feed isn't answering. It doesn't plan with them: the trips above still use
   the timetable. Bike times use the same
   straight-line estimate at 15 km/h plus 2 minutes to lock up, so hills, lights and finding a rack aren't counted.
   Driving isn't shown: campus parking needs a permit or a paid spot, and the time is mostly finding one (D110).
@@ -133,7 +130,7 @@ update this page in the same pull request.
 
 ## Best pick score
 
-- **The score is curved (D134).** A score is the weighted average stretched about 1.4 to 1.5 times its distance from
+- **The score is curved (D135).** A score is the weighted average stretched about 1.4 to 1.5 times its distance from
   50, so 88 means "among the best here", not "88% good", and two scores 10 apart were about 7 apart before the curve.
 - **Awards are the campus lists only.** Teachers Ranked as Excellent (to Summer 2025) and the ISG FLEX Award (from
   Fall 2025), since Fall 2020, at most 6 per professor, for any course they taught. Research, service and

@@ -529,7 +529,7 @@ test("a draft saved before quality was asked keeps, and Post it asks for quality
   await expect(form.getByRole("combobox", { name: "Course" })).toHaveValue("CS 124");
   expect(b.posted).toHaveLength(0);
   await form.getByRole("radio", { name: "3, good" }).check({ force: true });
-  // it named no professor, and CS 124 lists some: the form asks for one (D133.7)
+  // it named no professor, and CS 124 lists some: the form asks for one (D134.7)
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("alert")).toHaveText("Add the professor you had.");
   expect(b.posted).toHaveLength(0);
@@ -539,7 +539,7 @@ test("a draft saved before quality was asked keeps, and Post it asks for quality
   expect(b.posted[0]).toMatchObject({ quality: 3, hours: 8, professor: "challen|geoffrey" });
 });
 
-test("a draft with quality but no professor opens in the form, which asks for the professor (D133.7)", async ({ page }) => {
+test("a draft with quality but no professor opens in the form, which asks for the professor (D134.7)", async ({ page }) => {
   await page.addInitScript(() => {
     const d = { s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, quality: 4, grade: null, courseTags: [], tags: [], comment: "", saved: "2026-12-01" };
     if (!localStorage.getItem("illini-scheduler:reviews:v1")) localStorage.setItem("illini-scheduler:reviews:v1", JSON.stringify([d]));

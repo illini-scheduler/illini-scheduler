@@ -5,7 +5,7 @@
 //   experience   terms the professor has taught this course, and the workload per credit hour reviews report
 //   consistency  the professor's grades fall against spring, and year to year
 //   trend        points off only for a statistically significant decline over 4 or more terms
-// Then a curve (D134): the weighted average is stretched around 50, so with no reviews the best picks land in the high
+// Then a curve (D135): the weighted average is stretched around 50, so with no reviews the best picks land in the high
 // 80s instead of the mid 70s. The stretch eases a little over a professor's first 20 reviews, as their stars replace
 // the neutral 50 likeability starts at, and then stays: a professor rated 4 stars or more stays in the high 80s.
 // Every setting is in SCORE_CONFIG. The formula and the reasons are in docs/DECISIONS.md (D119, replacing D13.18).
@@ -54,7 +54,7 @@ export const SCORE_CONFIG = {
   /** a review's 0 to 100: would take again, and good tags against bad ones */
   W_AGAIN: 0.7,
   W_TAGS: 0.3,
-  /** once reviews rate the class 1 to 5 (D133.1, D134.3): quality, would take again and tags; they add up to 1 */
+  /** once reviews rate the class 1 to 5 (D134.1, D135.3): quality, would take again and tags; they add up to 1 */
   W_Q_QUALITY: 0.45,
   W_Q_AGAIN: 0.35,
   W_Q_TAGS: 0.2,
@@ -113,7 +113,7 @@ export const SCORE_CONFIG = {
   /** written summaries of reviews only from this many reviews of a course */
   MIN_REVIEWS: 4,
 
-  // The curve (D134). shown = PIVOT + (average - PIVOT) * stretch, kept to 0 to 100. With no reviews the stretch is
+  // The curve (D135). shown = PIVOT + (average - PIVOT) * stretch, kept to 0 to 100. With no reviews the stretch is
   // CURVE_STRETCH: today's highest average (75) shows as 88, a typical 62 as 68, and anything under 50 goes lower. It
   // eases in a straight line to CURVE_FLOOR at CURVE_REVIEWS reviews (where the review weights stop changing, D119)
   // and stays there, so more good reviews never lower a score. Easiness rarely passes 0.8, so without the floor a
@@ -181,7 +181,7 @@ export type ScorePart = {
 
 /**
  * `penalty`: points taken off for a significant decline (trend), null when there's none. `curve`: the weighted average
- * before the curve, the stretch used, the curved value before any penalty, and a line saying so (D134); null when there's no score.
+ * before the curve, the stretch used, the curved value before any penalty, and a line saying so (D135); null when there's no score.
  */
 export type ScoreResult = {
   score: number | null;
@@ -280,7 +280,7 @@ export function awardScore(input: ScoreInput, priors: ScorePriors, cfg: ScoreCon
 /** Mean stars (1 to 5) on 0 to 100: QUALITY_ZERO is 0, QUALITY_FULL and up 100, so 4 stars is 86 and 3 is 57. */
 export const qualityScore = (q: number, cfg: ScoreConfig = SCORE_CONFIG) => 100 * clamp01((q - cfg.QUALITY_ZERO) / (cfg.QUALITY_FULL - cfg.QUALITY_ZERO));
 
-/** One review set on 0 to 100: with star ratings, mostly the stars (D134.3); without, would take again and the tags. */
+/** One review set on 0 to 100: with star ratings, mostly the stars (D135.3); without, would take again and the tags. */
 export function reviewScore(r: ReviewStats, cfg: ScoreConfig = SCORE_CONFIG): number {
   const tags = r.good + r.bad > 0 ? (100 * r.good) / (r.good + r.bad) : 50;
   if (r.quality != null) return cfg.W_Q_QUALITY * qualityScore(r.quality, cfg) + cfg.W_Q_AGAIN * r.againPercent + cfg.W_Q_TAGS * tags;
@@ -291,7 +291,7 @@ export function reviewScore(r: ReviewStats, cfg: ScoreConfig = SCORE_CONFIG): nu
 export const curveStretch = (n: number, cfg: ScoreConfig = SCORE_CONFIG) =>
   cfg.CURVE_STRETCH - (cfg.CURVE_STRETCH - cfg.CURVE_FLOOR) * Math.min(1, Math.max(0, n) / cfg.CURVE_REVIEWS);
 
-/** The curve (D134): a weighted average (0 to 100) stretched around CURVE_PIVOT for n reviews, kept to 0 to 100. */
+/** The curve (D135): a weighted average (0 to 100) stretched around CURVE_PIVOT for n reviews, kept to 0 to 100. */
 export const curved = (average: number, n: number, cfg: ScoreConfig = SCORE_CONFIG) =>
   Math.min(100, Math.max(0, cfg.CURVE_PIVOT + (average - cfg.CURVE_PIVOT) * curveStretch(n, cfg)));
 

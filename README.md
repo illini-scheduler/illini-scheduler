@@ -175,6 +175,7 @@ RMP, OSM, MTD  ──┘   (checks pass first)          (the JSON)       (this r
 | Rate My Professors (unofficial GraphQL) | Ratings, tags, snippets | Optional; cached 7 days; the site works without it |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) (Overpass API) | Where each building is | Cached 7 days; 97% of next term's in-person meetings; names that don't match go through `data/buildings.csv`. © OpenStreetMap contributors, ODbL |
 | [MTD GTFS feed](https://developer.mtd.org/) | Bus stops, routes and a normal week's times near campus (Getting there) | Downloaded weekly; one term at a time. Data provided by Champaign-Urbana Mass Transit District |
+| [MTD realtime feed](https://mtd.dev/) (`gtfs-rt.mtd.org`) and its [GTFS zip](https://mtd.dev/gtfs.zip) | The next buses MTD is tracking at a stop (Getting there, "Buses right now") | Read by the API when a student presses the button, at most every 15 seconds per server instance; the zip once a day; no key. Data provided by MTD. Illini Scheduler not affiliated with MTD |
 | [OpenFreeMap](https://openfreemap.org/) | Map tiles for the map of each day (Getting there) | Loaded in the browser only when a map is opened; free, no key. OpenFreeMap © OpenMapTiles, data from OpenStreetMap |
 | Student notes (`data/notes/*.yaml`) | Exam and grading notes | Added by a maintainer, each with a source |
 | [Academic Catalog](https://catalog.illinois.edu/) | Degree requirements (`data/degrees/*.yaml`) | 317 majors and concentrations and 127 minors, 2026-2027; 7 majors checked by hand |

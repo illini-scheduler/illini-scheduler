@@ -168,7 +168,7 @@ describe("reviews against awards", () => {
     expect(reviewShare(10)).toBeGreaterThan(reviewShare(9));
     expect(reviewShare(20)).toBeGreaterThan(reviewShare(19));
     expect(reviewShare(21)).toBe(reviewShare(80));
-    // the weights stop changing at 21; only the curve still fades (D134)
+    // the weights stop changing at 21; only the curve still fades (D135)
     const avg = (n: number) => scoreOf({ ...base, reviews: rv(n) }, priors).curve!.average;
     expect(avg(21)).toBe(avg(80));
   });
@@ -299,7 +299,7 @@ describe("workload", () => {
   });
 });
 
-describe("the curve (D134)", () => {
+describe("the curve (D135)", () => {
   it("stretches around 50 with no reviews: the highest average today (75) shows as 88, 62 as 68, 40 as 35", () => {
     expect(curveStretch(0)).toBe(SCORE_CONFIG.CURVE_STRETCH);
     expect(Math.round(curved(75, 0))).toBe(88);
@@ -332,7 +332,7 @@ describe("the curve (D134)", () => {
   });
 });
 
-describe("star ratings in the score (D134.3)", () => {
+describe("star ratings in the score (D135.3)", () => {
   it("count most once reviews have them: 4 stars is 86 of 100, 4.5 and up 100", () => {
     expect(Math.round(qualityScore(4))).toBe(86);
     expect(qualityScore(4.5)).toBe(100);

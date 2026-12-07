@@ -21,8 +21,8 @@ history).
   by term, stars, tag and professor; the choices stay in the link. A course page shows the average quality, the
   course tags picked most and the grades reviewers got (#426).
 - **Buses right now** in the schedule builder's Getting there tab: during the term, press **Show the next buses there**
-  to see MTD's live next buses at the stop nearest the class you're in or going to, refreshed each minute, with
-  buses MTD isn't tracking marked scheduled (#97).
+  to see the next buses MTD is tracking at the stop nearest the class you're in or going to, with a Refresh button
+  (#97). A bus MTD isn't tracking isn't listed.
 - **Your data** now says how to ask for your reviews to be deleted if you can't sign in: email the project address with your reviewer ID and a maintainer deletes them within 2 days (#380).
 - Degree checklist: a **Sample sequence** link next to a major's Catalog page opens the catalog's semester-by-semester
   plan for it (#393).
