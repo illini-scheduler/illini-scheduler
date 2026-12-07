@@ -178,7 +178,7 @@ function useReviewGrades(s: string, n: string): GradeCounts[] | null | undefined
 }
 
 /**
- * The grades reviewers say they got, for a course or one professor in it, as shares by letter (#426, D132). The view
+ * The grades reviewers say they got, for a course or one professor in it, as shares by letter (#426, D133). The view
  * has a row only once 5 reviews give a grade, so this shows nothing before then; a single review never shows its grade.
  */
 export function GradeSummary({ subject, number, professor = null }: { subject: string; number: string; professor?: string | null }) {

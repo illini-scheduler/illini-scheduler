@@ -2772,32 +2772,64 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
   it. `citl-watch.yml` already notices the new year and opens the issue (#109), and the newest year's tables stay in
   use until then.
 
+## Live bus departures (2026-12-07, issue #97)
+
+- **D132.1 The key stays in the API; the site asks the API.** MTD's live API needs a key (D50.1), so `GET /v1/departures`
+  (`web/lib/departures.ts`, bundled with the API like the seat checker, D115) asks MTD with the function secret
+  `MTD_API_KEY` and the site never sees it. Without the secret the endpoint answers 503 and the tab says live times
+  aren't available, so the timetable stays the fallback and is labelled scheduled, not live.
+- **D132.2 One stop, once a minute, only when asked.** MTD says not to poll a stop more than once a minute or fetch every
+  stop. A stop's departures are kept for 60 seconds per server instance (a failed read too, so a struggling MTD isn't
+  asked again at once), and the stop is looked up once a day with `GetStopsByLatLon`. Nothing runs on a schedule: a
+  student presses a button for one stop, and the page then asks again each minute while it's open and showing. The API's
+  usual 60 requests a minute per address applies on top.
+- **D132.3 Which stop.** The class you're in or going to today (the one in progress, else the next), during a day of
+  instruction (`inSession`: inside the term, outside its breaks), and the timetable's stop nearest its building within
+  the 8-minute walk the trips use (`nearestStop`). The timetable doesn't keep MTD's stop ids, so the site sends that
+  stop's coordinates and the API takes the MTD stop point within 150 m of them. The API only accepts coordinates that
+  are a stop in `transit.json` (to 4 decimals), so the places that can reach MTD are a few hundred, not every point in
+  town. Beyond that, a security review (2026-12-07) asked that no crowd of askers could spend the key's allowance: a
+  server instance makes at most 120 calls a minute to MTD and one address at most 12 of them (a second review point: a
+  single client must not be able to use up everyone's share), answering "busy" past either; being over our own limit is
+  never kept as a failed read, so the next ask tries again; coordinates are rounded before they key a cache; and each
+  cache drops its oldest entries past 500 rather than all of them. The address is only held for the minute, never logged.
+  Many addresses together can still use the 120, which is a Supabase-level problem, not this endpoint's.
+- **D132.4 What leaves the browser, and why that's allowed.** Only a stop's coordinates, from the public timetable, and
+  only after the button is pressed. Not the schedule, the courses, where the student lives or their position. The
+  stop does say which stop is nearest a class they have, so the privacy page lists it, with Supabase seeing the IP
+  address as for any request, and the API logs only which MTD call failed (a status number), never a location or the
+  key. This is a narrow exception to "everything a student enters stays in their browser", which the owner should
+  confirm before it ships.
+- **D132.5 Tracked or scheduled.** MTD's `is_monitored` is whether the bus is communicating. A departure without it
+  shows MTD's timetable time and the word "scheduled". iStop flags aren't shown: MTD's terms allow the logo only where
+  the API identifies an iStop, and nothing here needs it. MTD's credit line is shown with the times.
+
 ## Reviews: quality, grade, course tags, sort and filter (2026-12-07, #426)
 
-- **D132.1 Quality, required.** The form asks how good the class was overall, 1 (poor) to 5 (excellent), next to
+- **D133.1 Quality, required.** The form asks how good the class was overall, 1 (poor) to 5 (excellent), next to
   difficulty: a hard class can still be excellent, which "would you take it again" doesn't say. It's required on new
   reviews (`missing`, `postProblems`, and `post_review` refuses a review without it). Reviews posted before have none
   and show no stars; sorting by quality puts them last. A draft saved before it was asked is kept, and Post it opens it
   in the form to add quality first.
-- **D132.2 Grade, optional, only in totals.** A+ to F, P (pass or credit) or W (withdrew); the list starts on "Rather
+- **D133.2 Grade, optional, only in totals.** A+ to F, P (pass or credit) or W (withdrew); the list starts on "Rather
   not say". A grade is more personal than the other answers (#190), and reviews show at once with their term and
   professor (D101), so it is never shown with its review: `course_reviews` has no `grade`, and
   `course_review_grades` counts grades by letter (A+ to A- as A, and so on) for a course, and for each professor in it,
   only once 5 approved reviews in it give one (`MIN_GRADES`). The student sees their own grade on their copy and on
   Your data. Someone who watches a course page as reviews arrive can still tell a new review's letter from the change
   in the counts (LIMITATIONS.md).
-- **D132.3 Six course tags, apart from the professor's.** `COURSE_TAGS` in `web/lib/reviews.ts`, chosen by the
+- **D133.3 Six course tags, apart from the professor's.** `COURSE_TAGS` in `web/lib/reviews.ts`, chosen by the
   maintainer on 2026-12-07: Curved exams, Lots of reading, Participation and Projects in green; Lots of quizzes and
   Weekly homework in red. Up to 5, checked by `private.review_course_tags_ok`. They show before the professor's tags on
   a review, and a course page shows the 3 picked most.
-- **D132.4 Sort and filter.** The course page's Student reviews and the Reviews page's professor view sort by newest
+- **D133.4 Sort and filter.** The course page's Student reviews and the Reviews page's professor view sort by newest
   or oldest term, highest or lowest quality, hardest or easiest, and filter by term, fewest stars, a tag and (on the
   course page) the professor. Newest goes by the term the student took it: the views have no posting time (D86.4).
   Only what the reviews have is offered. The choices are in the link (`sort`, `term`, `stars`, `tag`, `by`; `by`
   because the Reviews page's `prof` already names the professor picked), so a filtered list can be shared.
-- **D132.5 No edits, and the form says so.** A posted review can't be changed. Next to Post review, in bold: "You
+- **D133.5 No edits, and the form says so.** A posted review can't be changed. Next to Post review, in bold: "You
   can't change a review once it's posted. To fix one, delete it on Your data and post it again." The terms page says
   the same under "No edits". Whoever adds a way to edit a posted review removes both, and updates this entry and
   LIMITATIONS.md; a comment beside the form's note says so.
-- **D132.6 Still one screen at 1280px (D84.7).** The grade sits next to the term and professor, quality next to
+- **D133.6 Still one screen at 1280px (D84.7).** The grade sits next to the term and professor, quality next to
   difficulty, the comment box is 3 rows and tag chips are 28px tall, so Post review stays above 800px with tags picked.

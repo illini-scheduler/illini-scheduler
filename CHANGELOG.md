@@ -19,7 +19,10 @@ history).
 - Reviews on a course page and on the Reviews page can be **sorted** by term, quality or difficulty and **filtered**
   by term, stars, tag and professor; the choices stay in the link. A course page shows the average quality, the
   course tags picked most and the grades reviewers got (#426).
-
+- **Buses right now** in the schedule builder's Getting there tab: during the term, press **Show the next buses there**
+  to see MTD's live next buses at the stop nearest the class you're in or going to, refreshed each minute, with
+  buses MTD isn't tracking marked scheduled (#97).
+- **Your data** now says how to ask for your reviews to be deleted if you can't sign in: email the project address with your reviewer ID and a maintainer deletes them within 2 days (#380).
 - Degree checklist: a **Sample sequence** link next to a major's Catalog page opens the catalog's semester-by-semester
   plan for it (#393).
 - **Top gen-eds** on the home page shows 4 top gen-ed courses at a time and moves to the next 4 every 5 seconds, over

@@ -108,6 +108,13 @@ export default function PrivacyPage() {
             put in share links or sent anywhere. The hall or building you pick as where you live, or the pin you drop (rounded to about 100
             m), is saved in your browser only, and never in links.
           </li>
+          <li data-testid="live-buses-privacy">
+            <strong>Live buses, when you press the button.</strong> &ldquo;Show the next buses there&rdquo; (Getting there) sends the location of
+            one MTD bus stop, the one nearest the class you&apos;re in or going to, to Illini Scheduler&apos;s API, which asks MTD for its next
+            buses with the project&apos;s own key. Your schedule, your classes, where you live and where you are aren&apos;t sent, and the API
+            keeps and logs nothing about the request. Like any web host, Supabase sees your IP address. Nothing is sent until you press the button;
+            after that the page asks again each minute while it&apos;s open.
+          </li>
           <li>
             <strong>Map tiles, when you open a map.</strong> &ldquo;Show Monday&apos;s map&rdquo; (Getting there) loads the map&apos;s streets and
             labels from <a target="_blank" rel="noopener noreferrer" className={LINK} href="https://openfreemap.org/">OpenFreeMap</a>, so like any web host it sees your IP address and
@@ -127,7 +134,15 @@ export default function PrivacyPage() {
             Supabase sees your IP address; the review server uses it only to count posts for a limit, in memory. Your review shows at once, with
             its term and professor, but never your grade: grades only show as counts by letter, once 5 reviews of the course (or of that
             professor) give one. Your data shows every row the database holds for you, exactly as stored, and deletes any of them; deleting a
-            review leaves a note of its course and term (not what it said) so limits still hold. Curse words and slurs are starred out before
+            review leaves a note of its course and term (not what it said) so limits still hold. If you can&apos;t sign in, email{" "}
+            <a className={LINK} href={`mailto:${CONTACT_EMAIL}`}>
+              {CONTACT_EMAIL}
+            </a>{" "}
+            with your reviewer ID, or the course, term and what each review said, and a maintainer deletes them within 2 days (
+            <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/blob/main/docs/BACKEND.md#deleting-for-a-student`}>
+              the steps
+            </a>
+            ). Curse words and slurs are starred out before
             your review is saved, and a maintainer checks every review someone reports, or that had a slur starred out.
           </li>
           <li>

@@ -1,5 +1,5 @@
 -- pgTAP tests for quality, grade and course tags on reviews (supabase/migrations/20261207000000_review_quality_grade.sql,
--- #426, DECISIONS D132).
+-- #426, DECISIONS D133).
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(19);

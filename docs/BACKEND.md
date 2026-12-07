@@ -123,6 +123,17 @@ The deploy job also makes sure the function secret `REVIEWER_HASH_KEY` exists, a
 `openssl rand -hex 32` the first time. The value is never printed and never in the repository. Don't change it once
 reviews are posted: every student would then get a new hash, and could review a course and term again.
 
+**Live bus times** (`GET /v1/departures`, #97) need the function secret `MTD_API_KEY`: the key MTD's developer site
+(developer.mtd.org) issues to the project owner. An admin sets it once, from their own terminal or the dashboard
+(Edge Functions, Secrets), never in an issue, a chat or the repository:
+
+```sh
+npx supabase secrets set MTD_API_KEY=<the key> --project-ref gdohyixadwipbmeennlt
+```
+
+Without it the endpoint answers 503 and the site's Getting there tab says live times aren't available. The function
+logs which MTD call failed (`{"departures":"getstopsbylatlon 401"}`: a rejected key shows up as 401), never a location or the key. To check it: `curl "$API/v1/departures?lat=40.1097&lon=-88.2272"`.
+
 
 ## Limits
 
@@ -166,7 +177,7 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
   `https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
   without the reviewer, the status, the grade or when it was posted, and `id` is random. Since D101 every approved
   review shows, with its term and professor. `public.course_review_grades` counts the grades reviews gave by letter,
-  for a course (`professor` null) and each professor in it, only once 5 approved reviews give one (D132.2). The Reviews page and course pages read `course_reviews` with the publishable key
+  for a course (`professor` null) and each professor in it, only once 5 approved reviews give one (D133.2). The Reviews page and course pages read `course_reviews` with the publishable key
   (`web/lib/backend.ts`), and the gen-ed finder reads every row of `course_review_summaries` once a visit for its
   Student reviews column (#133).
 
@@ -273,6 +284,33 @@ npx supabase db start                       # a local database with every migrat
 npx supabase test db                        # the pgTAP tests
 npx supabase db stop
 ```
+
+### Deleting for a student
+
+A student who can't sign in, or would rather not, asks at `illinischeduler@gmail.com` (#380). The Your data page
+(`/your-data/`) gives a signed-in student a link that fills in `Deletion request: reviewer <id>` as the subject, and
+the privacy and terms pages say the same. The target is the one for removal requests: every email answered within 2
+days. Never copy a request, a reviewer ID or the sender's address into a public issue.
+
+**With a reviewer ID** (64 hex characters). The ID only comes from signing in to Your data, so having it is enough to
+act on. In the SQL editor, as the project's owner:
+
+```sql
+-- what is stored under it (counts only)
+select (select count(*) from private.reviews where reviewer = '<64 hex>') as reviews,
+       (select count(*) from private.review_reports where reporter = '<64 hex>') as reports;
+
+-- delete every review and report under it; answers how many went
+select public.delete_my_rows('<64 hex>');
+```
+
+This is what the Delete all button on Your data runs. It leaves a note per deleted review in
+`private.review_deletions` (course, term and whether reports had hidden it, never what it said), and the notes go after
+a day, except for hidden reviews. Reply that it's done, with the count.
+
+**Without one.** Find the review by course, term and what it said (`select * from course_reviews where ...`) and
+`delete` it with `public.decide_review`, as under Moderating reviews. Don't look up or share which ID wrote it, and
+don't delete a review the sender can't tie to the course, term and comment they name.
 
 ### Starting the nightly runs
 

@@ -85,6 +85,10 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await account.click();
 
   await expect(page.getByTestId("reviewer-id")).toContainText(HASH);
+  await expect(page.getByTestId("delete-for-you").getByRole("link")).toHaveAttribute(
+    "href",
+    `mailto:illinischeduler@gmail.com?subject=Deletion%20request%3A%20reviewer%20${HASH}`,
+  );
   await expect(page.getByTestId("personal-columns")).toHaveText("None of these is a name, an email address, a NetID or an IP address.");
   const review = page.getByTestId("my-review");
   await expect(review.getByRole("heading")).toHaveText("CS 124, Fall 2026");
