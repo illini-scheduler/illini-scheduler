@@ -2967,6 +2967,9 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   #440 instead. A token from a person's account was turned down because it stops working when it expires or the
   person leaves. So a change the check finds fails the run, which emails the people watching Actions, and its summary
   shows the change for a person to post in a pull request. Incidents are resolved by hand meanwhile.
-- **D140.2 A deploy key later.** The `main` ruleset lets deploy keys through, and `status.yml` checks out with the
-  `STATUS_DEPLOY_KEY` secret when it's set. Deploy keys are off for the organization; once an owner turns them on, a
-  write key titled `status.yml` saved as that secret makes the workflow push again, with no other change.
+- **D140.2 A deploy key later, kept away from everything else.** The `main` ruleset lets deploy keys through, so the
+  key could push anything to `main`, force-pushes included. So it's a secret of the `status` environment (deployments
+  from `main` only), and only `status.yml`'s `publish` job reads it: that job runs from `main`, never runs
+  `tools/status.py` (the `status` job does, without the key or saved credentials), and stages only
+  `status/status.json`. Deploy keys are off for the organization; once an owner turns them on, a write key titled
+  `status.yml` saved there makes the workflow push again, with no other change. It must stay the only write deploy key.

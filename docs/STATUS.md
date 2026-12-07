@@ -77,8 +77,11 @@ When the check opens an incident, the workflow run fails once on purpose, so Git
 repository's Actions. The workflow can't commit to `main` yet (D140): the ruleset asks for a pull request, and in an
 organization GitHub Actions can't be let through it. So when the check finds a change (an incident to open or
 resolve), the run fails and its summary shows the change to `status/status.json`; a person posts it in a pull request
-(step 6). Once an organization owner turns on deploy keys, a write deploy key saved as the `STATUS_DEPLOY_KEY` secret
-lets the workflow push it itself: the `main` ruleset already lets deploy keys through.
+(step 6). Once an organization owner turns on deploy keys, a write deploy key saved as `STATUS_DEPLOY_KEY` lets the
+workflow push it itself: the `main` ruleset already lets deploy keys through. Save it as a secret of the `status`
+environment, with that environment's deployment branches set to `main` only, not as a repository secret, and keep it
+the only write deploy key. Only the `publish` job reads it: it runs from `main`, after the check, and pushes nothing but
+`status/status.json`.
 
 ## How to write updates
 

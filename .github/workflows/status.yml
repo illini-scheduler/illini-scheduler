@@ -2,7 +2,8 @@
 # looks at the live site, its course data, the API and the last deploy, opens an incident for a new problem and
 # resolves its own incidents once they pass again. Started by hand (Actions, or `gh workflow run status.yml -f ...`),
 # it posts what a person or an AI agent writes: a new incident, an update, a resolution with its report, or a banner.
-# It commits to main as GitHub Actions (the ruleset lets it through); status/** doesn't redeploy the site, which reads
+# A change is pushed to main only by the publish job, from main, with the status environment's deploy key; without the
+# key it fails and shows the change to post in a pull request (D140). status/** doesn't redeploy the site, which reads
 # the file live from GitHub.
 name: Status
 
@@ -52,12 +53,12 @@ jobs:
   status:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
     steps:
-      # with STATUS_DEPLOY_KEY (a deploy key the main ruleset lets through) the commit below can reach main; without
-      # it the checkout uses the job's token, which the ruleset refuses (D140)
       - uses: actions/checkout@v7
         with:
-          ssh-key: ${{ secrets.STATUS_DEPLOY_KEY }}
+          persist-credentials: false # this job never pushes
       - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - name: Run tools/status.py
@@ -84,31 +85,72 @@ jobs:
           esac
           python -m tools.status "${args[@]}" | tee out.txt
           grep -q '^opened ' out.txt && echo "opened=true" >> "$GITHUB_OUTPUT" || true
-      - name: Commit status/status.json to main
-        env:
-          ACTION: ${{ inputs.action || 'check' }}
-          ID: ${{ inputs.id }}
-          CAN_PUSH: ${{ secrets.STATUS_DEPLOY_KEY != '' }}
+      - name: Did status/status.json change?
+        id: diff
         run: |
-          git diff --quiet -- status/status.json && { echo "No change"; exit 0; }
-          if [ "$CAN_PUSH" != "true" ]; then
-            # no deploy key: say what changed and fail, so the people watching Actions post it in a pull request
-            { echo "## Post this in a pull request"; echo
-              echo "This workflow can't push to main (no STATUS_DEPLOY_KEY, docs/STATUS.md). Make the same change with"
-              echo "\`python -m tools.status\` on a branch and open a pull request:"; echo
-              echo '```diff'; git diff -- status/status.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::status/status.json changed but can't be pushed to main: post it in a pull request (run summary)"
-            exit 1
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add status/status.json
-          git commit -q -m "Status: ${ACTION}${ID:+ $ID}"
-          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
-          exit 1
+          mkdir -p out
+          if git diff --quiet -- status/status.json; then echo "No change"; echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          cp status/status.json out/status.json
+          git diff -- status/status.json > out/status.diff
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: status
+          path: out/
+          retention-days: 7
       # GitHub emails the people who watch this repository's Actions when a run fails: a new problem fails the run once
       - name: Tell maintainers about a new incident
         if: steps.run.outputs.opened == 'true'
         run: |
           echo "::error::The status check opened an incident. See status/status.json and docs/STATUS.md."
+          exit 1
+
+  # Pushes the one changed file to main with STATUS_DEPLOY_KEY, a secret of the status environment (deployments from
+  # main only), which the main ruleset lets through. Only from main, so a run started on another branch never gets the
+  # key. Without the key it fails and shows the change for a person to post in a pull request (D140).
+  publish:
+    needs: status
+    if: always() && needs.status.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: status
+    env:
+      HAS_KEY: ${{ secrets.STATUS_DEPLOY_KEY != '' }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: status
+          path: ${{ runner.temp }}/status
+      - name: Without the key, show the change to post in a pull request
+        if: env.HAS_KEY != 'true'
+        env:
+          DIFF: ${{ runner.temp }}/status/status.diff
+        run: |
+          { echo "## Post this in a pull request"; echo
+            echo "This workflow can't push to main without STATUS_DEPLOY_KEY (docs/STATUS.md). Make the same change with"
+            echo "\`python -m tools.status\` on a branch and open a pull request:"; echo
+            echo '```diff'; cat "$DIFF"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::status/status.json changed but can't be pushed to main: post it in a pull request (run summary)"
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          ssh-key: ${{ secrets.STATUS_DEPLOY_KEY }}
+      - name: Commit status/status.json to main
+        env:
+          ACTION: ${{ inputs.action || 'check' }}
+          ID: ${{ inputs.id }}
+          NEW: ${{ runner.temp }}/status/status.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            cp "$NEW" status/status.json # only this file is ever staged
+            git diff --quiet -- status/status.json && { echo "No change"; exit 0; }
+            git add status/status.json && git commit -q -m "Status: ${ACTION}${ID:+ $ID}"
+            git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
           exit 1
