@@ -278,7 +278,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   // what was sent: the answers and the professor's key, with the sign-in; nothing about who the student is in the body
   expect(b.posted).toHaveLength(1);
   const sent = b.posted[0];
-  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "grade", "hours", "major", "number", "professor", "quality", "subject", "tags", "term"]);
+  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "grade", "hours", "major", "number", "professor", "quality", "subject", "ta", "tags", "term"]);
   expect(sent).toMatchObject({
     subject: "CS",
     number: "124",
@@ -537,6 +537,25 @@ test("a draft saved before quality was asked keeps, and Post it asks for quality
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
   expect(b.posted[0]).toMatchObject({ quality: 3, hours: 8, professor: "challen|geoffrey" });
+});
+
+test("a class taught by a teaching assistant: pick it in the Professor list, and it's posted with no professor (D136)", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL);
+  await page.goto("./reviews/?write=1&course=CS124");
+  const form = page.getByRole("form", { name: "Write a review" });
+  await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Professor", { exact: true }).selectOption({ label: "A teaching assistant (TA)" });
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
+  await form.getByLabel("Hours a week on this class").fill("6");
+  await form.getByText("Major", { exact: true }).click();
+  await form.getByText("Required", { exact: true }).click();
+  await form.getByRole("radio", { name: "3, average" }).check({ force: true });
+  await form.getByText("Yes", { exact: true }).click();
+  await expect(form.getByText("Ready to post")).toBeVisible();
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  expect(b.posted[0]).toMatchObject({ professor: null, ta: true });
+  await expect(page.getByTestId("review-drafts")).toContainText("A teaching assistant");
 });
 
 test("a draft with quality but no professor opens in the form, which asks for the professor (D134.7)", async ({ page }) => {

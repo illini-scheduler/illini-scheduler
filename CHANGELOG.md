@@ -13,6 +13,9 @@ history).
 ### Added
 
 - Reviews now ask **which professor you had**: it's required whenever the course lists its professors.
+- Took a class with a **teaching assistant** instead of a professor? Pick **A teaching assistant (TA)** in the
+  Professor list. The review says so and can be filtered by it, and it doesn't count toward any professor's reviews or
+  score.
 - Reviews ask **how good the class was** (1 to 5 stars), your **grade** (optional, and never shown on your review:
   only as counts by letter once 5 students give one) and up to 5 **tags about the course** (Curved exams, Lots of
   reading, Participation, Projects, Lots of quizzes, Weekly homework). The form says a posted review can't be changed

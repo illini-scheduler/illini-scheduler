@@ -2913,3 +2913,15 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   would take again + 0.2 × % of picked tags that are good, where 1 star is 0 and 4.5 stars or more is 100
   (`qualityScore`). The mean is over the reviews that have stars. Reviews without any keep D119.4's 0.7 and 0.3. The
   likeability line in How the score is worked out shows the average stars.
+
+## Reviews: a class taught by a teaching assistant (2026-12-08)
+
+- **D136.1 "A teaching assistant (TA)" in the Professor list.** Some sections are taught by a TA, who isn't in the
+  course file, so the required professor (D134.7) left those students nothing true to pick. The form lists "A teaching
+  assistant (TA)" after the professors, for every course, including those that list no professor. The review is
+  posted with `professor` null and `ta` true (`private.reviews.ta`, which can't be true with a professor), so it counts
+  for the course but for no professor: not their reviews, grade totals or best pick score (`reviewStats` skips reviews
+  with no professor). The TA's name isn't asked: it isn't in any data we read, and naming a student could point to
+  them.
+- **D136.2 Shown and filtered.** A TA review shows "A teaching assistant" where a professor's name would be, and the
+  filter's Professor list offers it as `by=ta` once a review has it.

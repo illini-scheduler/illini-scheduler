@@ -30,6 +30,7 @@ import {
   type CourseProf,
   type PublicReview,
   type ReviewDraft,
+  TA_LABEL,
 } from "@/lib/reviews";
 import { readSession, saveSession } from "@/lib/session";
 import { CONTACT_EMAIL, removalMailto } from "@/lib/contact";
@@ -297,7 +298,9 @@ export function ReturnedReport() {
  * One approved review from the public view: its quality and tags first (the course's, then the professor's), then the
  * answers and the comment. Never a grade: grades only show as totals (GradeSummary, D134).
  */
-export function PublicCard({ r, profName = null }: { r: PublicReview; profName?: string | null }) {
+export function PublicCard({ r, profName: named = null }: { r: PublicReview; profName?: string | null }) {
+  // a review taken with a teaching assistant says so where a professor's name would be (D136)
+  const profName = named ?? (r.ta ? TA_LABEL : null);
   return (
     <li className="space-y-1 rounded border border-line bg-white p-3" data-testid="public-review">
       {(profName || typeof r.quality === "number") && (

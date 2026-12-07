@@ -23,6 +23,7 @@ import {
   MAX_HOURS,
   MAX_TAGS,
   missing,
+  TA_LABEL,
   backUrl,
   beginSignIn,
   googleSignInOn,
@@ -49,6 +50,8 @@ const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
  * (lib/reviews.ts missing), and the professor when the course lists any (D134.7).
  */
 const REQUIRED = 8;
+/** The Professor list's value for "A teaching assistant (TA)" (D136): no professor key looks like it. */
+const TA_OPTION = "__ta";
 
 type Form = {
   code: string;
@@ -273,13 +276,15 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     const code = parseCode(form.code);
     if (!code) return setMsg("Type a course code like CS 124, or pick one from the list.");
     if (index && !index.courses.some((c) => c.s === code[0] && c.n === code[1])) return setMsg(`${code[0]} ${code[1]} isn't in the course data this site has. Check the code.`);
-    const prof = profs.find((p) => p.key === form.prof) ?? null;
+    const ta = form.prof === TA_OPTION;
+    const prof = ta ? null : (profs.find((p) => p.key === form.prof) ?? null);
     const d: ReviewDraft = {
       s: code[0],
       n: code[1],
       term: form.term,
       prof: prof?.key ?? null,
-      profName: prof?.name ?? null,
+      profName: ta ? TA_LABEL : (prof?.name ?? null),
+      ta,
       hours: form.hours.trim() === "" ? null : Number(form.hours),
       major: form.major,
       attendance: form.attendance,
@@ -306,7 +311,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     setForm({
       code: `${d.s} ${d.n}`,
       term: d.term,
-      prof: d.prof ?? "",
+      prof: d.ta ? TA_OPTION : (d.prof ?? ""),
       hours: d.hours === null ? "" : String(d.hours),
       major: d.major,
       attendance: d.attendance,
@@ -401,7 +406,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                   id={`${id}-prof`}
                   className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5 disabled:text-muted"
                   value={form.prof}
-                  disabled={!profs.length}
+                  disabled={!course}
                   required={profs.length > 0}
                   onChange={(e) => set({ prof: e.target.value })}
                 >
@@ -411,6 +416,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                       {p.name}
                     </option>
                   ))}
+                  {/* taught by a TA instead of a professor (D136) */}
+                  {course && <option value={TA_OPTION}>{TA_LABEL} (TA)</option>}
                 </select>
               </div>
               <div>
@@ -635,7 +642,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                 onDelete={() => setDrafts(deleteDraft(drafts, draftKey(d)))}
                 onPost={() => {
                   // saved before quality was asked (#426), or with no professor (D134.7): the form asks first
-                  if (d.quality === null || d.prof === null) {
+                  if (d.quality === null || (d.prof === null && !d.ta)) {
                     edit(d);
                     return setMsg(d.quality === null ? "Add how good the class was (1 to 5), then post it." : "Pick the professor you had, then post it.");
                   }
