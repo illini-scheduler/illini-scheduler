@@ -132,8 +132,7 @@ npx supabase secrets set MTD_API_KEY=<the key> --project-ref gdohyixadwipbmeennl
 ```
 
 Without it the endpoint answers 503 and the site's Getting there tab says live times aren't available. The function
-logs which MTD call failed (`{"departures":"getstopsbylatlon status 401"}`: a rejected key shows up as an MTD status
-code), never a location or the key. To check it: `curl "$API/v1/departures?lat=40.1097&lon=-88.2272"`.
+logs which MTD call failed (`{"departures":"getstopsbylatlon 401"}`: a rejected key shows up as 401), never a location or the key. To check it: `curl "$API/v1/departures?lat=40.1097&lon=-88.2272"`.
 
 
 ## Limits
