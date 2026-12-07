@@ -200,6 +200,7 @@ export function checkReview(body: unknown): Checked {
       number: r.number,
       term: r.term,
       professor: r.professor ?? null,
+      ta: r.ta ?? false,
       hours: r.hours,
       major: r.major,
       attendance: r.attendance,

@@ -36,6 +36,8 @@ import {
   TAGS,
   COURSE_TAGS,
   PROF_GAP,
+  TA_FILTER,
+  TA_LABEL,
   QUALITY_GAP,
   filterOptions,
   gradeShares,
@@ -107,6 +109,8 @@ describe("missing", () => {
     expect(missing(draft({ prof: "challen|geoffrey" }), 2)).toEqual([]);
     expect(missing(draft({ prof: null }), 0)).toEqual([]);
     expect(missing(draft({ prof: null }))).toEqual([]);
+    // a teaching assistant counts (D137)
+    expect(missing(draft({ prof: null, ta: true }), 2)).toEqual([]);
   });
   it("rejects hours out of range or not whole, and a comment that's too long", () => {
     expect(missing(draft({ hours: 41 }))).toEqual(["hours a week (0 to 40)"]);
@@ -369,6 +373,7 @@ describe("posting a review (#132, D100)", () => {
       number: "124",
       term: "2026-sp",
       professor: "challen|geoffrey",
+      ta: false,
       hours: 8,
       major: true,
       attendance: "optional",
@@ -381,6 +386,19 @@ describe("posting a review (#132, D100)", () => {
       comment: "ok",
     });
     expect(postProblems(body())).toEqual([]);
+  });
+
+  it("sends a class taught by a teaching assistant with no professor (D137)", () => {
+    const b = toPost(draft({ prof: null, profName: TA_LABEL, ta: true }));
+    expect(b).toMatchObject({ professor: null, ta: true });
+    expect(postProblems(b)).toEqual([]);
+    expect(toPost(draft({ prof: "challen|geoffrey", ta: true })).professor).toBeNull();
+    expect(postProblems(body({ ta: true }))).toEqual(["a professor or a teaching assistant, not both"]);
+    expect(postProblems(body({ ta: "yes" }))).toEqual(["whether a teaching assistant taught it, as true or false"]);
+    // a client that leaves ta out still posts
+    const old: Record<string, unknown> = body();
+    delete old.ta;
+    expect(postProblems(old)).toEqual([]);
   });
 
   it("sends quality, the grade and course tags in the lists' order (#426)", () => {
@@ -582,16 +600,17 @@ describe("sorting and filtering reviews (#426)", () => {
     r("b", { term: "2026-sp", quality: 1, difficulty: 5, tags: ["Hard exams"] }),
     r("c", { term: "2026-fa", quality: null, difficulty: 4, professor: "x|y" }),
     r("d", { term: "2026-sp", quality: 4, difficulty: 1, course_tags: ["Weekly homework", "Curved exams"] }),
+    r("t", { term: "2024-sp", ta: true }),
   ];
   const ids = (f: Partial<typeof NO_FILTER>) => sortFilterReviews(list, { ...NO_FILTER, ...f }).map((x) => x.id);
 
   it("sorts by term, quality (unrated last) and difficulty, ties in the view's order", () => {
-    expect(ids({})).toEqual(["c", "b", "d", "a"]);
-    expect(ids({ sort: "old" })).toEqual(["a", "b", "d", "c"]);
-    expect(ids({ sort: "best" })).toEqual(["a", "d", "b", "c"]);
-    expect(ids({ sort: "worst" })).toEqual(["b", "d", "a", "c"]);
-    expect(ids({ sort: "hard" })).toEqual(["b", "c", "a", "d"]);
-    expect(ids({ sort: "easy" })).toEqual(["d", "a", "c", "b"]);
+    expect(ids({})).toEqual(["c", "b", "d", "a", "t"]);
+    expect(ids({ sort: "old" })).toEqual(["t", "a", "b", "d", "c"]);
+    expect(ids({ sort: "best" })).toEqual(["a", "d", "t", "b", "c"]);
+    expect(ids({ sort: "worst" })).toEqual(["b", "t", "d", "a", "c"]);
+    expect(ids({ sort: "hard" })).toEqual(["b", "c", "t", "a", "d"]);
+    expect(ids({ sort: "easy" })).toEqual(["d", "a", "t", "c", "b"]);
   });
 
   it("filters by term, fewest stars, a course or professor tag, and the professor", () => {
@@ -600,13 +619,14 @@ describe("sorting and filtering reviews (#426)", () => {
     expect(ids({ tag: "Curved exams" })).toEqual(["d", "a"]);
     expect(ids({ tag: "Hard exams" })).toEqual(["b"]);
     expect(ids({ prof: "x|y", sort: "old" })).toEqual(["a", "c"]);
+    expect(ids({ prof: TA_FILTER })).toEqual(["t"]);
     expect(ids({ term: "2024-fa" })).toEqual([]);
   });
 
   it("offers only the terms, tags and professors the reviews have", () => {
-    expect(filterOptions(list)).toEqual({ terms: ["2026-fa", "2026-sp", "2025-fa"], tags: ["Curved exams", "Weekly homework", "Hard exams"], profs: ["x|y"] });
+    expect(filterOptions(list)).toEqual({ terms: ["2026-fa", "2026-sp", "2025-fa", "2024-sp"], tags: ["Curved exams", "Weekly homework", "Hard exams"], profs: ["x|y", TA_FILTER] });
     expect(topCourseTags(list)).toEqual(["Curved exams", "Weekly homework"]);
-    expect(meanQuality(list)).toEqual({ mean: 3.3, n: 3 });
+    expect(meanQuality(list)).toEqual({ mean: 3.3, n: 4 });
     expect(meanQuality([r("e", { quality: null })])).toBeNull();
   });
 

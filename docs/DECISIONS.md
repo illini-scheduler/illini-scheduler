@@ -2925,3 +2925,15 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   and the review form after a post, so the next page shows what the database holds. A review deleted from another tab
   or device shows on an open page for up to a minute: one request per course page a minute is far below what the
   database serves, and anything shorter would only save a request nobody notices. Reloading always shows the current list.
+
+## Reviews: a class taught by a teaching assistant (2026-12-08)
+
+- **D137.1 "A teaching assistant (TA)" in the Professor list.** Some sections are taught by a TA, who isn't in the
+  course file, so the required professor (D134.7) left those students nothing true to pick. The form lists "A teaching
+  assistant (TA)" after the professors, for every course, including those that list no professor. The review is
+  posted with `professor` null and `ta` true (`private.reviews.ta`, which can't be true with a professor), so it counts
+  for the course but for no professor: not their reviews, grade totals or best pick score (`reviewStats` skips reviews
+  with no professor). The TA's name isn't asked: it isn't in any data we read, and naming a student could point to
+  them.
+- **D137.2 Shown and filtered.** A TA review shows "A teaching assistant" where a professor's name would be, and the
+  filter's Professor list offers it as `by=ta` once a review has it.

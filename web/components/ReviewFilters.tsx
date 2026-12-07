@@ -15,6 +15,8 @@ import {
   type PublicReview,
   type ReviewFilter,
   type ReviewSort,
+  TA_FILTER,
+  TA_LABEL,
 } from "@/lib/reviews";
 
 /** A quality rating as 5 stars, filled up to `n`, read out as "Quality 4 of 5". */
@@ -143,7 +145,7 @@ export function ReviewFilterBar({
             <option value="">Any professor</option>
             {profs.map((k) => (
               <option key={k} value={k}>
-                {profName(k)}
+                {k === TA_FILTER ? TA_LABEL : profName(k)}
               </option>
             ))}
           </select>

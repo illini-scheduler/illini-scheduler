@@ -21,6 +21,8 @@ export type ReviewDraft = {
   /** the professor's key in the course file ("challen|geoffrey") and name, or null when not given */
   prof: string | null;
   profName: string | null;
+  /** taken with a teaching assistant instead of a professor (D137); prof is then null. Missing on older drafts. */
+  ta?: boolean;
   /** hours a week spent on the class, lectures included, 0 to 40 */
   hours: number | null;
   /** taken for the student's major (or a minor in it) */
@@ -184,6 +186,10 @@ export const QUALITY_GAP = "how good the class was (1 to 5)";
 /** What `missing` says when a course lists professors and none was picked. */
 export const PROF_GAP = "the professor you had";
 
+/** How a review taken with a teaching assistant names who taught it (D137), and its key in the `by` filter. */
+export const TA_LABEL = "A teaching assistant";
+export const TA_FILTER = "ta";
+
 /**
  * What's missing before a draft can be saved, in the order the form asks; [] when it's complete. `profsListed` is how
  * many professors the form lists for the course (`courseProfs`): when it lists any, the professor is required (D134.7).
@@ -192,13 +198,14 @@ export const PROF_GAP = "the professor you had";
 export function missing(
   d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "major" | "attendance" | "difficulty" | "again" | "quality" | "grade" | "courseTags" | "tags" | "comment"> & {
     prof?: string | null;
+    ta?: boolean;
   },
   profsListed = 0,
 ): string[] {
   const out: string[] = [];
   if (!d.s || !d.n) out.push("the course");
   if (!d.term) out.push("the term you took it");
-  if (profsListed > 0 && !d.prof) out.push(PROF_GAP);
+  if (profsListed > 0 && !d.prof && !d.ta) out.push(PROF_GAP);
   if (d.quality === null || !Number.isInteger(d.quality) || d.quality < 1 || d.quality > 5) out.push(QUALITY_GAP);
   if (d.hours === null || !Number.isInteger(d.hours) || d.hours < 0 || d.hours > MAX_HOURS) out.push(`hours a week (0 to ${MAX_HOURS})`);
   if (d.major === null) out.push("whether it's for your major");
@@ -223,6 +230,7 @@ const valid = (d: unknown): d is ReviewDraft => {
     typeof r.saved === "string" &&
     (r.prof === null || typeof r.prof === "string") &&
     (r.profName === null || typeof r.profName === "string") &&
+    (r.ta === undefined || typeof r.ta === "boolean") &&
     (r.hours === null || typeof r.hours === "number") &&
     (r.difficulty === null || typeof r.difficulty === "number") &&
     (r.again === null || typeof r.again === "boolean") &&
@@ -398,6 +406,8 @@ export type ReviewPost = {
   number: string;
   term: string;
   professor: string | null;
+  /** taken with a teaching assistant instead of a professor (D137); professor is then null */
+  ta: boolean;
   hours: number;
   major: boolean;
   attendance: Attendance;
@@ -422,7 +432,8 @@ export function toPost(d: ReviewDraft): ReviewPost {
     subject: d.s,
     number: d.n,
     term: d.term,
-    professor: d.prof,
+    professor: d.ta ? null : d.prof,
+    ta: d.ta ?? false,
     hours: d.hours ?? -1,
     major: d.major ?? false,
     attendance: d.attendance ?? "optional",
@@ -447,6 +458,8 @@ export function postProblems(x: unknown): string[] {
   if (typeof r.subject !== "string" || !/^[A-Z]{2,5}$/.test(r.subject) || typeof r.number !== "string" || !/^\d{3}$/.test(r.number)) out.push("the course, as subject and number");
   if (typeof r.term !== "string" || !/^\d{4}-(sp|su|fa|wi)$/.test(r.term)) out.push("the term you took it, like 2026-fa");
   if (r.professor != null && (typeof r.professor !== "string" || !PROF_RE.test(r.professor))) out.push("the professor's key from the course file, or null");
+  if (r.ta !== undefined && typeof r.ta !== "boolean") out.push("whether a teaching assistant taught it, as true or false");
+  else if (r.ta && r.professor != null) out.push("a professor or a teaching assistant, not both");
   if (typeof r.major !== "boolean") out.push("whether it's for your major");
   if (typeof r.again !== "boolean") out.push("whether you'd take it again");
   if (typeof r.difficulty !== "number" || !Number.isInteger(r.difficulty)) out.push("difficulty");
@@ -639,6 +652,8 @@ export type PublicReview = {
   comment: string;
   /** the professor's key, or null when the student didn't pick one */
   professor?: string | null;
+  /** taken with a teaching assistant instead of a professor (D137) */
+  ta?: boolean;
   /** 1 to 5; null for a review posted before it was asked (#426) */
   quality?: number | null;
   /** from COURSE_TAGS */
@@ -815,7 +830,7 @@ export function sortFilterReviews<R extends PublicReview>(list: R[], f: ReviewFi
       (!f.term || r.term === f.term) &&
       (!f.stars || (r.quality ?? 0) >= f.stars) &&
       (!f.tag || r.tags.includes(f.tag) || (r.course_tags ?? []).includes(f.tag)) &&
-      (!f.prof || r.professor === f.prof),
+      (!f.prof || (f.prof === TA_FILTER ? Boolean(r.ta) : r.professor === f.prof)),
   );
   const q = (r: R) => r.quality ?? null;
   const by: Record<ReviewSort, (a: R, b: R) => number> = {
@@ -834,7 +849,7 @@ export function filterOptions(list: PublicReview[]): { terms: string[]; tags: st
   const terms = [...new Set(list.flatMap((r) => (r.term ? [r.term] : [])))].sort((a, b) => termOrder(b) - termOrder(a));
   const picked = new Set(list.flatMap((r) => [...(r.course_tags ?? []), ...r.tags]));
   const tags = [...sortCourseTags([...picked]), ...sortTags([...picked])];
-  const profs = [...new Set(list.flatMap((r) => (r.professor ? [r.professor] : [])))];
+  const profs = [...new Set(list.flatMap((r) => (r.professor ? [r.professor] : r.ta ? [TA_FILTER] : [])))];
   return { terms, tags, profs };
 }
 

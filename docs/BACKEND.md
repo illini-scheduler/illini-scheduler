@@ -166,7 +166,8 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
   `private` isn't served by the REST API and the public key can't use it; only the service role reads or writes it.
   A review keeps `reviewer`, an HMAC-SHA256 of the student's `@illinois.edu` address keyed with the function secret
   `REVIEWER_HASH_KEY` (32 random bytes, set on the project), never the address, so a student gets one review per
-  course and term (D86.2, D100). `professor` is the course-file key of the professor the student picked, or null.
+  course and term (D86.2, D100). `professor` is the course-file key of the professor the student picked, or null. `ta` is true when they took it with a
+  teaching assistant instead (D137); `professor` is then null.
 - `public.post_review(review jsonb)` saves one review as approved and answers `posted`, `duplicate`, `too_many` (10 in
   a day from one student) or `invalid`. `public.report_review(review_id uuid, reason text)` records a report and hides
   the review at the third. Only the service role may call them, so only the API writes.
