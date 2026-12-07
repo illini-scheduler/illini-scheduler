@@ -12,6 +12,7 @@ history).
 
 ### Added
 
+- **Your data** now says how to ask for your reviews to be deleted if you can't sign in: email the project address with your reviewer ID and a maintainer deletes them within 2 days (#380).
 - Degree checklist: a **Sample sequence** link next to a major's Catalog page opens the catalog's semester-by-semester
   plan for it (#393).
 - **Top gen-eds** on the home page shows 4 top gen-ed courses at a time and moves to the next 4 every 5 seconds, over

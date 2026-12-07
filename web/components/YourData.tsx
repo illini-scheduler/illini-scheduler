@@ -4,6 +4,7 @@ import ClearData from "./ClearData";
 import CopyButton from "./CopyButton";
 import Icon from "./ui/Icon";
 import useSession from "./useSession";
+import { deletionMailto } from "@/lib/contact";
 import { fmtDate, termLabel } from "@/lib/format";
 import { RETIRED, STORED, storageFor, type Stored } from "@/lib/privacy";
 import { beginSignIn, takeSignIn } from "@/lib/reviews";
@@ -171,12 +172,19 @@ function ServerData() {
             <h3 className="font-semibold text-heading">Your reviewer ID</h3>
             <p className="mt-1 text-sm">
               HMAC-SHA256 of your address, with a key only the review server has. It&apos;s the only thing linking these rows to you: the same address
-              always gives the same ID, but the ID can&apos;t be turned back into the address. Send it with a request if you ever need us to delete
-              your rows for you.
+              always gives the same ID, but the ID can&apos;t be turned back into the address.
             </p>
             <p className="mt-2 flex flex-wrap items-center gap-2">
               <code className="rounded bg-panel px-1 font-mono text-xs break-all">{data.reviewer}</code>
               <CopyButton text={data.reviewer} label="ID" />
+            </p>
+            <p className="mt-2 text-sm" data-testid="delete-for-you">
+              Can&apos;t sign in any more, or would rather not? Email{" "}
+              <a className="font-semibold text-action underline" href={deletionMailto(data.reviewer)}>
+                the project address
+              </a>{" "}
+              with this ID and a maintainer deletes every review and report stored under it, within 2 days. Keep a copy of the ID now: without it, name the
+              course, the term and what each review said. Requests are never posted in public.
             </p>
           </div>
 

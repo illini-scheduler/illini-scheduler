@@ -126,7 +126,15 @@ export default function PrivacyPage() {
             deletes it at once) or for two hours at most; Supabase&apos;s sign-in logs may hold the address for up to a day. Like any web host,
             Supabase sees your IP address; the review server uses it only to count posts for a limit, in memory. Your review shows at once, with
             its term and professor. Your data shows every row the database holds for you, exactly as stored, and deletes any of them; deleting a
-            review leaves a note of its course and term (not what it said) so limits still hold. Curse words and slurs are starred out before
+            review leaves a note of its course and term (not what it said) so limits still hold. If you can&apos;t sign in, email{" "}
+            <a className={LINK} href={`mailto:${CONTACT_EMAIL}`}>
+              {CONTACT_EMAIL}
+            </a>{" "}
+            with your reviewer ID, or the course, term and what each review said, and a maintainer deletes them within 2 days (
+            <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/blob/main/docs/BACKEND.md#deleting-for-a-student`}>
+              the steps
+            </a>
+            ). Curse words and slurs are starred out before
             your review is saved, and a maintainer checks every review someone reports, or that had a slur starred out.
           </li>
           <li>
