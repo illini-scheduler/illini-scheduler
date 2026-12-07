@@ -12,7 +12,6 @@ import {
   generate,
   hasLunch,
   locksToBlame,
-  sectionsToWatch,
   isValidBundle,
   meetingsConflict,
   type CourseInput,
@@ -255,7 +254,7 @@ describe("explanations", () => {
     const b = mk("155", [{ ...fixed("C", "primary", "*", W, 600, 650), status: "Closed" }, { ...fixed("D", "primary", "*", R, 600, 650), status: "Closed" }]);
     const w0 = { gpa: 0, rmp: 0, early: 0, late: 0, daysOff: 0, compact: 0, walking: 0, open: 1, prof: 0 };
     const { schedules } = generate([a, b], "2027-sp", { ...DEFAULT_PREFS, weights: w0 });
-    const watch = schedules.map((s) => sectionsToWatch(s).map((x) => `${x.course} ${x.section.code}`));
+    const watch = schedules.map((s) => s.bundles.flatMap((b) => b.sections.filter((x) => x.status === "Closed").map((x) => `${b.course} ${x.code}`)));
     expect(watch[0]).toHaveLength(1); // B is open; X 155 has no open section, so one closed section is the least
     expect(watch[0][0]).toMatch(/^X 155 [CD]$/);
     expect(watch[watch.length - 1]).toHaveLength(2);

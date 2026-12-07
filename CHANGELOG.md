@@ -83,6 +83,8 @@ history).
 - Course pages: the note saying when a term's sections usually come out, and the "Took this course?" line. Rating a
   professor stays in their row.
 - Course pages: **Check seats now**. The Course Explorer button opens the course there, which shows open sections.
+- Getting there: **Use where I am now**. Its location was often far off, so trips started from the wrong place.
+  Pick a hall or building, or drop a pin, instead. The site no longer asks your browser for your location.
 
 ## [0.21.0] - 2026-12-04
 

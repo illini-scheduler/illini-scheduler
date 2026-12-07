@@ -1,9 +1,8 @@
 // Credit-hour limits for one term's schedule (issue #82, DECISIONS.md D35): the Registrar's maximum without overload
 // approval and the full-time minimum, checked against the hours of the courses in the cart or a schedule.
 
-/** Where the limits come from, and when they were read. */
+/** Where the limits come from (read 2026-11-18). */
 export const HOUR_RULES_SOURCE = "https://registrar.illinois.edu/registration/registration-process/max-min-enrollment-levels/";
-export const HOUR_RULES_READ = "2026-11-18";
 
 export type HourLimits = {
   /** most hours without overload approval from the college office; null if the term has no hour cap */

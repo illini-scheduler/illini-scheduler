@@ -49,7 +49,7 @@ export default function PinMapCanvas({ start, onPick }: { start: Place | null; o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (failed) return <p className="text-sm text-muted">This browser can&rsquo;t draw the map. Pick a hall or building, or use where you are now.</p>;
+  if (failed) return <p className="text-sm text-muted">This browser can&rsquo;t draw the map. Pick a hall or building instead.</p>;
   return (
     <div className="space-y-2">
       <div

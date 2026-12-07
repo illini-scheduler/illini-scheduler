@@ -107,20 +107,6 @@ export function byCollege(programs: DegreeIndex): { college: string; programs: P
   return [...groups].map(([college, ps]) => ({ college, programs: [...ps].sort((a, b) => a.program.localeCompare(b.program)) }));
 }
 
-// What students call the colleges, for the college filter. Unknown names lose "The" and "College of" / "School of".
-const SHORT: Record<string, string> = {
-  "College of Agricultural, Consumer and Environmental Sciences": "ACES",
-  "Gies College of Business": "Gies Business",
-  "The Grainger College of Engineering": "Grainger Engineering",
-  "College of Liberal Arts and Sciences": "LAS",
-  "College of Fine and Applied Arts": "FAA",
-};
-
-/** A short college name: "Gies Business", "LAS", "Applied Health Sciences". */
-export function shortCollege(college: string): string {
-  return SHORT[college] ?? college.replace(/^The\s+/, "").replace(/^(College|School) of (the\s+)?/, "");
-}
-
 /**
  * A program's name without its degree or its kind, for short summaries: "Finance + Data Science, BS" -> "Finance + Data
  * Science", "Business Minor" -> "Business", "Biology of Global Change Certificate" -> "Biology of Global Change".

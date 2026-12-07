@@ -51,13 +51,6 @@ export function fmtPct(x: number | null | undefined, digits = 0): string {
   return x === null || x === undefined || Number.isNaN(x) ? "–" : `${(x * 100).toFixed(digits)}%`;
 }
 
-export function fmtDelta(x: number | null | undefined): string {
-  if (x === null || x === undefined || Number.isNaN(x)) return "–";
-  const r = Math.round(x * 100) / 100;
-  if (r === 0) return "±0.00";
-  return `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(2)}`;
-}
-
 export function fmtInt(n: number | null | undefined): string {
   return n === null || n === undefined ? "–" : n.toLocaleString("en-US");
 }
@@ -102,16 +95,6 @@ export const GENED_SHORT: Record<string, string> = {
   QR2: "Quant Reasoning II",
   SS: "Social Sci",
   BSC: "Behavioral Sci",
-};
-
-export const GENED_CATEGORY_NAMES: Record<string, string> = {
-  ACP: "Advanced Composition",
-  CS: "Cultural Studies",
-  HUM: "Humanities & Arts",
-  NAT: "Natural Sciences & Tech",
-  QR: "Quantitative Reasoning",
-  SBS: "Social & Behavioral Sci",
-  COMP1: "Composition I",
 };
 
 export function basePath(): string {

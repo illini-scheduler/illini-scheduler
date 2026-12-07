@@ -103,10 +103,9 @@ export default function PrivacyPage() {
             CRNs, your rules, your courses and plan. Anyone you send it to sees that. The site doesn&apos;t store links anywhere.
           </li>
           <li>
-            <strong>Nothing, for &ldquo;Use where I am now&rdquo;.</strong> In the schedule builder&apos;s Getting there tab, that button asks your
-            browser for your location once. The page uses it to work out walking and bus times and forgets it when you leave; it isn&apos;t saved,
-            put in share links or sent anywhere. The hall or building you pick as where you live, or the pin you drop (rounded to about 100
-            m), is saved in your browser only, and never in links.
+            <strong>Nothing, for where you live.</strong> In the schedule builder&apos;s Getting there tab, the hall or building you pick as
+            where you live, or the pin you drop (rounded to about 100 m), is saved in your browser only, and never in links or sent anywhere.
+            The site never asks your browser for your location.
           </li>
           <li data-testid="live-buses-privacy">
             <strong>Live buses, when you press the button.</strong> &ldquo;Show the next buses there&rdquo; (Getting there) sends the location of
