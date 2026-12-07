@@ -582,8 +582,8 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
             </button>
             <p className="min-w-0 flex-1 text-sm text-muted">
               {/*
-                Posted reviews can't be edited (#426, DECISIONS D133.5, LIMITATIONS.md). If you add a way to edit a posted
-                review, remove this note, and update D133.5, LIMITATIONS.md ("Reviews prove a student, not the class") and
+                Posted reviews can't be edited (#426, DECISIONS D134.5, LIMITATIONS.md). If you add a way to edit a posted
+                review, remove this note, and update D134.5, LIMITATIONS.md ("Reviews prove a student, not the class") and
                 the terms page's "No edits" rule to match.
               */}
               <span className="font-semibold text-ink" data-testid="no-edit-note">

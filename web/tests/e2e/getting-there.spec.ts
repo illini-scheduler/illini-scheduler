@@ -139,10 +139,10 @@ const ANSWER = {
   stop: { id: "CAMP:1", name: "Campus stop (NW)", lat: 40.1147, lon: LON },
   read_at: "2026-12-07T16:00:00.000Z",
   departures: [
-    { route: "22 Illini", color: "#5a1d5a", text_color: "#ffffff", headsign: "22N Illini", minutes: 0, expected: "", scheduled: "", live: true },
-    { route: "22 Illini", color: "#5a1d5a", text_color: "#ffffff", headsign: "22N Illini", minutes: 7, expected: "", scheduled: "", live: false },
+    { route: "22 Illini", color: "#5a1d5a", text_color: "#ffffff", headsign: "North to Lincoln & Killarney", minutes: 0, expected: "2026-12-07T16:00:20.000Z" },
+    { route: "22 Illini", color: "#5a1d5a", text_color: "#ffffff", headsign: "North to Lincoln & Killarney", minutes: 7, expected: "2026-12-07T16:07:10.000Z" },
   ],
-  credit: "Data provided by Champaign-Urbana Mass Transit District",
+  credit: "Data provided by MTD. Illini Scheduler not affiliated with MTD",
   note: "",
 };
 
@@ -183,7 +183,7 @@ async function openTravel(page: Page, onDepartures: Parameters<Page["route"]>[1]
   await page.getByRole("tab", { name: "Getting there" }).click();
 }
 
-test("press the button for the next buses at the stop nearest your class: tracked and scheduled, and only the stop is sent (#97)", async ({ page }) => {
+test("press the button for the next buses at the stop nearest your class, and only the stop is sent (#97)", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   const asked: string[] = [];
@@ -199,10 +199,10 @@ test("press the button for the next buses at the stop nearest your class: tracke
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText("22 Illini");
   await expect(rows.nth(0)).toContainText("Due");
-  await expect(rows.nth(0)).toHaveAttribute("data-live", "1");
+  await expect(rows.nth(0)).toContainText("North to Lincoln & Killarney");
   await expect(rows.nth(1)).toContainText("7 min");
-  await expect(rows.nth(1)).toContainText("scheduled");
-  await expect(card).toContainText("Data provided by Champaign-Urbana Mass Transit District");
+  await expect(card).toContainText("As of ");
+  await expect(card).toContainText("Data provided by MTD. Illini Scheduler not affiliated with MTD");
   expect(asked).toHaveLength(1);
   const q = new URL(asked[0]).searchParams;
   expect([...q.keys()].sort()).toEqual(["lat", "lon"]); // the stop's place, nothing about the schedule or the student
@@ -210,6 +210,14 @@ test("press the button for the next buses at the stop nearest your class: tracke
   expect(q.get("lon")).toBe(String(LON));
   await expect(page.locator("body")).not.toContainText(/NaN|undefined/);
   expect(errors).toEqual([]);
+});
+
+test("when MTD isn't tracking a bus at the stop, the card says so and points to the timetable (#97)", async ({ page }) => {
+  await openTravel(page, (r) => r.fulfill({ json: { ...ANSWER, departures: [] }, headers: CORS }));
+  const card = page.getByTestId("live-buses");
+  await card.getByRole("button", { name: "Show the next buses there" }).click();
+  await expect(card.getByTestId("live-buses-none")).toContainText("isn’t tracking any bus due at Campus stop");
+  await expect(card.getByTestId("live-buses-none")).toContainText("timetable above");
 });
 
 test("when live times fail, the tab says they're scheduled, not live, and lets you try again (#97)", async ({ page }) => {

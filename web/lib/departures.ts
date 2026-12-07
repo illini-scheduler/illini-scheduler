@@ -1,35 +1,38 @@
-// Live bus departures (#97, DECISIONS D132). MTD's developer API gives the next buses at a stop, but needs a key that
-// can't sit in a static page, so the API (GET /v1/departures) asks MTD with the key it keeps as the function secret
-// MTD_API_KEY, and the site asks the API. MTD asks that a stop not be polled more than once a minute and that an app
-// not fetch every stop, so each stop's answer is kept for DEPARTURE_CACHE_MS and nothing here runs on a schedule: a
-// student presses a button for one stop. The site sends a stop's location from the timetable, never the student's
-// position, home or classes, and nothing here logs a location or the key.
+// Live bus departures (#97, DECISIONS D133). The next buses at a stop come from MTD's public GTFS-realtime feed of trip
+// updates (https://gtfs-rt.mtd.org/trip-updates), which needs no key and has no hourly budget: it says when each tracked
+// bus will reach each of its remaining stops, for the whole system in one 40 KB message that MTD itself caches for 10
+// seconds. The names, colours and headsigns the feed leaves out come from MTD's static GTFS zip (https://mtd.dev/gtfs.zip),
+// read once a day. Both are kept here for a few seconds and a day, so MTD is asked about 4 times a minute however many
+// students ask, and nothing runs on a schedule: a student presses a button for one stop. The site sends a stop's
+// location from the timetable, never the student's position, home or classes, and nothing here logs a location.
 // Nothing here imports Node, so the API bundles it.
 import { inPinArea, metres } from "./commute";
+import { parseCsv, unzipText } from "./gtfs";
+import { parseTripUpdates, type TripFeed } from "./gtfsrt";
 
-const MTD_API = "https://developer.mtd.org/api/v2.2/json";
+const FEED_URL = "https://gtfs-rt.mtd.org/trip-updates";
+const GTFS_URL = "https://mtd.dev/gtfs.zip";
 
-/** How long one read of a stop answers for it: MTD says not to poll a stop more than once a minute. */
-export const DEPARTURE_CACHE_MS = 60_000;
-/** How long a stop's id is kept once found: stops hardly ever move. */
-export const STOP_CACHE_MS = 24 * 3_600_000;
-/** How long a failed read is kept, so a struggling MTD isn't asked again at once. */
-export const FAILED_CACHE_MS = 60_000;
-/** How long to wait for MTD before saying it's busy. */
-export const DEPARTURE_TIMEOUT_MS = 6_000;
-/** The stop MTD finds must be this close to the place asked about: the timetable's stops are MTD's own. */
+/** How long one read of the feed answers for: MTD caches it for 10 seconds, so asking more often only gets the same bytes. */
+export const DEPARTURE_CACHE_MS = 15_000;
+/** How long MTD's static tables are kept: routes, trips and stops change with a new timetable, a few times a year. */
+export const STATIC_CACHE_MS = 24 * 3_600_000;
+/** How long a failed read of the feed is kept, and of the static tables (a 2.7 MB download), so a struggling MTD isn't asked again at once. */
+export const FAILED_CACHE_MS = 15_000;
+export const STATIC_FAILED_CACHE_MS = 60_000;
+/** How long to wait for the feed, and for the static zip, before saying it's busy. */
+export const DEPARTURE_TIMEOUT_MS = 8_000;
+export const STATIC_TIMEOUT_MS = 25_000;
+/** A feed MTD made longer ago than this is stale (its buses aren't being tracked), so the answer is "busy" rather than old times. */
+export const FEED_MAX_AGE_S = 120;
+/** The stop found must be this close to the place asked about: the timetable's stops are MTD's own. */
 export const STOP_MATCH_M = 150;
-/** Most calls to MTD in any minute, from one server instance, whoever asks: past it the answer is "busy", so no crowd of askers can spend MTD's allowance on the key. */
-export const MTD_CALLS_PER_MINUTE = 120;
-/** Most of those one address can cause in a minute (a button press is at most 2, and cached answers cost none), so one client can't use up everyone's share. */
-export const MTD_CALLS_PER_ASKER_MINUTE = 12;
-/** Most stops and stop reads each cache keeps; the oldest go first. */
-export const CACHE_MAX = 500;
-/** Departures returned, and how far ahead (minutes) MTD is asked to look. */
+/** Departures returned, and how far ahead (minutes) they're taken from. */
 export const DEPARTURE_COUNT = 6;
 export const DEPARTURE_LOOKAHEAD = 60;
 
-export const MTD_CREDIT = "Data provided by Champaign-Urbana Mass Transit District";
+/** The line MTD's license (mtd.dev/license, Identification of MTD and MTD Data) says to show next to its data. */
+export const MTD_CREDIT = "Data provided by MTD. Illini Scheduler not affiliated with MTD";
 
 export type StopPoint = { id: string; name: string; lat: number; lon: number };
 export type Departure = {
@@ -41,189 +44,184 @@ export type Departure = {
   headsign: string;
   /** minutes until it leaves the stop, 0 when it's due */
   minutes: number;
-  /** ISO 8601 with MTD's offset */
+  /** ISO 8601, UTC: when MTD expects it to leave */
   expected: string;
-  scheduled: string;
-  /** false: MTD isn't tracking the bus, so `expected` is the timetable's time */
-  live: boolean;
 };
 export type DepartureCheck =
   | { ok: true; stop: StopPoint; read_at: string; departures: Departure[] }
   | { ok: false; reason: "busy" | "missing" | "outside"; message: string };
 
-/** `check(lat, lon, asker)`: the next buses at the MTD stop at that place, or the cached answer from the last minute. `asker` is the address the request came from, for MTD_CALLS_PER_ASKER_MINUTE only: it isn't kept past the minute or logged. */
-export type DepartureChecker = (lat: number, lon: number, asker?: string) => Promise<DepartureCheck>;
+/** `check(lat, lon)`: the next tracked buses at the MTD stop at that place, from the feed as it was in the last DEPARTURE_CACHE_MS. */
+export type DepartureChecker = (lat: number, lon: number) => Promise<DepartureCheck>;
 
 export type DepartureCheckerOptions = {
-  /** MTD's API key: sent only to MTD, never returned or logged */
-  key: string;
   fetchFn?: typeof fetch;
   now?: () => number;
   userAgent?: string;
-  timeoutMs?: number;
-  /** told which step failed ("stops 403"), never a location, the key or MTD's address */
+  /** told which step failed ("feed 500"), never a location */
   report?: (what: string) => void;
 };
 
-const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
-const isStr = (x: unknown): x is string => typeof x === "string";
-const hex = (x: unknown) => (isStr(x) && /^[0-9a-f]{6}$/i.test(x) ? `#${x.toLowerCase()}` : "");
+type Route = { name: string; color: string; text: string };
+type Static = { stops: StopPoint[]; trips: Map<string, { route: string; headsign: string }>; routes: Map<string, Route> };
+type Feed = { read: number; byStop: Map<string, { time: number; tripId: string; routeId: string }[]> };
 
-type Obj = Record<string, unknown>;
-const obj = (x: unknown): Obj | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Obj) : null);
+const hex = (x: string | undefined) => (x && /^[0-9a-f]{6}$/i.test(x) ? `#${x.toLowerCase()}` : "");
 
-/** The stop points in a GetStopsByLatLon answer, or null when MTD didn't say 200. */
-export function parseStopPoints(body: unknown): StopPoint[] | null {
-  const b = obj(body);
-  if (obj(b?.status)?.code !== 200 || !Array.isArray(b?.stops)) return null;
-  const out: StopPoint[] = [];
-  for (const s of b.stops) {
-    const points = obj(s)?.stop_points;
-    if (!Array.isArray(points)) continue;
-    for (const p of points) {
-      const o = obj(p);
-      if (o && isStr(o.stop_id) && isNum(o.stop_lat) && isNum(o.stop_lon)) out.push({ id: o.stop_id, name: isStr(o.stop_name) ? o.stop_name : o.stop_id, lat: o.stop_lat, lon: o.stop_lon });
-    }
+/** The stops (boarding points), trips and routes MTD's static tables hold, or null when a table is unreadable. */
+export function parseStatic(files: Map<string, string>): Static | null {
+  const stops: StopPoint[] = [];
+  const rows = parseCsv(files.get("stops.txt") ?? "");
+  const parents = new Set(rows.map((r) => r.parent_station).filter(Boolean)); // a stop group, however it is marked, isn't somewhere a bus stops
+  for (const r of rows) {
+    const lat = Number(r.stop_lat);
+    const lon = Number(r.stop_lon);
+    if (r.stop_id && r.location_type !== "1" && !parents.has(r.stop_id) && r.stop_lat !== "" && r.stop_lon !== "" && Number.isFinite(lat) && Number.isFinite(lon)) stops.push({ id: r.stop_id, name: r.stop_name || r.stop_id, lat, lon });
   }
-  return out;
+  const routes = new Map<string, Route>();
+  for (const r of parseCsv(files.get("routes.txt") ?? "")) {
+    const name = [r.route_short_name, r.route_long_name].filter(Boolean).join(" ").trim();
+    if (r.route_id && name) routes.set(r.route_id, { name, color: hex(r.route_color), text: hex(r.route_text_color) });
+  }
+  const trips = new Map<string, { route: string; headsign: string }>();
+  for (const r of parseCsv(files.get("trips.txt") ?? "")) if (r.trip_id && r.route_id) trips.set(r.trip_id, { route: r.route_id, headsign: r.trip_headsign ?? "" });
+  return stops.length && routes.size && trips.size ? { stops, trips, routes } : null;
 }
 
-/** The departures in a GetDeparturesByStop answer (soonest first), or null when MTD didn't say 200. */
-export function parseDepartures(body: unknown): Departure[] | null {
-  const b = obj(body);
-  if (obj(b?.status)?.code !== 200 || !Array.isArray(b?.departures)) return null;
-  const out: Departure[] = [];
-  for (const d of b.departures) {
-    const o = obj(d);
-    const r = obj(o?.route);
-    if (!o || !r || !isNum(o.expected_mins) || !isStr(o.expected)) continue;
-    const route = [r.route_short_name, r.route_long_name].filter(isStr).join(" ").trim();
-    if (!route) continue;
-    out.push({
-      route,
-      color: hex(r.route_color),
-      text_color: hex(r.route_text_color),
-      headsign: isStr(o.headsign) ? o.headsign : "",
-      minutes: Math.max(0, Math.round(o.expected_mins)),
-      expected: o.expected,
-      scheduled: isStr(o.scheduled) ? o.scheduled : o.expected,
-      live: o.is_monitored === true,
-    });
-  }
-  return out.sort((x, y) => x.minutes - y.minutes).slice(0, DEPARTURE_COUNT);
-}
-
-export function departureChecker({
-  key,
-  fetchFn = fetch,
-  now = Date.now,
-  userAgent = "illini-scheduler",
-  timeoutMs = DEPARTURE_TIMEOUT_MS,
-  report = () => {},
-}: DepartureCheckerOptions): DepartureChecker {
+export function departureChecker({ fetchFn = fetch, now = Date.now, userAgent = "illini-scheduler", report = () => {} }: DepartureCheckerOptions = {}): DepartureChecker {
   const busy: DepartureCheck = { ok: false, reason: "busy", message: "MTD's live times aren't available right now. Try again in a minute." };
+  const headers = { "User-Agent": userAgent };
 
-  // when this server (and each address) called MTD in the last minute
-  const calls: number[] = [];
-  const byAsker = new Map<string, number[]>();
-  /** Its own limits, not MTD's failing: told apart so they're never kept as a failed read. */
-  const OVER = Symbol("over the call limit");
-  const recent = (list: number[]) => {
-    while (list.length && now() - list[0] >= 60_000) list.shift();
-    return list;
-  };
+  /**
+   * One read at a time, shared by every ask in its life; a failed read is kept `failedMs`. With `keepLast`, once there are
+   * tables they are served at once and a read that has run out is made behind the ask, so a slow download or a failed
+   * one never makes a student wait or see "busy" for tables already in hand. Without it, an ask waits for the read.
+   */
+  function cached<T>(load: () => Promise<T | null>, okMs: number, failedMs: number, keepLast: boolean): () => Promise<T | null> {
+    type Entry = { at: number; ttl: number; done: boolean; value: Promise<T | null> };
+    let current: Entry | null = null;
+    let last: T | null = null;
+    const start = (): Entry => {
+      const e: Entry = {
+        at: now(),
+        ttl: okMs,
+        done: false,
+        value: Promise.resolve()
+          .then(load)
+          .catch(() => {
+            report("unexpected error"); // a bug here must not keep every ask failing for a day
+            return null;
+          })
+          .then((v) => {
+            e.done = true;
+            e.at = now(); // kept from when it finished, so a slow download isn't half spent
+            if (v !== null) {
+              last = v;
+              return v;
+            }
+            e.ttl = failedMs;
+            return keepLast ? last : null;
+          }),
+      };
+      current = e;
+      return e;
+    };
+    return () => {
+      const haveLast = keepLast && last !== null;
+      if (current && (!current.done || now() - current.at < current.ttl)) return !current.done && haveLast ? Promise.resolve(last) : current.value;
+      if (haveLast) {
+        start();
+        return Promise.resolve(last);
+      }
+      return start().value;
+    };
+  }
 
-  /** One call to MTD: its JSON, null when it failed (and which step failed told to `report`), or OVER when this server's own limits stopped it. */
-  async function ask(method: string, params: Record<string, string>, asker: string): Promise<unknown | null | typeof OVER> {
-    const mine = recent(byAsker.get(asker) ?? []);
-    if (mine.length >= MTD_CALLS_PER_ASKER_MINUTE || recent(calls).length >= MTD_CALLS_PER_MINUTE) {
-      report(`${method} over this server's calls a minute`);
-      return OVER;
-    }
-    calls.push(now());
-    mine.push(now());
-    byAsker.delete(asker); // re-added last: the map's oldest asker is the one longest quiet
-    byAsker.set(asker, mine);
-    for (const [a, list] of byAsker) {
-      if (byAsker.size <= CACHE_MAX && recent(list).length) break;
-      byAsker.delete(a);
-    }
-    const url = `${MTD_API}/${method}?${new URLSearchParams({ key, ...params })}`;
+  async function getBytes(what: string, url: string, timeoutMs: number): Promise<Uint8Array | null> {
     try {
-      const res = await fetchFn(url, { headers: { "User-Agent": userAgent, Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetchFn(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
       if (!res.ok) {
-        report(`${method} ${res.status}`);
+        report(`${what} ${res.status}`);
         return null;
       }
-      const body: unknown = await res.json();
-      // MTD puts its own code in the body too (a bad key is HTTP 401 and code 401); a 200 with another code is reported the same way
-      const code = obj(obj(body)?.status)?.code;
-      if (code !== 200) report(`${method} status ${isNum(code) ? code : "missing"}`);
-      return body;
+      return new Uint8Array(await res.arrayBuffer());
     } catch {
-      report(`${method} failed`); // a timeout, a network error or text that isn't JSON; never retried here
+      report(`${what} failed`); // a timeout or a network error; never retried here
       return null;
     }
   }
 
-  // answered or in flight, by stop; a burst of asks for one stop shares one read
-  type Entry<T> = { at: number; ttl: number; value: Promise<T> };
-  /** After a read: "failed" keeps it only FAILED_CACHE_MS, "drop" not at all (our own limit said no: the next ask may try). */
-  const memo = <T>(cache: Map<string, Entry<T>>, k: string, ttl: number, run: () => Promise<T>, outcome: (v: T) => "ok" | "failed" | "drop"): Promise<T> => {
-    const hit = cache.get(k);
-    if (hit && now() - hit.at < hit.ttl) return hit.value;
-    for (const [other, v] of cache) if (now() - v.at >= v.ttl) cache.delete(other);
-    while (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!); // the oldest first, never everything
-    const entry: Entry<T> = { at: now(), ttl, value: run() };
-    cache.set(k, entry);
-    void entry.value.then((v) => {
-      const o = outcome(v);
-      if (o === "failed") entry.ttl = FAILED_CACHE_MS;
-      else if (o === "drop" && cache.get(k) === entry) cache.delete(k);
-    });
-    return entry.value;
-  };
+  const getStatic = cached<Static>(
+    async () => {
+      const zip = await getBytes("gtfs", GTFS_URL, STATIC_TIMEOUT_MS);
+      const files = zip && (await unzipText(zip, ["stops.txt", "routes.txt", "trips.txt"]));
+      const parsed = files && parseStatic(files);
+      if (zip && !parsed) report("gtfs unreadable");
+      return parsed || null;
+    },
+    STATIC_CACHE_MS,
+    STATIC_FAILED_CACHE_MS,
+    true,
+  );
 
-  const stops = new Map<string, Entry<StopPoint | "busy" | "over" | "missing">>();
-  const reads = new Map<string, Entry<{ at: number; list: Departure[] | null; over?: boolean }>>();
+  const getFeed = cached<Feed>(
+    async () => {
+      const bytes = await getBytes("feed", FEED_URL, DEPARTURE_TIMEOUT_MS);
+      if (!bytes) return null;
+      const parsed: TripFeed | null = parseTripUpdates(bytes);
+      if (!parsed) {
+        report("feed unreadable");
+        return null;
+      }
+      if (now() / 1000 - parsed.timestamp > FEED_MAX_AGE_S) {
+        report("feed stale"); // MTD has stopped updating it
+        return null;
+      }
+      const byStop = new Map<string, { time: number; tripId: string; routeId: string }[]>();
+      for (const t of parsed.trips)
+        for (const s of t.stops.slice(0, -1)) {
+          // not the last: the feed gives a trip's final stop a departure too, but nobody boards a bus that is ending its trip there
+          const list = byStop.get(s.stopId);
+          const item = { time: s.time, tripId: t.tripId, routeId: t.routeId };
+          if (list) list.push(item);
+          else byStop.set(s.stopId, [item]);
+        }
+      return { read: parsed.timestamp, byStop };
+    },
+    DEPARTURE_CACHE_MS,
+    FAILED_CACHE_MS,
+    false,
+  );
 
-  const findStop = (lat: number, lon: number, asker: string) =>
-    memo(
-      stops,
-      `${lat},${lon}`,
-      STOP_CACHE_MS,
-      async (): Promise<StopPoint | "busy" | "over" | "missing"> => {
-        const raw = await ask("getstopsbylatlon", { lat: String(lat), lon: String(lon), count: "3" }, asker);
-        if (raw === OVER) return "over";
-        const points = parseStopPoints(raw);
-        if (!points) return "busy";
-        let best: StopPoint | null = null;
-        for (const p of points) if (!best || metres({ lat, lon }, p) < metres({ lat, lon }, best)) best = p;
-        return best && metres({ lat, lon }, best) <= STOP_MATCH_M ? best : "missing";
-      },
-      (v) => (v === "over" ? "drop" : typeof v === "string" ? "failed" : "ok"),
-    );
-
-  return async (askedLat, askedLon, asker = "unknown") => {
-    // about 11 m: the same place is one key, one lookup and one query, however many digits were sent
+  return async (askedLat, askedLon) => {
+    // about 11 m: the same place is the same stop however many digits were sent
     const lat = Math.round(askedLat * 1e4) / 1e4;
     const lon = Math.round(askedLon * 1e4) / 1e4;
     if (!inPinArea(lat, lon)) return { ok: false, reason: "outside", message: "That's outside the Champaign-Urbana area MTD serves." };
-    const stop = await findStop(lat, lon, asker);
-    if (stop === "busy" || stop === "over") return busy;
-    if (stop === "missing") return { ok: false, reason: "missing", message: "MTD has no stop there." };
-    const read = await memo(
-      reads,
-      stop.id,
-      DEPARTURE_CACHE_MS,
-      async () => {
-        const raw = await ask("getdeparturesbystop", { stop_id: stop.id, pt: String(DEPARTURE_LOOKAHEAD), count: String(DEPARTURE_COUNT) }, asker);
-        return raw === OVER ? { at: now(), list: null, over: true } : { at: now(), list: parseDepartures(raw) };
-      },
-      (v) => (v.over ? "drop" : v.list === null ? "failed" : "ok"),
-    );
-    if (!read.list) return busy;
-    return { ok: true, stop, read_at: new Date(read.at).toISOString(), departures: read.list };
+    const [table, feed] = await Promise.all([getStatic(), getFeed()]);
+    if (!table || !feed) return busy;
+    let stop: StopPoint | null = null;
+    let best = Infinity;
+    for (const p of table.stops) {
+      const d = metres({ lat, lon }, p);
+      if (d < best) {
+        best = d;
+        stop = p;
+      }
+    }
+    if (!stop || best > STOP_MATCH_M) return { ok: false, reason: "missing", message: "MTD has no stop there." };
+    const at = now();
+    const list: Departure[] = [];
+    for (const u of feed.byStop.get(stop.id) ?? []) {
+      const ms = u.time * 1000 - at;
+      if (ms < -30_000 || ms > DEPARTURE_LOOKAHEAD * 60_000) continue; // already gone, or not for an hour
+      const trip = table.trips.get(u.tripId);
+      const route = table.routes.get(trip?.route ?? u.routeId);
+      if (!trip || !route) continue; // a trip MTD hasn't put in its timetable yet
+      list.push({ route: route.name, color: route.color, text_color: route.text, headsign: trip.headsign, minutes: Math.max(0, Math.floor(ms / 60_000)), expected: new Date(u.time * 1000).toISOString() });
+    }
+    list.sort((x, y) => x.expected.localeCompare(y.expected));
+    return { ok: true, stop, read_at: new Date(feed.read * 1000).toISOString(), departures: list.slice(0, DEPARTURE_COUNT) };
   };
 }
 

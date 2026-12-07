@@ -2774,62 +2774,117 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
 
 ## Live bus departures (2026-12-07, issue #97)
 
+D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built first): live buses now read MTD's public realtime feed, with no key and no hourly limit. D132.4 and D132.5's notes on credit still hold.
+
 - **D132.1 The key stays in the API; the site asks the API.** MTD's live API needs a key (D50.1), so `GET /v1/departures`
   (`web/lib/departures.ts`, bundled with the API like the seat checker, D115) asks MTD with the function secret
   `MTD_API_KEY` and the site never sees it. Without the secret the endpoint answers 503 and the tab says live times
   aren't available, so the timetable stays the fallback and is labelled scheduled, not live.
-- **D132.2 One stop, once a minute, only when asked.** MTD says not to poll a stop more than once a minute or fetch every
-  stop. A stop's departures are kept for 60 seconds per server instance (a failed read too, so a struggling MTD isn't
-  asked again at once), and the stop is looked up once a day with `GetStopsByLatLon`. Nothing runs on a schedule: a
-  student presses a button for one stop, and the page then asks again each minute while it's open and showing. The API's
-  usual 60 requests a minute per address applies on top.
+- **D132.2 One stop, every 2 minutes at most, only when asked.** MTD says not to poll a stop more than once a minute or
+  fetch every stop, and the project's key has 100 requests an hour (its developer account page, read 2026-12-06; the
+  docs page says 1,000, which is the default for other keys). A stop's departures are kept for 2 minutes per server
+  instance, so a stop costs at most 30 calls an hour (a failed read is kept a minute, so a struggling MTD isn't asked
+  again at once), and MTD's list of stops is read once a day (`GET /stops`), the stop at a place being found from it here. Nothing runs on a schedule and the page
+  never polls: a student presses a button for one stop, and a Refresh button asks again. The API's usual 60 requests a
+  minute per address applies on top. If MTD raises the key's limit (contact@mtd.dev), the function secret
+  `MTD_CALLS_PER_HOUR` follows it.
 - **D132.3 Which stop.** The class you're in or going to today (the one in progress, else the next), during a day of
   instruction (`inSession`: inside the term, outside its breaks), and the timetable's stop nearest its building within
   the 8-minute walk the trips use (`nearestStop`). The timetable doesn't keep MTD's stop ids, so the site sends that
   stop's coordinates and the API takes the MTD stop point within 150 m of them. The API only accepts coordinates that
   are a stop in `transit.json` (to 4 decimals), so the places that can reach MTD are a few hundred, not every point in
   town. Beyond that, a security review (2026-12-07) asked that no crowd of askers could spend the key's allowance: a
-  server instance makes at most 120 calls a minute to MTD and one address at most 12 of them (a second review point: a
+  server instance makes at most 90 calls an hour to MTD (the key's limit is 100, and MTD emails when a key hits it) and
+  10 in any minute, so a burst can't spend the hour at once, and one address at most 4 a minute and 15 an hour (a second review point: a
   single client must not be able to use up everyone's share), answering "busy" past either; being over our own limit is
   never kept as a failed read, so the next ask tries again; coordinates are rounded before they key a cache; and each
   cache drops its oldest entries past 500 rather than all of them. The address is only held for the minute, never logged.
-  Many addresses together can still use the 120, which is a Supabase-level problem, not this endpoint's.
+  Many addresses together can still use the 90, which is a Supabase-level problem, not this endpoint's; the cost is that live times then say they're unavailable for the rest of the hour and the timetable stays.
 - **D132.4 What leaves the browser, and why that's allowed.** Only a stop's coordinates, from the public timetable, and
   only after the button is pressed. Not the schedule, the courses, where the student lives or their position. The
   stop does say which stop is nearest a class they have, so the privacy page lists it, with Supabase seeing the IP
   address as for any request, and the API logs only which MTD call failed (a status number), never a location or the
   key. This is a narrow exception to "everything a student enters stays in their browser", which the owner should
   confirm before it ships.
-- **D132.5 Tracked or scheduled.** MTD's `is_monitored` is whether the bus is communicating. A departure without it
-  shows MTD's timetable time and the word "scheduled". iStop flags aren't shown: MTD's terms allow the logo only where
-  the API identifies an iStop, and nothing here needs it. MTD's credit line is shown with the times.
+- **D132.5 Tracked or scheduled.** MTD's `isRealTime` is whether the bus is communicating. A departure without it
+  shows MTD's timetable time and the word "scheduled". iStop flags (`isIStop`) aren't shown: nothing here needs
+  them. MTD's credit line is shown with the times.
+- **D132.6 MTD's API version 3, and its license (2026-12-06).** The version 2.2 API at developer.mtd.org was built
+  against first, and every call to it answered 401: MTD has opened version 3 in preview at mtd.dev (announced 2026-04-09,
+  open through July 2026 and meant to launch for the new service year), and its keys, in a header (`X-ApiKey`) rather
+  than the address, "will not carry over". The code reads `GET https://api.mtd.dev/stops` (once a day; it has no lookup
+  by place) and `GET /stops/{stopId}/departures?time=60`, with the key from mtd.dev/account/keys. Version 3 is "subject
+  to change", so a failure shows as `stops 401` or `departures 4xx` in the function's log and the tab says live times
+  aren't available. Its license (mtd.dev/license, last updated 2026-02-24) lets anyone use the data for personal,
+  educational, research or development use, but a public website needs MTD's written confirmation, in advance, that
+  its distribution standards (mtd.dev/license/distribution: a privacy policy, a support contact, WCAG 2.2 AA, the credit
+  line "Data provided by MTD. Illini Scheduler not affiliated with MTD" near the data, active maintenance) are met.
+  Until it is confirmed, live times are running on a development key and MTD may revoke it; the owner is to ask
+  contact@mtd.dev, and the answer goes in this entry.
+
+## Live buses read MTD's realtime feed (2026-12-06, issue #97)
+
+- **D133.1 Why the keyed API was dropped.** Version 2.2 of MTD's API (developer.mtd.org, D132.1) answered 401 to every key:
+  MTD opened version 3 at mtd.dev ("subject to change", announced 2026-04-09) and old keys "will not carry over".
+  Version 3 worked (D132.6) but the key has 100 requests an hour (the account page; the old docs said 1,000). That meant
+  caps of 90 an hour and 10 a minute per server instance and 15 an hour per address (D132.2, D132.3), so a few dozen
+  students at changeover could run it dry, and a campus network sharing one address could be shut out at 15.
+- **D133.2 Live buses come from MTD's public GTFS-realtime feed.** `GET /v1/departures` (`web/lib/departures.ts`,
+  `gtfsrt.ts`, `gtfs.ts`) reads `https://gtfs-rt.mtd.org/trip-updates`, which needs no key. It is about 40 KB for the
+  whole system and MTD caches it for 10 seconds (`Cache-Control: max-age=10`), so each server instance keeps it 15
+  seconds: MTD is read at most 4 times a minute however many students ask. A feed MTD made more than 2 minutes ago is
+  treated as failed rather than shown. The feed has only stop ids, trip ids and times, so routes, colours, headsigns and
+  boarding points come from MTD's static GTFS zip (`https://mtd.dev/gtfs.zip`, 2.7 MB, of which `routes.txt`,
+  `trips.txt` and `stops.txt` are read) once a day per instance. Once an instance has the tables they are served at once
+  and a refresh runs behind the ask, so a slow or failed download never makes a student wait or see "busy"; only the
+  first ask on a cold instance (about a second) waits. Nothing runs on a schedule and the page never polls: a student
+  presses a button for one stop, and a Refresh button asks again. The API's usual 60 requests a minute per address
+  applies; there are no per-address caps for MTD's sake, because there is no budget to spend. The secret `MTD_API_KEY`
+  is no longer read.
+- **D133.3 Only tracked buses, and not at their last stop.** The feed has an update for a trip only while MTD is tracking
+  its bus, so a bus MTD isn't tracking, a detour or a cancelled trip isn't there, and the card says so when none is due
+  ("MTD isn't tracking any bus due at ... in the next hour. The timetable above still applies."). `live` and `scheduled`
+  are gone from the answer. A departure is the stop's departure time, else its arrival; a stop the feed marks skipped or
+  without data, and a trip it marks cancelled, are left out. The feed gives a trip's final stop a departure time too (its
+  last stop was the trip's real last stop in 42 of 42 trips, checked against `stop_times.txt`), so each trip's last stop
+  is left out: nobody boards a bus that is ending its trip there. A bus that left up to 30 seconds ago still shows as
+  due. Minutes are whole minutes rounded down, so a bus 2 minutes 50 seconds away says 2 and a student hurries rather
+  than misses it. Checked against MTD's API version 3 at the same moment (Illini Union): the same buses, within a minute.
+  Stop groups are left out of the places a coordinate can match (`location_type` 1, or named as another stop's parent).
+- **D133.4 MTD's license (mtd.dev/license, last updated 2026-02-24).** Anyone may use MTD's data for personal,
+  educational, research or development use, but a public website needs MTD's written confirmation, in advance, that its
+  distribution standards (mtd.dev/license/distribution) are met: a privacy policy (the privacy page), a support
+  contact, WCAG 2.2 AA, the credit line "Data provided by MTD. Illini Scheduler not affiliated with MTD" near the data
+  (shown with the times), and active maintenance. The realtime feed is among the services the license covers. We haven't
+  asked yet: the owner decided to email contact@mtd.dev after 1.0.0 (#430), while the site is a prerelease. Until MTD
+  confirms, live buses run without it and MTD may revoke access at any time; the answer goes in this entry.
 
 ## Reviews: quality, grade, course tags, sort and filter (2026-12-07, #426)
 
-- **D133.1 Quality, required.** The form asks how good the class was overall, 1 (poor) to 5 (excellent), next to
+- **D134.1 Quality, required.** The form asks how good the class was overall, 1 (poor) to 5 (excellent), next to
   difficulty: a hard class can still be excellent, which "would you take it again" doesn't say. It's required on new
   reviews (`missing`, `postProblems`, and `post_review` refuses a review without it). Reviews posted before have none
   and show no stars; sorting by quality puts them last. A draft saved before it was asked is kept, and Post it opens it
   in the form to add quality first.
-- **D133.2 Grade, optional, only in totals.** A+ to F, P (pass or credit) or W (withdrew); the list starts on "Rather
+- **D134.2 Grade, optional, only in totals.** A+ to F, P (pass or credit) or W (withdrew); the list starts on "Rather
   not say". A grade is more personal than the other answers (#190), and reviews show at once with their term and
   professor (D101), so it is never shown with its review: `course_reviews` has no `grade`, and
   `course_review_grades` counts grades by letter (A+ to A- as A, and so on) for a course, and for each professor in it,
   only once 5 approved reviews in it give one (`MIN_GRADES`). The student sees their own grade on their copy and on
   Your data. Someone who watches a course page as reviews arrive can still tell a new review's letter from the change
   in the counts (LIMITATIONS.md).
-- **D133.3 Six course tags, apart from the professor's.** `COURSE_TAGS` in `web/lib/reviews.ts`, chosen by the
+- **D134.3 Six course tags, apart from the professor's.** `COURSE_TAGS` in `web/lib/reviews.ts`, chosen by the
   maintainer on 2026-12-07: Curved exams, Lots of reading, Participation and Projects in green; Lots of quizzes and
   Weekly homework in red. Up to 5, checked by `private.review_course_tags_ok`. They show before the professor's tags on
   a review, and a course page shows the 3 picked most.
-- **D133.4 Sort and filter.** The course page's Student reviews and the Reviews page's professor view sort by newest
+- **D134.4 Sort and filter.** The course page's Student reviews and the Reviews page's professor view sort by newest
   or oldest term, highest or lowest quality, hardest or easiest, and filter by term, fewest stars, a tag and (on the
   course page) the professor. Newest goes by the term the student took it: the views have no posting time (D86.4).
   Only what the reviews have is offered. The choices are in the link (`sort`, `term`, `stars`, `tag`, `by`; `by`
   because the Reviews page's `prof` already names the professor picked), so a filtered list can be shared.
-- **D133.5 No edits, and the form says so.** A posted review can't be changed. Next to Post review, in bold: "You
+- **D134.5 No edits, and the form says so.** A posted review can't be changed. Next to Post review, in bold: "You
   can't change a review once it's posted. To fix one, delete it on Your data and post it again." The terms page says
   the same under "No edits". Whoever adds a way to edit a posted review removes both, and updates this entry and
   LIMITATIONS.md; a comment beside the form's note says so.
-- **D133.6 Still one screen at 1280px (D84.7).** The grade sits next to the term and professor, quality next to
+- **D134.6 Still one screen at 1280px (D84.7).** The grade sits next to the term and professor, quality next to
   difficulty, the comment box is 3 rows and tag chips are 28px tall, so Post review stays above 800px with tags picked.

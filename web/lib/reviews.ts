@@ -33,7 +33,7 @@ export type ReviewDraft = {
   again: boolean | null;
   /** how good the class was overall, 1 (poor) to 5 (excellent); null only on drafts saved before it was asked (#426) */
   quality: number | null;
-  /** the grade the student got, or null when they'd rather not say; only ever shown in totals (#426, D133) */
+  /** the grade the student got, or null when they'd rather not say; only ever shown in totals (#426, D134) */
   grade: Grade | null;
   /** up to MAX_TAGS of COURSE_TAGS: how the course is run */
   courseTags: string[];
@@ -62,7 +62,7 @@ export const MAX_TAGS = 5;
 const TAG_SET = new Set([...TAGS.good, ...TAGS.bad]);
 
 /**
- * One-tap descriptions of how the course is run, apart from the professor's teaching (#426, D133): green for what most
+ * One-tap descriptions of how the course is run, apart from the professor's teaching (#426, D134): green for what most
  * students take as good news, red for the rest. Up to MAX_TAGS, shown before the professor's tags.
  */
 export const COURSE_TAGS: { good: readonly string[]; bad: readonly string[] } = {
@@ -822,7 +822,7 @@ export function topCourseTags(list: PublicReview[], max = 3): string[] {
   return [...order].sort((a, b) => count.get(b)! - count.get(a)! || order.indexOf(a) - order.indexOf(b)).slice(0, max);
 }
 
-/** Reviews must give a grade this many times before a course's or a professor's grades show (#426, D133). */
+/** Reviews must give a grade this many times before a course's or a professor's grades show (#426, D134). */
 export const MIN_GRADES = 5;
 
 /**

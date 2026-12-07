@@ -95,9 +95,9 @@ export function openApi(version: string, origin: string) {
       "/v1/departures": {
         get: {
           operationId: "nextBuses",
-          summary: "The next MTD buses at the stop at a place, read from MTD's live API now; the same stop is answered from a 1-minute cache",
+          summary: "The next MTD buses at the stop at a place, from MTD's realtime feed, which is read at most every 15 seconds",
           description:
-            "For the schedule builder's Getting there tab (#97): pass the lat and lon of a stop in MTD's timetable (transit.json `stops`); any other place is a 404. Each departure says whether MTD is tracking the bus (`live`) or the time is its timetable's. The credit line has to be shown with the times. Off, with 503, until the server has MTD's API key.",
+            "For the schedule builder's Getting there tab (#97): pass the lat and lon of a stop in MTD's timetable (transit.json `stops`); any other place is a 404. Only buses MTD is tracking are listed. The credit line has to be shown with the times.",
           parameters: [
             { name: "lat", in: "query", required: true, schema: { type: "number" }, example: 40.1097 },
             { name: "lon", in: "query", required: true, schema: { type: "number" }, example: -88.2272 },
@@ -105,7 +105,7 @@ export function openApi(version: string, origin: string) {
           responses: {
             "200": answer("The stop, when it was read, up to 6 departures in the next hour, and MTD's credit line"),
             "404": { description: "That place isn't one of the timetable's stops, or MTD has no stop within 150 m of it" },
-            "503": { description: "MTD is busy or didn't answer, or live bus times aren't set up on this server: try again in a minute" },
+            "503": { description: "MTD's feed is busy, stale or didn't answer: try again in a minute" },
             ...errors,
           },
         },

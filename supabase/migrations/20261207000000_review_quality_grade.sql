@@ -1,4 +1,4 @@
--- Quality, grade and course tags on reviews (#426, DECISIONS D133). A review now rates the class overall (1 to 5,
+-- Quality, grade and course tags on reviews (#426, DECISIONS D134). A review now rates the class overall (1 to 5,
 -- required on new reviews; reviews posted before this have none), may give the student's grade, and may pick up to 5
 -- tags about how the course is run (COURSE_TAGS in web/lib/reviews.ts).
 --
@@ -122,7 +122,7 @@ comment on view public.course_reviews is
   'Approved course reviews, without who wrote them, when, or their grade (#318, #132, D101, #426).';
 
 -- The grades reviewers gave, counted by letter: one row for each course (professor null) and one for each professor
--- named in it, each only once 5 approved reviews in it give a grade (D133). A+ to A- count as a, and so on; P is pass,
+-- named in it, each only once 5 approved reviews in it give a grade (D134). A+ to A- count as a, and so on; P is pass,
 -- W withdrew.
 create view public.course_review_grades
 with (security_invoker = false, security_barrier = true)
@@ -154,7 +154,7 @@ group by subject, number, professor
 having count(*) >= 5;
 
 comment on view public.course_review_grades is
-  'Grades reviewers gave, by letter, per course (professor null) and per professor, only once 5 approved reviews give one (#426, D133).';
+  'Grades reviewers gave, by letter, per course (professor null) and per professor, only once 5 approved reviews give one (#426, D134).';
 
 revoke all on public.course_reviews, public.course_review_grades from public, anon, authenticated;
 grant select on public.course_reviews, public.course_review_grades to anon, authenticated, service_role;
