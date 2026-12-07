@@ -1,4 +1,4 @@
-// Live bus departures (#97, DECISIONS D132). The next buses at a stop come from MTD's public GTFS-realtime feed of trip
+// Live bus departures (#97, DECISIONS D133). The next buses at a stop come from MTD's public GTFS-realtime feed of trip
 // updates (https://gtfs-rt.mtd.org/trip-updates), which needs no key and has no hourly budget: it says when each tracked
 // bus will reach each of its remaining stops, for the whole system in one 40 KB message that MTD itself caches for 10
 // seconds. The names, colours and headsigns the feed leaves out come from MTD's static GTFS zip (https://mtd.dev/gtfs.zip),
@@ -71,10 +71,12 @@ const hex = (x: string | undefined) => (x && /^[0-9a-f]{6}$/i.test(x) ? `#${x.to
 /** The stops (boarding points), trips and routes MTD's static tables hold, or null when a table is unreadable. */
 export function parseStatic(files: Map<string, string>): Static | null {
   const stops: StopPoint[] = [];
-  for (const r of parseCsv(files.get("stops.txt") ?? "")) {
+  const rows = parseCsv(files.get("stops.txt") ?? "");
+  const parents = new Set(rows.map((r) => r.parent_station).filter(Boolean)); // a stop group, however it is marked, isn't somewhere a bus stops
+  for (const r of rows) {
     const lat = Number(r.stop_lat);
     const lon = Number(r.stop_lon);
-    if (r.stop_id && r.location_type !== "1" && r.stop_lat !== "" && r.stop_lon !== "" && Number.isFinite(lat) && Number.isFinite(lon)) stops.push({ id: r.stop_id, name: r.stop_name || r.stop_id, lat, lon });
+    if (r.stop_id && r.location_type !== "1" && !parents.has(r.stop_id) && r.stop_lat !== "" && r.stop_lon !== "" && Number.isFinite(lat) && Number.isFinite(lon)) stops.push({ id: r.stop_id, name: r.stop_name || r.stop_id, lat, lon });
   }
   const routes = new Map<string, Route>();
   for (const r of parseCsv(files.get("routes.txt") ?? "")) {
@@ -90,26 +92,48 @@ export function departureChecker({ fetchFn = fetch, now = Date.now, userAgent = 
   const busy: DepartureCheck = { ok: false, reason: "busy", message: "MTD's live times aren't available right now. Try again in a minute." };
   const headers = { "User-Agent": userAgent };
 
-  /** One read at a time, shared by every ask in its life; a failed read is kept `failedMs`, and with `keepLast` the last good one is used meanwhile. */
+  /**
+   * One read at a time, shared by every ask in its life; a failed read is kept `failedMs`. With `keepLast`, once there are
+   * tables they are served at once and a read that has run out is made behind the ask, so a slow download or a failed
+   * one never makes a student wait or see "busy" for tables already in hand. Without it, an ask waits for the read.
+   */
   function cached<T>(load: () => Promise<T | null>, okMs: number, failedMs: number, keepLast: boolean): () => Promise<T | null> {
-    let entry: { at: number; ttl: number; value: Promise<T | null> } | null = null;
+    type Entry = { at: number; ttl: number; done: boolean; value: Promise<T | null> };
+    let current: Entry | null = null;
     let last: T | null = null;
-    return () => {
-      if (entry && now() - entry.at < entry.ttl) return entry.value;
-      const e: { at: number; ttl: number; value: Promise<T | null> } = {
+    const start = (): Entry => {
+      const e: Entry = {
         at: now(),
         ttl: okMs,
-        value: load().then((v) => {
-          if (v !== null) {
-            last = v;
-            return v;
-          }
-          e.ttl = failedMs; // tried again after failedMs, whatever is answered meanwhile
-          return keepLast ? last : null;
-        }),
+        done: false,
+        value: Promise.resolve()
+          .then(load)
+          .catch(() => {
+            report("unexpected error"); // a bug here must not keep every ask failing for a day
+            return null;
+          })
+          .then((v) => {
+            e.done = true;
+            e.at = now(); // kept from when it finished, so a slow download isn't half spent
+            if (v !== null) {
+              last = v;
+              return v;
+            }
+            e.ttl = failedMs;
+            return keepLast ? last : null;
+          }),
       };
-      entry = e;
-      return e.value;
+      current = e;
+      return e;
+    };
+    return () => {
+      const haveLast = keepLast && last !== null;
+      if (current && (!current.done || now() - current.at < current.ttl)) return !current.done && haveLast ? Promise.resolve(last) : current.value;
+      if (haveLast) {
+        start();
+        return Promise.resolve(last);
+      }
+      return start().value;
     };
   }
 
@@ -155,7 +179,8 @@ export function departureChecker({ fetchFn = fetch, now = Date.now, userAgent = 
       }
       const byStop = new Map<string, { time: number; tripId: string; routeId: string }[]>();
       for (const t of parsed.trips)
-        for (const s of t.stops) {
+        for (const s of t.stops.slice(0, -1)) {
+          // not the last: the feed gives a trip's final stop a departure too, but nobody boards a bus that is ending its trip there
           const list = byStop.get(s.stopId);
           const item = { time: s.time, tripId: t.tripId, routeId: t.routeId };
           if (list) list.push(item);

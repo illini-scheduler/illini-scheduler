@@ -19,6 +19,13 @@ const str = (no: number, s: string) => bytes(no, [...new TextEncoder().encode(s)
 export type FakeStop = { stop: string; departure?: number; arrival?: number; relationship?: number };
 export type FakeTrip = { id: string; route: string; stops: FakeStop[]; cancelled?: boolean; deleted?: boolean };
 
+/** The trips with a last stop added after each one's others, as MTD's feed has (it lists every stop to a trip's end). */
+export const withTerminus = (trips: FakeTrip[]): FakeTrip[] =>
+  trips.map((t) => {
+    const lastTime = Math.max(0, ...t.stops.map((s) => s.departure ?? s.arrival ?? 0));
+    return { ...t, stops: [...t.stops, { stop: "END:1", arrival: lastTime + 600, departure: lastTime + 600 }] };
+  });
+
 /** A FeedMessage made at `timestamp` (seconds since 1970) with these trips' updates. */
 export function encodeFeed(timestamp: number, trips: FakeTrip[]): Uint8Array {
   const header = [...str(1, "2.0"), ...num(2, 0), ...num(3, timestamp)];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEPARTURE_CACHE_MS, DEPARTURE_COUNT, departureChecker, FAILED_CACHE_MS, FEED_MAX_AGE_S, MTD_CREDIT, parseStatic, STATIC_CACHE_MS, STATIC_FAILED_CACHE_MS } from "@/lib/departures";
-import { encodeFeed, type FakeTrip, makeZip, STATIC_FILES } from "./mtd-fixtures";
+import { encodeFeed, type FakeTrip, makeZip, STATIC_FILES, withTerminus } from "./mtd-fixtures";
 
 const FEED_URL = "https://gtfs-rt.mtd.org/trip-updates";
 const ZIP_URL = "https://mtd.dev/gtfs.zip";
@@ -8,7 +8,7 @@ const T0 = Date.parse("2026-12-07T16:00:00Z");
 const S0 = T0 / 1000;
 
 /** MTD, as far as the live buses are concerned: its feed and its zip, counted, each able to fail or change. */
-function mtd(trips: (now: number) => FakeTrip[] = (s) => [{ id: "s1", route: "SILVER", stops: [{ stop: "IU:1", departure: s + 4 * 60 + 20 }] }]) {
+function mtd(trips: (now: number) => FakeTrip[] = (s) => [{ id: "s1", route: "SILVER", stops: [{ stop: "IU:1", departure: s + 4 * 60 + 20 }] }], addTerminus = true) {
   const t = { ms: T0, feed: null as null | (() => Response), zip: null as null | (() => Response), feedAge: 5 };
   const calls = { feed: 0, zip: 0 };
   const urls: string[] = [];
@@ -18,7 +18,7 @@ function mtd(trips: (now: number) => FakeTrip[] = (s) => [{ id: "s1", route: "SI
     urls.push(u);
     if (u === FEED_URL) {
       calls.feed++;
-      return t.feed?.() ?? new Response(body(encodeFeed(Math.floor(t.ms / 1000) - t.feedAge, trips(Math.floor(t.ms / 1000)))));
+      return t.feed?.() ?? new Response(body(encodeFeed(Math.floor(t.ms / 1000) - t.feedAge, (addTerminus ? withTerminus : (x: FakeTrip[]) => x)(trips(Math.floor(t.ms / 1000))))));
     }
     if (u === ZIP_URL) {
       calls.zip++;
@@ -32,6 +32,7 @@ function mtd(trips: (now: number) => FakeTrip[] = (s) => [{ id: "s1", route: "SI
 }
 const IU1: [number, number] = [40.109, -88.2272];
 const body = (b: Uint8Array) => b as unknown as BodyInit;
+const flush = () => new Promise((r) => setTimeout(r, 0)); // lets a refresh made behind an ask finish
 
 describe("parseStatic", () => {
   it("keeps boarding points with a place (not stop groups), routes with a name and each trip's route and headsign", () => {
@@ -40,6 +41,10 @@ describe("parseStatic", () => {
     expect(s.routes.get("TEAL")).toEqual({ name: "12 Teal", color: "#006991", text: "#ffffff" });
     expect(s.routes.get("ODD")).toEqual({ name: '99 Odd, "quoted"', color: "", text: "" }); // a colour that isn't six hex digits is dropped
     expect(s.trips.get("t1")).toEqual({ route: "TEAL", headsign: "East to Orchard Downs, Urbana" });
+  });
+  it("leaves out a stop group that isn't marked as one, because boarding points name it as their parent", () => {
+    const files = new Map(Object.entries({ ...STATIC_FILES, "stops.txt": STATIC_FILES["stops.txt"].replace("IU,2405,Illini Union,,40.1091,-88.2267,,,1,", "IU,2405,Illini Union,,40.1091,-88.2267,,,,") }));
+    expect(parseStatic(files)!.stops.map((p) => p.id)).toEqual(["IU:1", "IU:2"]);
   });
   it("is null when a table is empty", () => {
     expect(
@@ -94,6 +99,15 @@ describe("departureChecker (#97)", () => {
     expect(DEPARTURE_COUNT).toBe(6);
   });
 
+  it("doesn't list a bus that is ending its trip at the stop, though the feed gives that stop a departure time", async () => {
+    const { check } = mtd(() => [
+      { id: "s1", route: "SILVER", stops: [{ stop: "IU:2", departure: S0 + 60 }, { stop: "IU:1", departure: S0 + 120, arrival: S0 + 110 }] }, // ends at IU:1
+      { id: "s2", route: "SILVER", stops: [{ stop: "IU:1", departure: S0 + 180 }, { stop: "NEXT:1", departure: S0 + 240 }] }, // goes on
+    ], false);
+    const a = await check(...IU1);
+    expect(a.ok && a.departures.map((d) => d.minutes)).toEqual([3]);
+  });
+
   it("says no buses when none is tracked there, which isn't an error", async () => {
     const { check } = mtd(() => [{ id: "s1", route: "SILVER", stops: [{ stop: "ELSEWHERE:1", departure: S0 + 60 }] }]);
     expect(await check(...IU1)).toMatchObject({ ok: true, departures: [] });
@@ -136,7 +150,7 @@ describe("departureChecker (#97)", () => {
     const cases: [string, () => Response, string][] = [
       ["500", () => new Response("", { status: 500 }), "feed 500"],
       ["text", () => new Response("<html>"), "feed unreadable"],
-      ["stale", () => new Response(body(encodeFeed(S0 - FEED_MAX_AGE_S - 10, [{ id: "s1", route: "SILVER", stops: [{ stop: "IU:1", departure: S0 + 60 }] }]))), "feed stale"],
+      ["stale", () => new Response(body(encodeFeed(S0 - FEED_MAX_AGE_S - 10, withTerminus([{ id: "s1", route: "SILVER", stops: [{ stop: "IU:1", departure: S0 + 60 }] }])))), "feed stale"],
     ];
     for (const [name, bad, said] of cases) {
       const { t, calls, check, reports } = mtd();
@@ -183,14 +197,34 @@ describe("departureChecker (#97)", () => {
     t.ms += STATIC_CACHE_MS;
     t.zip = () => new Response("", { status: 503 });
     expect(await check(...IU1)).toMatchObject({ ok: true });
+    await flush();
     expect(calls.zip).toBe(2);
     t.ms += STATIC_FAILED_CACHE_MS - 1;
     await check(...IU1);
+    await flush();
     expect(calls.zip).toBe(2);
     t.ms += 2;
     t.zip = null;
     await check(...IU1);
+    await flush();
     expect(calls.zip).toBe(3);
+  });
+
+  it("doesn't make anyone wait for the daily refresh: the last tables answer at once while a slow download runs, once", async () => {
+    const { t, calls, check } = mtd();
+    await check(...IU1);
+    t.ms += STATIC_CACHE_MS;
+    let finish: (r: Response) => void = () => {};
+    t.zip = () => new Promise<Response>((r) => (finish = r)) as unknown as Response; // MTD is slow
+    for (let i = 0; i < 3; i++) expect(await check(...IU1)).toMatchObject({ ok: true, stop: { id: "IU:1" } }); // never waits
+    await flush();
+    expect(calls.zip).toBe(2); // one refresh, not one per ask
+    finish(new Response(body(await makeZip(STATIC_FILES, true))));
+    await flush();
+    t.zip = null;
+    await check(...IU1);
+    await flush();
+    expect(calls.zip).toBe(2); // and the new tables are good for another day
   });
 
   it("asks MTD nothing for a place outside Champaign-Urbana, and says 'missing' when no stop is near", async () => {

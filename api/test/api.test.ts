@@ -8,7 +8,7 @@ import { dataSource } from "../../mcp/src/data";
 import { createServer } from "../../mcp/src/server";
 import { readFileSync } from "node:fs";
 import { departureChecker } from "../../web/lib/departures";
-import { encodeFeed, makeZip, STATIC_FILES } from "../../web/tests/unit/mtd-fixtures";
+import { encodeFeed, makeZip, STATIC_FILES, withTerminus } from "../../web/tests/unit/mtd-fixtures";
 import { seatChecker } from "../../web/lib/seats";
 import { createApi } from "../src/index";
 import { memoryLimiter } from "../src/limit";
@@ -259,7 +259,7 @@ describe("GET /v1/departures (#97)", () => {
     const fetchFn = (async (u: string) => {
       urls.push(u);
       if (!ok) return new Response("", { status: 500 });
-      if (u.includes("trip-updates")) return new Response(body(encodeFeed(NOW / 1000 - 5, [{ id: "s1", route: "SILVER", stops: [{ stop: "IU:1", departure: NOW / 1000 + 130 }] }])));
+      if (u.includes("trip-updates")) return new Response(body(encodeFeed(NOW / 1000 - 5, withTerminus([{ id: "s1", route: "SILVER", stops: [{ stop: "IU:1", departure: NOW / 1000 + 130 }] }]))));
       zip ??= await makeZip(STATIC_FILES, true);
       return new Response(body(zip));
     }) as unknown as typeof fetch;

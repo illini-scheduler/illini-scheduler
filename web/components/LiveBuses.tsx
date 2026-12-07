@@ -1,5 +1,5 @@
 "use client";
-// Live buses (#97, D132): the next MTD departures from the stop nearest the class you're in or going to, when you ask.
+// Live buses (#97, D133): the next MTD departures from the stop nearest the class you're in or going to, when you ask.
 // Only that stop's location goes to Illini Scheduler's API (GET /v1/departures), which
 // reads MTD's public realtime feed at most every 15 seconds, however many students ask. Never your schedule, where you live or where you are.
 

@@ -198,7 +198,7 @@ const ROUTES: Route[] = [
     },
   },
   {
-    // the next MTD buses at a timetable stop (#97, D132), from MTD's realtime feed, which is read at most every 15 seconds
+    // the next MTD buses at a timetable stop (#97, D133), from MTD's realtime feed, which is read at most every 15 seconds
     method: "GET",
     path: /^\/v1\/departures$/,
     limited: true,

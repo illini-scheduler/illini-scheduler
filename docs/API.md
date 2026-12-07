@@ -54,6 +54,8 @@ Credit these sources if you republish the data:
 - **[MTD](https://developer.mtd.org/)** (Champaign-Urbana Mass Transit District): bus routes, stops and scheduled times in
   `transit.json`, under MTD's developer terms. Show "Data provided by Champaign-Urbana Mass Transit District" next to
   them, don't use MTD's name or logo to promote anything, and use them only to help people ride the bus.
+  The live buses (`GET /v1/departures`) come from MTD's realtime feed under its license (mtd.dev/license); show the
+  line that answer carries, "Data provided by MTD. Illini Scheduler not affiliated with MTD", next to those times.
 
 ## Conventions
 
@@ -774,7 +776,7 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | GET /v1/geneds?gened=HUM,ACP | The gen-ed finder (`credits`, `open_only`, `min_gpa_students`, `min_rmp`, `two_or_more_categories`, `sort`, `limit`) | find_geneds |
 | POST /v1/schedules | The schedule builder: a JSON body with `courses` and any must-haves and priorities | build_schedules |
 | GET /v1/seats/2027-sp/CS/124 | One course's seats, read from Course Explorer now (below) | check_seats |
-| GET /v1/departures?lat=40.1097&lon=-88.2272 | The next MTD buses at the stop at a place, read from MTD's live API now (below) | |
+| GET /v1/departures?lat=40.1097&lon=-88.2272 | The next MTD buses at the stop at a place, from MTD's realtime feed, up to 15 seconds old (below) | |
 | POST /v1/reviews | Post a course review, as the Reviews page does (below) | |
 | POST /v1/reviews/{id}/report | Report a review: `{"reason": "Spam or fake"}` | |
 | GET /v1/me | Your data: every row stored under your reviewer ID, as stored, and the tables' column names (below) | |
@@ -822,7 +824,7 @@ minutes.
 
 ### The next buses at a stop
 
-`GET /v1/departures?lat=&lon=` answers the next MTD buses at a timetable stop (#97, DECISIONS D132). The schedule
+`GET /v1/departures?lat=&lon=` answers the next MTD buses at a timetable stop (#97, DECISIONS D133). The schedule
 builder's Getting there tab calls it when a student asks, with the location of the timetable's stop nearest their
 class (`transit.json` `stops`), never their own. `lat` and `lon` must be a stop in `transit.json` (to 4 decimals, about
 11 m). The API finds the MTD boarding point within 150 m of it and lists the buses MTD's public realtime feed
@@ -832,7 +834,7 @@ many students ask, so there is no limit to spend, but don't call it in a loop. S
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `stop` | object | `id` (MTD's boarding point, like `IU:1`), `name`, `lat`, `lon` |
-| `read_at` | string | When MTD made the feed this answer comes from (ISO 8601, UTC); up to about 15 seconds before the request |
+| `read_at` | string | When MTD made the feed this answer comes from (ISO 8601, UTC): usually under 30 seconds before the request, and a feed older than 2 minutes isn't used |
 | `departures[]` | object | Up to 6 in the next hour, soonest first: `route` ("22 Illini"), `color` and `text_color` ("#5a1d5a", or "" when MTD gave none), `headsign` ("North to Lincoln Square"), `minutes` (whole minutes, 0 when due), `expected` (ISO 8601, UTC) |
 | `credit` | string | "Data provided by MTD. Illini Scheduler not affiliated with MTD": MTD's license asks for this line next to its data, so show it with the times |
 | `note` | string | That only buses MTD is tracking are listed, and that buses run late |

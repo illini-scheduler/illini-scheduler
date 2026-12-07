@@ -129,7 +129,7 @@ reviews are posted: every student would then get a new hash, and could review a 
 function logs which step failed (`{"departures":"feed 500"}`, `gtfs 404`, `feed unreadable`, `feed stale`: MTD hasn't
 updated the feed for 2 minutes), never a location, and the tab then says live times aren't available. To check it:
 `curl "$API/v1/departures?lat=40.110364&lon=-88.226834"` (Illini Union; any stop in `transit.json` works). The old
-secret `MTD_API_KEY` (D132.6) is no longer read and can be deleted from the dashboard.
+secret `MTD_API_KEY` (D133.2) is no longer read and can be deleted from the dashboard.
 
 
 ## Limits
