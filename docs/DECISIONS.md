@@ -2925,3 +2925,12 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   and the review form after a post, so the next page shows what the database holds. A review deleted from another tab
   or device shows on an open page for up to a minute: one request per course page a minute is far below what the
   database serves, and anything shorter would only save a request nobody notices. Reloading always shows the current list.
+
+## Reviews page: every review of a class first (2026-12-08, #437)
+
+- **D137.1 All professors comes first.** Searching a class used to stop at "Pick a professor to see their reviews.",
+  so a student had to open each professor in turn to read what a class is like. Now "All professors" sits above the
+  professors and is picked to start (no `prof` in the link), showing the course page's Student reviews: the mean
+  quality, the course tags picked most, the grade totals and the sort and filter bar with its professor filter. Its
+  Write a review opens the form in place. Picking a professor shows their reviews by source as before (D84), and All
+  professors goes back.

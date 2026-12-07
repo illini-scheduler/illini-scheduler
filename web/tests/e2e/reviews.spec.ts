@@ -86,7 +86,7 @@ test("the first view offers both: find reviews and write one", async ({ page }) 
   await expect(page.getByRole("button", { name: "Write a review" })).toBeInViewport();
 });
 
-test("find reviews: search a class, pick a professor, see their reviews by source", async ({ page, baseURL }) => {
+test("find reviews: search a class, see all its reviews, pick a professor, see their reviews by source", async ({ page, baseURL }) => {
   await backend(page, baseURL);
   await page.route("**/data/course/CS/124.json", async (route) => {
     const res = await route.fetch();
@@ -110,7 +110,10 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(profs).toHaveCount(2);
   await expect(profs.nth(0)).toContainText(/^(C\.|Colleen) LewisTeaching Spring 2027/);
   await expect(profs.nth(1)).toContainText("Geoffrey ChallenTeaching Fall 2026, RMP 4.4 from 31");
-  await expect(results).toContainText("Pick a professor to see their reviews.");
+  // All professors comes first and is picked to start: every review of the class (#437)
+  const all = page.getByTestId("review-all-profs");
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(results.getByTestId("student-reviews")).toContainText("No reviews of CS 124 yet.");
 
   await profs.filter({ hasText: "Geoffrey Challen" }).click();
   await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
@@ -128,6 +131,25 @@ test("find reviews: search a class, pick a professor, see their reviews by sourc
   await expect(page.getByTestId("prof-rmp")).toContainText(/No Rate My Professors profile matched to (C\.|Colleen) Lewis\./);
   await page.goBack();
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
+  // and back to every review
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(page).not.toHaveURL(/prof=/);
+  await expect(results.getByTestId("student-reviews")).toBeVisible();
+});
+
+test("a class's All professors view lists every review, filters by professor, and writes one in place (#437)", async ({ page, baseURL }) => {
+  await backend(page, baseURL, [approved("challen|geoffrey", "Start the MPs early."), approved("lewis|colleen", "Go to office hours."), approved(null, "Fine class.")]);
+  await page.goto("./reviews/?course=CS124");
+  const box = page.getByTestId("review-course-results").getByTestId("student-reviews");
+  await expect(box.getByTestId("public-review")).toHaveCount(3);
+  await expect(box).toContainText("Student reviews (3)");
+  await expect(box.getByRole("link", { name: "By professor" })).toHaveCount(0);
+  await box.getByTestId("review-prof").selectOption("lewis|colleen");
+  await expect(box.getByTestId("public-review")).toHaveCount(1);
+  await expect(box).toContainText("Go to office hours.");
+  await box.getByRole("button", { name: "Write a review" }).click();
+  await expect(page.getByRole("form", { name: "Write a review" }).getByRole("combobox", { name: "Course" })).toHaveValue("CS 124");
 });
 
 test("a class with many professors has a box to find one by name", async ({ page }) => {

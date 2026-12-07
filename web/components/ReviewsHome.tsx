@@ -5,6 +5,7 @@ import CoursePicker from "./CoursePicker";
 import ReviewForm, { DraftCard, useCourse } from "./ReviewForm";
 import { loadIndex } from "./SearchBox";
 import RmpMeters from "./course/RmpMeters";
+import StudentReviews from "./course/StudentReviews";
 import { GradeSummary, ReviewFilterBar, Stars, TagChips, useReviewFilter } from "./ReviewFilters";
 import Icon from "./ui/Icon";
 import { courseHref, fmtDate, fmtInt, termLabel } from "@/lib/format";
@@ -63,8 +64,9 @@ const taught = (p: CourseProf) =>
   p.teaching.length ? `Teaching ${p.teaching.map(termLabel).join(" and ")}` : p.lastTerm ? `Last taught ${termLabel(p.lastTerm)}` : "Taught it before";
 
 /**
- * The Reviews page (#128): first, both options, finding reviews and writing one. Finding goes course, then professor,
- * then their reviews: students' approved reviews posted here (#132), your own, and Rate My Professors, kept apart.
+ * The Reviews page (#128): first, both options, finding reviews and writing one. Finding goes course, then every review
+ * of it (All professors, first and picked to start, #437), then a professor's reviews: students' approved reviews
+ * posted here (#132), your own, and Rate My Professors, kept apart.
  */
 export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
   const id = useId();
@@ -125,7 +127,7 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
           <h2 id={`${id}-find`} className="font-display text-xl font-bold text-heading">
             Find reviews
           </h2>
-          <p className="mt-1 mb-2 text-sm text-muted">Search a class, then pick a professor to see what students say.</p>
+          <p className="mt-1 mb-2 text-sm text-muted">Search a class to see what students say, then pick a professor to narrow it down.</p>
           <CoursePicker id={`${id}-search`} index={index} label="Class" value={view.code} onChange={(c) => go({ write: false, code: c, prof: "" }, false)} />
         </section>
         <section aria-labelledby={`${id}-write`} className="flex flex-col rounded bg-panel p-4">
@@ -153,11 +155,14 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
             <span className="font-normal">{course.title}</span>
           </h2>
           {!profs.length ? (
-            <p className="mt-2 text-muted">
-              {Object.keys(course.instructors).length
-                ? `No one has taught this class since ${termLabel(recentSince(currentTerm))}, and no one is teaching it next.`
-                : "No professors on record for this class yet."}
-            </p>
+            <>
+              <p className="mt-2 text-muted">
+                {Object.keys(course.instructors).length
+                  ? `No one has taught this class since ${termLabel(recentSince(currentTerm))}, and no one is teaching it next.`
+                  : "No professors on record for this class yet."}
+              </p>
+              <StudentReviews course={course} className="mt-2" onWrite={() => go({ write: true, code: view.code, prof: "" }, true)} />
+            </>
           ) : (
             <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
               <div>
@@ -189,6 +194,17 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
                     )}
                   </div>
                 )}
+                {/* every review of the class, first and picked to start (#437) */}
+                <button
+                  type="button"
+                  aria-pressed={!prof}
+                  onClick={() => go({ ...view, prof: "" }, true)}
+                  className={`mt-2 w-full rounded border px-3 py-2 text-left ${!prof ? "border-action bg-action-tint" : "border-line bg-white hover:border-action"}`}
+                  data-testid="review-all-profs"
+                >
+                  <span className="block font-semibold text-heading">All professors</span>
+                  <span className="block text-sm text-muted">Every review of {course.subject} {course.number}</span>
+                </button>
                 <ul className="mt-1 max-h-[28rem] space-y-1 overflow-y-auto pr-1" aria-labelledby={`${id}-profs`} data-testid="review-profs">
                   {shownProfs.map((p) => {
                     const mine = drafts.filter((d) => d.s === course.subject && d.n === course.number && d.prof === p.key).length;
@@ -224,7 +240,7 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
                   onWrite={() => go({ write: true, code: view.code, prof: prof.key }, true)}
                 />
               ) : (
-                <p className="self-start rounded border border-dashed border-line p-4 text-muted">Pick a professor to see their reviews.</p>
+                <StudentReviews course={course} className="min-w-0" onWrite={() => go({ write: true, code: view.code, prof: "" }, true)} />
               )}
             </div>
           )}
