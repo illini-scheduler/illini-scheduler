@@ -1901,7 +1901,7 @@ which ("replaces D39.3"). Refer to entries by number from code comments and othe
   class and professor, then Rate My Professors: the course page's meters and only this class's written reviews, or
   their other classes' marked as such (`rmpReviewsFor`, moved from `ProfessorLedger.tsx` to `web/lib/reviews.ts` so both
   pages use it).
-- **D84.11 Drafts name the professor.** The form's Professor is optional ("Not saying") and lists the class's
+- **D84.11 Drafts name the professor.** The form's Professor was optional ("Not saying"; required since D134.7) and lists the class's
   professors. A draft keeps the key and the name (`prof`, `profName`); drafts saved before this read as no professor.
 
 ## The Supabase project and its keys (2026-11-29, #310)
@@ -2888,10 +2888,35 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   LIMITATIONS.md; a comment beside the form's note says so.
 - **D134.6 Still one screen at 1280px (D84.7).** The grade sits next to the term and professor, quality next to
   difficulty, the comment box is 3 rows and tag chips are 28px tall, so Post review stays above 800px with tags picked.
+- **D134.7 The professor is required where the course lists any (maintainer, 2026-12-07).** A review without a
+  professor can't feed their reviews or best pick score, and D84.11's "Not saying" made most reviews anonymous to the
+  professor. `missing(d, profsListed)` adds "the professor you had" when the form lists any professor for the course
+  (`courseProfs`), and the API refuses a review with none when `courseProfs` for the current term lists any. On
+  2026-12-07, 593 of 7,015 courses list none (476 have no instructors at all); those show "None listed" and can still
+  be reviewed. A draft with no professor opens in the form when posted. Reviews already posted without one keep
+  none. A professor who isn't in the data yet (the GPA data lags a term) can't be picked (LIMITATIONS.md).
+
+## Best pick score: a curve, and quality in reviews (2026-12-07)
+
+- **D135.1 The weighted average is curved.** Before the curve, today's highest best pick average is 75 and the median
+  62, so the best picks read as average. `curved` in `web/lib/score.ts` shows 50 + (average − 50) × stretch, kept to 0
+  to 100, before the trend penalty (D119.6). It keeps the order of professors, and anything under 50 goes lower. With
+  no reviews the stretch is `CURVE_STRETCH` = 1.52: 75 shows as 88 and 62 as 68. Across the data on 2026-12-07 the
+  best professor of a course has a median of 74 and a top of 89.
+- **D135.2 It eases to a floor, not to 1.** The stretch falls in a straight line to `CURVE_FLOOR` = 1.4 at
+  `CURVE_REVIEWS` = 20 reviews, where the review weights stop changing (D119.4), and stays there. Easiness is 55% of
+  the score at 20 reviews and rarely passes 0.8, so with no curve a professor whose reviews are all 5 stars would top
+  out near 80. With the floor, a strong course's professor rated 4 stars across 20 or more reviews scores 84, 4.3
+  stars 86 and 5 stars 88; 3 stars 69 and 2 stars 58. While stars come in the stretch falls as the average rises, so
+  a score can move by a point either way.
+- **D135.3 Quality counts in a professor's reviews.** Reviews with quality (D134.1) score 0.45 × quality + 0.35 × %
+  would take again + 0.2 × % of picked tags that are good, where 1 star is 0 and 4.5 stars or more is 100
+  (`qualityScore`). The mean is over the reviews that have stars. Reviews without any keep D119.4's 0.7 and 0.3. The
+  likeability line in How the score is worked out shows the average stars.
 
 ## A deleted review is gone everywhere (2026-12-06)
 
-- **D135.1 The page forgets its reads when a review changes.** `loadPublicReviews`, `loadReviewSummaries` and
+- **D136.1 The page forgets its reads when a review changes.** `loadPublicReviews`, `loadReviewSummaries` and
   `loadReviewGrades` (`web/lib/reviews.ts`) kept each read for as long as the page stayed open, so a student who deleted
   a review on Your data and clicked through to the course page was shown the review again, from the list read before.
   The database deleted it at once (`delete_my_rows`) and anyone else, or the same student after a reload, saw it gone.

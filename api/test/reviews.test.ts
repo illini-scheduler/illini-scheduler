@@ -167,6 +167,14 @@ describe("POST /v1/reviews", () => {
     expect(cfg.store).not.toHaveBeenCalled();
   });
 
+  it("refuses a review with no professor when the Reviews page lists the course's (D134.7)", async () => {
+    const { cfg, post } = setup();
+    const res = await post(review({ professor: null }));
+    expect(res.status).toBe(400);
+    expect(await message(res)).toBe("Pick the professor you had for CS 124.");
+    expect(cfg.store).not.toHaveBeenCalled();
+  });
+
   it("refuses a comment with an email address or a phone number (#134)", async () => {
     const { cfg, post } = setup();
     const email = await post(review({ comment: "Email me at netid2@illinois.edu for notes." }));

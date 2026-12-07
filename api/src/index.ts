@@ -8,10 +8,10 @@ import * as answers from "../../mcp/src/answers";
 import { handleMcp, toolsCalled } from "../../mcp/src/http";
 import { BUILD_ARGS, check, COURSE_OPTIONS, GENED_ARGS, jsonSchema, SEARCH_ARGS } from "../../mcp/src/schemas";
 import { NotFound, remoteSource, SITE_URL, type DataSource } from "../../mcp/src/source";
-import type { Course } from "../../web/lib/types";
+import type { Course, Meta } from "../../web/lib/types";
 import { openApi } from "./openapi";
 import { fromQuery } from "./query";
-import { REPORT_REASONS } from "../../web/lib/reviews";
+import { courseProfs, REPORT_REASONS } from "../../web/lib/reviews";
 import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
 import { DEPARTURE_CACHE_MS, MTD_CREDIT, type DepartureAnswer, type DepartureChecker } from "../../web/lib/departures";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
@@ -272,6 +272,16 @@ const ROUTES: Route[] = [
         return error(502, "The course data couldn't be read. Try again in a minute.");
       }
       if (r.professor && !course.instructors[r.professor]) return error(400, `That professor isn't listed for ${r.subject} ${r.number}.`);
+      // the professor is required when the Reviews page lists any for the course (D134.7)
+      if (!r.professor) {
+        let current: string;
+        try {
+          current = (await asker.src.read<Meta>("meta.json")).current_term;
+        } catch {
+          return error(502, "The course data couldn't be read. Try again in a minute.");
+        }
+        if (courseProfs(course, current).length) return error(400, `Pick the professor you had for ${r.subject} ${r.number}.`);
+      }
       if (reviews.limit && !reviews.limit(caller(request))) return error(429, "Too many reviews from this address. Try again in an hour.", { "Retry-After": "3600" });
       // nothing about the review or the student is logged, only which step failed
       const failed = (step: string) => {

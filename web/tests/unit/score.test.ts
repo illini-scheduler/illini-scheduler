@@ -17,6 +17,7 @@ import {
   type ScorePriors,
 } from "@/lib/score";
 import { reviewStats, type PublicReview } from "@/lib/reviews";
+import { curved, curveStretch, qualityScore, reviewScore } from "@/lib/score";
 
 const priors: ScorePriors = { subject_gpa: { CS: 3.3 }, campus_gpa: 3.4, award_share: { CS: 0.2, ECE: 0.8 } };
 
@@ -167,7 +168,9 @@ describe("reviews against awards", () => {
     expect(reviewShare(10)).toBeGreaterThan(reviewShare(9));
     expect(reviewShare(20)).toBeGreaterThan(reviewShare(19));
     expect(reviewShare(21)).toBe(reviewShare(80));
-    expect(score({ reviews: rv(21) })).toBe(score({ reviews: rv(80) }));
+    // the weights stop changing at 21; only the curve still fades (D135)
+    const avg = (n: number) => scoreOf({ ...base, reviews: rv(n) }, priors).curve!.average;
+    expect(avg(21)).toBe(avg(80));
   });
 
   it("give likeability more of the total as reviews come in, up to 20", () => {
@@ -293,5 +296,67 @@ describe("workload", () => {
     const heavy = scoreOf(hours(18, 20), priors).parts.find((p) => p.key === "experience")!;
     expect(light.value).toBeGreaterThan(heavy.value);
     expect(light.label).toBe("Experience and workload");
+  });
+});
+
+describe("the curve (D135)", () => {
+  it("stretches around 50 with no reviews: the highest average today (75) shows as 88, 62 as 68, 40 as 35", () => {
+    expect(curveStretch(0)).toBe(SCORE_CONFIG.CURVE_STRETCH);
+    expect(Math.round(curved(75, 0))).toBe(88);
+    expect(Math.round(curved(62, 0))).toBe(68);
+    expect(Math.round(curved(50, 0))).toBe(50);
+    expect(Math.round(curved(40, 0))).toBe(35);
+    expect(curved(95, 0)).toBe(100);
+    expect(curved(10, 0)).toBe(0);
+  });
+
+  it("eases to 1.40 over the first 20 reviews and stays there, so more good reviews never lower a score", () => {
+    expect(curveStretch(10)).toBeCloseTo(1.46, 9);
+    expect(curveStretch(20)).toBeCloseTo(SCORE_CONFIG.CURVE_FLOOR, 9);
+    expect(curveStretch(500)).toBe(curveStretch(20));
+    const strong: Partial<ScoreInput> = { courseGpa: 3.6, courseN: 2000, coursePctA: 0.6, coursePctW: 0.01, delta: 0.15, deltaN: 600, profPctA: 0.66, profPctW: 0.005, terms: 8 };
+    const fives = [0, 5, 10, 15, 20, 40, 80].map((n) => score({ ...strong, reviews: n ? { n, againPercent: 100, good: n, bad: 0, quality: 5 } : null }));
+    // the stretch eases while the stars come in, so a score can wobble by a point, but it never falls far
+    fives.slice(1).forEach((v, i) => expect(v).toBeGreaterThanOrEqual(fives[i] - 1));
+    expect(fives.slice(4)).toEqual([fives[4], fives[4], fives[4]]);
+  });
+
+  it("keeps the order of the averages, so it never changes which professor ranks first", () => {
+    for (let a = 0; a < 100; a += 0.5) expect(curved(a + 0.5, 0)).toBeGreaterThanOrEqual(curved(a, 0));
+  });
+
+  it("is shown in the breakdown, and the score is the curved average less any trend penalty", () => {
+    const r = scoreOf(base, priors);
+    expect(r.curve!.line).toMatch(/^Curved: the weighted average \d+ is stretched 1\.52 times its distance from 50, easing to 1\.40 at 20 reviews \(none yet\)$/);
+    expect(r.score).toBe(Math.round(curved(r.curve!.average, 0)));
+  });
+});
+
+describe("star ratings in the score (D135.3)", () => {
+  it("count most once reviews have them: 4 stars is 86 of 100, 4.5 and up 100", () => {
+    expect(Math.round(qualityScore(4))).toBe(86);
+    expect(qualityScore(4.5)).toBe(100);
+    expect(qualityScore(5)).toBe(100);
+    expect(Math.round(qualityScore(3))).toBe(57);
+    expect(qualityScore(1)).toBe(0);
+    const old = { n: 10, againPercent: 80, good: 8, bad: 2 };
+    expect(reviewScore(old)).toBeCloseTo(0.7 * 80 + 0.3 * 80, 9);
+    expect(reviewScore({ ...old, quality: 4.5 })).toBeCloseTo(0.45 * 100 + 0.35 * 80 + 0.2 * 80, 9);
+  });
+
+  it("keep a professor rated 4 stars or more in the high 80s once there are many reviews and little curve left", () => {
+    const strong: Partial<ScoreInput> = { courseGpa: 3.6, courseN: 2000, coursePctA: 0.6, coursePctW: 0.01, delta: 0.15, deltaN: 600, profPctA: 0.66, profPctW: 0.005, terms: 8 };
+    const reviews = (n: number, quality: number) => ({ n, againPercent: 92, good: 3 * n, bad: n, quality });
+    for (const n of [20, 40, 80]) expect(score({ ...strong, reviews: reviews(n, 4.3) })).toBeGreaterThanOrEqual(85);
+    // and a weak rating pulls the same professor well down
+    expect(score({ ...strong, reviews: reviews(40, 2) })).toBeLessThan(score({ ...strong, reviews: reviews(40, 4.3) }) - 10);
+  });
+
+  it("are averaged per professor over the reviews that have stars", () => {
+    const r = (professor: string, quality: number | null) => ({ professor, again: true, tags: [], hours: 5, quality }) as unknown as PublicReview;
+    const { byProf } = reviewStats([r("a", 5), r("a", 4), r("a", null), r("b", null)]);
+    expect(byProf.a.quality).toBe(4.5);
+    expect(byProf.a.n).toBe(3);
+    expect(byProf.b.quality).toBeNull();
   });
 });

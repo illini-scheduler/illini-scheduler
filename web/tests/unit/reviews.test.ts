@@ -35,6 +35,7 @@ import {
   sortTags,
   TAGS,
   COURSE_TAGS,
+  PROF_GAP,
   QUALITY_GAP,
   filterOptions,
   gradeShares,
@@ -99,6 +100,13 @@ describe("missing", () => {
     expect(missing(draft({ grade: "E" as never }))).toEqual(["a grade from the list, or none"]);
     expect(missing(draft({ courseTags: ["Clear lectures"] }))).toEqual(["at most 5 of the listed course tags"]);
     expect(missing(draft({ courseTags: [...COURSE_TAGS.good, ...COURSE_TAGS.bad] }))).toEqual(["at most 5 of the listed course tags"]);
+  });
+  it("needs the professor only when the form lists the course's professors (D134.7)", () => {
+    expect(missing(draft({ prof: null }), 2)).toEqual([PROF_GAP]);
+    expect(missing(draft({ prof: null, term: "" }), 2)).toEqual(["the term you took it", PROF_GAP]);
+    expect(missing(draft({ prof: "challen|geoffrey" }), 2)).toEqual([]);
+    expect(missing(draft({ prof: null }), 0)).toEqual([]);
+    expect(missing(draft({ prof: null }))).toEqual([]);
   });
   it("rejects hours out of range or not whole, and a comment that's too long", () => {
     expect(missing(draft({ hours: 41 }))).toEqual(["hours a week (0 to 40)"]);

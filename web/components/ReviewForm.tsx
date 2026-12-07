@@ -45,7 +45,10 @@ import { clearSession, readSession, saveSession } from "@/lib/session";
 import type { Course, SearchIndex } from "@/lib/types";
 
 const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
-/** Answers a review needs: course, term, quality, hours, major, attendance, difficulty and would-take-again (lib/reviews.ts missing). */
+/**
+ * Answers a review needs: course, term, quality, hours, major, attendance, difficulty and would-take-again
+ * (lib/reviews.ts missing), and the professor when the course lists any (D134.7).
+ */
 const REQUIRED = 8;
 
 type Form = {
@@ -292,7 +295,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
       comment: filterComment(form.comment.trim()).text,
       saved: new Date().toISOString().slice(0, 10),
     };
-    const gaps = missing(d);
+    const gaps = missing(d, profs.length);
     if (gaps.length) return setMsg(`Add ${gaps.join(", ")}.`);
     const contact = contactProblem(d.comment);
     if (contact) return setMsg(contact);
@@ -329,6 +332,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     s: code?.[0] ?? "",
     n: code?.[1] ?? "",
     term: form.term,
+    prof: form.prof,
     hours: form.hours.trim() === "" ? null : Number(form.hours),
     major: form.major,
     attendance: form.attendance,
@@ -339,9 +343,10 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
     courseTags: form.courseTags,
     tags: form.tags,
     comment: form.comment,
-  });
-  const answered = REQUIRED - Math.min(todo.length, REQUIRED);
-  const step1 = Boolean(code) && Boolean(form.term);
+  }, profs.length);
+  const required = REQUIRED + (profs.length ? 1 : 0);
+  const answered = required - Math.min(todo.length, required);
+  const step1 = Boolean(code) && Boolean(form.term) && (Boolean(form.prof) || !profs.length);
   const step2 = !todo.some((t) => /hours|major|attendance|difficulty|again|how good/.test(t));
 
   return (
@@ -369,7 +374,7 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
             <span className="h-1.5 w-28 shrink-0 overflow-hidden rounded bg-white ring-1 ring-line ring-inset" aria-hidden>
               <span className="block h-full bg-action transition-[width] motion-reduce:transition-none" style={{ width: `${Math.round((answered / REQUIRED) * 100)}%` }} />
             </span>
-            {todo.length === 0 ? <span className="font-semibold text-up">Ready to post</span> : <span className="font-semibold tnum">{answered} of {REQUIRED} answered</span>}
+            {todo.length === 0 ? <span className="font-semibold text-up">Ready to post</span> : <span className="font-semibold tnum">{answered} of {required} answered</span>}
           </div>
         </div>
 
@@ -392,16 +397,17 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
               </div>
               <div>
                 <label htmlFor={`${id}-prof`} className="block text-sm font-semibold">
-                  Professor <span className="font-normal text-muted">(optional)</span>
+                  Professor
                 </label>
                 <select
                   id={`${id}-prof`}
                   className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5 disabled:text-muted"
                   value={form.prof}
                   disabled={!profs.length}
+                  required={profs.length > 0}
                   onChange={(e) => set({ prof: e.target.value })}
                 >
-                  <option value="">{course ? "Not saying" : "Pick a course first"}</option>
+                  <option value="">{!course ? "Pick a course first" : profs.length ? "Pick your professor" : "None listed"}</option>
                   {profs.map((p) => (
                     <option key={p.key} value={p.key}>
                       {p.name}
@@ -630,10 +636,10 @@ export default function ReviewForm({ currentTerm, initialCode = "", initialProf 
                 onEdit={() => edit(d)}
                 onDelete={() => setDrafts(deleteDraft(drafts, draftKey(d)))}
                 onPost={() => {
-                  // saved before quality was asked (#426): the form asks for it first
-                  if (d.quality === null) {
+                  // saved before quality was asked (#426), or with no professor (D134.7): the form asks first
+                  if (d.quality === null || d.prof === null) {
                     edit(d);
-                    return setMsg("Add how good the class was (1 to 5), then post it.");
+                    return setMsg(d.quality === null ? "Add how good the class was (1 to 5), then post it." : "Pick the professor you had, then post it.");
                   }
                   void send(d, drafts);
                 }}
