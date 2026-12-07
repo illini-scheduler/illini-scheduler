@@ -2973,3 +2973,7 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   `tools/status.py` (the `status` job does, without the key or saved credentials), and stages only
   `status/status.json`. Deploy keys are off for the organization; once an owner turns them on, a write key titled
   `status.yml` saved there makes the workflow push again, with no other change. It must stay the only write deploy key.
+- **D140.3 The deploy key is in place (2026-12-07).** Once deploy keys were turned on for the organization, the write
+  key `status.yml` was added and saved as `STATUS_DEPLOY_KEY` in the `status` environment (deployments from `main`
+  only). Its first push, an update to the data incident, reached `main` through the ruleset with no deploy, so the
+  check opens and resolves incidents by itself again.
