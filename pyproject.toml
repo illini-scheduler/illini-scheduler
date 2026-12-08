@@ -2,7 +2,7 @@
 # the version below is the site's, moved by tools/release.py with web/ and mcp/.
 [project]
 name = "illini-scheduler-tools"
-version = "0.21.0"
+version = "0.23.0b1"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = ["pyyaml>=6.0.4"]
