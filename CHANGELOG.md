@@ -17,7 +17,8 @@ history).
 
 ### Added
 
-- **My reviews**: signed in, open it from the menu under your NetID to see, edit, post or delete the reviews you wrote.
+- **My reviews**: signed in, open it from the menu under your NetID to see the reviews you wrote, edit or post one you
+  haven't posted yet, or start a new one with **Write a review**.
 - Reviews now ask **which professor you had**: it's required whenever the course lists its professors.
 - Took a class with a **teaching assistant** instead of a professor? Pick **A teaching assistant (TA)** in the
   Professor list. The review says so and can be filtered by it, and it doesn't count toward any professor's reviews or
