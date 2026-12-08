@@ -191,14 +191,14 @@ These need admin rights on the repository, so they're kept as files to apply rat
     `versions` and `e2e` passing; no approval is required (D91.4). (`e2e` passes when it has
     nothing to test, so a docs change isn't held up.)
   - `version-tags.json`: `v*` tags can't be created, moved or deleted by hand.
-  - Both let GitHub Actions (app id 15368) through, so the release workflow can tag.
+  - GitHub Actions can't be let through a ruleset in an organization, so both let deploy keys and admins through
+    instead (D140, D145). The two workflows that need it use their own write deploy key, each a secret of an
+    environment whose deployments are limited to `main`: `status.yml` with `STATUS_DEPLOY_KEY` (environment `status`)
+    and `release.yml` with `RELEASE_DEPLOY_KEY` (environment `release`). Those two stay the only write deploy keys.
   - The files are the source of truth: change a rule here first, then apply it. To update a ruleset that's already
     on: `gh api repos/illini-scheduler/illini-scheduler/rulesets` lists them with their ids, then
     `gh api -X PUT repos/illini-scheduler/illini-scheduler/rulesets/<id> --input .github/rulesets/main.json`.
-  - Applied so far (#146, D91): `main.json` since 2026-11-30, without its bypass actor, which GitHub refuses in an
-    organization ("Actor GitHub Actions integration must be part of the ruleset source or owner organization").
-    `version-tags.json` waits: without the bypass, the release workflow couldn't push its tag.
-- **Settings, General, Pull Requests:** keep "Allow merge commits" on and tick "Automatically delete head branches". The
-  cleanup workflow then finds the branch already gone, which is fine.
-- **Settings, Actions, General:** workflow permissions "Read and write". The release workflow pushes its tag with the
-  built-in token.
+  - Applied (#146, D91, D145): `main.json` since 2026-11-30, and `version-tags.json` once `release.yml` tags with
+    `RELEASE_DEPLOY_KEY`.
+- **Settings, General, Pull Requests:** keep "Allow merge commits" on and tick "Automatically delete head branches"
+  (D142.1).

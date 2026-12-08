@@ -3021,3 +3021,18 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   belong to Rate My Professors and its reviewers, so the site quotes them and links to the source rather than copying
   them whole. The owner asked for a cut review to open in full; since the full text isn't in the data, a cut review on
   the Reviews page gets "Read all of it on Rate My Professors", a link to the professor's page there.
+
+## The v* tag ruleset, with a deploy key for releases (2026-12-08)
+
+- **D145.1 Tags are protected too.** `version-tags.json` (no `v*` tag made, moved or deleted by hand) waited since
+  2026-11-30 (#146) because its bypass actor, GitHub Actions, can't be one in an organization (D89), and without it
+  `release.yml` couldn't push its tag. It now lets deploy keys and admins through, like `main` (D140).
+- **D145.2 release.yml tags with its own key.** A second write deploy key, titled `release.yml`, is
+  `RELEASE_DEPLOY_KEY` in a `release` environment whose deployments are limited to `main`. Only the new `tag` job reads
+  it: it checks the version files, then runs `tools.release publish`, which pushes the tag over SSH and creates the
+  GitHub release with the job's token. The `release` job, which builds and publishes the MCP package and runs
+  `npm ci`, starts after it without the key, so an npm package's install script can't read it. With the status key
+  (D140) there are now two write deploy keys, each in its own environment; there should be no others.
+- **D145.3 The ruleset files match what's on.** `main.json` listed GitHub Actions as its bypass actor, which was never
+  applied; it now lists what the live ruleset has (organization admins, deploy keys, the Admin role and four apps the
+  owner added), and `tools/test_rulesets.py` checks both files let deploy keys through and don't name GitHub Actions.

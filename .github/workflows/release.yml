@@ -5,6 +5,9 @@ name: Release
 # Each release also gets the MCP server's npm package (mcp/README.md), built from the tagged commit, and the package
 # goes to npm too once the repository has an NPM_TOKEN secret. It also goes to GitHub Packages as
 # @illini-scheduler/illini-scheduler-mcp with the workflow's own token, so it needs no secret.
+# The `v*` tag ruleset lets only deploy keys and admins make tags (D145): the tag job pushes the tag with
+# RELEASE_DEPLOY_KEY, a secret of the `release` environment (deployments from main only), and does nothing else; the
+# package job, which installs npm packages, never gets the key.
 on:
   push:
     branches: [main]
@@ -21,11 +24,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  tag:
     runs-on: ubuntu-24.04
+    environment: release
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
+        with:
+          fetch-depth: 0
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }} # the tag is pushed over SSH with it; nothing else runs here
       - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - name: Version files agree and CHANGELOG covers the version
@@ -34,6 +40,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python -m tools.release publish --sha "$GITHUB_SHA"
+
+  release:
+    needs: tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.11" }
       - uses: actions/setup-node@v7
         with:
           node-version: "22"

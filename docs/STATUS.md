@@ -76,7 +76,7 @@ resolves its own incident when it passes again. A failure is asked 3 times, 20 s
 When the check opens an incident, the workflow run fails once on purpose, so GitHub emails the people who watch the
 repository's Actions. The workflow commits to `main` with a deploy key (D140): `STATUS_DEPLOY_KEY`, the write deploy
 key titled `status.yml`, which the `main` ruleset lets through. It's a secret of the `status` environment, whose
-deployments are limited to `main`, not a repository secret, and it must stay the only write deploy key. Only the
+deployments are limited to `main`, not a repository secret; it and `release.yml`'s key (D145) must stay the only write deploy keys. Only the
 `publish` job reads it: it runs from `main`, after the check, and pushes nothing but `status/status.json`. If the key
 is ever removed, a change fails the run and its summary shows it for a person to post in a pull request (step 6).
 
