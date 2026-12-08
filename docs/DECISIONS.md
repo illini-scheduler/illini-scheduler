@@ -3036,3 +3036,15 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D145.3 The ruleset files match what's on.** `main.json` listed GitHub Actions as its bypass actor, which was never
   applied; it now lists what the live ruleset has (organization admins, deploy keys, the Admin role and four apps the
   owner added), and `tools/test_rulesets.py` checks both files let deploy keys through and don't name GitHub Actions.
+
+## Secrets come from the project account, and none are shared (2026-12-07, #333)
+
+- **D146.1 The project account's, not a person's.** The Actions secrets that come from an account
+  (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `NPM_TOKEN`) are made on the shared project account (#346), so
+  they don't stop working when a maintainer's own login is revoked, as the first `SUPABASE_ACCESS_TOKEN` would have.
+  The Cloudflare secrets are gone, and the token they held was revoked in the dashboard on 2026-12-07 (#342).
+  docs/BACKEND.md (Secrets) lists every secret and where it lives.
+- **D146.2 No organization secrets yet.** A secret more than one repository needs becomes an organization secret
+  limited to those repositories. None does today: illini-scheduler/data checks out this repository without a token,
+  since it's public, and has no secrets set (2026-12-07), so every secret stays on this repository or one of its
+  environments.
