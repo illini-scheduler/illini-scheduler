@@ -49,7 +49,8 @@ history).
 ### Changed
 
 - On the **Reviews** page, a professor's reviews from Illini Scheduler and Rate My Professors are now **one list**,
-  without the Rate My Professors quality and difficulty bars and scores.
+  without the Rate My Professors quality and difficulty bars and scores, and the professor list no longer shows a Rate
+  My Professors score. A Rate My Professors review that's cut short links to the rest on their site.
 - **Your data** warns you to keep your reviewer ID (your keyed hash) to yourself.
 - The **Reviews** page: searching a class now shows **all its reviews** first, with the sort and filter bar, under
   **All professors** at the top of the professor list. Pick a professor to see only theirs (#437).

@@ -3011,3 +3011,13 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   so the form lists Curved exams, Participation and Projects in green, then Lots of reading, Lots of quizzes and Weekly
   homework in red. Only the colour and the order change: the database's list (`private.review_course_tags_ok`) is the
   same, and reviews that picked it keep it.
+
+## Reviews page: no Rate My Professors score, and the rest of a cut review (2026-12-08)
+
+- **D144.1 No Rate My Professors score in the professor list.** The Reviews page's professor list showed "RMP 4.4 from
+  31" under each name. The owner asked for it to go, like the bars (D141.1). The course page keeps its scores.
+- **D144.2 A cut-short review links to the rest.** The data keeps the first 200 characters of each Rate My Professors
+  review, ending in "…" when it's longer (D3.5, `SNIPPET_LEN` in the data repository's `pipeline/rmp.py`): the reviews
+  belong to Rate My Professors and its reviewers, so the site quotes them and links to the source rather than copying
+  them whole. The owner asked for a cut review to open in full; since the full text isn't in the data, a cut review on
+  the Reviews page gets "Read all of it on Rate My Professors", a link to the professor's page there.
