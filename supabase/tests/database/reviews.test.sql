@@ -259,7 +259,7 @@ select is((select reports from public.reported_reviews() where id = current_sett
   'the queue counts each review''s reports');
 select is(
   (select array(select unnest(reasons) order by 1) from public.reported_reviews() where id = current_setting('test.target')::uuid),
-  array['Personal attack', 'Spam or fake', 'Spam or fake'],
+  array['Names a student or TA', 'Personal attack', 'Personal attack'],
   'and lists their reasons'
 );
 select ok(

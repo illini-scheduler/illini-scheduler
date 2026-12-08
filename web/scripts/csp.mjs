@@ -19,7 +19,7 @@ const JS = /^(|text\/javascript|application\/javascript|module)$/i;
 /** The text of each inline script a browser would run, in page order (src= scripts and data blocks like JSON-LD aren't). */
 export function inlineScripts(html) {
   const out = [];
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
     if (/\ssrc\s*=/i.test(m[1])) continue;
     const type = (m[1].match(/\stype\s*=\s*"([^"]*)"/i) ?? [])[1] ?? "";
     if (JS.test(type.trim())) out.push(m[2]);

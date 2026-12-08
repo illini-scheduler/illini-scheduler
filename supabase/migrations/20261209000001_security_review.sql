@@ -23,6 +23,7 @@ language plpgsql
 security definer
 set search_path = pg_catalog
 as $$
+#variable_conflict use_column
 declare
   this_minute timestamptz := date_trunc('minute', now());
   taken integer;
