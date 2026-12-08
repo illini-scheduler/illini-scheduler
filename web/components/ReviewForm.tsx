@@ -10,19 +10,24 @@ import { fmtDate, termLabel } from "@/lib/format";
 import { Stars, TagChips } from "./ReviewFilters";
 import {
   ATTENDANCE,
-  contactProblem,
   COURSE_TAGS,
   courseProfs,
+  courseRunLine,
   deleteDraft,
   draftKey,
+  FINAL_FORMATS,
   gradeLabel,
   GRADES,
   isGoodTag,
   loadCourse,
   MAX_COMMENT,
   MAX_HOURS,
+  MAX_PLATFORM_TEXT,
+  MAX_PLATFORMS,
   MAX_TAGS,
   missing,
+  PLATFORMS,
+  reviewContactProblem,
   TA_LABEL,
   backUrl,
   beginSignIn,
@@ -36,11 +41,15 @@ import {
   QUALITY,
   saveDraft,
   sortCourseTags,
+  sortPlatforms,
   sortTags,
   TAGS,
+  TEXTBOOKS,
   type Attendance,
+  type FinalFormat,
   type Grade,
   type ReviewDraft,
+  type Textbook,
 } from "@/lib/reviews";
 import { clearSession, readSession, saveSession } from "@/lib/session";
 import type { Course, SearchIndex } from "@/lib/types";
@@ -67,10 +76,38 @@ type Form = {
   /** "" for rather not say */
   grade: Grade | "";
   courseTags: string[];
+  /** how the course is run (#456): the final, the listed platforms picked, Other's box and its text, the textbook */
+  finalFormat: FinalFormat | null;
+  platforms: string[];
+  other: boolean;
+  otherText: string;
+  textbook: Textbook | null;
   tags: string[];
   comment: string;
 };
-const EMPTY: Form = { code: "", term: "", prof: "", hours: "", major: null, attendance: null, difficulty: null, again: null, quality: null, grade: "", courseTags: [], tags: [], comment: "" };
+const EMPTY: Form = {
+  code: "",
+  term: "",
+  prof: "",
+  hours: "",
+  major: null,
+  attendance: null,
+  difficulty: null,
+  again: null,
+  quality: null,
+  grade: "",
+  courseTags: [],
+  finalFormat: null,
+  platforms: [],
+  other: false,
+  otherText: "",
+  textbook: null,
+  tags: [],
+  comment: "",
+};
+
+/** The platforms a form's answers give: the listed ones picked, then Other's text when its box is open and filled. */
+const formPlatforms = (f: Pick<Form, "platforms" | "other" | "otherText">) => sortPlatforms([...f.platforms, ...(f.other && f.otherText.trim() ? [f.otherText.trim()] : [])]);
 
 const good = "border-up/40 bg-up/10 text-up hover:border-up";
 const bad = "border-down/40 bg-down/10 text-down hover:border-down";
@@ -78,15 +115,42 @@ const tagClass = (t: string) => `inline-flex min-h-7 items-center gap-1 rounded-
 const choice =
   "inline-flex min-h-9 cursor-pointer items-center justify-center rounded border border-line bg-white px-3 text-sm font-semibold text-action has-[:checked]:border-action has-[:checked]:bg-action-tint has-[:checked]:text-heading has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action";
 
-/** A few one-tap answers (radio buttons styled as buttons), in one row. */
-function Choices<T>({ legend, name, options, value, onChange, className = "" }: { legend: React.ReactNode; name: string; options: [T, string, string?][]; value: T | null; onChange: (v: T) => void; className?: string }) {
+/**
+ * A few one-tap answers (radio buttons styled as buttons), in one row. With `onClear` the question is optional: tapping
+ * the picked answer again clears it.
+ */
+function Choices<T>({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+  onClear,
+  className = "",
+}: {
+  legend: React.ReactNode;
+  name: string;
+  options: readonly (readonly [T, string, string?])[];
+  value: T | null;
+  onChange: (v: T) => void;
+  onClear?: () => void;
+  className?: string;
+}) {
   return (
     <fieldset className={className}>
       <legend className="text-sm font-semibold">{legend}</legend>
       <div className="mt-1 flex flex-wrap gap-1.5">
         {options.map(([v, label, aria]) => (
           <label key={label} className={choice}>
-            <input type="radio" name={name} className="sr-only" checked={value === v} onChange={() => onChange(v)} aria-label={aria} />
+            <input
+              type="radio"
+              name={name}
+              className="sr-only"
+              checked={value === v}
+              onChange={() => onChange(v)}
+              onClick={() => value === v && onClear?.()}
+              aria-label={aria}
+            />
             {label}
           </label>
         ))}
@@ -95,18 +159,41 @@ function Choices<T>({ legend, name, options, value, onChange, className = "" }: 
   );
 }
 
-/** A numbered step of the form; its number turns into a tick once the step's answers are in. */
-function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
+/**
+ * A numbered step of the form; its number turns into a tick once the step's answers are in. With `onToggle` it's
+ * optional and folds away: its title is a button that shows or hides the questions (#456, D148.3).
+ */
+function Step({ n, title, done, open = true, onToggle, children }: { n: number; title: string; done: boolean; open?: boolean; onToggle?: () => void; children: React.ReactNode }) {
+  const bodyId = useId();
+  const badge = (
+    <span className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs ${done ? "bg-up text-white" : "bg-navy text-white"}`} aria-hidden>
+      {done ? <Icon name="check" /> : n}
+    </span>
+  );
   return (
     <section className="space-y-2" aria-label={`Step ${n}: ${title}`}>
       <h3 className="flex items-center gap-2 border-b border-line pb-1 font-semibold text-heading">
-        <span className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs ${done ? "bg-up text-white" : "bg-navy text-white"}`} aria-hidden>
-          {done ? <Icon name="check" /> : n}
-        </span>
-        {title}
-        {done && <span className="sr-only">(done)</span>}
+        {onToggle ? (
+          <button type="button" className="flex flex-1 items-center gap-2 text-left hover:text-action" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
+            {badge}
+            {title}
+            <span className="font-normal text-muted">(optional)</span>
+            {done && <span className="sr-only">(done)</span>}
+            <Icon name={open ? "chevronUp" : "chevronDown"} className="ml-auto" />
+          </button>
+        ) : (
+          <>
+            {badge}
+            {title}
+            {done && <span className="sr-only">(done)</span>}
+          </>
+        )}
       </h3>
-      {children}
+      {open && (
+        <div id={bodyId} className="space-y-2">
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -169,6 +256,9 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
         {d.attendance === "required" ? "required" : "not required"}.
         {d.grade && <> Your grade: {gradeLabel(d.grade)} (shown only in totals).</>}
       </p>
+      {courseRunLine({ final_format: d.finalFormat, platforms: d.platforms, textbook: d.textbook }) && (
+        <p className="mt-1 text-sm">{courseRunLine({ final_format: d.finalFormat, platforms: d.platforms, textbook: d.textbook })}</p>
+      )}
       {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
       {d.posted ? (
         <p className="mt-1 text-sm text-muted" data-testid="review-status">
@@ -211,6 +301,8 @@ export default function ReviewForm({
   const [editing, setEditing] = useState(false);
   const [index, setIndex] = useState<SearchIndex | null>(null);
   const [form, setForm] = useState<Form>({ ...EMPTY, code: initialCode, prof: initialProf });
+  // how the course is run (#456) starts folded, so the form still fits one screen at 1280 by 800 (D148.3)
+  const [runOpen, setRunOpen] = useState(false);
   const starred = useMemo(() => {
     const f = filterComment(form.comment);
     return f.curses + f.slurs;
@@ -248,6 +340,10 @@ export default function ReviewForm({
   const toggleTag = (t: string) => set({ tags: form.tags.includes(t) ? form.tags.filter((x) => x !== t) : form.tags.length < MAX_TAGS ? [...form.tags, t] : form.tags });
   const toggleCourseTag = (t: string) =>
     set({ courseTags: form.courseTags.includes(t) ? form.courseTags.filter((x) => x !== t) : form.courseTags.length < MAX_TAGS ? [...form.courseTags, t] : form.courseTags });
+  // up to MAX_PLATFORMS, Other counting as one once its box is open
+  const platformsPicked = form.platforms.length + (form.other ? 1 : 0);
+  const togglePlatform = (p: string) =>
+    set({ platforms: form.platforms.includes(p) ? form.platforms.filter((x) => x !== p) : platformsPicked < MAX_PLATFORMS ? [...form.platforms, p] : form.platforms });
 
   /**
    * Posts a complete review and keeps it here, marked posted, or unposted with why. It uses the sign-in this tab already
@@ -258,7 +354,7 @@ export default function ReviewForm({
     const what = `${d.s} ${d.n}, ${termLabel(d.term)}`;
     setMsg(null);
     setSaved(null);
-    const contact = contactProblem(d.comment);
+    const contact = reviewContactProblem(d);
     if (contact) {
       setDrafts(saveDraft(list, d));
       return setMsg(`${contact} Your review of ${what} is saved under Your reviews; edit it there, then post it.`);
@@ -309,6 +405,10 @@ export default function ReviewForm({
       quality: form.quality,
       grade: form.grade || null,
       courseTags: sortCourseTags(form.courseTags),
+      finalFormat: form.finalFormat,
+      // a typed platform is starred like the comment (#456)
+      platforms: formPlatforms(form).map((p) => filterComment(p).text),
+      textbook: form.textbook,
       tags: sortTags(form.tags),
       // curse words and slurs are starred out here and again by the API (#376), so the draft matches what's posted
       comment: filterComment(form.comment.trim()).text,
@@ -316,7 +416,7 @@ export default function ReviewForm({
     };
     const gaps = missing(d, profs.length);
     if (gaps.length) return setMsg(`Add ${gaps.join(", ")}.`);
-    const contact = contactProblem(d.comment);
+    const contact = reviewContactProblem(d);
     if (contact) return setMsg(contact);
     if (drafts.some((x) => x.posted && draftKey(x) === draftKey(d))) return setMsg(`You already posted a review of ${d.s} ${d.n} for ${termLabel(d.term)}. Pick another term.`);
     await send(d, drafts);
@@ -336,9 +436,15 @@ export default function ReviewForm({
       quality: d.quality,
       grade: d.grade ?? "",
       courseTags: d.courseTags,
+      finalFormat: d.finalFormat,
+      platforms: d.platforms.filter((p) => (PLATFORMS as readonly string[]).includes(p)),
+      other: d.platforms.some((p) => !(PLATFORMS as readonly string[]).includes(p)),
+      otherText: d.platforms.find((p) => !(PLATFORMS as readonly string[]).includes(p)) ?? "",
+      textbook: d.textbook,
       tags: d.tags,
       comment: d.comment,
     });
+    setRunOpen(d.finalFormat !== null || d.platforms.length > 0 || d.textbook !== null);
     setMsg(null);
     setSaved(null);
     setEditing(true);
@@ -361,6 +467,9 @@ export default function ReviewForm({
     quality: form.quality,
     grade: form.grade || null,
     courseTags: form.courseTags,
+    finalFormat: form.finalFormat,
+    platforms: formPlatforms(form),
+    textbook: form.textbook,
     tags: form.tags,
     comment: form.comment,
   }, profs.length);
@@ -368,6 +477,7 @@ export default function ReviewForm({
   const answered = required - Math.min(todo.length, required);
   const step1 = Boolean(code) && Boolean(form.term) && (Boolean(form.prof) || !profs.length);
   const step2 = !todo.some((t) => /hours|major|attendance|difficulty|again|how good/.test(t));
+  const step3 = form.finalFormat !== null || formPlatforms(form).length > 0 || form.textbook !== null;
 
   return (
     <div className="space-y-6">
@@ -404,7 +514,7 @@ export default function ReviewForm({
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <Step n={1} title="The class" done={step1}>
             <CoursePicker id={id} index={index} value={form.code} onChange={(code) => set({ code, prof: code === form.code ? form.prof : "" })} />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -532,10 +642,79 @@ export default function ReviewForm({
               />
             </div>
           </Step>
+
+          <Step n={3} title="How the course is run" done={step3} open={runOpen} onToggle={() => setRunOpen((o) => !o)}>
+            <Choices
+              legend={
+                <>
+                  The final <span className="font-normal text-muted">(optional)</span>
+                </>
+              }
+              name={`${id}-final`}
+              options={FINAL_FORMATS.map(([v, label]) => [v, label] as const)}
+              value={form.finalFormat}
+              onChange={(finalFormat) => set({ finalFormat })}
+              onClear={() => set({ finalFormat: null })}
+            />
+            <fieldset>
+              <legend className="text-sm font-semibold">
+                Assignments turned in on <span className="font-normal text-muted">(up to {MAX_PLATFORMS}, optional)</span>
+              </legend>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5" data-testid="platform-options">
+                {PLATFORMS.map((p) => (
+                  <label key={p} className={`${choice} has-[:disabled]:cursor-default has-[:disabled]:opacity-40`}>
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={form.platforms.includes(p)}
+                      disabled={!form.platforms.includes(p) && platformsPicked >= MAX_PLATFORMS}
+                      onChange={() => togglePlatform(p)}
+                    />
+                    {p}
+                  </label>
+                ))}
+                <label className={`${choice} has-[:disabled]:cursor-default has-[:disabled]:opacity-40`}>
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={form.other}
+                    disabled={!form.other && platformsPicked >= MAX_PLATFORMS}
+                    onChange={() => set({ other: !form.other })}
+                    aria-controls={`${id}-other`}
+                  />
+                  Other
+                </label>
+                {form.other && (
+                  <input
+                    id={`${id}-other`}
+                    type="text"
+                    maxLength={MAX_PLATFORM_TEXT}
+                    aria-label="The platform's name"
+                    placeholder="Its name"
+                    className="min-h-9 w-40 rounded border border-line bg-white px-2 placeholder:text-muted"
+                    value={form.otherText}
+                    onChange={(e) => set({ otherText: e.target.value })}
+                  />
+                )}
+              </div>
+            </fieldset>
+            <Choices
+              legend={
+                <>
+                  The textbook <span className="font-normal text-muted">(optional)</span>
+                </>
+              }
+              name={`${id}-textbook`}
+              options={TEXTBOOKS.map(([v, label]) => [v, label] as const)}
+              value={form.textbook}
+              onChange={(textbook) => set({ textbook })}
+              onClear={() => set({ textbook: null })}
+            />
+          </Step>
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <Step n={3} title="Tags and your words" done={form.courseTags.length > 0 || form.tags.length > 0 || form.comment.trim() !== ""}>
+          <Step n={4} title="Tags and your words" done={form.courseTags.length > 0 || form.tags.length > 0 || form.comment.trim() !== ""}>
             <fieldset>
               <legend className="text-sm font-semibold">
                 The course <span className="font-normal text-muted">(up to {MAX_TAGS}, optional)</span>
@@ -590,7 +769,7 @@ export default function ReviewForm({
                   rows={3}
                   maxLength={MAX_COMMENT}
                   className="min-h-20 w-full resize-y rounded bg-white px-3 py-2 placeholder:text-muted focus:outline-none"
-                  placeholder="How the course is run, the exams, what you wish you'd known. About the course and the teaching, nothing personal."
+                  placeholder="What helped, what you wish you'd known. About the course and the teaching, nothing personal."
                   value={form.comment}
                   onChange={(e) => set({ comment: e.target.value })}
                   aria-describedby={`${id}-count`}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import FrameGuard from "@/components/FrameGuard";
 import YourData from "@/components/YourData";
 
 export const metadata: Metadata = {
@@ -23,7 +24,9 @@ export default function YourDataPage() {
           says why each thing is kept.
         </p>
       </header>
-      <YourData />
+      <FrameGuard>
+        <YourData />
+      </FrameGuard>
     </div>
   );
 }

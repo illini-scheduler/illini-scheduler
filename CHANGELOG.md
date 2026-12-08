@@ -10,6 +10,20 @@ history).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-08
+
+### Added
+
+- A review can now say **how the course is run**: the final's format, where assignments are turned in (Canvas,
+  PrairieLearn and others, or type your own) and whether you needed the textbook. All three are optional. Each review
+  shows the answers in one line, and a course's reviews sum them up once 3 students answer.
+
+### Changed
+
+- A review is hidden at once only when three students report it as a personal attack or for naming someone; spam and
+  off-topic reports wait for a maintainer. Each student can report 10 reviews a day.
+- Live seat and bus checks allow 10 a minute from one place, so they stay fast for everyone.
+
 ### Fixed
 
 - Course data updates every night again. It last updated on December 5.
@@ -840,7 +854,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.23.0-beta.1...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.23.0-beta.1...v0.24.0
 [0.23.0-beta.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.22.0...v0.23.0-beta.1
 [0.22.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.20.0...v0.21.0

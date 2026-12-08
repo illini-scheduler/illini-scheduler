@@ -73,6 +73,20 @@ jobs:
           fi
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      # The contributors' page (D149.2) checks a keyed hash of the address against the CONTRIBUTORS secret, which a
+      # maintainer sets (docs/BACKEND.md, Contributors' page). The key is made once here; the value is never printed.
+      - name: Make sure the function secret CONTRIBUTOR_HASH_KEY exists
+        run: |
+          list=$(supabase secrets list --remote="$REF") || { echo "::error::Couldn't list the function secrets"; exit 1; }
+          if grep -q CONTRIBUTOR_HASH_KEY <<<"$list"; then
+            echo "CONTRIBUTOR_HASH_KEY is set"
+          else
+            supabase secrets set --remote="$REF" --yes "CONTRIBUTOR_HASH_KEY=$(openssl rand -hex 32)" > /dev/null
+            echo "::notice::CONTRIBUTOR_HASH_KEY was missing and has been set"
+          fi
+          grep -q CONTRIBUTORS <<<"$(grep -v CONTRIBUTOR_HASH_KEY <<<"$list")" || echo "::warning::CONTRIBUTORS isn't set: the contributors' page answers 503 (docs/BACKEND.md)"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       - name: Deploy the api function, public so callers need no Supabase key
         run: supabase functions deploy api --remote="$REF" --no-verify-jwt --yes
         env:
@@ -86,3 +100,6 @@ jobs:
           code=$(curl --silent -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$url/v1/reviews")
           [ "$code" = 401 ] || { echo "::error::POST /v1/reviews answered $code, not 401: posting reviews isn't set up"; exit 1; }
           echo "::notice::API live at $url"
+      # the doors #469 tests for, checked from outside with only the public key (D149.5)
+      - name: The live project refuses anonymous callers where it should
+        run: node api/scripts/access-check.mjs "https://$REF.supabase.co" "$(grep -oP 'PUBLISHABLE_KEY = "\K[^"]+' web/lib/backend.ts)"

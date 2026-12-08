@@ -60,6 +60,8 @@ export type DepartureCheckerOptions = {
   userAgent?: string;
   /** told which step failed ("feed 500"), never a location */
   report?: (what: string) => void;
+  /** asked before each read of MTD; false skips the read as busy (the API's cap across instances, #467) */
+  allow?: () => Promise<boolean>;
 };
 
 type Route = { name: string; color: string; text: string };
@@ -88,7 +90,7 @@ export function parseStatic(files: Map<string, string>): Static | null {
   return stops.length && routes.size && trips.size ? { stops, trips, routes } : null;
 }
 
-export function departureChecker({ fetchFn = fetch, now = Date.now, userAgent = "illini-scheduler", report = () => {} }: DepartureCheckerOptions = {}): DepartureChecker {
+export function departureChecker({ fetchFn = fetch, now = Date.now, userAgent = "illini-scheduler", report = () => {}, allow }: DepartureCheckerOptions = {}): DepartureChecker {
   const busy: DepartureCheck = { ok: false, reason: "busy", message: "MTD's live times aren't available right now. Try again in a minute." };
   const headers = { "User-Agent": userAgent };
 
@@ -138,6 +140,10 @@ export function departureChecker({ fetchFn = fetch, now = Date.now, userAgent = 
   }
 
   async function getBytes(what: string, url: string, timeoutMs: number): Promise<Uint8Array | null> {
+    if (allow && !(await allow())) {
+      report(`${what} capped`);
+      return null;
+    }
     try {
       const res = await fetchFn(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
       if (!res.ok) {

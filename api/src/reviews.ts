@@ -4,9 +4,10 @@
 // per course and term and the review shows no name. The sign-in (Supabase Auth's user) is kept until the student signs
 // out or for two hours at most (D105), so one sign-in can post, report and see Your data. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
 // which needs the same sign-in, so one person can't hide a review alone).
-import { contactProblem, postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
+import { postProblems, REPORT_REASONS, reviewContactProblem, sortPlatforms, type ReviewPost } from "../../web/lib/reviews";
 import { filterComment } from "../../web/lib/wordfilter";
 import type { QueuedReview } from "../../web/lib/team";
+import type { Contributors } from "./team";
 
 /**
  * A review as the database takes it: the answers, the keyed hash of who wrote it, and whether the comment had a slur
@@ -16,7 +17,7 @@ export type ReviewRow = ReviewPost & { reviewer: string; flagged?: boolean };
 /** What public.post_review answers (supabase/migrations). */
 export type StoreResult = "posted" | "duplicate" | "too_many" | "invalid";
 /** What public.report_review answers. */
-export type ReportResult = "reported" | "hidden" | "not_found";
+export type ReportResult = "reported" | "hidden" | "not_found" | "too_many";
 
 /** The signed-in student, from their access token: Supabase Auth's user id and their verified address. */
 export type Student = { id: string; email: string };
@@ -47,8 +48,9 @@ export type ReviewConfig = {
   limit?: (key: string) => boolean;
   /** the contributors' page (GET /v1/team, D127): how many reviews show, and the queue; 503 when left out */
   team?: () => Promise<TeamDb>;
-  /** the contributors' address hashes (default: CONTRIBUTOR_HASHES in web/lib/team.ts); tests pass their own */
-  contributors?: readonly string[];
+  /** who may open the contributors' page: the CONTRIBUTORS and CONTRIBUTOR_HASH_KEY secrets (api/src/team.ts, D149.2) */
+  contributors?: Contributors;
+
 };
 
 /** What the database tells the contributors' page: counts and the queue, never a reviewer's or reporter's hash. */
@@ -74,7 +76,7 @@ function serviceHeaders(serviceKey: string): Record<string, string> {
 }
 
 const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid"]);
-const REPORT = new Set<string>(["reported", "hidden", "not_found"]);
+const REPORT = new Set<string>(["reported", "hidden", "not_found", "too_many"]);
 
 const isRows = (x: unknown): x is MyRows => {
   const r = x as MyRows | null;
@@ -182,19 +184,21 @@ export type Checked = { ok: true; value: ReviewPost; slurs: number } | { ok: fal
 
 /**
  * The body as a review the database takes, keeping only the fields it has, with curse words and slurs in the comment
- * starred out (#376, D106.3); or what's wrong with it. The form stars them too, so this only matters for a client
+ * and a typed platform starred out (#376, D106.3, #456); or what's wrong with it. The form stars them too, so this only matters for a client
  * that doesn't.
  */
 export function checkReview(body: unknown): Checked {
   const gaps = postProblems(body);
   if (gaps.length) return { ok: false, message: `Add ${gaps.join(", ")}.` };
   const r = body as ReviewPost;
-  const contact = contactProblem(r.comment);
+  const contact = reviewContactProblem(r);
   if (contact) return { ok: false, message: contact };
   const filtered = filterComment(r.comment.trim());
+  // a typed platform (#456) is starred like the comment; its slurs count toward the maintainers' queue too
+  const platforms = (r.platforms ?? []).map((p) => filterComment(p));
   return {
     ok: true,
-    slurs: filtered.slurs,
+    slurs: filtered.slurs + platforms.reduce((n, p) => n + p.slurs, 0),
     value: {
       subject: r.subject,
       number: r.number,
@@ -209,6 +213,9 @@ export function checkReview(body: unknown): Checked {
       quality: r.quality,
       grade: r.grade ?? null,
       course_tags: r.course_tags ?? [],
+      final_format: r.final_format ?? null,
+      platforms: sortPlatforms(platforms.map((p) => p.text)),
+      textbook: r.textbook ?? null,
       tags: r.tags,
       comment: filtered.text,
     },

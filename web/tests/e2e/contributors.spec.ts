@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // The contributors' page (D127), with the API, GitHub and the data branch mocked. The API decides who may see it; the
-// header shows the page's link only to the addresses in web/lib/team.ts, which this test's address isn't.
+// header asks GET /v1/team/access whether to show the page's link (D149.2).
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 const EMAIL = "netid2@illinois.edu";
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -28,6 +28,9 @@ async function mock(page: Page, status: 200 | 403) {
       : status === 200
         ? route.fulfill({ json: { email: EMAIL, version: "0.0.0", reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED] } }, headers: CORS })
         : route.fulfill({ status: 403, json: { error: { status: 403, message: "This page is for Illini Scheduler's contributors." } }, headers: CORS }),
+  );
+  await page.route("**/functions/v1/api/v1/team/access", (route) =>
+    route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: { contributor: status === 200 }, headers: CORS }),
   );
   await page.route("https://api.github.com/**", (route) =>
     route.fulfill({ json: { workflow_runs: [{ status: "completed", conclusion: "success", html_url: "https://github.com/x/runs/1", created_at: "2026-12-05T10:00:00Z", event: "schedule" }] } }),
@@ -71,6 +74,18 @@ test("a contributor sees the status, the data, the review queue, the workflows a
   await expect(page.getByTestId("team-workflows").getByText("Passed").first()).toBeVisible();
   await expect(dash.getByRole("link", { name: /Supabase project/ })).toHaveAttribute("href", /supabase\.com\/dashboard\/project\//);
   await expect(page.locator("body")).not.toContainText(/undefined|NaN/);
+  await page.getByTestId("account-button").click();
+  await expect(page.getByTestId("contributors-link")).toBeVisible();
+});
+
+test("the page shows nothing inside another site's frame (#466)", async ({ page }) => {
+  await mock(page, 200);
+  await signIn(page);
+  await page.goto("./");
+  await page.setContent(`<iframe src="${new URL("./contributors/", page.url()).href}" width="800" height="600"></iframe>`);
+  const frame = page.frameLocator("iframe");
+  await expect(frame.getByTestId("framed")).toContainText("can't open inside another site");
+  await expect(frame.getByTestId("team-dashboard")).toHaveCount(0);
 });
 
 test("the Plan menu opens with a click, marks the current page, and closes with Escape", async ({ page }) => {

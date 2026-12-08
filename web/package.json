@@ -1,11 +1,11 @@
 {
   "name": "illini-scheduler-web",
-  "version": "0.23.0-beta.1",
+  "version": "0.24.0",
   "private": true,
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/csp.mjs && node scripts/csp.mjs --check",
     "start": "npx serve out -l 4173",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",

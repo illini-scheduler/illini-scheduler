@@ -147,6 +147,17 @@ export function openApi(version: string, origin: string) {
                       description: "The grade the student got (P pass or credit, W withdrew), or null. Never shown on the review, only in course_review_grades' totals",
                     },
                     course_tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "About the course, from the Reviews page's list" },
+                    final_format: {
+                      enum: ["in_person", "online", "project", "presentation", "none", "other", null],
+                      description: "How the final was given, or null when not answered",
+                    },
+                    platforms: {
+                      type: "array",
+                      items: { type: "string", minLength: 1, maxLength: 40 },
+                      maxItems: 3,
+                      description: "Where assignments were turned in: names from the Reviews page's list (Canvas, PrairieLearn, Gradescope, WebAssign, Blackboard) or a typed one, with no contact details",
+                    },
+                    textbook: { enum: ["required", "optional", "none", null], description: "Whether the textbook was needed, or null when not answered" },
                     tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "About the professor, from the Reviews page's list" },
                     comment: { type: "string", maxLength: 1000 },
                   },
@@ -214,13 +225,24 @@ export function openApi(version: string, origin: string) {
           responses: { "200": { description: "`{\"status\": \"signed_out\"}`" } },
         },
       },
+      "/v1/team/access": {
+        get: {
+          operationId: "teamAccess",
+          summary: "Whether the signed-in @illinois.edu student is a contributor, so the site knows to show the contributors' page link (Authorization: Bearer)",
+          responses: {
+            "200": { description: "`contributor`, true or false" },
+            "401": { description: "No sign-in, or it expired" },
+            "403": { description: "Not an @illinois.edu address" },
+          },
+        },
+      },
       "/v1/team": {
         get: {
           operationId: "teamOverview",
           summary:
             "The contributors' page (D127): how many reviews show, on how many courses, and the queue of reported reviews (never who wrote or reported them). Needs a contributor's sign-in (Authorization: Bearer)",
           responses: {
-            "200": { description: "`email`, `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`)" },
+            "200": { description: "`email`, `handle`, `role`, `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`)" },
             "401": { description: "No sign-in, or it expired" },
             "403": { description: "Not a contributor's address" },
           },

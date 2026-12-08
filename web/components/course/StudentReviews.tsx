@@ -2,14 +2,15 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Course } from "@/lib/types";
-import { meanQuality, sortFilterReviews, topCourseTags } from "@/lib/reviews";
+import { courseRunSummary, meanQuality, NO_FILTER, sortFilterReviews, topCourseTags } from "@/lib/reviews";
 import { PublicCard, ReturnedReport, usePublicReviews } from "../ReviewsHome";
 import { GradeSummary, ReviewFilterBar, TagChips, useReviewFilter } from "../ReviewFilters";
 
 /**
  * Students' reviews of this course, posted on the Reviews page (#132, D101), with professor names from the course file.
  * Each can be reported here; signing in to report comes back to this page and asks to confirm (#383). Above them: the
- * mean quality, the course tags picked most, the grades reviewers got once 5 give one, and a sort and filter bar (#426).
+ * mean quality, the course tags picked most, how the course is run once 3 reviews answer (#456), the grades reviewers
+ * got once 5 give one, and a sort and filter bar (#426).
  * The Reviews page shows it too, as a class's All professors view (#437): there `onWrite` opens its form in place, and
  * there's no By professor link, since the professors are listed beside it.
  */
@@ -22,6 +23,8 @@ export default function StudentReviews({ course, onWrite, className = "mt-6 max-
   const shown = all ? kept : kept.slice(0, 4);
   const quality = list ? meanQuality(list) : null;
   const tags = list ? topCourseTags(list) : [];
+  // how the course is run (#456), over the reviews the term and professor filters keep
+  const run = useMemo(() => courseRunSummary(sortFilterReviews(list ?? [], { ...NO_FILTER, term: filter.term, prof: filter.prof })), [list, filter.term, filter.prof]);
   const profName = (key: string) => course.instructors[key]?.name ?? "A former professor";
   return (
     <div className={className} data-testid="student-reviews">
@@ -70,6 +73,11 @@ export default function StudentReviews({ course, onWrite, className = "mt-6 max-
               )}
               <TagChips tags={tags} label="Course tags picked most" />
             </div>
+          )}
+          {run.length > 0 && (
+            <p className="mt-1 text-sm" data-testid="course-run-summary">
+              {run.join(". ")}.
+            </p>
           )}
           <GradeSummary subject={course.subject} number={course.number} />
           {list.length > 1 && <ReviewFilterBar list={list} shown={kept.length} value={filter} onChange={setFilter} profName={profName} />}

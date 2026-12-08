@@ -21,8 +21,9 @@ update this page in the same pull request.
   until the site has its own domain (#276, D82). The privacy page says so.
 - **Reviews prove a student, not the class.** Posting needs a Google sign-in with an `@illinois.edu` address (#132,
   D100), so only Illinois accounts post, one review per course and term, but nothing proves the writer took that
-  class. Reviews show at once; every reported review waits for a maintainer, and three reports hide it until then
-  (BACKEND.md, Moderating reviews; #383). The target is a check within 2 days, kept by volunteers, so it can take
+  class. Reviews show at once; every reported review waits for a maintainer, and three reports that it attacks or names
+  someone hide it until then (BACKEND.md, Moderating reviews; #383, D149.4). Spam and off-topic reports only queue it, so a
+  spam review can show for up to the 2-day target. The target is a check within 2 days, kept by volunteers, so it can take
   longer. Reviews show at once with their term and
   professor (D101), so in a small class a review may point to who wrote it. A student can't edit a posted review (the
   form and the terms say so, D134.5), but can delete it on the Your data page (#379) and post it again; deleting leaves
@@ -31,6 +32,9 @@ update this page in the same pull request.
   appears can tell its letter. Grades are what students say they got, not checked against anything. The professor
   is required where the course lists any (D134.7), but the list is who teaches it now or taught it in the last 3
   years in the GPA data, which lags a term, so a professor new last term may be missing and can't be picked. A review deleted on another device or tab can still show on a page already open for up to a minute (D136).
+  How the course is run (the final, the platforms and the textbook) is one student's report of their term, not the
+  syllabus, and courses change these between terms and professors; a course's summary shows once 3 reviews answer
+  (D148).
   The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
   questions may still change (D84, #131). A comment with an email address or phone number is refused, including ten
   digits in a row and addresses spelled out ("netid at illinois dot edu"), and curse words and slurs are starred out
@@ -54,6 +58,9 @@ update this page in the same pull request.
   the site shows no seat status: Just opened, the watch list, seat alerts, the course seat feeds and the schedule
   builder's "Open sections only" are gone. A course page's Course Explorer button opens the course there, which shows
   whether each section is open, and Course Explorer can email you when a section goes from closed to open.
+- **Live checks are capped.** `GET /v1/seats` and `check_seats` allow 10 checks a minute from one address, and the API
+  asks Course Explorer at most 30 times a minute in all (D149.3). In a rush, a check can answer "busy" and send you to
+  Course Explorer.
 - **Only an AI app can check seats.** Course pages no longer have Check seats now (D122.3). An AI app connected to
   the MCP server can still check one course with `check_seats`, which reads its Course Explorer page once (#410, D115):
   the same course is answered from one read for 2 minutes, a busy Course Explorer (202, 429, or over 8 seconds) is

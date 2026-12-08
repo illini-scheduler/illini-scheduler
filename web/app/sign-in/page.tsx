@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import FrameGuard from "@/components/FrameGuard";
 import SignIn from "@/components/SignIn";
 
 export const metadata: Metadata = {
@@ -35,7 +36,9 @@ export default function SignInPage() {
         </p>
       </header>
       <div className="mx-auto w-full max-w-sm text-left">
-        <SignIn />
+        <FrameGuard>
+          <SignIn />
+        </FrameGuard>
       </div>
     </div>
   );

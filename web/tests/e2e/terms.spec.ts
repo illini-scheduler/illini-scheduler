@@ -23,7 +23,7 @@ test("the review form links to the rules for posting a review", async ({ page })
   const rules = page.getByTestId("review-rules");
   await expect(rules).toContainText("One review per course and term");
   await expect(rules).toContainText("email addresses, phone numbers or other contact details");
-  await expect(rules).toContainText("A maintainer checks every reported review, and reports from three different people hide it");
+  await expect(rules).toContainText("A maintainer checks every reported review, and three reports from different people that it attacks or names someone hide it");
   await expect(rules).not.toContainText("aren't open yet");
   // asking for a review to come down: the address, not a GitHub issue (#394)
   await expect(rules.getByTestId("terms-contact")).toHaveAttribute("href", "mailto:illinischeduler@gmail.com");

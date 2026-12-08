@@ -227,10 +227,10 @@ begin
     (select public_id::text from private.reviews where subject = 'MATH' and status = 'approved' order by id limit 1), true);
 end $$;
 set local role service_role;
-select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake', repeat('a', 64)), 'reported', 'a first report is recorded');
-select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake', repeat('a', 64)), 'reported', 'the same student reporting again counts once');
+select is(public.report_review(current_setting('test.target')::uuid, 'Personal attack', repeat('a', 64)), 'reported', 'a first report is recorded');
+select is(public.report_review(current_setting('test.target')::uuid, 'Personal attack', repeat('a', 64)), 'reported', 'the same student reporting again counts once');
 select is(public.report_review(current_setting('test.target')::uuid, 'Personal attack', repeat('b', 64)), 'reported', 'a second student''s report is recorded');
-select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake', repeat('c', 64)), 'hidden', 'a third student''s report hides it');
+select is(public.report_review(current_setting('test.target')::uuid, 'Names a student or TA', repeat('c', 64)), 'hidden', 'a third student''s report of harm hides it (D149.4)');
 select is(public.report_review(current_setting('test.target')::uuid, 'Spam or fake', repeat('d', 64)), 'not_found', 'a hidden review cannot be reported');
 reset role;
 set local role anon;
@@ -259,7 +259,7 @@ select is((select reports from public.reported_reviews() where id = current_sett
   'the queue counts each review''s reports');
 select is(
   (select array(select unnest(reasons) order by 1) from public.reported_reviews() where id = current_setting('test.target')::uuid),
-  array['Personal attack', 'Spam or fake', 'Spam or fake'],
+  array['Names a student or TA', 'Personal attack', 'Personal attack'],
   'and lists their reasons'
 );
 select ok(

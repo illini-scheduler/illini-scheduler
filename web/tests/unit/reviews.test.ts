@@ -49,13 +49,18 @@ import {
   topCourseTags,
   writeFilter,
   toPost,
+  courseRunLine,
+  courseRunSummary,
+  MAX_PLATFORM_TEXT,
+  MAX_PLATFORMS,
+  reviewContactProblem,
   type GradeCounts,
   type ReviewDraft,
   type PublicReview,
 } from "@/lib/reviews";
 import type { Course, Instructor, Rmp, SearchCourse, SearchIndex } from "@/lib/types";
 
-const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, quality: 4, grade: null, courseTags: [], tags: [], comment: "", saved: "2026-11-29", ...p });
+const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, quality: 4, grade: null, courseTags: [], finalFormat: null, platforms: [], textbook: null, tags: [], comment: "", saved: "2026-11-29", ...p });
 
 describe("parseCode", () => {
   it("reads a course code with or without a space or hyphen, in any case", () => {
@@ -102,6 +107,17 @@ describe("missing", () => {
     expect(missing(draft({ grade: "E" as never }))).toEqual(["a grade from the list, or none"]);
     expect(missing(draft({ courseTags: ["Clear lectures"] }))).toEqual(["at most 5 of the listed course tags"]);
     expect(missing(draft({ courseTags: [...COURSE_TAGS.good, ...COURSE_TAGS.bad] }))).toEqual(["at most 5 of the listed course tags"]);
+  });
+  it("asks nothing more about how the course is run, but takes only listed answers and up to 3 platforms (#456)", () => {
+    expect(missing(draft({ finalFormat: "in_person", platforms: ["Canvas", "PrairieLearn", "Smartphysics"], textbook: "none" }))).toEqual([]);
+    expect(missing(draft({ finalFormat: "essay" as never }))).toEqual(["the final's format from the list, or none"]);
+    expect(missing(draft({ textbook: "maybe" as never }))).toEqual(["whether the textbook was needed, from the list, or none"]);
+    const platforms = `at most ${MAX_PLATFORMS} platforms, a typed one up to ${MAX_PLATFORM_TEXT} characters`;
+    expect(missing(draft({ platforms: ["Canvas", "Gradescope", "WebAssign", "Blackboard"] }))).toEqual([platforms]);
+    expect(missing(draft({ platforms: ["x".repeat(MAX_PLATFORM_TEXT + 1)] }))).toEqual([platforms]);
+    expect(missing(draft({ platforms: ["x".repeat(MAX_PLATFORM_TEXT)] }))).toEqual([]);
+    expect(missing(draft({ platforms: ["", "Canvas"] }))).toEqual([platforms]);
+    expect(missing(draft({ platforms: ["Canvas", "Canvas"] }))).toEqual([platforms]);
   });
   it("needs the professor only when the form lists the course's professors (D134.7)", () => {
     expect(missing(draft({ prof: null }), 2)).toEqual([PROF_GAP]);
@@ -382,6 +398,9 @@ describe("posting a review (#132, D100)", () => {
       quality: 4,
       grade: null,
       course_tags: [],
+      final_format: null,
+      platforms: [],
+      textbook: null,
       tags: ["Clear lectures", "Hard exams"],
       comment: "ok",
     });
@@ -661,5 +680,51 @@ describe("grades reviewers gave (#426, D134)", () => {
     expect(init.headers).toEqual({ apikey: expect.stringMatching(/^sb_publishable_/) });
     await loadReviewGrades("CS", "124", ok as unknown as typeof fetch);
     expect(ok).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("how the course is run (#456)", () => {
+  it("postProblems takes the three answers, all optional, and refuses wrong ones", () => {
+    const body = toPost(draft({ finalFormat: "project", platforms: ["Smartphysics", "Canvas"], textbook: "optional" }));
+    expect(body).toMatchObject({ final_format: "project", platforms: ["Canvas", "Smartphysics"], textbook: "optional" });
+    expect(postProblems(body)).toEqual([]);
+    const old = Object.fromEntries(Object.entries(body).filter(([k]) => !["final_format", "platforms", "textbook"].includes(k)));
+    expect(postProblems(old)).toEqual([]);
+    expect(postProblems({ ...body, final_format: 3 })).toEqual(["the final's format from the list, or none"]);
+    expect(postProblems({ ...body, platforms: "Canvas" })).toEqual(["platforms, as a list"]);
+    expect(postProblems({ ...body, platforms: ["Canvas", "Gradescope", "WebAssign", "Blackboard"] })).toEqual([`at most ${MAX_PLATFORMS} platforms, a typed one up to ${MAX_PLATFORM_TEXT} characters`]);
+  });
+  it("refuses contact details in a typed platform, as in the comment", () => {
+    expect(reviewContactProblem({ comment: "", platforms: ["Canvas", "Ask 217-555-0123"] })).toBe(
+      "Take the phone number out of the platform you typed: reviews can't include contact details.",
+    );
+    expect(reviewContactProblem({ comment: "a@b.co", platforms: ["Canvas"] })).toMatch(/out of your comment/);
+    expect(reviewContactProblem({ comment: "", platforms: ["Smartphysics"] })).toBeNull();
+  });
+  it("says a review's answers in one line, only those given", () => {
+    expect(courseRunLine({ final_format: "in_person", platforms: ["PrairieLearn", "Canvas"], textbook: "required" })).toBe(
+      "Final: in-person exam. Assignments on Canvas and PrairieLearn. Textbook required.",
+    );
+    expect(courseRunLine({ platforms: ["Smartphysics", "Canvas", "Gradescope"] })).toBe("Assignments on Canvas, Gradescope and Smartphysics.");
+    expect(courseRunLine({ final_format: "none", textbook: "none" })).toBe("No final. No textbook used.");
+    expect(courseRunLine({ final_format: null, platforms: [], textbook: null })).toBe("");
+    expect(courseRunLine({})).toBe("");
+  });
+  it("sums up a course once 3 reviews answer a question, counting only those who answered", () => {
+    const r = (final_format: string | null, platforms: string[] = [], textbook: string | null = null) =>
+      ({ final_format, platforms, textbook }) as Parameters<typeof courseRunSummary>[0][number];
+    // 2 answers: not yet
+    expect(courseRunSummary([r("in_person"), r("in_person"), r(null)])).toEqual([]);
+    expect(
+      courseRunSummary([
+        r("in_person", ["Canvas", "PrairieLearn"], "required"),
+        r("in_person", ["PrairieLearn"], "required"),
+        r("online", ["Canvas"], "optional"),
+        r(null, ["PrairieLearn"]),
+        r("in_person"),
+      ]),
+    ).toEqual(["Final: in-person exam, 3 of 4 who answered", "Assignments on PrairieLearn, 3 of 4 who answered", "Textbook required, 2 of 3 who answered"]);
+    // a tie goes to the earlier answer in the form's list
+    expect(courseRunSummary([r("online"), r("in_person"), r("project"), r("none")])).toEqual(["Final: in-person exam, 1 of 4 who answered"]);
   });
 });

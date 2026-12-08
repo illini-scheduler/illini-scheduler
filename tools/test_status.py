@@ -13,7 +13,11 @@ GOOD_META: dict[str, Any] = {"built_at": "2026-12-06T09:40:00+00:00", "current_t
                        "2027-sp": {"label": "Spring 2027", "source": "cis-api"}}}
 
 
-def fake(meta=GOOD_META, site=200, api=200, deploy="success"):
+GOOD_AUTH: dict[str, Any] = {"external": {"email": False, "phone": False, "anonymous_users": False, "google": True},
+                              "disable_signup": False}
+
+
+def fake(meta=GOOD_META, site=200, api=200, deploy="success", auth=GOOD_AUTH):
     def fetch(url, headers):
         if url == st.SITE:
             return site, b"<html>"
@@ -21,6 +25,9 @@ def fake(meta=GOOD_META, site=200, api=200, deploy="success"):
             return (200, json.dumps(meta).encode()) if site == 200 else (site, b"")
         if url == st.API_HEALTH:
             return api, b"ok"
+        if url == st.AUTH_SETTINGS:
+            assert headers == {"apikey": st.PUBLISHABLE_KEY}
+            return (200, json.dumps(auth).encode()) if auth is not None else (500, b"")
         if url == st.DEPLOYS:
             return 200, json.dumps({"workflow_runs": [{"conclusion": deploy}]}).encode()
         raise AssertionError(url)
@@ -129,3 +136,15 @@ def test_bad_input_is_refused_before_anything_is_written(tmp_path: Path):
     with pytest.raises(SystemExit):
         st.main(["update", "--id", "missing", "--status", "monitoring", "--text", "t"], now=NOW, path=p)
     assert json.loads(p.read_text(encoding="utf-8")) == empty()
+
+
+@pytest.mark.parametrize("setting", st.AUTH_OFF)
+def test_a_sign_in_method_the_site_doesnt_use_opens_a_quiet_incident_and_resolves_when_off(setting):
+    s = empty()
+    auth = {**GOOD_AUTH, "external": {**GOOD_AUTH["external"], setting: True}}
+    assert check(s, auth=auth) == (["2026-12-06-auth-open"], [])
+    inc = s["incidents"][0]
+    assert (inc["auto"], inc["components"], inc["quiet"]) == ("auth-open", ["reviews"], True)
+    assert setting in inc["updates"][0]["text"]
+    assert check(s, auth=None) == ([], [])  # couldn't read the settings: it stays open
+    assert check(s) == ([], ["2026-12-06-auth-open"])

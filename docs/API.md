@@ -819,8 +819,9 @@ student asked about: the site doesn't track seats, and Course Explorer's owners 
 | `note` | string | That it was read when asked, and that seat counts are only in Self-Service |
 
 404 when the data has no sections of the course in that term (Course Explorer isn't asked). 503 with `Retry-After: 60`
-when Course Explorer is busy: it answered 202 or 429, or nothing within 8 seconds. Answers can be cached for 2
-minutes.
+when Course Explorer is busy: it answered 202 or 429, or nothing within 8 seconds, or the API has asked it 30 times
+this minute across all its callers. 429 with `Retry-After: 60` past 10 live checks a minute from one address
+(`GET /v1/seats`, `check_seats` and `GET /v1/departures` together; D149.3). Answers can be cached for 2 minutes.
 
 ### The next buses at a stop
 
@@ -851,14 +852,19 @@ key in the course file, like `challen|geoffrey`, or null; required when the Revi
 `ta` (optional, true when a teaching assistant taught it instead of a professor; `professor` must then be null),
 `hours` (0 to 40), `major`, `attendance` (`required` or
 `optional`), `difficulty` (1 to 5), `again`, `quality` (1 to 5, required), `grade` (`A+` to `F`, `P` for pass or
-credit, `W` for withdrew, or null), `course_tags` (up to 5 from the page's course list), `tags` (up to 5 from the
+credit, `W` for withdrew, or null), `course_tags` (up to 5 from the page's course list), `final_format` (`in_person`, `online`, `project`,
+`presentation`, `none`, `other`, or null), `platforms` (up to 3: `Canvas`, `PrairieLearn`, `Gradescope`, `WebAssign`,
+`Blackboard`, or a typed name of 1 to 40 characters with no contact details), `textbook` (`required`, `optional`,
+`none`, or null), `tags` (up to 5 from the
 page's professor list), `comment` (up to 1,000
 characters, with no email address or phone number, written out or not; curse words and slurs are saved starred
 out, like `sh*t`), with `Authorization: Bearer <token>` from a Supabase sign-in with an `@illinois.edu` Google account. It
 answers 201 with `{"status": "posted"}`, 400 naming what to fix, 401 without a valid sign-in, 403 for another domain,
 409 when that student already reviewed the course for that term, 429 past 10 an hour from one address or 10 a day from
 one student, and 503 when reviews can't be saved. `POST /v1/reviews/{id}/report` takes one of the Reviews page's
-reasons (`REPORT_REASONS`) and the same sign-in; reports from three different students hide the review.
+reasons (`REPORT_REASONS`) and the same sign-in; reports from three different students that it's a personal attack or
+names a student or TA hide the review, and other reasons only queue it for a maintainer. It answers 429 with
+`Retry-After: 86400` past 10 reports a day from one student (D149.4).
 
 `GET /v1/me` (#378) takes the same sign-in and answers `email` (the sign-in's address, which isn't stored), `reviewer`
 (the keyed hash your rows are under), `reviews` and `reports` (every column of your rows in `private.reviews` and
@@ -871,8 +877,8 @@ deleted every hour (D105).
 Approved reviews are read from Supabase's REST API with the publishable key: `GET
 https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.CS&number=eq.124` with the header
 `apikey: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v`. It lists every approved review with its term,
-`professor` (null when the student picked none), `ta` (true when a teaching assistant taught it), `quality` (null for reviews posted before it was asked) and
-`course_tags`, and never who wrote it or their grade (BACKEND.md, The database). `course_review_grades` (same filters)
+`professor` (null when the student picked none), `ta` (true when a teaching assistant taught it), `quality` (null for reviews posted before it was asked),
+`course_tags`, and `final_format`, `platforms` and `textbook` (null or empty when not answered), and never who wrote it or their grade (BACKEND.md, The database). `course_review_grades` (same filters)
 has a row for the course (`professor` null) and for each professor once 5 approved reviews give a grade: `graded`, and
 counts `a`, `b`, `c`, `d`, `f` (each letter with its plus and minus), `pass` and `withdrew`.
 

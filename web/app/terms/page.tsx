@@ -117,7 +117,7 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Reports.</strong> Anyone signed in with an Illinois account can report a review for one of these reasons. A maintainer checks
-            every reported review, and reports from three different people hide it until then; a maintainer then puts it back, hides it or deletes
+            every reported review, and three reports from different people that it attacks or names someone hide it until then; a maintainer then puts it back, hides it or deletes
             it, and may hide or delete a review that breaks these rules without any report.
           </li>
           <li>

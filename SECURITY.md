@@ -54,6 +54,10 @@ them to their owners, such as the University's Technology Services.
 
 If you follow these and report what you find to us first, we won't take action against you for it.
 
+What we check on every change: who can reach each API route (`api/test/access.test.ts`), what the public key can reach
+in the database (`supabase/tests/database/access.test.sql`), and, after each deploy, the live project from outside
+(`api/scripts/access-check.mjs`). docs/BACKEND.md, Security checks, says more.
+
 ## Supported versions
 
 The project is a beta (0.x). Only the latest version, the one live on the site and on `main`, gets fixes. Fixes ship
