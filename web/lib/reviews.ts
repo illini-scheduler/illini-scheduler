@@ -68,8 +68,9 @@ const TAG_SET = new Set([...TAGS.good, ...TAGS.bad]);
  * students take as good news, red for the rest. Up to MAX_TAGS, shown before the professor's tags.
  */
 export const COURSE_TAGS: { good: readonly string[]; bad: readonly string[] } = {
-  good: ["Curved exams", "Lots of reading", "Participation", "Projects"],
-  bad: ["Lots of quizzes", "Weekly homework"],
+  good: ["Curved exams", "Participation", "Projects"],
+  // Lots of reading is red since D143
+  bad: ["Lots of reading", "Lots of quizzes", "Weekly homework"],
 };
 const COURSE_TAG_SET = new Set([...COURSE_TAGS.good, ...COURSE_TAGS.bad]);
 
