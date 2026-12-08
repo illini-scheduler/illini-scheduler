@@ -407,6 +407,10 @@ the same questions with only the publishable key (D149.5).
 The live reads of Course Explorer and MTD are capped in the database too (`public.take_outbound`, 30 and 12 a minute
 across every instance of the function, D149.3); the API lets a read through if the database can't answer.
 
+Every page carries a Content-Security-Policy that `web/scripts/csp.mjs` writes after the build (D150). A new origin the
+site fetches from must be added to `CONNECT` in that script, or the browser refuses the request;
+`web/tests/e2e/csp.spec.ts` opens each route and fails on any refusal.
+
 The sign-up hook `public.hook_illinois_only` refuses any address that isn't `name@illinois.edu`. It does nothing until
 it's turned on in the dashboard: Authentication, Hooks, "Before user created", Postgres function
 `public.hook_illinois_only` (#463).

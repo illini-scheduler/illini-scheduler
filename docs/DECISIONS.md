@@ -3106,3 +3106,18 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   contributor, and a test fails when a route isn't listed (#469). The database test fails when the public key or a
   signed-in browser can reach anything but `keepalive()` and the three public review views. A bad `%`-escape in an
   address answers 400 and a route that throws answers 500 JSON, logging only the route, never the address (#465).
+
+## A Content-Security-Policy in every page (2026-12-08, #466)
+
+- **D150.1 A meta tag with per-page hashes, made after the build.** GitHub Pages sends no headers, so the policy is a
+  `<meta http-equiv="Content-Security-Policy">` that `web/scripts/csp.mjs` puts in every page in `out/` after
+  `next build`, right after `<meta charSet>`. Next's static export writes a few inline scripts per page (the Turbopack
+  runtime and `self.__next_f.push(...)`), different on every page, so each page gets the SHA-256 of its own; no
+  `'unsafe-inline'` and no `'unsafe-eval'` for scripts. `npm run build` then runs `csp.mjs --check`, which fails the
+  build when a page's inline script isn't in its policy. `connect-src` is the Supabase project, `api.github.com`,
+  `raw.githubusercontent.com` and `tiles.openfreemap.org` (`CONNECT` in the script). Styles are `'self'` only: the
+  built pages have no `style=` attributes and no `<style>` tags, and React and MapLibre set styles through the DOM,
+  which a policy doesn't block. It's a second layer: the review found no way to inject a script.
+- **D150.2 The sign-in, Your data and contributors pages refuse to show in a frame.** `frame-ancestors` only works as a
+  header, so `FrameGuard` shows a link to open the page in its own tab instead of the page when `window.top` isn't
+  the page itself.
