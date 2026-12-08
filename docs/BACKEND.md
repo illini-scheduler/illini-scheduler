@@ -102,8 +102,9 @@ One free-plan project holds the API and, later, the database and sign-in (#149, 
 | API | https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api, for example `.../functions/v1/api/v1/terms` |
 | Dashboard | https://supabase.com/dashboard/project/gdohyixadwipbmeennlt |
 
-Who owns it and where each key lives is in DECISIONS.md (D85, D94). The project URL and the publishable key are public by
-design; the service-role key, the database password and access tokens never go in the repository.
+Who owns it is in DECISIONS.md (D85, D94), and where each key lives is under [Secrets](#secrets). The project URL and the
+publishable key are public by design; the service-role key, the database password and access tokens never go in the
+repository.
 
 To work with it from a clone (the CLI keeps its state in `supabase/.temp/`, which git ignores):
 
@@ -130,6 +131,28 @@ function logs which step failed (`{"departures":"feed 500"}`, `gtfs 404`, `feed 
 updated the feed for 2 minutes), never a location, and the tab then says live times aren't available. To check it:
 `curl "$API/v1/departures?lat=40.110364&lon=-88.226834"` (Illini Union; any stop in `transit.json` works). The old
 secret `MTD_API_KEY` (D133.2) is no longer read and can be deleted from the dashboard.
+
+## Secrets
+
+Every secret the project uses, and where it lives (#333, D146). `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` and
+`NPM_TOKEN` come from the shared project account (#346), not a maintainer's own, so they keep working when someone
+leaves. Only a repository admin can add or replace the GitHub ones, with `gh secret set NAME` (add `--env NAME` for an
+environment) and the value pasted at the prompt, never in an issue or a chat.
+
+| Secret | Where | What it is | Read by |
+| --- | --- | --- | --- |
+| `SUPABASE_ACCESS_TOKEN` | Actions secret | A personal access token of the project account | `api.yml`, `database.yml`, `review-checks.yml` |
+| `SUPABASE_DB_PASSWORD` | Actions secret | The database password of `gdohyixadwipbmeennlt` | `database.yml` |
+| `NPM_TOKEN` | Actions secret | A token of the project account's npm account | `release.yml`, publishing to npm |
+| `STATUS_DEPLOY_KEY` | `status` environment, `main` only | The write deploy key titled `status.yml` (D140) | `status.yml`'s `publish` job |
+| `RELEASE_DEPLOY_KEY` | `release` environment, `main` only | The write deploy key titled `release.yml` (D145) | `release.yml`'s `tag` job |
+| `REVIEWER_HASH_KEY` | Supabase function secret | 32 random bytes, made once by `api.yml` (above) | The API |
+| `github_actions_token` | Supabase Vault | A fine-grained GitHub token, Actions: read and write ([Starting the nightly runs](#starting-the-nightly-runs)) | The pg_cron jobs |
+| Google and Microsoft client secrets | Supabase Auth, Sign In / Providers | From Google Cloud and Azure ([Google](#google-sign-in-set-up-once), [Microsoft](#microsoft-sign-in-set-up-once-390)) | Sign-in for reviews |
+
+`SUPABASE_PROJECT_REF` is an Actions variable, not a secret. There are no organization secrets: no secret is needed by
+more than one repository, and illini-scheduler/data has none set (checked 2026-12-07). A secret two repositories need
+becomes an organization secret limited to those repositories.
 
 
 ## Limits
