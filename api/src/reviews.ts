@@ -4,7 +4,7 @@
 // per course and term and the review shows no name. The sign-in (Supabase Auth's user) is kept until the student signs
 // out or for two hours at most (D105), so one sign-in can post, report and see Your data. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
 // which needs the same sign-in, so one person can't hide a review alone).
-import { contactProblem, postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
+import { postProblems, REPORT_REASONS, reviewContactProblem, sortPlatforms, type ReviewPost } from "../../web/lib/reviews";
 import { filterComment } from "../../web/lib/wordfilter";
 import type { QueuedReview } from "../../web/lib/team";
 
@@ -182,19 +182,21 @@ export type Checked = { ok: true; value: ReviewPost; slurs: number } | { ok: fal
 
 /**
  * The body as a review the database takes, keeping only the fields it has, with curse words and slurs in the comment
- * starred out (#376, D106.3); or what's wrong with it. The form stars them too, so this only matters for a client
+ * and a typed platform starred out (#376, D106.3, #456); or what's wrong with it. The form stars them too, so this only matters for a client
  * that doesn't.
  */
 export function checkReview(body: unknown): Checked {
   const gaps = postProblems(body);
   if (gaps.length) return { ok: false, message: `Add ${gaps.join(", ")}.` };
   const r = body as ReviewPost;
-  const contact = contactProblem(r.comment);
+  const contact = reviewContactProblem(r);
   if (contact) return { ok: false, message: contact };
   const filtered = filterComment(r.comment.trim());
+  // a typed platform (#456) is starred like the comment; its slurs count toward the maintainers' queue too
+  const platforms = (r.platforms ?? []).map((p) => filterComment(p));
   return {
     ok: true,
-    slurs: filtered.slurs,
+    slurs: filtered.slurs + platforms.reduce((n, p) => n + p.slurs, 0),
     value: {
       subject: r.subject,
       number: r.number,
@@ -209,6 +211,9 @@ export function checkReview(body: unknown): Checked {
       quality: r.quality,
       grade: r.grade ?? null,
       course_tags: r.course_tags ?? [],
+      final_format: r.final_format ?? null,
+      platforms: sortPlatforms(platforms.map((p) => p.text)),
+      textbook: r.textbook ?? null,
       tags: r.tags,
       comment: filtered.text,
     },

@@ -25,6 +25,7 @@ import {
   takeSignIn,
   rmpReviewsFor,
   sortCourseTags,
+  courseRunLine,
   sortFilterReviews,
   sortTags,
   type CourseProf,
@@ -327,6 +328,11 @@ export function PublicCard({ r, profName: named = null }: { r: PublicReview; pro
       )}
       <TagChips tags={sortCourseTags(r.course_tags ?? [])} label="The course" />
       <TagChips tags={sortTags(r.tags)} label="The professor" />
+      {courseRunLine(r) && (
+        <p className="text-sm" data-testid="course-run">
+          {courseRunLine(r)}
+        </p>
+      )}
       <p className="text-sm">
         {r.hours} hours a week, difficulty {r.difficulty} of 5, {r.again ? "would take it again" : "wouldn't take it again"}. {r.major ? "For their major" : "Not for their major"}, attendance{" "}
         {r.attendance === "required" ? "required" : "not required"}.

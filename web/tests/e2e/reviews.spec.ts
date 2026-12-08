@@ -292,7 +292,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("9");
   await form.getByText("Major", { exact: true }).click();
-  await form.getByText("Required", { exact: true }).click();
+  await form.getByRole("group", { name: "Attendance" }).getByText("Required", { exact: true }).click();
   await form.getByRole("radio", { name: "3, average" }).check({ force: true });
   await form.getByText("Yes", { exact: true }).click();
   await form.getByRole("button", { name: "Add Engaging" }).click();
@@ -305,7 +305,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   // what was sent: the answers and the professor's key, with the sign-in; nothing about who the student is in the body
   expect(b.posted).toHaveLength(1);
   const sent = b.posted[0];
-  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "grade", "hours", "major", "number", "professor", "quality", "subject", "ta", "tags", "term"]);
+  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "final_format", "grade", "hours", "major", "number", "platforms", "professor", "quality", "subject", "ta", "tags", "term", "textbook"]);
   expect(sent).toMatchObject({
     subject: "CS",
     number: "124",
@@ -380,7 +380,7 @@ test("a comment with an email address or phone number isn't posted, and the form
   await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("9");
   await form.getByText("Major", { exact: true }).click();
-  await form.getByText("Required", { exact: true }).click();
+  await form.getByRole("group", { name: "Attendance" }).getByText("Required", { exact: true }).click();
   await form.getByRole("radio", { name: "3, average" }).check({ force: true });
   await form.getByText("Yes", { exact: true }).click();
   await form.getByLabel(/Your review/).fill("Good class. Email me at netid2@illinois.edu or text 217-555-0123.");
@@ -508,6 +508,8 @@ test("1280px: the whole form fits on the first screen, without scrolling", async
   await page.getByRole("button", { name: "Add Curved exams" }).click();
   await expect(save).toBeInViewport({ ratio: 1 });
   await expect(page.getByTestId("no-edit-note")).toBeInViewport();
+  // the folded step about how the course is run, at the bottom of the left column (#456, D148.3)
+  await expect(page.getByRole("button", { name: /How the course is run/ })).toBeInViewport({ ratio: 1 });
 });
 
 test("quality, an optional grade and course tags are asked and posted; the form says a posted review can't be changed (#426)", async ({ page, baseURL }) => {
@@ -531,7 +533,7 @@ test("quality, an optional grade and course tags are asked and posted; the form 
   await grade.selectOption("A-");
   await form.getByLabel("Hours a week on this class").fill("7");
   await form.getByText("Major", { exact: true }).click();
-  await form.getByText("Required", { exact: true }).click();
+  await form.getByRole("group", { name: "Attendance" }).getByText("Required", { exact: true }).click();
   await form.getByRole("radio", { name: "2, easy" }).check({ force: true });
   await form.getByText("Yes", { exact: true }).click();
   await form.getByRole("button", { name: "Add Weekly homework" }).click();
@@ -547,6 +549,89 @@ test("quality, an optional grade and course tags are asked and posted; the form 
   await expect(mine.getByTestId("review-quality")).toContainText("Quality 5 of 5");
   await expect(mine.getByRole("list", { name: "The course" }).getByRole("listitem")).toHaveText(["Curved exams", "Weekly homework"]);
   await expect(mine).toContainText("Your grade: A- (shown only in totals).");
+});
+
+test("how the course is run: the final, platforms and the textbook are optional, posted and shown (#456)", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL);
+  await page.goto("./reviews/?write=1&course=CS124");
+  const form = page.getByRole("form", { name: "Write a review" });
+  // folded to start, so the form fits one screen (D148.3)
+  const step3 = form.getByRole("button", { name: /How the course is run/ });
+  await expect(step3).toHaveAttribute("aria-expanded", "false");
+  await expect(form.getByRole("group", { name: /The final/ })).toHaveCount(0);
+  // the comment no longer asks about the exams
+  await expect(form.getByLabel(/Your review/)).not.toHaveAttribute("placeholder", /exams/);
+  await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
+  await form.getByLabel("Hours a week on this class").fill("9");
+  await form.getByText("Major", { exact: true }).click();
+  await form.getByRole("group", { name: "Attendance" }).getByText("Required", { exact: true }).click();
+  await form.getByRole("radio", { name: "3, average" }).check({ force: true });
+  await form.getByText("Yes", { exact: true }).click();
+  // optional: the progress counts only the required answers
+  await expect(page.getByTestId("review-progress")).toHaveText("Ready to post");
+
+  await step3.click();
+  await expect(step3).toHaveAttribute("aria-expanded", "true");
+  const final = form.getByRole("group", { name: /The final/ });
+  await final.getByText("Final project", { exact: true }).click();
+  await final.getByText("Final project", { exact: true }).click(); // tapped again: cleared
+  await expect(final.getByRole("radio", { checked: true })).toHaveCount(0);
+  await final.getByText("In-person exam", { exact: true }).click();
+  const platforms = form.getByRole("group", { name: /Assignments turned in on/ });
+  await platforms.getByText("Canvas", { exact: true }).click();
+  await platforms.getByText("PrairieLearn", { exact: true }).click();
+  await platforms.getByText("Other", { exact: true }).click();
+  // 3 picked: the rest can't be added
+  await expect(platforms.getByRole("checkbox", { name: "Gradescope" })).toBeDisabled();
+  await platforms.getByRole("textbox", { name: "The platform's name" }).fill("Smartphysics");
+  await form.getByRole("group", { name: /The textbook/ }).getByText("Required", { exact: true }).click();
+  await expect(form.getByRole("region", { name: "Step 3: How the course is run" }).getByRole("heading")).toContainText("(done)");
+
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  expect(b.posted[0]).toMatchObject({ final_format: "in_person", platforms: ["Canvas", "PrairieLearn", "Smartphysics"], textbook: "required" });
+  await expect(page.getByTestId("review-drafts")).toContainText("Final: in-person exam. Assignments on Canvas, PrairieLearn and Smartphysics. Textbook required.");
+});
+
+test("a typed platform with contact details isn't posted (#456)", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL);
+  await page.goto("./reviews/?write=1&course=CS124");
+  const form = page.getByRole("form", { name: "Write a review" });
+  await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
+  await form.getByLabel("Hours a week on this class").fill("9");
+  await form.getByText("Major", { exact: true }).click();
+  await form.getByRole("group", { name: "Attendance" }).getByText("Required", { exact: true }).click();
+  await form.getByRole("radio", { name: "3, average" }).check({ force: true });
+  await form.getByText("Yes", { exact: true }).click();
+  await form.getByRole("button", { name: /How the course is run/ }).click();
+  const platforms = form.getByRole("group", { name: /Assignments turned in on/ });
+  await platforms.getByText("Other", { exact: true }).click();
+  await platforms.getByRole("textbox", { name: "The platform's name" }).fill("text 217-555-0123");
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Take the phone number out of the platform you typed: reviews can't include contact details.");
+  expect(b.posted).toHaveLength(0);
+});
+
+test("review cards say how the course is run, and the class sums it up once 3 answer (#456)", async ({ page, baseURL }) => {
+  const run = (final_format: string | null, platforms: string[], textbook: string | null, term: string) => ({ ...approved("challen|geoffrey", ""), final_format, platforms, textbook, term });
+  await backend(page, baseURL, [
+    run("in_person", ["Canvas", "PrairieLearn"], "required", "2026-sp"),
+    run("in_person", ["PrairieLearn"], "required", "2026-sp"),
+    run("online", ["PrairieLearn"], null, "2025-fa"),
+    run(null, [], null, "2025-fa"),
+  ]);
+  await page.goto("./reviews/?course=CS124");
+  const box = page.getByTestId("review-course-results").getByTestId("student-reviews");
+  await expect(box.getByTestId("course-run")).toHaveCount(3);
+  await expect(box.getByTestId("course-run").first()).toBeVisible();
+  await expect(box.getByTestId("course-run-summary")).toHaveText("Final: in-person exam, 2 of 3 who answered. Assignments on PrairieLearn, 3 of 3 who answered.");
+  // with the term filter, Spring 2026 has only 2 answers: no summary
+  await box.getByTestId("review-term").selectOption("2026-sp");
+  await expect(box.getByTestId("course-run-summary")).toHaveCount(0);
 });
 
 test("a draft saved before quality was asked keeps, and Post it asks for quality first (#426)", async ({ page, baseURL }) => {
@@ -583,7 +668,7 @@ test("a class taught by a teaching assistant: pick it in the Professor list, and
   await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
   await form.getByLabel("Hours a week on this class").fill("6");
   await form.getByText("Major", { exact: true }).click();
-  await form.getByText("Required", { exact: true }).click();
+  await form.getByRole("group", { name: "Attendance" }).getByText("Required", { exact: true }).click();
   await form.getByRole("radio", { name: "3, average" }).check({ force: true });
   await form.getByText("Yes", { exact: true }).click();
   await expect(form.getByText("Ready to post")).toBeVisible();

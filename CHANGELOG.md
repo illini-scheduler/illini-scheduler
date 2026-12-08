@@ -10,6 +10,12 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- A review can now say **how the course is run**: the final's format, where assignments are turned in (Canvas,
+  PrairieLearn and others, or type your own) and whether you needed the textbook. All three are optional. Each review
+  shows the answers in one line, and a course's reviews sum them up once 3 students answer.
+
 ### Fixed
 
 - Course data updates every night again. It last updated on December 5.

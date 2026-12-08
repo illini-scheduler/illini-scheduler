@@ -27,6 +27,9 @@ const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   quality: 4,
   grade: "B+",
   course_tags: ["Curved exams"],
+  final_format: null,
+  platforms: [],
+  textbook: null,
   tags: ["Clear lectures", "Hard exams"],
   comment: "  Weekly quizzes keep you on track.  ",
   ...p,
@@ -96,11 +99,13 @@ describe("POST /v1/reviews", () => {
       "comment",
       "course_tags",
       "difficulty",
+      "final_format",
       "flagged",
       "grade",
       "hours",
       "major",
       "number",
+      "platforms",
       "professor",
       "quality",
       "reviewer",
@@ -108,6 +113,7 @@ describe("POST /v1/reviews", () => {
       "ta",
       "tags",
       "term",
+      "textbook",
     ]);
     expect(saved[0].reviewer).not.toBe("f".repeat(64));
     // only the filter sets flagged, never the client
@@ -141,6 +147,11 @@ describe("POST /v1/reviews", () => {
     [{ quality: 0 }, /how good the class was/],
     [{ grade: "A++" }, /grade from the list/],
     [{ course_tags: ["Clear lectures"] }, /listed course tags/],
+    [{ final_format: "essay" }, /final's format/],
+    [{ textbook: "maybe" }, /textbook/],
+    [{ platforms: ["Canvas", "Gradescope", "WebAssign", "Blackboard"] }, /at most 3 platforms/],
+    [{ platforms: ["x".repeat(41)] }, /at most 3 platforms/],
+    [{ platforms: ["Our site, netid@illinois.edu"] }, /email address out of the platform you typed/],
     [{ comment: "x".repeat(1001) }, /comment/],
     [{ term: "fall 2026" }, /term/],
     [{ subject: "cs" }, /course/],
@@ -160,6 +171,20 @@ describe("POST /v1/reviews", () => {
     const { grade: _g, course_tags: _t, ...old } = review();
     expect((await post2(old)).status).toBe(201);
     expect(plain[0]).toMatchObject({ grade: null, course_tags: [] });
+  });
+
+  it("saves how the course is run, starring a typed platform, and leaves it empty when not answered (#456)", async () => {
+    const { saved, post } = setup();
+    const res = await post(review({ final_format: "in_person", platforms: ["Smartphysics", "Canvas"], textbook: "required" }));
+    expect(res.status).toBe(201);
+    expect(saved[0]).toMatchObject({ final_format: "in_person", platforms: ["Canvas", "Smartphysics"], textbook: "required" });
+    const { saved: starred, post: post2 } = setup();
+    await post2(review({ platforms: ["shit site"] }));
+    expect(starred[0].platforms).toEqual(["sh*t site"]);
+    const { saved: plain, post: post3 } = setup();
+    const { final_format: _f, platforms: _p, textbook: _t, ...old } = review();
+    expect((await post3(old)).status).toBe(201);
+    expect(plain[0]).toMatchObject({ final_format: null, platforms: [], textbook: null });
   });
 
   it("refuses a course that isn't in the data, or a professor who isn't listed for it", async () => {

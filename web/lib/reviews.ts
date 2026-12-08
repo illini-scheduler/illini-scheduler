@@ -39,6 +39,10 @@ export type ReviewDraft = {
   grade: Grade | null;
   /** up to MAX_TAGS of COURSE_TAGS: how the course is run */
   courseTags: string[];
+  /** how the course is run (#456), each optional: the final, where assignments go (up to MAX_PLATFORMS) and the textbook */
+  finalFormat: FinalFormat | null;
+  platforms: string[];
+  textbook: Textbook | null;
   comment: string;
   /** when it was last saved, an ISO date */
   saved: string;
@@ -86,6 +90,93 @@ export const QUALITY = ["Poor", "Fair", "Good", "Very good", "Excellent"] as con
 export const GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F", "P", "W"] as const;
 export type Grade = (typeof GRADES)[number];
 export const gradeLabel = (g: Grade) => (g === "P" ? "Pass or credit" : g === "W" ? "Withdrew (W)" : g);
+
+/** How the final was given (#456, D148): its value, the form's button and how a review says it. */
+export const FINAL_FORMATS = [
+  ["in_person", "In-person exam", "Final: in-person exam"],
+  ["online", "Online exam", "Final: online exam"],
+  ["project", "Final project", "Final: a project"],
+  ["presentation", "Capstone or presentation", "Final: capstone or presentation"],
+  ["none", "No final", "No final"],
+  ["other", "Other", "Final: another format"],
+] as const;
+export type FinalFormat = (typeof FINAL_FORMATS)[number][0];
+
+/**
+ * Where assignments are turned in (#456, D148): only platforms UIUC's course pages name. A course's own platform goes
+ * in Other, as typed text of up to MAX_PLATFORM_TEXT characters.
+ */
+export const PLATFORMS = ["Canvas", "PrairieLearn", "Gradescope", "WebAssign", "Blackboard"] as const;
+export const MAX_PLATFORMS = 3;
+export const MAX_PLATFORM_TEXT = 40;
+
+/** Whether the course needed its textbook (#456): what the student saw in the class, not the bookstore's list. */
+export const TEXTBOOKS = [
+  ["required", "Required", "Textbook required"],
+  ["optional", "Optional", "Textbook optional"],
+  ["none", "None used", "No textbook used"],
+] as const;
+export type Textbook = (typeof TEXTBOOKS)[number][0];
+
+const FINAL_SET = new Set<string>(FINAL_FORMATS.map(([k]) => k));
+const TEXTBOOK_SET = new Set<string>(TEXTBOOKS.map(([k]) => k));
+
+/** Whether a platform pick can be stored: a listed name, or typed text of 1 to MAX_PLATFORM_TEXT characters. */
+const platformOk = (p: unknown) => typeof p === "string" && p === p.trim() && p.length > 0 && p.length <= MAX_PLATFORM_TEXT;
+
+/** "Canvas", "Canvas and PrairieLearn", "Canvas, Gradescope and PrairieLearn". */
+const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/** Listed platforms first, in PLATFORMS order, then typed ones as given. */
+export const sortPlatforms = (ps: readonly string[]) => [...PLATFORMS.filter((p) => ps.includes(p)), ...ps.filter((p) => !(PLATFORMS as readonly string[]).includes(p))];
+
+/**
+ * A review's answers about how the course is run, as one line, only for the answers given (#456):
+ * "Final: in-person exam. Assignments on Canvas and PrairieLearn. Textbook required." "" when none were given.
+ */
+export function courseRunLine(r: { final_format?: FinalFormat | null; platforms?: readonly string[]; textbook?: Textbook | null }): string {
+  const out: string[] = [];
+  const f = FINAL_FORMATS.find(([k]) => k === r.final_format);
+  if (f) out.push(`${f[2]}.`);
+  if (r.platforms?.length) out.push(`Assignments on ${andList(sortPlatforms(r.platforms))}.`);
+  const t = TEXTBOOKS.find(([k]) => k === r.textbook);
+  if (t) out.push(`${t[2]}.`);
+  return out.join(" ");
+}
+
+/** A question about how the course is run shows in a course's summary once this many reviews answer it (#456, D148). */
+export const MIN_RUN_ANSWERS = 3;
+
+/**
+ * A course's reviews summed up for how the course is run (#456): for each question answered by MIN_RUN_ANSWERS or more
+ * reviews, the most common answer and how many gave it, like "Final: in-person exam, 6 of 8 who answered". For the
+ * platforms, the one picked most. Ties go to the earlier answer in the form's list.
+ */
+export function courseRunSummary(list: readonly { final_format?: FinalFormat | null; platforms?: readonly string[]; textbook?: Textbook | null }[]): string[] {
+  const top = (answers: string[], order: readonly string[]) => {
+    const count = new Map<string, number>();
+    for (const a of answers) count.set(a, (count.get(a) ?? 0) + 1);
+    const rank = (a: string) => (order.includes(a) ? order.indexOf(a) : order.length);
+    return [...count].sort(([a, n], [b, m]) => m - n || rank(a) - rank(b) || a.localeCompare(b))[0];
+  };
+  const out: string[] = [];
+  const finals = list.flatMap((r) => (r.final_format && FINAL_SET.has(r.final_format) ? [r.final_format] : []));
+  if (finals.length >= MIN_RUN_ANSWERS) {
+    const [k, n] = top(finals, FINAL_FORMATS.map(([x]) => x));
+    out.push(`${FINAL_FORMATS.find(([x]) => x === k)![2]}, ${n} of ${finals.length} who answered`);
+  }
+  const answered = list.filter((r) => r.platforms?.length);
+  if (answered.length >= MIN_RUN_ANSWERS) {
+    const [p, n] = top(answered.flatMap((r) => [...new Set(r.platforms)]), PLATFORMS);
+    out.push(`Assignments on ${p}, ${n} of ${answered.length} who answered`);
+  }
+  const books = list.flatMap((r) => (r.textbook && TEXTBOOK_SET.has(r.textbook) ? [r.textbook] : []));
+  if (books.length >= MIN_RUN_ANSWERS) {
+    const [k, n] = top(books, TEXTBOOKS.map(([x]) => x));
+    out.push(`${TEXTBOOKS.find(([x]) => x === k)![2]}, ${n} of ${books.length} who answered`);
+  }
+  return out;
+}
 
 /**
  * The course dropdown: every course for a subject ("CS" lists CS 100 up), courses whose number starts with what's
@@ -173,12 +264,21 @@ function barePhone(comment: string): boolean {
 
 /**
  * Why a comment can't be posted because it holds contact details (#134, #376), or null. The form checks before posting
- * and the API refuses the same comments, so an email address or phone number never reaches the database.
+ * and the API refuses the same comments, so an email address or phone number never reaches the database. `where` names
+ * the text in the answer: the typed Other platform is checked the same way (#456).
  */
-export function contactProblem(comment: string): string | null {
+export function contactProblem(comment: string, where = "your comment"): string | null {
   const found = [(EMAIL_RE.test(comment) || spelledEmail(comment)) && "email address", (PHONE_RE.test(comment) || barePhone(comment)) && "phone number"].filter(Boolean);
   if (!found.length) return null;
-  return `Take the ${found.join(" and ")} out of your comment: reviews can't include contact details.`;
+  return `Take the ${found.join(" and ")} out of ${where}: reviews can't include contact details.`;
+}
+
+/** Where the typed Other platform is, in `contactProblem`'s answer. */
+export const PLATFORM_WHERE = "the platform you typed";
+
+/** The first contact-details problem in a review's free text: its comment, then its typed platforms; null when none. */
+export function reviewContactProblem(r: { comment: string; platforms?: readonly string[] }): string | null {
+  return contactProblem(r.comment) ?? (r.platforms ?? []).map((p) => contactProblem(p, PLATFORM_WHERE)).find(Boolean) ?? null;
 }
 
 /** What `missing` says when there's no quality rating. */
@@ -200,6 +300,9 @@ export function missing(
   d: Pick<ReviewDraft, "s" | "n" | "term" | "hours" | "major" | "attendance" | "difficulty" | "again" | "quality" | "grade" | "courseTags" | "tags" | "comment"> & {
     prof?: string | null;
     ta?: boolean;
+    finalFormat?: FinalFormat | null;
+    platforms?: string[];
+    textbook?: Textbook | null;
   },
   profsListed = 0,
 ): string[] {
@@ -216,6 +319,12 @@ export function missing(
   if (d.grade !== null && !(GRADES as readonly string[]).includes(d.grade)) out.push("a grade from the list, or none");
   if (!Array.isArray(d.courseTags) || d.courseTags.length > MAX_TAGS || d.courseTags.some((t) => !COURSE_TAG_SET.has(t))) out.push(`at most ${MAX_TAGS} of the listed course tags`);
   if (!Array.isArray(d.tags) || d.tags.length > MAX_TAGS || d.tags.some((t) => !TAG_SET.has(t))) out.push(`at most ${MAX_TAGS} of the listed tags`);
+  // how the course is run (#456): optional, so only a wrong answer is a gap
+  if (d.finalFormat != null && !FINAL_SET.has(d.finalFormat)) out.push("the final's format from the list, or none");
+  const ps = d.platforms ?? [];
+  if (!Array.isArray(ps) || ps.length > MAX_PLATFORMS || !ps.every(platformOk) || new Set(ps).size !== ps.length)
+    out.push(`at most ${MAX_PLATFORMS} platforms, a typed one up to ${MAX_PLATFORM_TEXT} characters`);
+  if (d.textbook != null && !TEXTBOOK_SET.has(d.textbook)) out.push("whether the textbook was needed, from the list, or none");
   if (d.comment.length > MAX_COMMENT) out.push(`a comment under ${MAX_COMMENT} characters`);
   return out;
 }
@@ -238,6 +347,9 @@ const valid = (d: unknown): d is ReviewDraft => {
     (r.quality === null || typeof r.quality === "number") &&
     (r.grade === null || typeof r.grade === "string") &&
     Array.isArray(r.courseTags) &&
+    (r.finalFormat === null || typeof r.finalFormat === "string") &&
+    Array.isArray(r.platforms) &&
+    (r.textbook === null || typeof r.textbook === "string") &&
     (r.major === null || typeof r.major === "boolean") &&
     (r.attendance === null || typeof r.attendance === "string") &&
     (r.posted === undefined || typeof r.posted === "string") &&
@@ -259,8 +371,11 @@ export function readDrafts(): ReviewDraft[] {
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? "[]");
     if (!Array.isArray(parsed)) return [];
-    // drafts saved before the professor question have no professor, and those before #426 no quality, grade or course tags
-    const filled = parsed.map((d: unknown) => (d && typeof d === "object" ? { prof: null, profName: null, quality: null, grade: null, courseTags: [], ...d } : d));
+    // drafts saved before the professor question have no professor, those before #426 no quality, grade or course tags,
+    // and those before #456 nothing about how the course is run
+    const filled = parsed.map((d: unknown) =>
+      d && typeof d === "object" ? { prof: null, profName: null, quality: null, grade: null, courseTags: [], finalFormat: null, platforms: [], textbook: null, ...d } : d,
+    );
     return filled.filter(valid).slice(0, MAX_DRAFTS);
   } catch {
     return [];
@@ -420,6 +535,10 @@ export type ReviewPost = {
   grade: Grade | null;
   /** from COURSE_TAGS */
   course_tags: string[];
+  /** how the course is run (#456), each optional: null or [] when not answered */
+  final_format: FinalFormat | null;
+  platforms: string[];
+  textbook: Textbook | null;
   tags: string[];
   comment: string;
 };
@@ -443,6 +562,9 @@ export function toPost(d: ReviewDraft): ReviewPost {
     quality: d.quality ?? 0,
     grade: d.grade,
     course_tags: sortCourseTags(d.courseTags),
+    final_format: d.finalFormat ?? null,
+    platforms: sortPlatforms(d.platforms ?? []),
+    textbook: d.textbook ?? null,
     tags: sortTags(d.tags),
     comment: d.comment.trim(),
   };
@@ -468,6 +590,9 @@ export function postProblems(x: unknown): string[] {
   if (typeof r.quality !== "number" || !Number.isInteger(r.quality)) out.push(QUALITY_GAP);
   if (r.grade != null && typeof r.grade !== "string") out.push("a grade from the list, or none");
   if (r.course_tags !== undefined && (!Array.isArray(r.course_tags) || r.course_tags.some((t) => typeof t !== "string"))) out.push("course tags, as a list");
+  if (r.final_format != null && typeof r.final_format !== "string") out.push("the final's format from the list, or none");
+  if (r.platforms != null && (!Array.isArray(r.platforms) || r.platforms.some((t) => typeof t !== "string"))) out.push("platforms, as a list");
+  if (r.textbook != null && typeof r.textbook !== "string") out.push("whether the textbook was needed, from the list, or none");
   if (!Array.isArray(r.tags) || r.tags.some((t) => typeof t !== "string")) out.push("tags, as a list");
   if (out.length) return out;
   return missing({
@@ -482,6 +607,9 @@ export function postProblems(x: unknown): string[] {
     quality: r.quality as number,
     grade: (r.grade ?? null) as Grade | null,
     courseTags: (r.course_tags ?? []) as string[],
+    finalFormat: (r.final_format ?? null) as FinalFormat | null,
+    platforms: (r.platforms ?? []) as string[],
+    textbook: (r.textbook ?? null) as Textbook | null,
     tags: r.tags as string[],
     comment: r.comment as string,
   });
@@ -659,6 +787,10 @@ export type PublicReview = {
   quality?: number | null;
   /** from COURSE_TAGS */
   course_tags?: string[];
+  /** how the course is run (#456); null or [] when not answered, and missing from older reads */
+  final_format?: FinalFormat | null;
+  platforms?: string[];
+  textbook?: Textbook | null;
 };
 
 /** How long a read of the public review views is reused. A review deleted from another tab or device is gone here within this. */

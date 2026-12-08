@@ -147,6 +147,17 @@ export function openApi(version: string, origin: string) {
                       description: "The grade the student got (P pass or credit, W withdrew), or null. Never shown on the review, only in course_review_grades' totals",
                     },
                     course_tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "About the course, from the Reviews page's list" },
+                    final_format: {
+                      enum: ["in_person", "online", "project", "presentation", "none", "other", null],
+                      description: "How the final was given, or null when not answered",
+                    },
+                    platforms: {
+                      type: "array",
+                      items: { type: "string", minLength: 1, maxLength: 40 },
+                      maxItems: 3,
+                      description: "Where assignments were turned in: names from the Reviews page's list (Canvas, PrairieLearn, Gradescope, WebAssign, Blackboard) or a typed one, with no contact details",
+                    },
+                    textbook: { enum: ["required", "optional", "none", null], description: "Whether the textbook was needed, or null when not answered" },
                     tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "About the professor, from the Reviews page's list" },
                     comment: { type: "string", maxLength: 1000 },
                   },

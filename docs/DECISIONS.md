@@ -3079,3 +3079,24 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   than the 3am to 7am window. Technology Services named `mode=detail` (#408), so they're asked whether reading by
   subject is fine; until they answer, every subject is checked against one course read with `mode=detail`, and one
   that differs is read course by course (illini-scheduler/data#24). `CIS_MODE=detail` in its `nightly.yml` goes back.
+
+## How the course is run, on reviews (2026-12-08, #456)
+
+- **D148.1 Three optional questions.** A review can say how the final was given (in-person exam, online exam, final
+  project, capstone or presentation, no final, other), where assignments were turned in, and whether the textbook was
+  required, optional or not used. None is required, so they don't change the "n of 8 answered" count or `missing`'s
+  required answers. `private.reviews` keeps them as `final_format`, `platforms` and `textbook`, and `course_reviews`
+  shows them (`supabase/migrations/20261209000000_review_course_run.sql`).
+- **D148.2 The platform list is only what course pages name.** `PLATFORMS` in `web/lib/reviews.ts` is Canvas,
+  PrairieLearn, Gradescope, WebAssign and Blackboard: on 2026-12-08 the course descriptions in `data/course/` named
+  them in 161, 14, 2, 3 and 3 courses. Mastering and zyBooks, in #456's first list, are named in none, so they're left
+  out until a syllabus shows them. Anything else goes in **Other**: typed text of 1 to 40 characters, up to 3 picks in
+  all. Typed text is checked for contact details (`contactProblem`) and starred for curse words and slurs
+  (`filterComment`), like the comment, in the form and in the API.
+- **D148.3 The step starts folded.** The form already reached the bottom of a 1280 by 800 screen, so the three questions
+  as buttons added about 310px. Step 3, "How the course is run (optional)", is one row whose title opens it; it opens
+  by itself when editing a draft that answered any of them. The left column's steps are 12px apart instead of 16px.
+- **D148.4 A course's summary needs 3 answers.** The course's Student reviews show the most common answer to a question
+  ("Final: in-person exam, 6 of 8 who answered") once 3 reviews answer it (`MIN_RUN_ANSWERS`), so one or two students
+  don't read as how the course is run. For the platforms it's the one picked most. Ties go to the answer listed first.
+  The summary follows the term and professor filters.
