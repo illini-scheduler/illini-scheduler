@@ -16,6 +16,12 @@ history).
   PrairieLearn and others, or type your own) and whether you needed the textbook. All three are optional. Each review
   shows the answers in one line, and a course's reviews sum them up once 3 students answer.
 
+### Changed
+
+- A review is hidden at once only when three students report it as a personal attack or for naming someone; spam and
+  off-topic reports wait for a maintainer. Each student can report 10 reviews a day.
+- Live seat and bus checks allow 10 a minute from one place, so they stay fast for everyone.
+
 ### Fixed
 
 - Course data updates every night again. It last updated on December 5.

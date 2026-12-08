@@ -6,7 +6,7 @@ import CartCount from "./CartCount";
 import Logo from "./Logo";
 import SearchBox from "./SearchBox";
 import { NAV, PLAN_MENU } from "@/lib/nav";
-import { isContributor } from "@/lib/team";
+import { teamAccess } from "@/lib/team";
 import Icon from "./ui/Icon";
 import useSession from "./useSession";
 import { signOut } from "@/lib/session";
@@ -59,15 +59,16 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
   const planBtn = useRef<HTMLButtonElement>(null);
   const session = useSession();
   const [contributor, setContributor] = useState(false);
-  const email = session?.email ?? null;
+  const token = session?.token ?? null;
   useEffect(() => {
+    // asked once per sign-in; the list of contributors is only in the API (D149.2)
     let gone = false;
     setContributor(false);
-    if (email) isContributor(email).then((yes) => !gone && setContributor(yes), () => {});
+    if (token) teamAccess(token).then((yes) => !gone && setContributor(yes), () => {});
     return () => {
       gone = true;
     };
-  }, [email]);
+  }, [token]);
   const planHere = PLAN_MENU.hrefs.some((h) => isCurrent(path, h));
   const netid = session?.email.split("@")[0] ?? "";
   const signInHere = isCurrent(path, SIGN_IN_PATH);

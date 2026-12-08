@@ -1,21 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { addressHash, CONTRIBUTOR_HASHES, isContributor, lastRun, WORKFLOWS } from "@/lib/team";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { lastRun, teamAccess, WORKFLOWS } from "@/lib/team";
 import { PLAN_MENU, NAV } from "@/lib/nav";
 
 // The contributors' page (D127) and the header's Plan menu (D127.1).
-describe("contributors", () => {
-  it("hashes the trimmed, lower-case address with SHA-256", async () => {
-    expect(await addressHash(" A@Illinois.EDU ")).toBe(await addressHash("a@illinois.edu"));
-    expect(await addressHash("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+describe("contributors (D149.2)", () => {
+  it("asks the API whether the sign-in is a contributor's, and says no when it can't tell", async () => {
+    const asked: string[] = [];
+    const answer = (status: number, body: unknown) => (async (url: string, init: RequestInit) => {
+      asked.push(`${url} ${(init.headers as Record<string, string>).Authorization}`);
+      return new Response(JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+    expect(await teamAccess("t1", answer(200, { contributor: true }))).toBe(true);
+    expect(asked[0]).toMatch(/\/v1\/team\/access Bearer t1$/);
+    expect(await teamAccess("t1", answer(200, { contributor: false }))).toBe(false);
+    expect(await teamAccess("t1", answer(401, { error: {} }))).toBe(false);
+    expect(await teamAccess("t1", (async () => Promise.reject(new Error("offline"))) as unknown as typeof fetch)).toBe(false);
   });
 
-  it("knows a listed address and no other, and lists only hashes, never addresses", async () => {
-    const list = [await addressHash("netid@illinois.edu")];
-    expect(await isContributor("NetID@illinois.edu", list)).toBe(true);
-    expect(await isContributor("other@illinois.edu", list)).toBe(false);
-    expect(CONTRIBUTOR_HASHES.length).toBeGreaterThan(0);
-    for (const h of CONTRIBUTOR_HASHES) expect(h).toMatch(/^[0-9a-f]{64}$/);
-    expect(new Set(CONTRIBUTOR_HASHES).size).toBe(CONTRIBUTOR_HASHES.length);
+  it("keeps no list of contributors in the site's code (#464)", () => {
+    const src = readFileSync(path.join(import.meta.dirname, "..", "..", "lib", "team.ts"), "utf8");
+    expect(src).not.toMatch(/[0-9a-f]{64}/);
   });
 });
 

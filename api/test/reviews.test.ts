@@ -6,7 +6,8 @@ import { memoryLimiter } from "../src/limit";
 import { checkReview, fromIllinoisTenant, ILLINOIS_TENANT, reportReason, reviewerHash, serviceKeyFrom, supabaseReviews, type MyRows, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
 import type { ReviewPost } from "../../web/lib/reviews";
 import { rot13 } from "../../web/lib/wordfilter";
-import { addressHash, CONTRIBUTOR_HASHES, isContributor, type QueuedReview } from "../../web/lib/team";
+import type { QueuedReview } from "../../web/lib/team";
+import { contributorFor, contributorHash, parseContributors } from "../src/team";
 
 // POST /v1/reviews (#132, D100) on the MCP server's test data: CS 124 is taught by challen|geoffrey and lewis|colleen.
 const DATA = path.join(import.meta.dirname, "..", "..", "mcp", "test", "fixtures", "data");
@@ -284,6 +285,10 @@ describe("POST /v1/reviews/{id}/report", () => {
   it("says when the report hid it, and 404 for a review that isn't shown", async () => {
     expect(await (await setup({ reported: "hidden" }).report(ID, { reason: "Spam or fake" })).json()).toEqual({ status: "hidden" });
     expect((await setup({ reported: "not_found" }).report(ID, { reason: "Spam or fake" })).status).toBe(404);
+    // the database's 10 reports a day per student (#468, D149.4)
+    const capped = await setup({ reported: "too_many" }).report(ID, { reason: "Spam or fake" });
+    expect(capped.status).toBe(429);
+    expect(capped.headers.get("Retry-After")).toBe("86400");
   });
 
   it("refuses another reason, and an id that isn't a uuid", async () => {
@@ -376,7 +381,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
     reports: 1,
     first_reported: "2026-12-05T12:00:00Z",
   };
-  async function team({ who = STUDENT as Student | null, fails = false, on = true } = {}) {
+  async function team({ who = STUDENT as Student | null, fails = false, on = true, list = true } = {}) {
     const cfg = {
       store: vi.fn(),
       report: vi.fn(),
@@ -385,7 +390,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
       mine: vi.fn(),
       deleteMine: vi.fn(),
       hashKey: KEY,
-      contributors: [await addressHash("netid2@illinois.edu")],
+      contributors: list ? { key: "contributor-key", list: [{ hash: await contributorHash("contributor-key", "netid2@illinois.edu"), handle: "netid2", role: "maintainer" }] } : undefined,
       team: on
         ? vi.fn(async () => {
             if (fails) throw new Error("down");
@@ -394,7 +399,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
         : undefined,
     };
     const api = createApi(() => dataSource(DATA), { reviews: cfg as never });
-    const get = (token: string | null = "good") => api.fetch(new Request("https://api.test/v1/team", { headers: token ? { Authorization: `Bearer ${token}` } : {} }));
+    const get = (token: string | null = "good", p = "/v1/team") => api.fetch(new Request(`https://api.test${p}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }));
     return { cfg, get };
   }
 
@@ -404,7 +409,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     const body = await res.json();
-    expect(body).toMatchObject({ email: STUDENT.email, reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED] } });
+    expect(body).toMatchObject({ email: STUDENT.email, handle: "netid2", role: "maintainer", reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED] } });
     expect(typeof body.version).toBe("string");
     expect(cfg.forget).not.toHaveBeenCalled();
   });
@@ -424,14 +429,44 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
   it("answers 503 when the database can't be read or the page isn't set up", async () => {
     expect((await (await team({ fails: true })).get()).status).toBe(503);
     expect((await (await team({ on: false })).get()).status).toBe(503);
+    expect((await (await team({ list: false })).get()).status).toBe(503);
   });
 
-  it("isContributor compares the trimmed, lower-case address's SHA-256 with the list", async () => {
-    expect(await addressHash("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-    const list = [await addressHash("a@illinois.edu")];
-    expect(await isContributor(" A@Illinois.edu ", list)).toBe(true);
-    expect(await isContributor("b@illinois.edu", list)).toBe(false);
-    expect(CONTRIBUTOR_HASHES.every((h) => /^[0-9a-f]{64}$/.test(h))).toBe(true);
+  it("GET /v1/team/access says whether the sign-in is a contributor's, without reading the database (#464)", async () => {
+    const t = await team();
+    expect((await t.get(null, "/v1/team/access")).status).toBe(401);
+    expect((await t.get("bad", "/v1/team/access")).status).toBe(401);
+    const yes = await t.get("good", "/v1/team/access");
+    expect(yes.status).toBe(200);
+    expect(yes.headers.get("Cache-Control")).toBe("no-store");
+    expect(await yes.json()).toEqual({ contributor: true });
+    const other = await team({ who: { id: "u2", email: "someone@illinois.edu" } });
+    expect(await (await other.get("good", "/v1/team/access")).json()).toEqual({ contributor: false });
+    const none = await team({ list: false });
+    expect(await (await none.get("good", "/v1/team/access")).json()).toEqual({ contributor: false });
+    const gmail = await team({ who: { id: "u3", email: "someone@gmail.com" } });
+    expect((await gmail.get("good", "/v1/team/access")).status).toBe(403);
+    expect(gmail.cfg.forget).toHaveBeenCalledWith("u3");
+    expect(t.cfg.team).not.toHaveBeenCalled();
+  });
+
+  it("contributorFor compares the keyed HMAC of the trimmed, lower-case address with the list (D149.2)", async () => {
+    const h = await contributorHash("k", "a@illinois.edu");
+    expect(h).toMatch(/^[0-9a-f]{64}$/);
+    // keyed: the plain SHA-256 a guesser could compute isn't it, and another key gives another hash
+    expect(h).not.toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    expect(await contributorHash("other", "a@illinois.edu")).not.toBe(h);
+    const c = { key: "k", list: [{ hash: h, handle: "a", role: "maintainer" }] };
+    expect(await contributorFor(c, " A@Illinois.edu ")).toEqual(c.list[0]);
+    expect(await contributorFor(c, "b@illinois.edu")).toBeNull();
+    expect(await contributorFor(undefined, "a@illinois.edu")).toBeNull();
+    expect(await contributorFor({ key: "", list: c.list }, "a@illinois.edu")).toBeNull();
+  });
+
+  it("parseContributors reads the CONTRIBUTORS secret, and nothing that isn't the right shape", () => {
+    const one = { hash: "a".repeat(64), handle: "x", role: "maintainer" };
+    expect(parseContributors(JSON.stringify([one]))).toEqual([one]);
+    for (const bad of [undefined, "", "nope", "{}", JSON.stringify([{ ...one, hash: "abc" }]), JSON.stringify([{ hash: one.hash }])]) expect(parseContributors(bad)).toBeNull();
   });
 
   it("supabaseReviews.team: the queue from reported_reviews and the counts from course_review_summaries", async () => {

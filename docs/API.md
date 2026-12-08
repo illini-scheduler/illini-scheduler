@@ -819,8 +819,9 @@ student asked about: the site doesn't track seats, and Course Explorer's owners 
 | `note` | string | That it was read when asked, and that seat counts are only in Self-Service |
 
 404 when the data has no sections of the course in that term (Course Explorer isn't asked). 503 with `Retry-After: 60`
-when Course Explorer is busy: it answered 202 or 429, or nothing within 8 seconds. Answers can be cached for 2
-minutes.
+when Course Explorer is busy: it answered 202 or 429, or nothing within 8 seconds, or the API has asked it 30 times
+this minute across all its callers. 429 with `Retry-After: 60` past 10 live checks a minute from one address
+(`GET /v1/seats`, `check_seats` and `GET /v1/departures` together; D149.3). Answers can be cached for 2 minutes.
 
 ### The next buses at a stop
 
@@ -861,7 +862,9 @@ out, like `sh*t`), with `Authorization: Bearer <token>` from a Supabase sign-in 
 answers 201 with `{"status": "posted"}`, 400 naming what to fix, 401 without a valid sign-in, 403 for another domain,
 409 when that student already reviewed the course for that term, 429 past 10 an hour from one address or 10 a day from
 one student, and 503 when reviews can't be saved. `POST /v1/reviews/{id}/report` takes one of the Reviews page's
-reasons (`REPORT_REASONS`) and the same sign-in; reports from three different students hide the review.
+reasons (`REPORT_REASONS`) and the same sign-in; reports from three different students that it's a personal attack or
+names a student or TA hide the review, and other reasons only queue it for a maintainer. It answers 429 with
+`Retry-After: 86400` past 10 reports a day from one student (D149.4).
 
 `GET /v1/me` (#378) takes the same sign-in and answers `email` (the sign-in's address, which isn't stored), `reviewer`
 (the keyed hash your rows are under), `reviews` and `reports` (every column of your rows in `private.reviews` and

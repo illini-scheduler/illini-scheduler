@@ -181,7 +181,7 @@ describe("serving", () => {
   it("describes every endpoint and parameter in /v1/openapi.json", async () => {
     const doc = await (await get("/v1/openapi.json")).json();
     expect(doc.servers).toEqual([{ url: "https://api.test" }]);
-    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/departures", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout", "/v1/team"]);
+    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/departures", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout", "/v1/team/access", "/v1/team"]);
     const names = (p: string) => doc.paths[p].get.parameters.map((x: { name: string }) => x.name);
     expect(names("/v1/courses")).toEqual(["q", "subject", "gened", "credits", "min_gpa", "offered", "sort", "limit"]);
     expect(names("/v1/courses/{subject}/{number}")).toEqual(["subject", "number", "term", "lectures_only", "max_sections"]);
@@ -247,6 +247,47 @@ describe("GET /v1/seats and check_seats (#410)", () => {
     const res = await get("/v1/seats/2026-fa/CS/124");
     expect(res.status).toBe(503);
   });
+
+  it("gives each address 10 live checks a minute, for GET /v1/seats and check_seats together (#467)", async () => {
+    const { seats } = explorer(200);
+    const a = createApi(() => dataSource(DATA), { seats, outboundLimit: memoryLimiter(10, 60_000) });
+    const from = (ip: string) => new Request("https://api.test/v1/seats/2026-fa/CS/124", { headers: { "CF-Connecting-IP": ip } });
+    for (let i = 0; i < 10; i++) expect((await a.fetch(from("1.1.1.1"))).status).toBe(200);
+    const res = await a.fetch(from("1.1.1.1"));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("60");
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/Course Explorer/);
+    expect((await a.fetch(from("2.2.2.2"))).status).toBe(200);
+    // the MCP tool counts against the same limit
+    const mcp = await a.fetch(
+      new Request("https://api.test/mcp", {
+        method: "POST",
+        headers: { "CF-Connecting-IP": "1.1.1.1", "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "check_seats", arguments: { course: "CS 124", term: "2026-fa" } } }),
+      }),
+    );
+    expect(await mcp.text()).toMatch(/busy, try again in a minute/);
+  });
+
+  it("answers busy without reading Course Explorer when the cap across instances is reached (#467)", async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (u: string) => (urls.push(u), new Response(""))) as unknown as typeof fetch;
+    const seats = seatChecker({ fetchFn, allow: async () => false });
+    const res = await createApi(() => dataSource(DATA), { seats }).fetch(new Request("https://api.test/v1/seats/2026-fa/CS/124"));
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Retry-After")).toBe("60");
+    expect(urls).toEqual([]);
+  });
+});
+
+describe("bad addresses and crashes (#465)", () => {
+  it.each(["/v1/courses/%E0%A4%A/124", "/v1/courses/CS/%E0%A4%A", "/v1/seats/2026-fa/%E0%A4%A/124"])("answers %s with a 400 JSON answer and CORS", async (p) => {
+    const res = await get(p);
+    expect(res.status).toBe(400);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(((await res.json()) as { error: { message: string } }).error.message).toBe("That address has a bad %-escape.");
+  });
+
 });
 
 describe("GET /v1/departures (#97)", () => {
@@ -289,6 +330,22 @@ describe("GET /v1/departures (#97)", () => {
     expect(body.departures[0]).not.toHaveProperty("live");
     await a.fetch(new Request("https://api.test/v1/departures?lat=40.109&lon=-88.2272"));
     expect(urls).toHaveLength(2); // the feed and the zip, once each
+  });
+
+  it("answers a route that throws with a 500 JSON answer, logging only the route (#465)", async () => {
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((x: string) => void logged.push(x));
+    const boom = (async () => {
+      throw new Error("secret detail");
+    }) as unknown as ReturnType<typeof mtd>["departures"];
+    const res = await ask(boom, "?lat=40.109&lon=-88.2272");
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(((await res.json()) as { error: { status: number } }).error.status).toBe(500);
+    expect(logged.join(" ")).toMatch(/departures/);
+    expect(logged.join(" ")).not.toMatch(/secret detail|40\.109|88\.2272/);
   });
 
   it("says it's off when the server has no checker", async () => {

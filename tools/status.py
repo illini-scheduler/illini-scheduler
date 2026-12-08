@@ -37,6 +37,11 @@ DEPLOYS = (
     "https://api.github.com/repos/illini-scheduler/illini-scheduler/actions/workflows/pages.yml/runs"
     "?branch=main&status=completed&per_page=1"
 )
+# Supabase Auth's public settings, read with the publishable key (public by design, web/lib/backend.ts): which sign-in
+# methods are on (#463, DECISIONS D149.6)
+AUTH_SETTINGS = "https://gdohyixadwipbmeennlt.supabase.co/auth/v1/settings"
+PUBLISHABLE_KEY = "sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v"
+AUTH_OFF = ("email", "phone", "anonymous_users")  # the site signs in only with Google and Microsoft
 API_SOURCE = "cis-api"  # the data repository's label for a term read from the Course Explorer API
 STALE = timedelta(hours=48)
 PHASES = ("investigating", "identified", "monitoring", "resolved")
@@ -155,6 +160,7 @@ RESOLVED = {
     "data-backup": "Both terms come from Course Explorer again, with section restrictions and professors.",
     "data-stale": "The course data is up to date again.",
     "deploys-failing": "The last deploy passed its checks, so the site is up to date again.",
+    "auth-open": "Sign-in is back to Illinois accounts through Google and Microsoft only.",
 }
 
 
@@ -225,6 +231,22 @@ def run_checks(fetch: Fetch, now: datetime, sleep: Callable[[float], None] = tim
         found.append(Finding("api-down", "api", "major", "The API and AI apps aren't answering",
                              f"The API answers HTTP {code or 'nothing'}, so AI apps can't read course data. The site "
                              "itself still works."))
+
+    code, body = get(fetch, AUTH_SETTINGS, sleep, headers={"apikey": PUBLISHABLE_KEY})
+    settings: dict[str, Any] | None = None
+    if code == 200:
+        try:
+            settings = json.loads(body)
+        except ValueError:
+            settings = None
+    if isinstance(settings, dict) and isinstance(settings.get("external"), dict):
+        ran.add("auth-open")
+        on = [k for k in AUTH_OFF if settings["external"].get(k)]
+        if on:
+            found.append(Finding("auth-open", "reviews", "minor", "A sign-in method the site doesn't use is on",
+                                 f"Supabase Auth has {', '.join(on)} sign-in on; the site signs in only with Google "
+                                 "and Microsoft. Turn it off in the dashboard (docs/BACKEND.md, Sign-in settings).",
+                                 quiet=True))
 
     code, body = get(fetch, DEPLOYS, sleep, headers={"Authorization": f"Bearer {token}"} if token else {})
     if code == 200:
