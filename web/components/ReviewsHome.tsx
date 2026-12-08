@@ -7,7 +7,7 @@ import { loadIndex } from "./SearchBox";
 import StudentReviews from "./course/StudentReviews";
 import { GradeSummary, ReviewFilterBar, Stars, TagChips, useReviewFilter } from "./ReviewFilters";
 import Icon from "./ui/Icon";
-import { courseHref, fmtDate, fmtInt, termLabel } from "@/lib/format";
+import { courseHref, fmtDate, termLabel } from "@/lib/format";
 import {
   courseProfs,
   deleteDraft,
@@ -223,7 +223,6 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
                           <span className="block text-sm text-muted">
                             {taught(p)}
                             {p.restricted.length > 0 && `, restricted section${restrictedCodes(p).length === 1 ? "" : "s"} ${andList(restrictedCodes(p))}`}
-                            {p.rmp?.rating != null && `, RMP ${p.rmp.rating.toFixed(1)} from ${fmtInt(p.rmp.num_ratings)}`}
                             {mine > 0 && `, ${mine} of yours`}
                           </span>
                         </button>
@@ -482,6 +481,12 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
                   {r.date ? `, ${fmtDate(r.date)}` : ""}
                 </p>
                 <blockquote>{r.text}</blockquote>
+                {/* the data keeps the first 200 characters of each review (D3.5): the rest is on Rate My Professors */}
+                {prof.rmp && r.text.endsWith("…") && (
+                  <a href={prof.rmp.url} className="text-sm font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-read-all">
+                    Read all of it on Rate My Professors
+                  </a>
+                )}
               </li>
             ))}
           </ul>

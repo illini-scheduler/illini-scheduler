@@ -71,6 +71,7 @@ const RMP = {
   tags: ["Clear grading"],
   reviews: [
     { course: "CS124", text: "Lectures are great and the MPs teach you a lot.", date: "2026-05-02" },
+    { course: "CS 124", text: "A long review cut at 200 characters by the data, so it ends in an ellipsis and…", date: "2026-05-01" },
     { course: "CS 225", text: "A review for another course.", date: "2026-05-03" },
   ],
   fetched_at: "2026-11-20",
@@ -109,7 +110,8 @@ test("find reviews: search a class, see all its reviews, pick a professor, see t
   // the full data Colleen Lewis
   await expect(profs).toHaveCount(2);
   await expect(profs.nth(0)).toContainText(/^(C\.|Colleen) LewisTeaching Spring 2027/);
-  await expect(profs.nth(1)).toContainText("Geoffrey ChallenTeaching Fall 2026, RMP 4.4 from 31");
+  await expect(profs.nth(1)).toContainText("Geoffrey ChallenTeaching Fall 2026");
+  await expect(profs.nth(1)).not.toContainText("RMP"); // no Rate My Professors score in the list (D144)
   // All professors comes first and is picked to start: every review of the class (#437)
   const all = page.getByTestId("review-all-profs");
   await expect(all).toHaveAttribute("aria-pressed", "true");
@@ -124,6 +126,9 @@ test("find reviews: search a class, see all its reviews, pick a professor, see t
   await expect(ours.getByTestId("rmp-review").first()).toContainText("Lectures are great and the MPs teach you a lot.");
   await expect(ours).not.toContainText("A review for another course."); // only this course's, when it has some
   await expect(page.getByTestId("rmp-meters")).toHaveCount(0);
+  // a review the data cut short links to the rest on Rate My Professors; a whole one doesn't
+  await expect(ours.getByTestId("rmp-read-all")).toHaveCount(1);
+  await expect(ours.getByTestId("rmp-review").nth(1).getByRole("link", { name: "Read all of it on Rate My Professors" })).toHaveAttribute("href", RMP.url);
   await expect(page.getByTestId("prof-rmp").getByRole("link", { name: "Their Rate My Professors page" })).toHaveAttribute("href", RMP.url);
 
   // Lewis has no profile; Back returns to the step before
