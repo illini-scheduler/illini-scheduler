@@ -9,7 +9,7 @@ on:
     branches: [main]
     paths-ignore: ["**.md", "screenshots/**", "status/**"] # the site reads status/status.json live (docs/STATUS.md)
   schedule:
-    # The database starts this at 6:30am Central (pg_cron job start-site-deploy, D128, D147.3), since GitHub runs schedules late or
+    # The database starts this at 6:30am and 8am Central (pg_cron start-site-deploy and its retry, D128, D147), since GitHub runs schedules late or
     # not at all; this schedule is the backup
     - cron: "0 10 * * *" # nightly, an hour after the data repository's run
   workflow_dispatch:

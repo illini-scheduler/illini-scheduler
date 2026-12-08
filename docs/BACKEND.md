@@ -337,14 +337,15 @@ don't delete a review the sender can't tie to the course, term and comment they 
 ### Starting the nightly runs
 
 GitHub starts scheduled workflows late or skips them (on 2026-12-06 none of the data read's four hourly tries ran in
-Course Explorer's 3am to 7am Central window), so the database starts the two that matter (D128,
-`supabase/migrations/20261206000000_start_nightly.sql`). Two pg_cron jobs call `private.start_workflow`, which asks
+Course Explorer's 3am to 7am Central window), so the database starts the ones that matter (D128,
+`supabase/migrations/20261206000000_start_nightly.sql`). Three pg_cron jobs call `private.start_workflow`, which asks
 GitHub's API to run a workflow on `main` through pg_net:
 
 | Job | When (Central) | Starts |
 | --- | --- | --- |
 | `start-nightly-data` | 3:05am | illini-scheduler/data `nightly.yml`, the data read (about 2 hours 20 minutes) |
 | `start-site-deploy` | 6:30am | `pages.yml`, the deploy with that data, after the read's 200-minute timeout (D147.3) |
+| `start-site-deploy-retry` | 8:00am | `pages.yml` again, in case the 6:30am deploy failed or the data was late (D147.5) |
 
 pg_cron runs in UTC, so each job is scheduled at both UTC hours its Central time can be and does nothing in the wrong
 one. A run started this way always reads; the GitHub schedules stay as backups and skip once today's data is in.
