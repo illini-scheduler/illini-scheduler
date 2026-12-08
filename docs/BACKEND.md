@@ -343,8 +343,8 @@ GitHub's API to run a workflow on `main` through pg_net:
 
 | Job | When (Central) | Starts |
 | --- | --- | --- |
-| `start-nightly-data` | 3:05am | illini-scheduler/data `nightly.yml`, the data read (about 40 minutes) |
-| `start-site-deploy` | 5:00am | `pages.yml`, the deploy with that data |
+| `start-nightly-data` | 3:05am | illini-scheduler/data `nightly.yml`, the data read (about 2 hours 20 minutes) |
+| `start-site-deploy` | 6:30am | `pages.yml`, the deploy with that data, after the read's 200-minute timeout (D147.3) |
 
 pg_cron runs in UTC, so each job is scheduled at both UTC hours its Central time can be and does nothing in the wrong
 one. A run started this way always reads; the GitHub schedules stay as backups and skip once today's data is in.

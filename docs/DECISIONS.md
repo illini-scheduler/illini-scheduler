@@ -3049,7 +3049,7 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   since it's public, and has no secrets set (2026-12-07), so every secret stays on this repository or one of its
   environments.
 
-## site-data is published with a deploy key (2026-12-08)
+## The nightly data reaches the site again (2026-12-08)
 
 - **D147.1 The data repository's ruleset blocked the nightly export.** Its one ruleset covers every branch, so on
   2026-12-08 `nightly.yml` built and checked the export and then couldn't force-push `site-data` with the job's token
@@ -3058,3 +3058,11 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   secret of illini-scheduler/data's `site-data` environment, deployments from `main` only. A new `publish` job takes
   the checked export as an artifact and pushes it; the `build` job, which installs from pip and runs the pipeline,
   never gets the key, and the workflow's token is now `contents: read`. This amends D145.2's "no others" and D146.2.
+- **D147.3 The deploy starts at 6:30am Central, not 5:00am.** With Course Explorer's 120-minute budget
+  (illini-scheduler/data#20) the data read takes about 2h20m: on 2026-12-08 it published at 5:26am, after the 5:00am
+  deploy had shipped the old data. `start-site-deploy` now runs at 6:30am, after the read's 200-minute timeout
+  (`supabase/migrations/20261208000001_deploy_after_data.sql`).
+- **D147.4 The header test scrolls back up 40px, not 300px.** The course page scrolls only about 1,220px, and 300px back
+  up went past the "On this page" bar's place whenever less than 244px of page was below it (the fonts on CI's runner,
+  the term's sections). The bar was then in the page's flow, 24px below the header, and the test failed as "56 vs 80"
+  (the 2026-12-08 deploy). A stuck bar is at least 40px past its place, so it stays stuck.
