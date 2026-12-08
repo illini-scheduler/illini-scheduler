@@ -10,6 +10,8 @@ history).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-08
+
 ### Added
 
 - A review can now say **how the course is run**: the final's format, where assignments are turned in (Canvas,
@@ -852,7 +854,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.23.0-beta.1...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.23.0-beta.1...v0.24.0
 [0.23.0-beta.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.22.0...v0.23.0-beta.1
 [0.22.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.20.0...v0.21.0
