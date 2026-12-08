@@ -3106,6 +3106,12 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   contributor, and a test fails when a route isn't listed (#469). The database test fails when the public key or a
   signed-in browser can reach anything but `keepalive()` and the three public review views. A bad `%`-escape in an
   address answers 400 and a route that throws answers 500 JSON, logging only the route, never the address (#465).
+- **D149.6 Only the sign-in methods the site uses are on, and the status check keeps it so.** On 2026-12-08 the public
+  `/auth/v1/settings` showed the Email provider on with sign-ups open: anyone could make the project email any
+  `@illinois.edu` address, and unconfirmed accounts sat in `auth.users` (#463). The owner turns it off in the dashboard;
+  `tools/status.py` reads the settings each run and opens a quiet incident while `email`, `phone` or `anonymous_users`
+  is on. The "before user created" hook `public.hook_illinois_only` refuses any other domain before an account is
+  made, once it's turned on.
 
 ## A Content-Security-Policy in every page (2026-12-08, #466)
 

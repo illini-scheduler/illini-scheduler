@@ -411,6 +411,15 @@ Every page carries a Content-Security-Policy that `web/scripts/csp.mjs` writes a
 site fetches from must be added to `CONNECT` in that script, or the browser refuses the request;
 `web/tests/e2e/csp.spec.ts` opens each route and fails on any refusal.
 
+### Sign-in settings
+
+The site signs in only with Google (and Microsoft once it's on, D108), so in Authentication, Providers only those are
+on: Email, Phone and anonymous sign-ins are off. Don't turn on "Disable signups": it would stop new students signing
+in with Google too. In Authentication, URL Configuration, the Site URL is the site's address and the redirect list holds
+only the addresses sign-in returns to (the site's `/sign-in/` page), with no wildcard hosts. `status.yml` reads the
+public `/auth/v1/settings` every run and opens a quiet incident (`auth-open`) when `email`, `phone` or
+`anonymous_users` is on (#463, D149.6).
+
 The sign-up hook `public.hook_illinois_only` refuses any address that isn't `name@illinois.edu`. It does nothing until
 it's turned on in the dashboard: Authentication, Hooks, "Before user created", Postgres function
 `public.hook_illinois_only` (#463).
