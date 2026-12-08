@@ -3071,3 +3071,11 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   illini-scheduler/data, the crawl pauses on a run of 202s instead of asking again 4 times a second (illini-scheduler/data#23),
   `nightly.yml` keeps the checked export for 7 days so a failed publish can be re-run without a new read, and the
   manual `publish-check.yml` checks the deploy key can still push.
+- **D147.6 Course Explorer is read by subject (`mode=cascade`), checked against `mode=detail`.** On 2026-12-08 it
+  answered 202 after about 560 course pages a term at 4 requests a second. The API's spec
+  (https://courses.illinois.edu/cisapp/cisapi.yaml) says `/schedule/{year}/{term}/{SUBJ}.xml?mode=cascade` gives every
+  course with all its sections, the same `SectionType` as `mode=detail`: about 373 requests a night instead of about
+  9,330. Wade's dataset reads course by course, one request every 1.5 seconds, which would take about 3.9 hours, more
+  than the 3am to 7am window. Technology Services named `mode=detail` (#408), so they're asked whether reading by
+  subject is fine; until they answer, every subject is checked against one course read with `mode=detail`, and one
+  that differs is read course by course (illini-scheduler/data#24). `CIS_MODE=detail` in its `nightly.yml` goes back.
