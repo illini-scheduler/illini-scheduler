@@ -73,18 +73,14 @@ jobs:
           fi
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      # The contributors' page (D149.2) checks a keyed hash of the address against the CONTRIBUTORS secret, which a
-      # maintainer sets (docs/BACKEND.md, Contributors' page). The key is made once here; the value is never printed.
-      - name: Make sure the function secret CONTRIBUTOR_HASH_KEY exists
+      # The contributors' page (D149.2) needs CONTRIBUTORS and CONTRIBUTOR_HASH_KEY, which a maintainer sets together
+      # from their own computer (docs/BACKEND.md, Contributors' page). This only warns; it never prints a value.
+      - name: Check the contributors' page secrets are set
         run: |
           list=$(supabase secrets list --remote="$REF") || { echo "::error::Couldn't list the function secrets"; exit 1; }
-          if grep -q CONTRIBUTOR_HASH_KEY <<<"$list"; then
-            echo "CONTRIBUTOR_HASH_KEY is set"
-          else
-            supabase secrets set --remote="$REF" --yes "CONTRIBUTOR_HASH_KEY=$(openssl rand -hex 32)" > /dev/null
-            echo "::notice::CONTRIBUTOR_HASH_KEY was missing and has been set"
-          fi
-          grep -q CONTRIBUTORS <<<"$(grep -v CONTRIBUTOR_HASH_KEY <<<"$list")" || echo "::warning::CONTRIBUTORS isn't set: the contributors' page answers 503 (docs/BACKEND.md)"
+          for s in CONTRIBUTORS CONTRIBUTOR_HASH_KEY; do
+            grep -qw "$s" <<<"$list" || echo "::warning::$s isn't set: the contributors' page answers 503 (docs/BACKEND.md)"
+          done
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       - name: Deploy the api function, public so callers need no Supabase key

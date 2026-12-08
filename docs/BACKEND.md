@@ -379,21 +379,18 @@ address against it offline (#464, D149.2). Without `CONTRIBUTORS` the page answe
 the service key; it never returns a reviewer's or reporter's hash. Decisions on the queue are still made in the SQL
 editor (Moderating reviews).
 
-`api.yml` makes `CONTRIBUTOR_HASH_KEY` once if it's missing and warns when `CONTRIBUTORS` isn't set. To add a
-contributor, someone with access to the Supabase project reads the key from Edge Functions, Secrets, and computes the
-hash on their own computer:
+Supabase never shows a secret's value again, so the key and the list are set together, from your own computer. Write
+the list in a file outside the repository, one line per contributor: `netid@illinois.edu, github-handle, role`. Then:
 
 ```sh
-printf %s "netid@illinois.edu" | openssl dgst -sha256 -hmac "$CONTRIBUTOR_HASH_KEY" | sed 's/.*= //'
+node api/scripts/contributors-secret.mjs < ~/contributors.txt > .env.contributors
+npx supabase secrets set --project-ref gdohyixadwipbmeennlt --env-file .env.contributors
+rm .env.contributors
 ```
 
-then sets `CONTRIBUTORS` to the whole list, as JSON, with `supabase secrets set`:
-
-```json
-[{ "hash": "<64 hex characters>", "handle": "github-handle", "role": "maintainer" }]
-```
-
-A new secret reaches the function at once; no deploy is needed.
+The script makes a new `CONTRIBUTOR_HASH_KEY` each time and writes it with `CONTRIBUTORS`, the keyed hashes, handles
+and roles; the addresses stay in your file. To add or remove someone, edit the file and run the three lines again.
+`api.yml` warns when `CONTRIBUTORS` isn't set. A new secret reaches the function at once; no deploy is needed.
 
 ### Security checks
 

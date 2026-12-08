@@ -682,7 +682,7 @@ export default function ReviewForm({
                     onChange={() => set({ other: !form.other })}
                     aria-controls={`${id}-other`}
                   />
-                  Other
+                  Other platform
                 </label>
                 {form.other && (
                   <input
@@ -690,7 +690,7 @@ export default function ReviewForm({
                     type="text"
                     maxLength={MAX_PLATFORM_TEXT}
                     aria-label="The platform's name"
-                    placeholder="Its name"
+                    placeholder="Type its name"
                     className="min-h-9 w-40 rounded border border-line bg-white px-2 placeholder:text-muted"
                     value={form.otherText}
                     onChange={(e) => set({ otherText: e.target.value })}
