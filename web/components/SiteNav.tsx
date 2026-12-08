@@ -14,6 +14,8 @@ import { signOut } from "@/lib/session";
 function isCurrent(path: string, href: string): boolean {
   const p = path.endsWith("/") ? path : `${path}/`;
   if (href === "/") return p === "/" || p.startsWith("/course/");
+  // My reviews sits under /reviews/ but belongs to the account menu, not the Reviews tab
+  if (p.startsWith(MY_REVIEWS_PATH) && href !== MY_REVIEWS_PATH) return false;
   return p.startsWith(href);
 }
 
@@ -263,7 +265,12 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
                 <p className="px-4 py-3">
                   Signed in as <strong className="break-all">{session.email}</strong>
                 </p>
-                <Link href={MY_REVIEWS_PATH} className="flex min-h-11 items-center gap-3 px-4 py-2 hover:bg-white/5 hover:underline" data-testid="my-reviews-link">
+                <Link
+                  href={MY_REVIEWS_PATH}
+                  aria-current={isCurrent(path, MY_REVIEWS_PATH) ? "page" : undefined}
+                  className={`flex min-h-11 items-center gap-3 px-4 py-2 ${isCurrent(path, MY_REVIEWS_PATH) ? "bg-white/10 font-semibold" : "hover:bg-white/5 hover:underline"}`}
+                  data-testid="my-reviews-link"
+                >
                   <Icon name="award" className="text-white/70" />
                   My reviews
                 </Link>
@@ -319,7 +326,7 @@ export default function SiteNav({ nextTerm, winter = false }: { nextTerm: string
                 <Icon name="user" className="text-white/70" />
                 <span className="break-all">Signed in as {session.email}</span>
               </span>
-              <Link href={MY_REVIEWS_PATH} className="font-semibold underline" data-testid="my-reviews-mobile">
+              <Link href={MY_REVIEWS_PATH} aria-current={isCurrent(path, MY_REVIEWS_PATH) ? "page" : undefined} className="font-semibold underline" data-testid="my-reviews-mobile">
                 My reviews
               </Link>
               <Link href="/your-data/" className="font-semibold underline">

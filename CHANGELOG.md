@@ -10,6 +10,34 @@ history).
 
 ## [Unreleased]
 
+## [0.23.0-beta.1] - 2026-12-08
+
+### Added
+
+- **My reviews**: signed in, open it from the menu under your NetID to see the reviews you wrote, edit or post one you
+  haven't posted yet, or start a new one with **Write a review**.
+- Took a class with a **teaching assistant** instead of a professor? Pick **A teaching assistant (TA)** in the
+  Professor list. The review says so and can be filtered by it, and it doesn't count toward any professor's reviews or
+  score.
+
+### Changed
+
+- On the **Reviews** page, a professor's reviews from Illini Scheduler and Rate My Professors are now **one list**,
+  without the Rate My Professors quality and difficulty bars and scores, and the professor list no longer shows a Rate
+  My Professors score. A Rate My Professors review that's cut short links to the rest on their site.
+- **Your data** warns you to keep your reviewer ID (your keyed hash) to yourself.
+- The **Reviews** page: searching a class now shows **all its reviews** first, with the sort and filter bar, under
+  **All professors** at the top of the professor list. Pick a professor to see only theirs (#437).
+- Writing a review: the form is three numbered steps that tick off as they're filled in, and it says how many answers
+  are in and which are still missing before you post.
+
+### Removed
+
+- Getting there: **Use where I am now**. Its location was often far off, so trips started from the wrong place.
+  Pick a hall or building, or drop a pin, instead. The site no longer asks your browser for your location.
+
+## [0.22.0] - 2026-12-07
+
 ### Fixed
 
 - A review you delete on Your data is gone from course pages and the Reviews page right away. Before, a page you had
@@ -17,11 +45,7 @@ history).
 
 ### Added
 
-- **My reviews**: signed in, open it from the menu under your NetID to see, edit, post or delete the reviews you wrote.
 - Reviews now ask **which professor you had**: it's required whenever the course lists its professors.
-- Took a class with a **teaching assistant** instead of a professor? Pick **A teaching assistant (TA)** in the
-  Professor list. The review says so and can be filtered by it, and it doesn't count toward any professor's reviews or
-  score.
 - Reviews ask **how good the class was** (1 to 5 stars), your **grade** (optional, and never shown on your review:
   only as counts by letter once 5 students give one) and up to 5 **tags about the course** (Curved exams,
   Participation, Projects, Lots of reading, Lots of quizzes, Weekly homework). The form says a posted review can't be changed
@@ -48,12 +72,6 @@ history).
 
 ### Changed
 
-- On the **Reviews** page, a professor's reviews from Illini Scheduler and Rate My Professors are now **one list**,
-  without the Rate My Professors quality and difficulty bars and scores, and the professor list no longer shows a Rate
-  My Professors score. A Rate My Professors review that's cut short links to the rest on their site.
-- **Your data** warns you to keep your reviewer ID (your keyed hash) to yourself.
-- The **Reviews** page: searching a class now shows **all its reviews** first, with the sort and filter bar, under
-  **All professors** at the top of the professor list. Pick a professor to see only theirs (#437).
 - The **best pick score** is curved around 50, so the strongest professors show in the high 80s instead of the mid
   70s, and weak ones go lower. Once a course has reviews, a professor rated 4 stars or more stays in the high 80s, and
   how good students say the class was counts toward likeability. **How the score is worked out** shows the curve.
@@ -85,16 +103,12 @@ history).
 - Course pages: an open professor row lists their first 4 sections, lectures first, with **Show more** for the rest,
   and the top professor's row starts open.
 - Course pages: the Sections tab is one table (CRN, section, time, room, professor, Add) instead of groups of rows.
-- Writing a review: the form is three numbered steps that tick off as they're filled in, and it says how many answers
-  are in and which are still missing before you post.
 
 ### Removed
 
 - Course pages: the note saying when a term's sections usually come out, and the "Took this course?" line. Rating a
   professor stays in their row.
 - Course pages: **Check seats now**. The Course Explorer button opens the course there, which shows open sections.
-- Getting there: **Use where I am now**. Its location was often far off, so trips started from the wrong place.
-  Pick a hall or building, or drop a pin, instead. The site no longer asks your browser for your location.
 
 ## [0.21.0] - 2026-12-04
 
@@ -822,7 +836,9 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.23.0-beta.1...HEAD
+[0.23.0-beta.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.22.0...v0.23.0-beta.1
+[0.22.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.18.0...v0.19.0

@@ -458,6 +458,8 @@ test("write a review of a course, post it, and keep it in this browser through a
   // My reviews, from the account menu: the same list, without the form
   await page.goto("./reviews/mine/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("My reviews");
+  await expect(page.locator('a[aria-current="page"]', { hasText: /^Reviews$/ })).toHaveCount(0); // not the Reviews tab
+  await expect(page.getByTestId("my-reviews-write")).toHaveAttribute("href", /\/reviews\/\?write=1$/);
   await expect(page.getByTestId("review-drafts").locator(":scope > ul > li")).toHaveCount(1);
   await expect(page.getByTestId("review-drafts")).toContainText("Start the MPs early.");
   await expect(page.getByRole("button", { name: "Post review" })).toHaveCount(0);
