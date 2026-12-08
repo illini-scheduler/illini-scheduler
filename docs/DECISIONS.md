@@ -3066,3 +3066,8 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   up went past the "On this page" bar's place whenever less than 244px of page was below it (the fonts on CI's runner,
   the term's sections). The bar was then in the page's flow, 24px below the header, and the test failed as "56 vs 80"
   (the 2026-12-08 deploy). A stuck bar is at least 40px past its place, so it stays stuck.
+- **D147.5 Safeguards for the nightly data.** The deploy starts again at 8:00am Central
+  (`start-site-deploy-retry`), so a flaky test or a late read costs an hour and a half, not a day. In
+  illini-scheduler/data, the crawl pauses on a run of 202s instead of asking again 4 times a second (illini-scheduler/data#23),
+  `nightly.yml` keeps the checked export for 7 days so a failed publish can be re-run without a new read, and the
+  manual `publish-check.yml` checks the deploy key can still push.

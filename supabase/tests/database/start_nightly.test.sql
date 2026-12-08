@@ -2,7 +2,7 @@
 -- D128). No test sends a request: every call here stops before pg_net.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 select ok(not has_function_privilege('anon', 'private.start_workflow(text, text, integer, timestamptz)', 'execute'), 'the public key cannot start a workflow');
 select ok(not has_function_privilege('authenticated', 'private.start_workflow(text, text, integer, timestamptz)', 'execute'), 'a signed-in user cannot start a workflow');
@@ -22,6 +22,9 @@ select is((select count(*)::integer from cron.job where jobname in ('start-night
 -- the deploy waits for the data read (about 2h20m, D147.3): 6:30am Central, 12:30 UTC in winter and 11:30 in summer
 select is((select schedule from cron.job where jobname = 'start-site-deploy'), '30 11,12 * * *', 'the deploy starts at half past');
 select ok((select command from cron.job where jobname = 'start-site-deploy') like '%''pages.yml'', 6)%', 'at 6am Central');
+-- and again at 8:00am Central, 14:00 UTC in winter and 13:00 in summer (D147.5)
+select is((select schedule from cron.job where jobname = 'start-site-deploy-retry'), '0 13,14 * * *', 'the deploy starts again on the hour');
+select ok((select command from cron.job where jobname = 'start-site-deploy-retry') like '%''pages.yml'', 8)%', 'at 8am Central');
 
 select * from finish();
 rollback;
