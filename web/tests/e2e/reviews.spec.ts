@@ -515,7 +515,7 @@ test("quality, an optional grade and course tags are asked and posted; the form 
   await expect(grade.locator("option").first()).toHaveText("Rather not say");
   await expect(grade).toHaveAccessibleDescription("Your grade is never shown on your review, only in totals once 5 students give one.");
   // course tags: green and red, apart from the professor's
-  await expect(page.getByTestId("course-tag-options").getByRole("button")).toHaveText(["Curved exams", "Lots of reading", "Participation", "Projects", "Lots of quizzes", "Weekly homework"]);
+  await expect(page.getByTestId("course-tag-options").getByRole("button")).toHaveText(["Curved exams", "Participation", "Projects", "Lots of reading", "Lots of quizzes", "Weekly homework"]);
 
   await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
   await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");

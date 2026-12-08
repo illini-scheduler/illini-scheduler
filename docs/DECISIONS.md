@@ -2877,7 +2877,7 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   in the counts (LIMITATIONS.md).
 - **D134.3 Six course tags, apart from the professor's.** `COURSE_TAGS` in `web/lib/reviews.ts`, chosen by the
   maintainer on 2026-12-07: Curved exams, Lots of reading, Participation and Projects in green; Lots of quizzes and
-  Weekly homework in red. Up to 5, checked by `private.review_course_tags_ok`. They show before the professor's tags on
+  Weekly homework in red (Lots of reading red since D143). Up to 5, checked by `private.review_course_tags_ok`. They show before the professor's tags on
   a review, and a course page shows the 3 picked most.
 - **D134.4 Sort and filter.** The course page's Student reviews and the Reviews page's professor view sort by newest
   or oldest term, highest or lowest quality, hardest or easiest, and filter by term, fewest stars, a tag and (on the
@@ -3003,3 +3003,11 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   open pull requests (the repository's Actions setting is off), and checks don't start on a pull request a workflow
   opens anyway, so it pushes `chore/contributors-refresh` and keeps one issue with the link for a person to open it.
   The issue closes on the first run after the change is on `main`.
+
+## Reviews: Lots of reading is red (2026-12-08)
+
+- **D143.1 Lots of reading moves to red.** The maintainer asked on 2026-12-08: most students take a lot of reading as
+  more work, like lots of quizzes and weekly homework, not as good news (D134.3). `COURSE_TAGS.bad` now starts with it,
+  so the form lists Curved exams, Participation and Projects in green, then Lots of reading, Lots of quizzes and Weekly
+  homework in red. Only the colour and the order change: the database's list (`private.review_course_tags_ok`) is the
+  same, and reviews that picked it keep it.
