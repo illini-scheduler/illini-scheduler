@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-08T01:53:07Z",
+  "updated_at": "2026-12-08T13:07:30Z",
   "banner": null,
   "components": [
     {
@@ -26,6 +26,26 @@
   ],
   "maintenance": [],
   "incidents": [
+    {
+      "id": "2026-12-08-deploys-failing",
+      "title": "Site updates are paused",
+      "impact": "minor",
+      "components": [
+        "site"
+      ],
+      "started_at": "2026-12-08T13:07:30Z",
+      "resolved_at": null,
+      "auto": "deploys-failing",
+      "quiet": true,
+      "updates": [
+        {
+          "at": "2026-12-08T13:07:30Z",
+          "status": "investigating",
+          "text": "The last deploy stopped at its checks, so the site keeps its previous version, which still works. Changes and new data wait until a deploy passes."
+        }
+      ],
+      "report": null
+    },
     {
       "id": "2026-12-08-data-stale",
       "title": "Course data is out of date",
