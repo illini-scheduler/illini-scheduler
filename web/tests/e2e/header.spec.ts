@@ -84,9 +84,11 @@ test("the header slides away on the way down and comes back on the way up, above
       return Math.round((await strip.boundingBox())!.y);
     })
     .toBeLessThanOrEqual(0);
-  await page.mouse.wheel(0, -300);
+  // a short scroll up: the strip is stuck, so it's at least this far past its place in the page and stays stuck. 300px
+  // went back past it whenever less than 244px of the short page was below it (the fonts on CI's Linux runner, the
+  // term's sections), and the strip, back in the page's flow, sat 24px below the header (the flaky 56 vs 80)
+  await page.mouse.wheel(0, -40);
   await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
-  // read both in the same poll: the header's height read once, before it has settled, never matches (a flaky 56 vs 80)
   await expect
     .poll(async () => {
       const [s, h] = await Promise.all([strip.boundingBox(), header.boundingBox()]);

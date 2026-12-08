@@ -146,12 +146,13 @@ environment) and the value pasted at the prompt, never in an issue or a chat.
 | `NPM_TOKEN` | Actions secret | A token of the project account's npm account | `release.yml`, publishing to npm |
 | `STATUS_DEPLOY_KEY` | `status` environment, `main` only | The write deploy key titled `status.yml` (D140) | `status.yml`'s `publish` job |
 | `RELEASE_DEPLOY_KEY` | `release` environment, `main` only | The write deploy key titled `release.yml` (D145) | `release.yml`'s `tag` job |
+| `SITE_DATA_DEPLOY_KEY` | illini-scheduler/data, `site-data` environment, `main` only | That repository's write deploy key titled `nightly.yml` (D147) | Its `nightly.yml`'s `publish` job |
 | `REVIEWER_HASH_KEY` | Supabase function secret | 32 random bytes, made once by `api.yml` (above) | The API |
 | `github_actions_token` | Supabase Vault | A fine-grained GitHub token, Actions: read and write ([Starting the nightly runs](#starting-the-nightly-runs)) | The pg_cron jobs |
 | Google and Microsoft client secrets | Supabase Auth, Sign In / Providers | From Google Cloud and Azure ([Google](#google-sign-in-set-up-once), [Microsoft](#microsoft-sign-in-set-up-once-390)) | Sign-in for reviews |
 
 `SUPABASE_PROJECT_REF` is an Actions variable, not a secret. There are no organization secrets: no secret is needed by
-more than one repository, and illini-scheduler/data has none set (checked 2026-12-07). A secret two repositories need
+more than one repository, and illini-scheduler/data has only `SITE_DATA_DEPLOY_KEY` (2026-12-08). A secret two repositories need
 becomes an organization secret limited to those repositories.
 
 
@@ -342,8 +343,8 @@ GitHub's API to run a workflow on `main` through pg_net:
 
 | Job | When (Central) | Starts |
 | --- | --- | --- |
-| `start-nightly-data` | 3:05am | illini-scheduler/data `nightly.yml`, the data read (about 40 minutes) |
-| `start-site-deploy` | 5:00am | `pages.yml`, the deploy with that data |
+| `start-nightly-data` | 3:05am | illini-scheduler/data `nightly.yml`, the data read (about 2 hours 20 minutes) |
+| `start-site-deploy` | 6:30am | `pages.yml`, the deploy with that data, after the read's 200-minute timeout (D147.3) |
 
 pg_cron runs in UTC, so each job is scheduled at both UTC hours its Central time can be and does nothing in the wrong
 one. A run started this way always reads; the GitHub schedules stay as backups and skip once today's data is in.

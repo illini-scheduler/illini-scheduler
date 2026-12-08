@@ -10,6 +10,10 @@ history).
 
 ## [Unreleased]
 
+### Fixed
+
+- Course data updates every night again. It last updated on December 5.
+
 ## [0.23.0-beta.1] - 2026-12-08
 
 ### Added
