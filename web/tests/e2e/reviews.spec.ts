@@ -582,7 +582,7 @@ test("how the course is run: the final, platforms and the textbook are optional,
   const platforms = form.getByRole("group", { name: /Assignments turned in on/ });
   await platforms.getByText("Canvas", { exact: true }).click();
   await platforms.getByText("PrairieLearn", { exact: true }).click();
-  await platforms.getByText("Other", { exact: true }).click();
+  await platforms.getByText("Other platform", { exact: true }).click();
   // 3 picked: the rest can't be added
   await expect(platforms.getByRole("checkbox", { name: "Gradescope" })).toBeDisabled();
   await platforms.getByRole("textbox", { name: "The platform's name" }).fill("Smartphysics");
@@ -609,7 +609,7 @@ test("a typed platform with contact details isn't posted (#456)", async ({ page,
   await form.getByText("Yes", { exact: true }).click();
   await form.getByRole("button", { name: /How the course is run/ }).click();
   const platforms = form.getByRole("group", { name: /Assignments turned in on/ });
-  await platforms.getByText("Other", { exact: true }).click();
+  await platforms.getByText("Other platform", { exact: true }).click();
   await platforms.getByRole("textbox", { name: "The platform's name" }).fill("text 217-555-0123");
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("alert")).toHaveText("Take the phone number out of the platform you typed: reviews can't include contact details.");
