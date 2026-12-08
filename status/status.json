@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-07T21:42:39Z",
+  "updated_at": "2026-12-08T01:53:07Z",
   "banner": null,
   "components": [
     {
@@ -26,6 +26,26 @@
   ],
   "maintenance": [],
   "incidents": [
+    {
+      "id": "2026-12-08-data-stale",
+      "title": "Course data is out of date",
+      "impact": "minor",
+      "components": [
+        "data"
+      ],
+      "started_at": "2026-12-08T01:53:07Z",
+      "resolved_at": null,
+      "auto": "data-stale",
+      "quiet": false,
+      "updates": [
+        {
+          "at": "2026-12-08T01:53:07Z",
+          "status": "investigating",
+          "text": "The course data was last updated December 5. Sections and professors may have changed since: check Course Explorer before registering."
+        }
+      ],
+      "report": null
+    },
     {
       "id": "2026-12-05-data-from-mirror",
       "title": "Restrictions and some professors are missing: check Course Explorer before registering",
