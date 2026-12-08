@@ -8,8 +8,7 @@ const PAGE = `<!DOCTYPE html><html><head><meta charSet="utf-8"/><script src="/a.
 describe("csp.mjs", () => {
   it("hashes the inline scripts a browser runs, not src= scripts or data blocks", () => {
     expect(inlineScripts(PAGE)).toEqual(["self.x=1", "self.y=2"]);
-    expect(inlineScripts("<script>a=1</script ><SCRIPT>b=2</SCRIPT	
- bar>")).toEqual(["a=1", "b=2"]);
+    expect(inlineScripts("<script>a=1</script ><SCRIPT>b=2</SCRIPT bar>")).toEqual(["a=1", "b=2"]);
     expect(hashOf("self.x=1")).toMatch(/^'sha256-[A-Za-z0-9+/]+=*'$/);
   });
 
