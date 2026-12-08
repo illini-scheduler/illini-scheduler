@@ -248,7 +248,10 @@ Reviews show as soon as they're posted, with curse words and slurs starred out (
 Illinois sign-in, on the Reviews page or a course page. Every reported review waits in a queue until a maintainer
 decides (#383, D107), and so does every review that had a slur starred out (a report from the site itself, with no
 reporter). Reports from three different students (counted by the keyed hash of each address,
-`review_reports.reporter`) also hide it at once (`status = 'hidden'`, `status_reason = 'Hidden after 3 reports'`).
+`review_reports.reporter`) that it's a "Personal attack" or "Names a student or TA" also hide it at once
+(`status = 'hidden'`, `status_reason = 'Hidden after 3 reports of harm'`); "Spam or fake" and "Not about this course"
+only queue it, so three accounts can't take down a fair review (#468, D149.4). A student may report 10 reviews a day;
+`report_review` answers `too_many` after that and the API answers 429.
 
 **Who and how often.** Every contributor with access to the Supabase project checks reports. The target is every
 report checked within 2 days. `review-checks.yml` keeps one issue, "Reviews waiting for a check: N", open while any
@@ -369,17 +372,44 @@ bad or expired token, 403 a token without Actions: write, 404 a repository the t
 latest export's terms came from, the review database's counts and queue, the last run of each workflow
 (`WORKFLOWS` in `web/lib/team.ts`, from GitHub's public API in the contributor's browser) and links to the Supabase
 dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
-checks the SHA-256 of the lower-case address against `CONTRIBUTOR_HASHES` in `web/lib/team.ts`, and answers 403 to
-anyone else (keeping their sign-in). It reads `public.reported_reviews()` and `public.course_review_summaries` with
+checks the keyed hash (HMAC-SHA-256 with the function secret `CONTRIBUTOR_HASH_KEY`) of the lower-case address
+against the function secret `CONTRIBUTORS`, and answers 403 to anyone else (keeping their sign-in). The site asks
+`GET /v1/team/access` whether to show the page's link; the list is never in the site's code, so nobody can test an
+address against it offline (#464, D149.2). Without `CONTRIBUTORS` the page answers 503. It reads `public.reported_reviews()` and `public.course_review_summaries` with
 the service key; it never returns a reviewer's or reporter's hash. Decisions on the queue are still made in the SQL
 editor (Moderating reviews).
 
-To add a contributor, add the hash of their address to `CONTRIBUTOR_HASHES` and merge to `main`, which deploys the
-API and the site:
+`api.yml` makes `CONTRIBUTOR_HASH_KEY` once if it's missing and warns when `CONTRIBUTORS` isn't set. To add a
+contributor, someone with access to the Supabase project reads the key from Edge Functions, Secrets, and computes the
+hash on their own computer:
 
 ```sh
-printf %s "netid@illinois.edu" | sha256sum
+printf %s "netid@illinois.edu" | openssl dgst -sha256 -hmac "$CONTRIBUTOR_HASH_KEY" | sed 's/.*= //'
 ```
+
+then sets `CONTRIBUTORS` to the whole list, as JSON, with `supabase secrets set`:
+
+```json
+[{ "hash": "<64 hex characters>", "handle": "github-handle", "role": "maintainer" }]
+```
+
+A new secret reaches the function at once; no deploy is needed.
+
+### Security checks
+
+`supabase/tests/database/access.test.sql` fails when the public key or a signed-in browser can run any function but
+`keepalive()`, reach any table or view but the three public review views, or use the private schema, and when a
+private table has row-level security off. `api/test/access.test.ts` lists every API route with who it answers
+(`ROUTE_ACCESS` in `api/src/index.ts`) and checks each non-public route refuses no sign-in, an expired one and another
+domain; a new route fails it until it's listed. After each deploy, `api/scripts/access-check.mjs` asks the live project
+the same questions with only the publishable key (D149.5).
+
+The live reads of Course Explorer and MTD are capped in the database too (`public.take_outbound`, 30 and 12 a minute
+across every instance of the function, D149.3); the API lets a read through if the database can't answer.
+
+The sign-up hook `public.hook_illinois_only` refuses any address that isn't `name@illinois.edu`. It does nothing until
+it's turned on in the dashboard: Authentication, Hooks, "Before user created", Postgres function
+`public.hook_illinois_only` (#463).
 
 ## Pausing
 

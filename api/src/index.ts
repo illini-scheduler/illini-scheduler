@@ -15,7 +15,9 @@ import { courseProfs, REPORT_REASONS } from "../../web/lib/reviews";
 import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
 import { DEPARTURE_CACHE_MS, MTD_CREDIT, type DepartureAnswer, type DepartureChecker } from "../../web/lib/departures";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
-import { isContributor, type TeamOverview } from "../../web/lib/team";
+import { cisUrl } from "../../web/lib/format";
+import type { TeamAccess, TeamOverview } from "../../web/lib/team";
+import { contributorFor } from "./team";
 
 export type ApiOptions = {
   /** a prefix every path has, like Supabase's function name ("/api"); it's removed before routing */
@@ -32,6 +34,11 @@ export type ApiOptions = {
   seats?: SeatChecker;
   /** reads MTD's realtime feed for GET /v1/departures (web/lib/departures.ts, #97); without it, that answers 503 */
   departures?: DepartureChecker;
+  /**
+   * false when this address has asked for too many live reads (seats, departures and check_seats) in a minute, on top of
+   * `limit` (#467, D149.3); no extra limit when left out
+   */
+  outboundLimit?: (key: string) => boolean;
 };
 
 const SEARCH = "GET /v1/courses?q=";
@@ -110,8 +117,32 @@ type Ctx = {
   reviews?: ReviewConfig;
   seats?: SeatChecker;
   departures?: DepartureChecker;
+  /** the request's address, for the live-read limit */
+  caller: string;
+  outboundLimit?: (key: string) => boolean;
 };
-type Route = { method: "GET" | "POST" | "DELETE"; path: RegExp; limited: boolean; run: (c: Ctx) => Response | Promise<Response> };
+/**
+ * Who a route answers (#469): anyone (`public`), a signed-in @illinois.edu student (`student`), or a contributor
+ * (`contributor`). The API test checks every route that isn't public refuses no sign-in, an expired one and another
+ * domain, so a new route must say which it is.
+ */
+export type Access = "public" | "student" | "contributor";
+type Route = { method: "GET" | "POST" | "DELETE"; path: RegExp; limited: boolean; access: Access; run: (c: Ctx) => Response | Promise<Response> };
+
+/** A path part decoded, or null for a bad %-escape (#465). */
+function decodePart(part: string): string | null {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return null;
+  }
+}
+const BAD_ESCAPE = "That address has a bad %-escape.";
+
+/** Live reads (Course Explorer, MTD) allowed per address a minute, on top of the 60 requests (#467, D149.3). */
+export const LIVE_PER_MINUTE = 10;
+const tooManyLive = () =>
+  error(429, `Too many live checks: each address gets ${LIVE_PER_MINUTE} a minute. Wait a minute, or see the course in Course Explorer.`, { "Retry-After": "60" });
 
 let query: { search: ReturnType<typeof jsonSchema>; course: ReturnType<typeof jsonSchema>; geneds: ReturnType<typeof jsonSchema> } | null = null;
 const queryOf = () => (query ??= { search: jsonSchema(SEARCH_ARGS), course: jsonSchema(COURSE_OPTIONS), geneds: jsonSchema(GENED_ARGS) });
@@ -144,11 +175,36 @@ function meFailed(step: string): Response {
 }
 const NO_STORE = { "Cache-Control": "no-store" };
 
+/**
+ * The signed-in @illinois.edu student's address, or the response that says why not: 503 without reviews set up, 401
+ * without a sign-in or with an expired one, 403 for another domain (whose sign-in is deleted). `what` ends the 401.
+ */
+async function signedIn(request: Request, reviews: ReviewConfig | undefined, what: string): Promise<{ email: string } | Response> {
+  if (!reviews) return error(503, "Sign-in isn't set up on this server yet.");
+  const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+  if (!token) return error(401, `Sign in with your @illinois.edu account ${what}.`);
+  let who;
+  try {
+    who = await reviews.student(token);
+  } catch {
+    return meFailed("sign-in check");
+  }
+  if (!who) return error(401, "Your sign-in has expired. Sign in again.");
+  if (!ILLINOIS.test(who.email)) {
+    await Promise.resolve()
+      .then(() => reviews.forget(who.id))
+      .catch(() => {});
+    return error(403, "Only @illinois.edu accounts can do this. Sign in with your Illinois account.");
+  }
+  return { email: who.email };
+}
+
 const ROUTES: Route[] = [
   {
     method: "GET",
     path: /^\/$/,
     limited: false,
+    access: "public",
     run: ({ base }) =>
       json({
         name: "Illini Scheduler API",
@@ -157,32 +213,37 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /mcp"],
         site: SITE_URL,
       }),
   },
-  { method: "GET", path: /^\/health$/, limited: false, run: () => json({ status: "ok", version }, 200, { "Cache-Control": "no-store" }) },
-  { method: "GET", path: /^\/v1\/openapi\.json$/, limited: false, run: ({ base }) => json(openApi(version, base), 200, CACHE) },
-  { method: "GET", path: /^\/v1\/terms$/, limited: true, run: async ({ asker }) => reply(await answers.terms(asker)) },
+  { method: "GET", path: /^\/health$/, limited: false, access: "public", run: () => json({ status: "ok", version }, 200, { "Cache-Control": "no-store" }) },
+  { method: "GET", path: /^\/v1\/openapi\.json$/, limited: false, access: "public", run: ({ base }) => json(openApi(version, base), 200, CACHE) },
+  { method: "GET", path: /^\/v1\/terms$/, limited: true, access: "public", run: async ({ asker }) => reply(await answers.terms(asker)) },
   {
     method: "GET",
     path: /^\/v1\/courses$/,
     limited: true,
+    access: "public",
     run: ({ url, asker }) => checked(SEARCH_ARGS, fromQuery(url.searchParams, queryOf().search, { q: "query" }), (args) => answers.search(asker, args)),
   },
   {
     method: "GET",
     path: /^\/v1\/courses\/([^/]+)\/([^/]+)$/,
     limited: true,
+    access: "public",
     run: ({ url, asker, match }) =>
-      checked(COURSE_OPTIONS, fromQuery(url.searchParams, queryOf().course), (args) =>
-        answers.course(asker, { ...args, course: `${decodeURIComponent(match[1])} ${decodeURIComponent(match[2])}` }),
-      ),
+{
+      const [subject, number] = [decodePart(match[1]), decodePart(match[2])];
+      if (subject === null || number === null) return error(400, BAD_ESCAPE);
+      return checked(COURSE_OPTIONS, fromQuery(url.searchParams, queryOf().course), (args) => answers.course(asker, { ...args, course: `${subject} ${number}` }));
+    },
   },
   {
     method: "GET",
     path: /^\/v1\/geneds$/,
     limited: true,
+    access: "public",
     run: ({ url, asker }) => checked(GENED_ARGS, fromQuery(url.searchParams, queryOf().geneds), (args) => answers.geneds(asker, args)),
   },
   {
@@ -190,8 +251,12 @@ const ROUTES: Route[] = [
     method: "GET",
     path: /^\/v1\/seats\/([^/]+)\/([^/]+)\/([^/]+)$/,
     limited: true,
-    run: async ({ asker, match }) => {
-      const [term, subject, number] = match.slice(1, 4).map((x) => decodeURIComponent(x));
+    access: "public",
+    run: async ({ asker, match, caller, outboundLimit }) => {
+      const parts = match.slice(1, 4).map(decodePart);
+      if (parts.some((x) => x === null)) return error(400, BAD_ESCAPE);
+      const [term, subject, number] = parts as string[];
+      if (outboundLimit && !outboundLimit(caller)) return tooManyLive();
       const a = await answers.seats(asker, { course: `${subject} ${number}`, term });
       if (a.ok) return json(a.value, 200, { "Cache-Control": `public, max-age=${SEAT_CACHE_MS / 1000}` });
       return error(a.status, a.message, a.status === 503 ? { "Retry-After": "60" } : {});
@@ -202,7 +267,8 @@ const ROUTES: Route[] = [
     method: "GET",
     path: /^\/v1\/departures$/,
     limited: true,
-    run: async ({ url, departures, asker }) => {
+    access: "public",
+    run: async ({ url, departures, asker, caller, outboundLimit }) => {
       if (!departures) return error(503, "Live bus times aren't turned on on this server yet.");
       const coord = (name: string) => {
         const v = url.searchParams.get(name);
@@ -220,6 +286,7 @@ const ROUTES: Route[] = [
         return error(502, "The bus stops couldn't be read. Try again in a minute.");
       }
       if (!stops.some(([, a, o]) => r4(a) === r4(lat) && r4(o) === r4(lon))) return error(404, "That isn't one of the timetable's stops (transit.json).");
+      if (outboundLimit && !outboundLimit(caller)) return tooManyLive();
       // nothing about where was asked is logged
       const a = await departures(lat, lon);
       if (a.ok) {
@@ -240,6 +307,7 @@ const ROUTES: Route[] = [
     method: "POST",
     path: /^\/v1\/schedules$/,
     limited: true,
+    access: "public",
     run: async ({ request, asker }) => {
       const body = await readBody(request);
       if (!body.ok) return body.res;
@@ -252,6 +320,7 @@ const ROUTES: Route[] = [
     method: "POST",
     path: /^\/v1\/reviews$/,
     limited: true,
+    access: "student",
     run: async ({ request, asker, reviews }) => {
       if (!reviews) return error(503, "Posting reviews isn't set up on this server yet.");
       const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
@@ -317,6 +386,7 @@ const ROUTES: Route[] = [
     method: "POST",
     path: /^\/v1\/reviews\/([0-9a-f-]{36})\/report$/,
     limited: true,
+    access: "student",
     run: async ({ request, reviews, match }) => {
       if (!reviews) return error(503, "Reporting reviews isn't set up on this server yet.");
       const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
@@ -348,6 +418,8 @@ const ROUTES: Route[] = [
         return failed("report");
       }
       if (out === "not_found") return error(404, "There's no such review, or it's already hidden.");
+      // 10 reports a day per student, counted in the database whatever address they use (D149.4)
+      if (out === "too_many") return error(429, "You've reported 10 reviews today. Try again tomorrow.", { "Retry-After": "86400" });
       return json({ status: out }, 200, { "Cache-Control": "no-store" });
     },
   },
@@ -355,6 +427,7 @@ const ROUTES: Route[] = [
     method: "GET",
     path: /^\/v1\/me$/,
     limited: true,
+    access: "student",
     run: async ({ request, reviews }) => {
       const m = await me(request, reviews);
       if (m instanceof Response) return m;
@@ -383,6 +456,7 @@ const ROUTES: Route[] = [
     method: "DELETE",
     path: /^\/v1\/me$/,
     limited: true,
+    access: "student",
     run: async ({ request, reviews }) => {
       const m = await me(request, reviews);
       if (m instanceof Response) return m;
@@ -397,6 +471,7 @@ const ROUTES: Route[] = [
     method: "DELETE",
     path: /^\/v1\/me\/reviews\/([0-9a-f-]{36})$/,
     limited: true,
+    access: "student",
     run: async ({ request, reviews, match }) => {
       const m = await me(request, reviews);
       if (m instanceof Response) return m;
@@ -413,6 +488,8 @@ const ROUTES: Route[] = [
     method: "POST",
     path: /^\/v1\/me\/signout$/,
     limited: true,
+    // signing out needs no valid sign-in: with none, or an expired one, the answer is still "signed out"
+    access: "public",
     run: async ({ request, reviews }) => {
       if (!reviews) return error(503, "Your data isn't set up on this server yet.");
       const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
@@ -436,30 +513,39 @@ const ROUTES: Route[] = [
     },
   },
   {
-    // The contributors' page (D127): only a contributor's sign-in (web/lib/team.ts) gets the database's counts and the
-    // review queue. Anyone else's sign-in is kept, as it is for Your data, and gets a 403.
+    // Whether the signed-in student is a contributor, so the header knows to show the page's link (#464, D149.2). The
+    // list is a function secret (api/src/team.ts); the site's code never holds it. No database read.
+    method: "GET",
+    path: /^\/v1\/team\/access$/,
+    limited: true,
+    access: "student",
+    run: async ({ request, reviews }) => {
+      const t = await signedIn(request, reviews, "to check your access");
+      if (t instanceof Response) return t;
+      const body: TeamAccess = { contributor: (await contributorFor(reviews!.contributors, t.email)) !== null };
+      return json(body, 200, NO_STORE);
+    },
+  },
+  {
+    // The contributors' page (D127, D149.2): only a contributor's sign-in gets the database's counts and the review
+    // queue. Anyone else's sign-in is kept, as it is for Your data, and gets a 403.
     method: "GET",
     path: /^\/v1\/team$/,
     limited: true,
+    access: "contributor",
     run: async ({ request, reviews }) => {
-      if (!reviews?.team) return error(503, "The contributors' page isn't set up on this server yet.");
-      const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
-      if (!token) return error(401, "Sign in with your @illinois.edu account to open the contributors' page.");
-      let who;
-      try {
-        who = await reviews.student(token);
-      } catch {
-        return meFailed("sign-in check");
-      }
-      if (!who) return error(401, "Your sign-in has expired. Sign in again.");
-      if (!(await isContributor(who.email, reviews.contributors))) return error(403, "This page is for Illini Scheduler's contributors. Ask a maintainer to add your address.");
+      const t = await signedIn(request, reviews, "to open the contributors' page");
+      if (t instanceof Response) return t;
+      if (!reviews?.team || !reviews.contributors?.list.length) return error(503, "The contributors' page isn't set up on this server yet.");
+      const c = await contributorFor(reviews.contributors, t.email);
+      if (!c) return error(403, "This page is for Illini Scheduler's contributors. Ask a maintainer to add your address.");
       let db;
       try {
         db = await reviews.team();
       } catch {
         return meFailed("team overview");
       }
-      const body: TeamOverview = { email: who.email, version, reviews: { approved: db.approved, courses: db.courses, waiting: db.queue.length, queue: db.queue } };
+      const body: TeamOverview = { email: t.email, handle: c.handle, role: c.role, version, reviews: { approved: db.approved, courses: db.courses, waiting: db.queue.length, queue: db.queue } };
       return json(body, 200, NO_STORE);
     },
   },
@@ -467,7 +553,20 @@ const ROUTES: Route[] = [
     method: "POST",
     path: /^\/mcp$/,
     limited: true,
-    run: async ({ request, asker, log }) => {
+    access: "public",
+    run: async ({ request, asker: given, log, caller, outboundLimit }) => {
+      // check_seats counts toward the same live-read limit as GET /v1/seats (#467)
+      const seats = given.seats;
+      const asker: answers.Asker =
+        seats && outboundLimit
+          ? {
+              ...given,
+              seats: (term, subject, number) =>
+                outboundLimit(caller)
+                  ? seats(term, subject, number)
+                  : Promise.resolve({ ok: false, reason: "busy", url: cisUrl(term, subject, number), message: `Too many live checks from this address: ${LIVE_PER_MINUTE} a minute. Try again in a minute.` }),
+            }
+          : given;
       const body = await readBody(request);
       if (!body.ok) return body.res;
       const value = parse(body.text);
@@ -493,9 +592,9 @@ function caller(request: Request): string {
 }
 
 /** The API's fetch handler over `sourceFor()`'s data (tests pass the MCP fixtures). */
-export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews, seats, departures }: ApiOptions = {}) {
-  return {
-    async fetch(request: Request): Promise<Response> {
+export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews, seats, departures, outboundLimit }: ApiOptions = {}) {
+  /** One request. Anything a route throws answers 500 as JSON with the CORS headers (#465); only the route is logged. */
+  async function handle(request: Request): Promise<Response> {
       const url = new URL(request.url);
       let path = trimTrailingSlashes(url.pathname, 1);
       if (basePath && (path === basePath || path.startsWith(`${basePath}/`))) path = path.slice(basePath.length) || "/";
@@ -517,10 +616,29 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
       if (!route) return error(405, `${url.pathname} takes ${at.map((r) => r.method).join(" or ")}.`, { Allow: [...at.map((r) => r.method), "OPTIONS"].join(", ") });
       if (route.limited && limit && !limit(caller(request)))
         return error(429, "Too many requests: each address gets 60 a minute. Wait a minute, or download the JSON files for bulk use (docs/API.md).", { "Retry-After": "60" });
-      return route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats }, match: path.match(route.path)!, log, reviews, departures });
+      try {
+        return await route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats }, match: path.match(route.path)!, log, reviews, departures, caller: caller(request), outboundLimit });
+      } catch (e) {
+        if (e instanceof URIError) return error(400, BAD_ESCAPE, NO_STORE);
+        // never the path, query, body or token: only which route failed
+        console.error(JSON.stringify({ route: `${route.method} ${route.path.source}`, failed: true }));
+        return error(500, "Something went wrong on our side. Try again later.", NO_STORE);
+      }
+  }
+  return {
+    async fetch(request: Request): Promise<Response> {
+      try {
+        return await handle(request);
+      } catch {
+        console.error(JSON.stringify({ request: "failed before routing" }));
+        return error(500, "Something went wrong on our side. Try again later.", NO_STORE);
+      }
     },
   };
 }
+
+/** Every route's method, path and who it answers, for the access test (#469). */
+export const ROUTE_ACCESS = ROUTES.map((r) => ({ method: r.method, path: r.path, access: r.access }));
 
 // One reader per instance, so each data file is fetched and parsed once per 30 minutes rather than once per request.
 let live: { root: string; src: DataSource } | null = null;

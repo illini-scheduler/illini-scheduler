@@ -3079,3 +3079,30 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   than the 3am to 7am window. Technology Services named `mode=detail` (#408), so they're asked whether reading by
   subject is fine; until they answer, every subject is checked against one course read with `mode=detail`, and one
   that differs is read course by course (illini-scheduler/data#24). `CIS_MODE=detail` in its `nightly.yml` goes back.
+
+## The December 2026 security review (2026-12-08, #462)
+
+- **D149.1 One review, grouped fixes.** A review of the API, the database and the site (#462) found seven problems
+  (#463 to #469). The API and database fixes ship together; the Supabase dashboard settings (#463) and the site's
+  Content Security Policy (#466) are separate.
+- **D149.2 Contributors are checked on the server, against a keyed hash.** The site used to ship SHA-256 hashes of
+  contributors' addresses (`CONTRIBUTOR_HASHES` in `web/lib/team.ts`). An address at Illinois is a NetID, which is short
+  and guessable, so anyone could test NetIDs against the list offline and learn who runs the site (#464). The list is
+  now the function secret `CONTRIBUTORS`, hashed with HMAC-SHA-256 and the secret `CONTRIBUTOR_HASH_KEY`, and the site
+  asks `GET /v1/team/access` whether to show the link. Each entry has a handle and a role, so the page can say who you
+  are without the address.
+- **D149.3 Live reads: 10 a minute from one address, 30 and 12 a minute in all.** `GET /v1/seats`, `check_seats` and
+  `GET /v1/departures` each make a request to someone else's server, so the general 60 a minute let one caller make the
+  API ask Course Explorer 60 times a minute from every instance (#467). 10 is more than a student checking a schedule
+  needs. Course Explorer answered 202 at about 4 requests a second (D147.6), so 30 a minute in all stays far below; MTD's
+  feed is cached for 30 seconds, so 12 a minute is plenty. The total is counted in the database (`public.take_outbound`)
+  because each instance of the function has its own memory. If the database can't answer, the read goes ahead: a
+  failed count shouldn't break a seat check.
+- **D149.4 What three reports hide, and 10 reports a day.** Three sign-ins could hide any review at once by reporting
+  it as spam (#468). Spam and off-topic are judgment calls a maintainer makes within 2 days; a personal attack or a named
+  student or TA harms someone now, so only those hide a review at once. 10 reports a day is more than any student
+  needs and stops one person working through the reviews of a course.
+- **D149.5 Every route and grant on an allow-list.** Each API route says whether it's public, for a student or for a
+  contributor, and a test fails when a route isn't listed (#469). The database test fails when the public key or a
+  signed-in browser can reach anything but `keepalive()` and the three public review views. A bad `%`-escape in an
+  address answers 400 and a route that throws answers 500 JSON, logging only the route, never the address (#465).

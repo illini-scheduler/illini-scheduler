@@ -214,13 +214,24 @@ export function openApi(version: string, origin: string) {
           responses: { "200": { description: "`{\"status\": \"signed_out\"}`" } },
         },
       },
+      "/v1/team/access": {
+        get: {
+          operationId: "teamAccess",
+          summary: "Whether the signed-in @illinois.edu student is a contributor, so the site knows to show the contributors' page link (Authorization: Bearer)",
+          responses: {
+            "200": { description: "`contributor`, true or false" },
+            "401": { description: "No sign-in, or it expired" },
+            "403": { description: "Not an @illinois.edu address" },
+          },
+        },
+      },
       "/v1/team": {
         get: {
           operationId: "teamOverview",
           summary:
             "The contributors' page (D127): how many reviews show, on how many courses, and the queue of reported reviews (never who wrote or reported them). Needs a contributor's sign-in (Authorization: Bearer)",
           responses: {
-            "200": { description: "`email`, `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`)" },
+            "200": { description: "`email`, `handle`, `role`, `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`)" },
             "401": { description: "No sign-in, or it expired" },
             "403": { description: "Not a contributor's address" },
           },

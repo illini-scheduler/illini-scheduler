@@ -7,6 +7,7 @@
 import { contactProblem, postProblems, REPORT_REASONS, type ReviewPost } from "../../web/lib/reviews";
 import { filterComment } from "../../web/lib/wordfilter";
 import type { QueuedReview } from "../../web/lib/team";
+import type { Contributors } from "./team";
 
 /**
  * A review as the database takes it: the answers, the keyed hash of who wrote it, and whether the comment had a slur
@@ -16,7 +17,7 @@ export type ReviewRow = ReviewPost & { reviewer: string; flagged?: boolean };
 /** What public.post_review answers (supabase/migrations). */
 export type StoreResult = "posted" | "duplicate" | "too_many" | "invalid";
 /** What public.report_review answers. */
-export type ReportResult = "reported" | "hidden" | "not_found";
+export type ReportResult = "reported" | "hidden" | "not_found" | "too_many";
 
 /** The signed-in student, from their access token: Supabase Auth's user id and their verified address. */
 export type Student = { id: string; email: string };
@@ -47,8 +48,9 @@ export type ReviewConfig = {
   limit?: (key: string) => boolean;
   /** the contributors' page (GET /v1/team, D127): how many reviews show, and the queue; 503 when left out */
   team?: () => Promise<TeamDb>;
-  /** the contributors' address hashes (default: CONTRIBUTOR_HASHES in web/lib/team.ts); tests pass their own */
-  contributors?: readonly string[];
+  /** who may open the contributors' page: the CONTRIBUTORS and CONTRIBUTOR_HASH_KEY secrets (api/src/team.ts, D149.2) */
+  contributors?: Contributors;
+
 };
 
 /** What the database tells the contributors' page: counts and the queue, never a reviewer's or reporter's hash. */
@@ -74,7 +76,7 @@ function serviceHeaders(serviceKey: string): Record<string, string> {
 }
 
 const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid"]);
-const REPORT = new Set<string>(["reported", "hidden", "not_found"]);
+const REPORT = new Set<string>(["reported", "hidden", "not_found", "too_many"]);
 
 const isRows = (x: unknown): x is MyRows => {
   const r = x as MyRows | null;

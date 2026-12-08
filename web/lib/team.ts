@@ -1,26 +1,20 @@
-// The contributors' page (/contributors/, DECISIONS D127): who may open it, and what GET /v1/team answers. The site
-// shows the page's link to these addresses only, and the API answers GET /v1/team for them only, after checking the
-// sign-in itself, so the check in the browser only decides whether to show a link. The list holds the SHA-256 of each
-// lower-case address rather than the address, so the repository doesn't publish them. To add a contributor:
-//   printf %s "netid@illinois.edu" | sha256sum
-// and add the 64 characters below (docs/BACKEND.md, Contributors' page).
-export const CONTRIBUTOR_HASHES: readonly string[] = [
-  "ab57b9c61af0d496a40a5008f4b958d73da58268d74098c46170565c7c0b45c6",
-  "0de9e6f9126b5250b9fc58c564a27bd61d7e1eadc7bf62d543c2ae11ea2f615c",
-  "9bbb8c8a56c17dc9aab28b7a469efb746e546302fabd2d23bdcf7333a3665c80",
-  "f4d5ba44687a63b8d488a3ff8a260d1475295c0fbe727f803200046ebef0901b",
-  "d0f1ae55c1dcf02898ce696cd37291d300fa4fd08086601fd902daabcc7d2318",
-];
+// The contributors' page (/contributors/, DECISIONS D127, D149.2): what GET /v1/team answers. Who is a contributor is
+// a function secret in the API (api/src/team.ts), never in this repository or the site's code: the header asks
+// GET /v1/team/access whether to show the page's link, and GET /v1/team checks the sign-in itself.
+import { API_URL } from "./backend";
 
-/** The SHA-256 of an address, trimmed and in lower case, in hex. */
-export async function addressHash(email: string): Promise<string> {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.trim().toLowerCase()));
-  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
-}
+/** What GET /v1/team/access answers for a signed-in Illinois student. */
+export type TeamAccess = { contributor: boolean };
 
-/** Whether this address is a contributor's. */
-export async function isContributor(email: string, hashes: readonly string[] = CONTRIBUTOR_HASHES): Promise<boolean> {
-  return hashes.includes(await addressHash(email));
+/** Whether this sign-in is a contributor's; false when it isn't, or the API can't say. */
+export async function teamAccess(token: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const res = await fetcher(`${API_URL}/v1/team/access`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    if (!res.ok) return false;
+    return ((await res.json()) as Partial<TeamAccess>).contributor === true;
+  } catch {
+    return false;
+  }
 }
 
 /** A review waiting in the maintainers' queue, as public.reported_reviews answers it: never who wrote or reported it. */
@@ -42,6 +36,9 @@ export type QueuedReview = {
 /** What GET /v1/team answers. */
 export type TeamOverview = {
   email: string;
+  /** the contributor's handle and role, from the API's list */
+  handle: string;
+  role: string;
   /** the API's own version (mcp/package.json) */
   version: string;
   reviews: { approved: number; courses: number; waiting: number; queue: QueuedReview[] };

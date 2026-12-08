@@ -50,17 +50,25 @@ export function parseAvailability(page: string): SectionSeats[] {
   return out;
 }
 
-export type SeatCheckerOptions = { fetchFn?: typeof fetch; now?: () => number; userAgent?: string; timeoutMs?: number };
+export type SeatCheckerOptions = {
+  fetchFn?: typeof fetch;
+  now?: () => number;
+  userAgent?: string;
+  timeoutMs?: number;
+  /** asked before each read of Course Explorer; false answers busy without reading (the API's cap across instances, #467) */
+  allow?: () => Promise<boolean>;
+};
 
 /** `check(term, subject, number)`: one read of the course's page, or the cached answer from the last SEAT_CACHE_MS. */
 export type SeatChecker = (term: string, subject: string, number: string) => Promise<SeatCheck>;
 
-export function seatChecker({ fetchFn = fetch, now = Date.now, userAgent = "illini-scheduler", timeoutMs = SEAT_TIMEOUT_MS }: SeatCheckerOptions = {}): SeatChecker {
+export function seatChecker({ fetchFn = fetch, now = Date.now, userAgent = "illini-scheduler", timeoutMs = SEAT_TIMEOUT_MS, allow }: SeatCheckerOptions = {}): SeatChecker {
   // in flight or answered, by course; a burst of asks for one course shares one read
   const cache = new Map<string, { at: number; ttl: number; value: Promise<SeatCheck> }>();
   const read = async (term: string, subject: string, number: string): Promise<SeatCheck> => {
     const url = cisUrl(term, subject, number);
     const busy: SeatCheck = { ok: false, reason: "busy", url, message: `${BUSY_MESSAGE} Or see it in Course Explorer: ${url}` };
+    if (allow && !(await allow())) return busy;
     let res: Response;
     try {
       res = await fetchFn(url, { headers: { "User-Agent": userAgent, Accept: "text/html" }, signal: AbortSignal.timeout(timeoutMs) });
