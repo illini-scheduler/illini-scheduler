@@ -8,19 +8,27 @@ import { NotFound, type DataSource } from "./source";
 import { buildSchedules, findGeneds, getCourse, searchCourses, termInfo, type BuildArgs, type CourseArgs, type GenedArgs, type Loaded, type SearchArgs } from "./tools";
 
 /**
- * 400: the question can't be answered as asked; 404: no such course; 502: the data couldn't be read; 503: Course
- * Explorer is busy (check_seats only).
+ * 400: the question can't be answered as asked; 404: no such course; 429: too many schedule builds from one address; 502:
+ * the data couldn't be read; 503: Course Explorer is busy (check_seats only).
  */
-export type Answer = { ok: true; value: unknown } | { ok: false; status: 400 | 404 | 502 | 503; message: string };
+export type Answer = { ok: true; value: unknown } | { ok: false; status: 400 | 404 | 429 | 502 | 503; message: string };
 
 /**
  * Where the data comes from, and how to search in this interface ("search_courses", "GET /v1/courses?q="), for
  * messages. `seats` reads Course Explorer for check_seats (web/lib/seats.ts); without it, check_seats says it's off.
+ * `builds` says whether the caller may build schedules now (#472); without it, every build is allowed.
  */
-export type Asker = { src: DataSource; search: string; seats?: SeatChecker };
+export type Asker = { src: DataSource; search: string; seats?: SeatChecker; builds?: () => boolean };
+
+/** Schedule builds allowed per address a minute on the hosted API and MCP server (#472, D151.2). */
+export const BUILDS_PER_MINUTE = 6;
+/** The same courses and rules are answered from memory for 10 minutes, or until the data's build changes. */
+export const BUILD_CACHE_MS = 600_000;
+const BUILD_CACHE_SIZE = 50;
+const built = new Map<string, { at: number; answer: Answer }>();
 
 const ok = (value: unknown): Answer => ({ ok: true, value });
-const fail = (status: 400 | 404 | 502 | 503, message: string): Answer => ({ ok: false, status, message });
+const fail = (status: 400 | 404 | 429 | 502 | 503, message: string): Answer => ({ ok: false, status, message });
 
 async function guarded({ src, search }: Asker, run: () => Promise<Answer>): Promise<Answer> {
   try {
@@ -72,25 +80,38 @@ export function geneds(a: Asker, args: GenedArgs): Promise<Answer> {
   });
 }
 
-export function schedules(a: Asker, args: BuildArgs): Promise<Answer> {
+export function schedules(a: Asker, args: BuildArgs, now: () => number = Date.now): Promise<Answer> {
   return guarded(a, async () => {
+    if (a.builds && !a.builds())
+      return fail(429, `Too many schedule builds: each address gets ${BUILDS_PER_MINUTE} a minute. Wait a minute, or build schedules on the site, which runs in your browser.`);
     const meta = await a.src.read<Meta>("meta.json");
-    const codes = args.courses.map((raw) => ({ raw, code: parseCode(raw) }));
-    const read = await Promise.all(codes.map(({ code }) => (code ? readCourse(a.src, code) : null)));
-    const found: Loaded[] = [];
-    const missing: string[] = [];
-    codes.forEach(({ raw, code }, i) => {
-      const r = read[i];
-      if (!code) missing.push(`courses: '${raw}' isn't a course code, so it's left out. Use ${a.search} to find the code.`);
-      else if (!r) missing.push(`courses: there's no ${code.subject} ${code.number} in the data, so it's left out. Use ${a.search}.`);
-      else if (!found.some((f) => f.course.subject === r.course.subject && f.course.number === r.course.number))
-        found.push({ course: r.course, ...(r.renamed ? { renumbered: r.renamed } : {}) });
-    });
-    if (!found.length) return fail(400, `None of the courses could be read. ${missing.join(" ")}`);
-    // walking times between buildings, as the builder uses them (#94); without them walks fall back to campus areas
-    setBuildings((await a.src.read<{ buildings: Record<string, Point> }>("buildings.json").catch(() => null))?.buildings);
-    return ok(buildSchedules(found, missing, meta, a.src.site, args));
+    const key = JSON.stringify([meta.built_at, a.src.site, args]);
+    const hit = built.get(key);
+    if (hit && now() - hit.at < BUILD_CACHE_MS) return hit.answer;
+    const answer = await buildFresh(a, args, meta);
+    built.delete(key);
+    if (built.size >= BUILD_CACHE_SIZE) built.delete(built.keys().next().value!);
+    if (answer.ok) built.set(key, { at: now(), answer });
+    return answer;
   });
+}
+
+async function buildFresh(a: Asker, args: BuildArgs, meta: Meta): Promise<Answer> {
+  const codes = args.courses.map((raw) => ({ raw, code: parseCode(raw) }));
+  const read = await Promise.all(codes.map(({ code }) => (code ? readCourse(a.src, code) : null)));
+  const found: Loaded[] = [];
+  const missing: string[] = [];
+  codes.forEach(({ raw, code }, i) => {
+    const r = read[i];
+    if (!code) missing.push(`courses: '${raw}' isn't a course code, so it's left out. Use ${a.search} to find the code.`);
+    else if (!r) missing.push(`courses: there's no ${code.subject} ${code.number} in the data, so it's left out. Use ${a.search}.`);
+    else if (!found.some((f) => f.course.subject === r.course.subject && f.course.number === r.course.number))
+      found.push({ course: r.course, ...(r.renamed ? { renumbered: r.renamed } : {}) });
+  });
+  if (!found.length) return fail(400, `None of the courses could be read. ${missing.join(" ")}`);
+  // walking times between buildings, as the builder uses them (#94); without them walks fall back to campus areas
+  setBuildings((await a.src.read<{ buildings: Record<string, Point> }>("buildings.json").catch(() => null))?.buildings);
+  return ok(buildSchedules(found, missing, meta, a.src.site, args));
 }
 
 /**

@@ -181,7 +181,7 @@ describe("serving", () => {
   it("describes every endpoint and parameter in /v1/openapi.json", async () => {
     const doc = await (await get("/v1/openapi.json")).json();
     expect(doc.servers).toEqual([{ url: "https://api.test" }]);
-    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/departures", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout", "/v1/team/access", "/v1/team"]);
+    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/departures", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/reviews/waiting", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout", "/v1/team/access", "/v1/team"]);
     const names = (p: string) => doc.paths[p].get.parameters.map((x: { name: string }) => x.name);
     expect(names("/v1/courses")).toEqual(["q", "subject", "gened", "credits", "min_gpa", "offered", "sort", "limit"]);
     expect(names("/v1/courses/{subject}/{number}")).toEqual(["subject", "number", "term", "lectures_only", "max_sections"]);
@@ -267,6 +267,39 @@ describe("GET /v1/seats and check_seats (#410)", () => {
       }),
     );
     expect(await mcp.text()).toMatch(/busy, try again in a minute/);
+  });
+
+  it("gives each address 6 schedule builds a minute, for POST /v1/schedules and build_schedules together (#472)", async () => {
+    const a = createApi(() => dataSource(DATA), { buildLimit: memoryLimiter(6, 60_000) });
+    const from = (ip: string, i: number) =>
+      new Request("https://api.test/v1/schedules", { method: "POST", headers: { "CF-Connecting-IP": ip, "Content-Type": "application/json" }, body: JSON.stringify({ courses: ["CS 124", "STAT 100"], limit: 1 + (i % 3) }) });
+    for (let i = 0; i < 6; i++) expect((await a.fetch(from("1.1.1.1", i))).status).toBe(200);
+    const res = await a.fetch(from("1.1.1.1", 6));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("60");
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/6 a minute/);
+    expect((await a.fetch(from("2.2.2.2", 0))).status).toBe(200);
+    const mcp = await a.fetch(
+      new Request("https://api.test/mcp", {
+        method: "POST",
+        headers: { "CF-Connecting-IP": "1.1.1.1", "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "build_schedules", arguments: { courses: ["CS 124"] } } }),
+      }),
+    );
+    expect(await mcp.text()).toMatch(/Too many schedule builds/);
+  });
+
+  it("refuses long lists of locked CRNs, blocked times and days off (#472)", async () => {
+    const many = (n: number, f: (i: number) => unknown) => Array.from({ length: n }, (_, i) => f(i));
+    for (const extra of [
+      { locked_crns: many(21, (i) => String(10000 + i)) },
+      { blocked_times: many(31, () => ({ days: "M", from: "9am", to: "10am" })) },
+      { days_off: many(8, () => "M") },
+    ]) {
+      const res = await post("/v1/schedules", { courses: ["CS 124"], ...extra });
+      expect(res.status).toBe(400);
+    }
+    expect((await post("/v1/schedules", { courses: ["CS 124"], locked_crns: many(20, (i) => String(10000 + i)) })).status).toBe(200);
   });
 
   it("answers busy without reading Course Explorer when the cap across instances is reached (#467)", async () => {

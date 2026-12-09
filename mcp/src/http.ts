@@ -19,9 +19,9 @@ export function toolsCalled(body: unknown): string[] {
  * Answers one MCP request (a POST of JSON-RPC messages) with the same tools as the local server. `parsedBody`: the body,
  * already read and parsed by the caller (the API reads it under its own size cap), so the request isn't read again.
  */
-export async function handleMcp(request: Request, src: DataSource, version: string, parsedBody?: unknown, seats?: SeatChecker): Promise<Response> {
+export async function handleMcp(request: Request, src: DataSource, version: string, parsedBody?: unknown, seats?: SeatChecker, builds?: () => boolean): Promise<Response> {
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-  const server = createServer(src, version, seats);
+  const server = createServer(src, version, seats, builds);
   await server.connect(transport);
   try {
     return await transport.handleRequest(request, parsedBody === undefined ? undefined : { parsedBody });

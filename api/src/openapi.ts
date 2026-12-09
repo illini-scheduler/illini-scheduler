@@ -193,6 +193,13 @@ export function openApi(version: string, origin: string) {
           },
         },
       },
+      "/v1/reviews/waiting": {
+        get: {
+          operationId: "reviewsWaiting",
+          summary: "How many reviews have a report nobody has checked yet: only the number (#476)",
+          responses: { "200": { description: "`waiting`, a whole number" }, "503": { description: "Reviews aren't set up on this server" } },
+        },
+      },
       "/v1/me": {
         get: {
           operationId: "myData",

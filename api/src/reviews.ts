@@ -48,6 +48,8 @@ export type ReviewConfig = {
   limit?: (key: string) => boolean;
   /** the contributors' page (GET /v1/team, D127): how many reviews show, and the queue; 503 when left out */
   team?: () => Promise<TeamDb>;
+  /** how many reviews have a report nobody has checked (GET /v1/reviews/waiting, #476); 503 when left out */
+  waiting?: () => Promise<number>;
   /** who may open the contributors' page: the CONTRIBUTORS and CONTRIBUTOR_HASH_KEY secrets (api/src/team.ts, D149.2) */
   contributors?: Contributors;
 
@@ -119,7 +121,7 @@ export function fromIllinoisTenant(u: AuthUser): boolean {
 }
 
 /** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */
-export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> & { team: () => Promise<TeamDb> } {
+export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> & { team: () => Promise<TeamDb>; waiting: () => Promise<number> } {
   const base = projectUrl.replace(/\/+$/, "");
   const call = async (fn: string, args: unknown): Promise<unknown> => {
     const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
@@ -159,6 +161,11 @@ export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher:
       const rows = (await res.json()) as { reviews?: unknown }[];
       if (!Array.isArray(queue) || !Array.isArray(rows)) throw new Error("the team overview gave an unexpected answer");
       return { approved: rows.reduce((n, r) => n + (Number(r.reviews) || 0), 0), courses: rows.length, queue: queue as QueuedReview[] };
+    },
+    waiting: async () => {
+      const out = await call("unchecked_report_count", {});
+      if (typeof out === "number" && Number.isInteger(out) && out >= 0) return out;
+      throw new Error("unchecked_report_count gave an unexpected answer");
     },
     forget: async (id) => {
       const res = await fetcher(`${base}/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: "DELETE", headers: serviceHeaders(serviceKey) });
