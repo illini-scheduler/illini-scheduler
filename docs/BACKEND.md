@@ -384,8 +384,9 @@ bad or expired token, 403 a token without Actions: write, 404 a repository the t
 
 `/contributors/` (D127) shows a contributor, after an Illinois sign-in, the status file, where the build's and the
 latest export's terms came from, the review database's counts and queue, the last run of each workflow
-(`WORKFLOWS` in `web/lib/team.ts`, from GitHub's public API in the contributor's browser) and links to the Supabase
-dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
+(`WORKFLOWS` in `web/lib/team.ts`, from GitHub's public API in the contributor's browser), what waits on someone
+(urgent issues, pull requests and their checks, and CI on `main`, in `web/lib/work.ts`, each answer kept 10 minutes,
+#461, D154) and links to the Supabase dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
 checks the keyed hash (HMAC-SHA-256 with the function secret `CONTRIBUTOR_HASH_KEY`) of the lower-case address
 against the function secret `CONTRIBUTORS`, and answers 403 to anyone else (keeping their sign-in). The site asks
 `GET /v1/team/access` whether to show the page's link; the list is never in the site's code, so nobody can test an
