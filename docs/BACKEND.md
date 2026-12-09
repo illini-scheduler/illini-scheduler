@@ -422,6 +422,17 @@ Every page carries a Content-Security-Policy that `web/scripts/csp.mjs` writes a
 site fetches from must be added to `CONNECT` in that script, or the browser refuses the request;
 `web/tests/e2e/csp.spec.ts` opens each route and fails on any refusal.
 
+What else the review of 2026-12-08 (#462) fixed, and the test that keeps each fixed:
+
+| What | Where it's checked |
+| --- | --- |
+| A bad `%`-escape answers 400 and a route that throws answers 500 JSON, logging only the route (#465) | `api/test/api.test.ts`, "bad addresses and crashes" |
+| Three reports of spam or off-topic only queue a review; 10 reports a day (#468, D149.4) | `supabase/tests/database/security_review.test.sql` |
+| 6 schedule builds a minute per address, 1 second each (#472, D151.2) | `api/test/api.test.ts` |
+| Links from the data go only to `https` on `illinois.edu` or `www.ratemyprofessors.com` (#473, D151.3) | `safeHref` in `web/tests/unit/format.test.ts` |
+| The site deploys only the data files it reads (#470, D151.4) | `tools/site_data_check.py`, run by `tools/site-data.sh`; `tools/test_site_data_check.py` |
+| No job with a deploy or publish secret installs packages (#476, D151.5) | `tools/test_rulesets.py` |
+
 ### Sign-in settings
 
 The site signs in only with Google (and Microsoft once it's on, D108), so in Authentication, Providers only those are
