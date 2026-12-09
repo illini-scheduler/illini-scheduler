@@ -60,7 +60,7 @@ test("clicking a section's professor opens and scrolls to that professor's row",
   needsFullData();
   await page.goto("./course/MATH/221/#sections"); // a #sections link opens the Sections tab
   const section = page.getByTestId("section-row").first();
-  const prof = section.getByRole("button").filter({ hasNotText: /^\d{5}/ }).first();
+  const prof = section.getByTestId("section-prof").first(); // not the CRN or the notes button before it
   const name = (await prof.textContent())!.trim();
   await prof.click();
   const row = page.getByTestId("prof-row").filter({ has: page.getByRole("button", { name, exact: true }) }).first();
