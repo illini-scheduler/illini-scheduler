@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-09T17:30:12Z",
+  "updated_at": "2026-12-09T18:50:28Z",
   "banner": null,
   "components": [
     {
@@ -34,10 +34,15 @@
         "data"
       ],
       "started_at": "2026-12-09T16:19:15Z",
-      "resolved_at": null,
+      "resolved_at": "2026-12-09T18:50:28Z",
       "auto": null,
       "quiet": false,
       "updates": [
+        {
+          "at": "2026-12-09T18:50:28Z",
+          "status": "resolved",
+          "text": "Course data is up to date again: both terms come straight from Course Explorer, with section restrictions and every professor."
+        },
         {
           "at": "2026-12-09T17:13:25Z",
           "status": "identified",
@@ -49,7 +54,7 @@
           "text": "Course data is being read again from Course Explorer, with section restrictions and every professor. It should be on the site by about 11:30am Central. Until then it's from December 5: check Course Explorer before registering."
         }
       ],
-      "report": null
+      "report": "From December 5 to December 9 the site showed course data from December 5. Course Explorer's nightly reads missed their 3am to 7am window or timed out, so the backup copy was used, which has no section notes or restrictions. On December 9 the nightly read switched to one request per subject (about 750 requests instead of 9,330) and its first run succeeded, but the site's checks then found that restrictions such as 'Restricted to CS and blended CS majors' were never read from Course Explorer. That was fixed, the data was read again at 10:11am Central, and the site was updated at 11:27am. The status check is now started every 30 minutes by the database, so stale data shows sooner."
     },
     {
       "id": "2026-12-08-deploys-failing",
