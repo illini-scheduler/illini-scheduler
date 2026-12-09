@@ -121,6 +121,28 @@ export function courseHref(subject: string, number: string): string {
   return `/course/${subject}/${number}/`;
 }
 
+/** Where links from the data may go (#473, D151.3): `.x` allows any subdomain of x. */
+export const ILLINOIS_HOSTS = ["illinois.edu", ".illinois.edu"] as const;
+export const RMP_HOSTS = ["www.ratemyprofessors.com"] as const;
+export const GITHUB_HOSTS = ["github.com"] as const;
+
+/**
+ * A link from the data, or null: only an `https:` address on one of `hosts`, with no user name or password, so a
+ * `javascript:`, `data:` or lookalike address in a scraped field can't run on the site or send a student elsewhere.
+ */
+export function safeHref(url: unknown, hosts: readonly string[]): string | null {
+  if (typeof url !== "string") return null;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.username || u.password) return null;
+  const host = u.hostname.toLowerCase();
+  return hosts.some((h) => (h.startsWith(".") ? host.endsWith(h) : host === h)) ? url : null;
+}
+
 /** RMP's "add a rating" page for a matched professor. It takes RMP's numeric (legacy) id; anything else gets the profile page. */
 export function rmpRateUrl(rmp: { id: string; url: string }): string {
   return /^\d+$/.test(rmp.id) ? `https://www.ratemyprofessors.com/add/professor-rating/${rmp.id}` : rmp.url;

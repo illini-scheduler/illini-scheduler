@@ -1,5 +1,8 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { cisUrl, dataUrl, daysStr, fmtDate, fmtGpa, fmtTime, gpaRelease, rmpRateUrl, termLabel, termOrder, treLabel, trimTrailingSlashes } from "@/lib/format";
+import DataLink from "@/components/ui/DataLink";
+import { cisUrl, dataUrl, daysStr, fmtDate, fmtGpa, fmtTime, gpaRelease, ILLINOIS_HOSTS, RMP_HOSTS, rmpRateUrl, safeHref, termLabel, termOrder, treLabel, trimTrailingSlashes } from "@/lib/format";
 
 describe("trimTrailingSlashes", () => {
   it("drops the slashes at the end, keeping as many characters as asked", () => {
@@ -134,4 +137,36 @@ it("gpaRelease names FOIA before Spring 2025 and EP.25.072 from then (#193)", ()
   expect(gpaRelease("2021-fa", "2024-fa")).toBe("released through FOIA requests");
   expect(gpaRelease("2025-sp", "2026-sp")).toBe("released under Senate item EP.25.072");
   expect(gpaRelease("2022-fa", "2026-sp")).toContain("FOIA requests before Spring 2025 and under Senate item EP.25.072");
+});
+
+describe("safeHref (#473)", () => {
+  it("allows https addresses on the listed hosts only", () => {
+    expect(safeHref("https://www.ratemyprofessors.com/professor/123", RMP_HOSTS)).toBe("https://www.ratemyprofessors.com/professor/123");
+    expect(safeHref("https://catalog.illinois.edu/undergraduate/", ILLINOIS_HOSTS)).toBe("https://catalog.illinois.edu/undergraduate/");
+    expect(safeHref("https://illinois.edu/", ILLINOIS_HOSTS)).toBe("https://illinois.edu/");
+  });
+  it.each([
+    ["javascript:alert(1)", RMP_HOSTS],
+    ["JavaScript:alert(1)//https://www.ratemyprofessors.com", RMP_HOSTS],
+    ["data:text/html,<script>alert(1)</script>", ILLINOIS_HOSTS],
+    ["http://catalog.illinois.edu/", ILLINOIS_HOSTS],
+    ["https://catalog.illinois.edu.evil.test/", ILLINOIS_HOSTS],
+    ["https://evilillinois.edu/", ILLINOIS_HOSTS],
+    ["https://www.ratemyprofessors.com@evil.test/", RMP_HOSTS],
+    ["https://user:pw@www.ratemyprofessors.com/", RMP_HOSTS],
+    ["//www.ratemyprofessors.com/professor/1", RMP_HOSTS],
+    ["wade-course-catalog", ILLINOIS_HOSTS],
+    [null, RMP_HOSTS],
+  ])("refuses %s", (url, hosts) => {
+    expect(safeHref(url, hosts)).toBeNull();
+  });
+});
+
+describe("DataLink (#473)", () => {
+  it("shows a bad address from the data as plain text, without a link", () => {
+    const bad = renderToStaticMarkup(createElement(DataLink, { href: "javascript:alert(1)", hosts: RMP_HOSTS, "data-testid": "rmp-page" }, "Rate My Professors page"));
+    expect(bad).toBe('<span data-testid="rmp-page">Rate My Professors page</span>');
+    const good = renderToStaticMarkup(createElement(DataLink, { href: "https://www.ratemyprofessors.com/professor/1", hosts: RMP_HOSTS }, "Rate My Professors page"));
+    expect(good).toBe('<a href="https://www.ratemyprofessors.com/professor/1">Rate My Professors page</a>');
+  });
 });

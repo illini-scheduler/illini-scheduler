@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { Course, ExamProfile, Section } from "@/lib/types";
-import { cisUrl, daysStr, fmtDate, fmtGpa, fmtInt, fmtPct, fmtTime, rmpRateUrl, termLabel, termRange, treLabel } from "@/lib/format";
+import { cisUrl, daysStr, fmtDate, fmtGpa, fmtInt, fmtPct, fmtTime, RMP_HOSTS, rmpRateUrl, termLabel, termRange, treLabel } from "@/lib/format";
+import DataLink from "../ui/DataLink";
 import { isGoodTag, profSummary, rmpReviewsFor } from "@/lib/reviews";
 import { usePublicReviews } from "../ReviewsHome";
 import { profDomId, type ProfEntry } from "@/lib/sections";
@@ -173,9 +174,9 @@ export function ProfessorRow({ p, ctx, open, onToggle, rank }: { p: Scored; ctx:
           <td className={TD} colSpan={2}>
             <span className="text-muted">{ctx.rmpStatus.startsWith("unavailable") ? "RMP unavailable in this build" : p.ins.rmp ? "On RMP, no ratings yet" : "No RMP match"}</span>
             {p.ins.rmp && (
-              <a href={rmpRateUrl(p.ins.rmp)} className="block text-sm font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-rate">
+              <DataLink href={rmpRateUrl(p.ins.rmp)} hosts={RMP_HOSTS} className="block text-sm font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-rate">
                 Be the first to rate
-              </a>
+              </DataLink>
             )}
           </td>
         )}
@@ -402,14 +403,14 @@ function ProfessorPanel({ p, ctx }: { p: ProfEntry; ctx: Ctx }) {
         <p className="mt-3">
           {rmp ? (
             <span className="flex flex-wrap gap-x-5 gap-y-1">
-              <a href={rmp.url} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
+              <DataLink href={rmp.url} hosts={RMP_HOSTS} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-page">
                 Rate My Professors page
                 <Icon name="external" />
-              </a>
-              <a href={rmpRateUrl(rmp)} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-rate">
+              </DataLink>
+              <DataLink href={rmpRateUrl(rmp)} hosts={RMP_HOSTS} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-rate">
                 Took {course.subject} {course.number} with them? Rate them on RMP
                 <Icon name="external" />
-              </a>
+              </DataLink>
             </span>
           ) : (
             <>
