@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-09T17:28:15Z",
+  "updated_at": "2026-12-09T17:30:12Z",
   "banner": null,
   "components": [
     {
@@ -84,10 +84,15 @@
         "data"
       ],
       "started_at": "2026-12-08T01:53:07Z",
-      "resolved_at": null,
+      "resolved_at": "2026-12-09T17:30:12Z",
       "auto": "data-stale",
       "quiet": false,
       "updates": [
+        {
+          "at": "2026-12-09T17:30:12Z",
+          "status": "resolved",
+          "text": "The course data is up to date again."
+        },
         {
           "at": "2026-12-08T01:53:07Z",
           "status": "investigating",
@@ -104,9 +109,14 @@
         "data"
       ],
       "started_at": "2026-12-05T17:52:00Z",
-      "resolved_at": null,
+      "resolved_at": "2026-12-09T17:30:12Z",
       "auto": "data-backup",
       "updates": [
+        {
+          "at": "2026-12-09T17:30:12Z",
+          "status": "resolved",
+          "text": "Both terms come from Course Explorer again, with section restrictions and professors."
+        },
         {
           "at": "2026-12-07T21:42:39Z",
           "status": "monitoring",
