@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-09T18:51:11Z",
+  "updated_at": "2026-12-09T18:51:39Z",
   "banner": null,
   "components": [
     {
@@ -143,7 +143,7 @@
           "text": "The nightly read of Course Explorer started after its 3am to 7am Central window, so both terms came from the backup copy. It has no section notes, so restrictions aren't shown, and some courses (like MATH 221) have no professors. The next read, early on December 6, should fix it."
         }
       ],
-      "report": null,
+      "report": "From December 5 to December 9 both terms came from the backup copy of Course Explorer, which has no section notes, restrictions or some professors. Fixed on December 9 at 11:27am Central with a faster nightly read and restrictions read from Course Explorer's own field for them. See 2026-12-09-data-refresh.",
       "quiet": false
     },
     {
