@@ -440,14 +440,17 @@ export function prefsOf(a: BuildArgs): { prefs: Prefs; problems: string[] } {
   return { prefs, problems };
 }
 
-/** The builder's link to schedule `i` of these courses and rules: the cart, term, must-have and schedule parameters. */
+/**
+ * The builder's link to schedule `i` of these courses and rules: the cart, term, must-have and schedule parameters,
+ * after `#` so opening it sends none of them to a server (#475).
+ */
 export function scheduleLink(site: string, term: string, items: CartItem[], prefs: Prefs, i: number): string {
   const u = new URLSearchParams();
   u.set("t", term);
   u.set("c", encodeCart(items));
   prefsToParams(prefs, u);
   u.set("i", String(i));
-  return `${site}/schedule/?${u}`;
+  return `${site}/schedule/#${u}`;
 }
 
 function scheduleSection(course: Course, b: Schedule["bundles"][number], s: Section, statusKnown: boolean) {

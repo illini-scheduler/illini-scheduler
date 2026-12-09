@@ -254,8 +254,10 @@ describe("build_schedules (#100)", () => {
       r.schedules.forEach((s, i) => {
         const u = new URL(s.open_on_site);
         expect(u.origin + u.pathname).toBe(`${SITE}/schedule/`);
-        expect(u.searchParams.get("i")).toBe(String(i));
-        const fromLink = site(u.searchParams.get("c")!, prefsFromParams(u.searchParams), u.searchParams.get("t")!);
+        expect(u.search).toBe("");
+        const q = new URLSearchParams(u.hash.slice(1));
+        expect(q.get("i")).toBe(String(i));
+        const fromLink = site(q.get("c")!, prefsFromParams(q), q.get("t")!);
         expect(crns(fromLink[i])).toEqual(s.crns);
       });
       expect(r.schedules[0]).toMatchObject({ rank: 1, summary: expect.stringContaining("Expected GPA") });
@@ -267,7 +269,7 @@ describe("build_schedules (#100)", () => {
     const r = build(["MATH 231", "STAT 100"], { locked_crns: [lec, "99999"] });
     expect(r.schedules.every((s) => s.crns.includes(lec))).toBe(true);
     expect(r.courses[0]).toEqual({ code: "MATH 231", locked_crns: [lec] });
-    expect(new URL(r.schedules[0].open_on_site).searchParams.get("c")).toBe(`MATH231!${lec},STAT100`);
+    expect(new URLSearchParams(new URL(r.schedules[0].open_on_site).hash.slice(1)).get("c")).toBe(`MATH231!${lec},STAT100`);
     expect(r.warnings).toEqual([expect.stringMatching(/^locked_crns: 99999 isn't a section of MATH 231, STAT 100 in Spring 2027/)]);
   });
 

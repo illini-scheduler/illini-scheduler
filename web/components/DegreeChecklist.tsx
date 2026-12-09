@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { allCredits, apCredit, creditCourses, IB_LEVEL, ibCredit, isElective, isGrainger, nextTable, pickIbYear, pickYear, subOptions, testCredit, testScores, type ApSummary, type ApTable, type ApYear, type IbLevel } from "@/lib/apcredit";
 import { alsoCounts, evaluate, hoursSoFar, hydrate, needText, listedByHand, notOpenRules, options, overlapChecks, parseHours, planLinks, programCourses, rankCourse, rankTeachers, trackSlug, withTrack, type Degree, type DegreeCourse, type DegreeIndex, type Evaluation, type GroupResult, type GroupStatus, type HoursSoFar, type OverlapCheck, type Ranked } from "@/lib/degree";
-import { courseHref, dataUrl, fmtDate, fmtGpa, fmtInt, termLabel } from "@/lib/format";
+import { courseHref, dataUrl, fmtDate, fmtGpa, fmtInt, ILLINOIS_HOSTS, termLabel } from "@/lib/format";
 import { EMPTY, MAX_MINORS, minorTick, onMineChange, pickedTrack, readMine, sameState, setTrack, STATUS_LABEL, stateFromParams, stateToParams, ticksOf, writeMine, type CourseStatus, type MyCourse, type MyState } from "@/lib/mycourses";
+import { onLinkStateChange, readLinkState, writeLinkState } from "@/lib/linkstate";
 import { COURSE_DRAG, finishTerms, isEmptyPlan, planTerms, type FinishAt } from "@/lib/plan";
 import { shortProgramName } from "@/lib/programs";
 import type { ScorePriors } from "@/lib/score";
@@ -13,6 +14,7 @@ import { useAboutYou } from "@/lib/useAboutYou";
 import { useWeights } from "@/lib/weights";
 import AboutYouFields from "./AboutYouFields";
 import AddToCart from "./AddToCart";
+import DataLink from "./ui/DataLink";
 import CopyButton from "./CopyButton";
 import CoursePicker from "./CoursePicker";
 import FourYearPlan from "./FourYearPlan";
@@ -116,7 +118,7 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
 
   // Start from the link if it carries a list; never overwrite a saved list without asking.
   useEffect(() => {
-    const fromUrl = stateFromParams(new URLSearchParams(window.location.search));
+    const fromUrl = stateFromParams(readLinkState(window.location));
     const saved = readMine();
     let start = fromUrl ?? saved;
     if (fromUrl && (saved.courses.length || saved.ap.length || saved.ib.length || saved.tests.length || !isEmptyPlan(saved.plan)) && !sameState(saved, fromUrl)) setShared(saved);
@@ -145,12 +147,15 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
     if (!shared) writeMine(next);
   };
 
+  // The checklist lives after `#` in the address, which is never sent to a server (#475); an old `?` link moves there.
+  const written = useRef<string | null>(null);
   useEffect(() => {
     if (!ready) return;
-    const url = new URL(window.location.href);
-    stateToParams(st, url.searchParams);
-    window.history.replaceState(null, "", url.toString());
+    const params = new URLSearchParams();
+    stateToParams(st, params);
+    written.current = writeLinkState(params);
   }, [st, ready]);
+  useEffect(() => onLinkStateChange(() => written.current), []);
 
   useEffect(() => {
     if (!st.program) return;
@@ -476,7 +481,7 @@ export default function DegreeChecklist({ programs, meta }: { programs: DegreeIn
                 <Icon name="alert" className="mt-1 shrink-0 text-heading" />
                 <span>
                   <strong>{nameOf(id)} isn&apos;t open to {selectedMajor?.program}.</strong> The rule: &ldquo;{rule.quote}&rdquo;{" "}
-                  <a className="font-semibold text-action underline" href={rule.source} target="_blank" rel="noopener noreferrer">Check the source page.</a>
+                  <DataLink className="font-semibold text-action underline" href={rule.source} hosts={ILLINOIS_HOSTS} target="_blank" rel="noopener noreferrer">Check the source page.</DataLink>
                   {rule.caveat && <span className="mt-1 block">{rule.caveat}</span>}
                 </span>
               </p>
@@ -1113,9 +1118,9 @@ function ApCredits({ st, update, exams }: { st: MyState; update: (s: MyState) =>
       {tables.map(({ y, kind }) => (
         <p key={kind} className="mt-2 text-sm text-muted">
           From CITL&apos;s{" "}
-          <a href={y.source} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
+          <DataLink href={y.source} hosts={ILLINOIS_HOSTS} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
             {y.label} {kind} credit table
-          </a>{" "}
+          </DataLink>{" "}
           for students starting in {y.entering}, read {fmtDate(y.read_on)}.
         </p>
       ))}
@@ -1200,26 +1205,26 @@ function Checklist({
       <header className="border-b border-line pb-5">
         <p className="text-muted">
           {deg.college}, {deg.catalog_year} catalog{" "}
-          <a href={deg.source} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
+          <DataLink href={deg.source} hosts={ILLINOIS_HOSTS} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
             {deg.type === "certificate" ? "Program page" : "Catalog page"}
             <Icon name="external" />
-          </a>
+          </DataLink>
           {plan.sequence && (
             <>
               {" · "}
-              <a href={plan.sequence.url} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="sample-sequence-link">
+              <DataLink href={plan.sequence.url} hosts={ILLINOIS_HOSTS} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="sample-sequence-link">
                 Sample sequence
                 <Icon name="external" />
-              </a>
+              </DataLink>
             </>
           )}
           {plan.map && (
             <>
               {" · "}
-              <a href={plan.map.url} title={plan.map.label} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="course-map-link">
+              <DataLink href={plan.map.url} hosts={ILLINOIS_HOSTS} title={plan.map.label} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="course-map-link">
                 Course map
                 <Icon name="external" />
-              </a>
+              </DataLink>
             </>
           )}
           <span className="block text-sm">

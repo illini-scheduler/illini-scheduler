@@ -65,7 +65,7 @@ describe("MCP server", () => {
     expect(json(await client.callTool({ name: "find_geneds", arguments: { gened: ["QR1"], limit: 2 } })).courses).toHaveLength(2);
     const built = json(await client.callTool({ name: "build_schedules", arguments: { courses: ["cs124", "STAT 100"], no_classes_before: "10am", limit: 2 } }));
     expect(built.schedules).toHaveLength(2);
-    expect(built.schedules[0].open_on_site).toMatch(/\/schedule\/\?t=2027-sp&c=CS124%2CSTAT100&e=600&i=0$/);
+    expect(built.schedules[0].open_on_site).toMatch(/\/schedule\/#t=2027-sp&c=CS124%2CSTAT100&e=600&i=0$/);
   });
 
   it("builds schedules for a renumbered course and leaves out codes it can't find", async () => {

@@ -28,6 +28,7 @@ import {
   type Plan,
   type Plans,
 } from "@/lib/plans";
+import { onLinkStateChange, readLinkState, writeLinkState } from "@/lib/linkstate";
 import { hasPrefParams, loadPrefs, prefsFromParams, prefsToParams, PRESETS, savePrefs, timeRulesSummary } from "@/lib/prefs";
 import {
   clashingPairs,
@@ -216,7 +217,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   // opens as a new plan. With your plan's courses but other rules, or past MAX_PLANS, it's shown without being saved
   // and you choose what happens to it (D40.2).
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = readLinkState(window.location);
     const t = params.get("t");
     if (t && /^\d{4}-(sp|su|fa|wi)$/.test(t)) setTerm(t);
     const linkRules = hasPrefParams(params) ? params.toString() : null;
@@ -259,22 +260,21 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   }, []);
 
   // Keep the URL shareable (courses + term + rules + which schedule + the plan's name) and remember rules locally.
+  const written = useRef<string | null>(null);
   useEffect(() => {
     if (!ready) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set("t", term);
-    if (cart.length) url.searchParams.set("c", encodeCart(cart));
-    else url.searchParams.delete("c");
-    prefsToParams(prefs, url.searchParams);
-    if (result && idx > 0) url.searchParams.set("i", String(idx));
-    else url.searchParams.delete("i");
-    if (!shared) {
-      if (plan && plan.name !== "Plan A") url.searchParams.set("pn", plan.name);
-      else url.searchParams.delete("pn");
-    }
-    window.history.replaceState(null, "", url.toString());
+    // after `#`, which is never sent to a server (#475); an old `?` link moves there
+    const params = new URLSearchParams();
+    params.set("t", term);
+    if (cart.length) params.set("c", encodeCart(cart));
+    prefsToParams(prefs, params);
+    if (result && idx > 0) params.set("i", String(idx));
+    const name = shared ? readLinkState(window.location).get("pn") : plan && plan.name !== "Plan A" ? plan.name : null;
+    if (name) params.set("pn", name);
+    written.current = writeLinkState(params);
     if (!shared) savePrefs(prefs);
   }, [cart, term, prefs, ready, idx, result, shared, plan]);
+  useEffect(() => onLinkStateChange(() => written.current), []);
 
   /** After the active plan changed: show its courses and rules, and its schedules when `show` (or results were on). */
   const afterSwitch = (show: boolean) => {

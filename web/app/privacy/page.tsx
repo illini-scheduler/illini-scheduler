@@ -100,7 +100,8 @@ export default function PrivacyPage() {
         <ul className="mt-2 list-disc space-y-2 pl-5">
           <li>
             <strong>Share links.</strong> A link you copy (a schedule, a checklist) carries what it shows in the address itself: courses,
-            CRNs, your rules, your courses and plan. Anyone you send it to sees that. The site doesn&apos;t store links anywhere.
+            CRNs, your rules, your courses and plan, after the <code>#</code>, the part of an address browsers never send to a server. Anyone you
+            send it to sees that. The site doesn&apos;t store links anywhere.
           </li>
           <li>
             <strong>Nothing, for where you live.</strong> In the schedule builder&apos;s Getting there tab, the hall or building you pick as
