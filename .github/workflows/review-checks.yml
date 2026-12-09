@@ -1,6 +1,6 @@
-# Tells maintainers when reported reviews wait for a check (#383, DECISIONS D107). Twice a day it asks the database
-# how many reviews have a report nobody has checked (public.unchecked_report_count(), through the Supabase Management
-# API with the deploy job's access token), and keeps one issue up to date: opened or retitled with the number while any
+# Tells maintainers when reported reviews wait for a check (#383, DECISIONS D107). Twice a day it asks the API how many
+# reviews have a report nobody has checked (GET /v1/reviews/waiting, which calls public.unchecked_report_count() with
+# the function's service key; no secret here since #476), and keeps one issue up to date: opened or retitled with the number while any
 # wait, closed when none do. The repository is public, so the issue holds only the number: never a review, a reason
 # or anything about who reported it. Maintainers check them in the SQL editor (docs/BACKEND.md, Moderating reviews).
 # The same runs keep the free Supabase project from pausing (#312, D142): Supabase pauses a free project after 7 days
@@ -32,7 +32,6 @@ jobs:
             -X POST "$URL/rest/v1/rpc/keepalive" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'
 
   count:
-    if: vars.SUPABASE_PROJECT_REF != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -44,15 +43,10 @@ jobs:
         id: count
         run: |
           body=$(curl --fail-with-body --silent --show-error --retry 3 --retry-delay 20 --retry-all-errors \
-            -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
-            -d '{"query": "select public.unchecked_report_count() as n"}')
-          n=$(jq -er '.[0].n' <<<"$body") || { echo "::error::The count wasn't a number"; exit 1; }
+            "https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/v1/reviews/waiting")
+          n=$(jq -er '.waiting | select(type == "number" and . >= 0 and floor == .)' <<<"$body") || { echo "::error::The count wasn't a number"; exit 1; }
           echo "n=$n" >> "$GITHUB_OUTPUT"
           echo "$n reviews wait for a check"
-        env:
-          REF: ${{ vars.SUPABASE_PROJECT_REF }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       - name: Open, update or close the issue
         run: |
           issue=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \

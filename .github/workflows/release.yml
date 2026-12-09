@@ -2,12 +2,14 @@ name: Release
 # When a new version reaches main (a "Release X.Y.Z" commit from `make release`), tag that commit vX.Y.Z and publish
 # a GitHub release with its CHANGELOG section. Versions already tagged but without a release get one too.
 # Nothing happens if the version on main is already tagged and released. CONTRIBUTING.md has the whole process.
-# Each release also gets the MCP server's npm package (mcp/README.md), built from the tagged commit, and the package
-# goes to npm too once the repository has an NPM_TOKEN secret. It also goes to GitHub Packages as
-# @illini-scheduler/illini-scheduler-mcp with the workflow's own token, so it needs no secret.
+# Each release also gets the MCP server's npm package (mcp/README.md), built from the tagged commit, on npm and on
+# GitHub Packages as @illini-scheduler/illini-scheduler-mcp (with the workflow's own token).
 # The `v*` tag ruleset lets only deploy keys and admins make tags (D145): the tag job pushes the tag with
-# RELEASE_DEPLOY_KEY, a secret of the `release` environment (deployments from main only), and does nothing else; the
-# package job, which installs npm packages, never gets the key.
+# RELEASE_DEPLOY_KEY, a secret of the `release` environment (deployments from main only), and does nothing else.
+# Only the pack job runs `npm ci`, which runs every dependency's install scripts, and it holds no secret and can only
+# read (#476, D151.5). The jobs that attach and publish take its tarballs and install nothing. npm publishing uses
+# trusted publishing (OIDC, with provenance), so `id-token: write` is only on the npm job; until the owner sets the
+# trusted publisher up on npmjs.com, the NPM_TOKEN secret is used if it's there (docs/BACKEND.md, Secrets).
 on:
   push:
     branches: [main]
@@ -15,9 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write # npm provenance: the package on npm says which commit and workflow built it
-  packages: write # GitHub Packages: publish @illini-scheduler/illini-scheduler-mcp
+  contents: read
 
 concurrency:
   group: release
@@ -27,6 +27,8 @@ jobs:
   tag:
     runs-on: ubuntu-24.04
     environment: release
+    permissions:
+      contents: write # the GitHub release; the tag goes over SSH with the deploy key
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,65 +43,108 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python -m tools.release publish --sha "$GITHUB_SHA"
 
-  release:
+  # Builds both tarballs from the tagged commit. `npm ci` runs install scripts, so this job has no secret and can only read.
+  pack:
     needs: tag
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          registry-url: https://registry.npmjs.org
-      - name: Attach the MCP server package to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
+        with: { node-version: "22" }
+      - name: Pack the MCP server, and the copy named for GitHub Packages
+        id: pack
         run: |
           v=$(python -m tools.release current)
-          if gh release view "v$v" --json assets --jq '.assets[].name' | grep -qx illini-scheduler-mcp.tgz; then
-            echo "v$v already has the MCP package"; exit 0
-          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
           git worktree add "$RUNNER_TEMP/release" "v$v"
           cd "$RUNNER_TEMP/release/mcp"
           npm ci --no-audit --no-fund
-          npm pack --silent
-          # A fixed name too, so releases/latest/download/illini-scheduler-mcp.tgz is always the newest
-          cp "illini-scheduler-mcp-$v.tgz" illini-scheduler-mcp.tgz
-          gh release upload "v$v" "illini-scheduler-mcp-$v.tgz" illini-scheduler-mcp.tgz --clobber
-      - name: Publish the MCP server to npm (skipped until there's an NPM_TOKEN secret)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          [ -n "$NODE_AUTH_TOKEN" ] || { echo "No NPM_TOKEN secret, so not publishing to npm"; exit 0; }
-          v=$(python -m tools.release current)
-          if [ "$(npm view "illini-scheduler-mcp@$v" version 2>/dev/null)" = "$v" ]; then echo "$v is already on npm"; exit 0; fi
-          [ -d "$RUNNER_TEMP/release" ] || git worktree add "$RUNNER_TEMP/release" "v$v"
-          cd "$RUNNER_TEMP/release/mcp"
-          [ -d node_modules ] || npm ci --no-audit --no-fund
-          case "$v" in *-*) tag=next ;; *) tag=latest ;; esac
           # npm checks provenance against this repository; a tag from before the org move names the old one
           npm pkg set repository.url="git+https://github.com/$GITHUB_REPOSITORY.git"
-          npm publish --access public --provenance --tag "$tag"
+          mkdir -p "$RUNNER_TEMP/out"
+          npm pack --silent --pack-destination "$RUNNER_TEMP/out"
+          # GitHub's npm registry only takes scoped names: only this throwaway copy gets one
+          npm pkg set name=@illini-scheduler/illini-scheduler-mcp
+          npm pack --silent --pack-destination "$RUNNER_TEMP/out"
+          ls "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcp-package
+          path: ${{ runner.temp }}/out/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # Attaches the tarball to the release and publishes the scoped copy to GitHub Packages. Installs nothing.
+  release:
+    needs: pack
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # upload to the GitHub release
+      packages: write # GitHub Packages: publish @illini-scheduler/illini-scheduler-mcp
+    env:
+      V: ${{ needs.pack.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: mcp-package, path: out }
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
+      - name: Attach the MCP server package to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "v$V" --json assets --jq '.assets[].name' | grep -qx illini-scheduler-mcp.tgz; then
+            echo "v$V already has the MCP package"; exit 0
+          fi
+          # A fixed name too, so releases/latest/download/illini-scheduler-mcp.tgz is always the newest
+          cp "out/illini-scheduler-mcp-$V.tgz" out/illini-scheduler-mcp.tgz
+          gh release upload "v$V" "out/illini-scheduler-mcp-$V.tgz" out/illini-scheduler-mcp.tgz --clobber
       - name: Publish the MCP server to GitHub Packages
-        # GitHub's npm registry only takes scoped names, so the copy published there is
-        # @illini-scheduler/illini-scheduler-mcp. Installing from it needs a GitHub token, even though the package is
-        # public, so the release link and npm stay the ways people install it (mcp/README.md, D90).
+        # Installing from it needs a GitHub token, even though the package is public, so the release link and npm stay
+        # the ways people install it (mcp/README.md, D90).
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
         run: |
-          v=$(python -m tools.release current)
           pkg=@illini-scheduler/illini-scheduler-mcp
           reg=https://npm.pkg.github.com
           npm config set "//npm.pkg.github.com/:_authToken" '${NODE_AUTH_TOKEN}'
-          if [ "$(npm view "$pkg@$v" version --registry "$reg" 2>/dev/null)" = "$v" ]; then
-            echo "$v is already on GitHub Packages"; exit 0
+          if [ "$(npm view "$pkg@$V" version --registry "$reg" 2>/dev/null)" = "$V" ]; then
+            echo "$V is already on GitHub Packages"; exit 0
           fi
-          [ -d "$RUNNER_TEMP/release" ] || git worktree add "$RUNNER_TEMP/release" "v$v"
-          cd "$RUNNER_TEMP/release/mcp"
-          [ -d node_modules ] || npm ci --no-audit --no-fund
-          # Only this throwaway copy of the tagged commit gets the scoped name
-          npm pkg set name="$pkg"
-          case "$v" in *-*) tag=next ;; *) tag=latest ;; esac
-          npm publish --registry "$reg" --tag "$tag"
+          case "$V" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish "out/illini-scheduler-illini-scheduler-mcp-$V.tgz" --registry "$reg" --tag "$tag"
+
+  # Publishes the tarball to npm with provenance. The only job with `id-token: write`. Installs nothing.
+  npm:
+    needs: pack
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # trusted publishing and provenance: npm checks this workflow built the package
+    env:
+      V: ${{ needs.pack.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: mcp-package, path: out }
+      # Node 24's own npm is 11, which trusted publishing needs (11.5.1 or later), so nothing is installed
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - name: Publish the MCP server to npm
+        env:
+          # only until the trusted publisher is set up on npmjs.com; then the secret is deleted (docs/BACKEND.md)
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "$(npm view "illini-scheduler-mcp@$V" version 2>/dev/null)" = "$V" ]; then echo "$V is already on npm"; exit 0; fi
+          printf '%s\n' 11.5.1 "$(npm --version)" | sort -VC || { echo "::error::npm $(npm --version) is older than 11.5.1, which trusted publishing needs"; exit 1; }
+          case "$V" in *-*) tag=next ;; *) tag=latest ;; esac
+          # publishing a tarball runs none of its scripts
+          npm publish "out/illini-scheduler-mcp-$V.tgz" --access public --provenance --tag "$tag"
