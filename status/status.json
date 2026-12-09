@@ -1,7 +1,11 @@
 {
   "version": 1,
-  "updated_at": "2026-12-09T16:17:34Z",
-  "banner": null,
+  "updated_at": "2026-12-09T16:18:10Z",
+  "banner": {
+    "level": "maintenance",
+    "text": "Course data is being refreshed and should be up to date by about 11:30am Central. Until then, check Course Explorer before registering.",
+    "until": null
+  },
   "components": [
     {
       "id": "site",
@@ -26,26 +30,6 @@
   ],
   "maintenance": [],
   "incidents": [
-    {
-      "id": "2026-12-09-data-refresh",
-      "title": "Course data is being refreshed",
-      "impact": "maintenance",
-      "components": [
-        "data"
-      ],
-      "started_at": "2026-12-09T16:17:34Z",
-      "resolved_at": null,
-      "auto": null,
-      "quiet": false,
-      "updates": [
-        {
-          "at": "2026-12-09T16:17:34Z",
-          "status": "investigating",
-          "text": "Course data is being read again from Course Explorer, with section restrictions and every professor. It should be on the site by about 11:30am Central. Until then it's from December 5: check Course Explorer before registering."
-        }
-      ],
-      "report": null
-    },
     {
       "id": "2026-12-08-deploys-failing",
       "title": "Site updates are paused",
