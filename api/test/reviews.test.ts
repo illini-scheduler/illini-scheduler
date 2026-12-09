@@ -482,6 +482,33 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
   });
 });
 
+describe("GET /v1/reviews/waiting (#476)", () => {
+  const api = (waiting?: () => Promise<number>) =>
+    createApi(() => dataSource(DATA), { reviews: { store: vi.fn(), report: vi.fn(), student: vi.fn(), forget: vi.fn(), mine: vi.fn(), deleteMine: vi.fn(), hashKey: KEY, waiting } });
+  const get = (a: ReturnType<typeof api>) => a.fetch(new Request("https://api.test/v1/reviews/waiting"));
+
+  it("answers only the number, with no sign-in", async () => {
+    const res = await get(api(async () => 2));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({ waiting: 2 });
+  });
+
+  it("answers 503 when the database can't be reached or reviews aren't set up", async () => {
+    expect((await get(api(async () => Promise.reject(new Error("down"))))).status).toBe(503);
+    expect((await get(api())).status).toBe(503);
+  });
+
+  it("supabaseReviews.waiting calls unchecked_report_count with the service key", async () => {
+    const calls: string[] = [];
+    const fetcher = vi.fn(async (url: string, init: RequestInit = {}) => (calls.push(`${init.method} ${url}`), new Response("3")));
+    expect(await supabaseReviews("https://x.supabase.co", "k", fetcher as unknown as typeof fetch).waiting()).toBe(3);
+    expect(calls).toEqual(["POST https://x.supabase.co/rest/v1/rpc/unchecked_report_count"]);
+    const bad = vi.fn(async () => new Response('"x"'));
+    await expect(supabaseReviews("https://x.supabase.co", "k", bad as unknown as typeof fetch).waiting()).rejects.toThrow();
+  });
+});
+
 describe("the review helpers", () => {
   it("hashes the address in lower case with HMAC-SHA256", async () => {
     const h = await reviewerHash(KEY, "a@illinois.edu");

@@ -142,6 +142,7 @@ test("an ACT English 35 meets Composition I, and the share link keeps it (#106)"
 
   const link = page.url();
   await page.evaluate(() => localStorage.clear());
+  await page.goto("about:blank");
   await page.goto(link);
   await expect(req(page, "comp1")).toHaveAttribute("data-status", "done");
   await req(page, "comp1").getByRole("button", { name: /Show what counts/ }).click();

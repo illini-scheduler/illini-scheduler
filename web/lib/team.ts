@@ -2,6 +2,7 @@
 // a function secret in the API (api/src/team.ts), never in this repository or the site's code: the header asks
 // GET /v1/team/access whether to show the page's link, and GET /v1/team checks the sign-in itself.
 import { API_URL } from "./backend";
+import { GITHUB_HOSTS, safeHref } from "./format";
 
 /** What GET /v1/team/access answers for a signed-in Illinois student. */
 export type TeamAccess = { contributor: boolean };
@@ -61,7 +62,7 @@ export type LastRun = { state: "passed" | "failed" | "running" | "other"; at: st
 /** GitHub's newest run of a workflow (GET /repos/{repo}/actions/workflows/{file}/runs?per_page=1) as a LastRun. */
 export function lastRun(body: unknown): LastRun {
   const r = (body as { workflow_runs?: Record<string, unknown>[] } | null)?.workflow_runs?.[0];
-  if (!r || typeof r.html_url !== "string") return null;
+  if (!r || typeof r.html_url !== "string" || !safeHref(r.html_url, GITHUB_HOSTS)) return null;
   const state = r.status !== "completed" ? "running" : r.conclusion === "success" ? "passed" : r.conclusion === "failure" ? "failed" : "other";
   return { state, at: String(r.run_started_at ?? r.created_at ?? ""), url: r.html_url, event: String(r.event ?? "") };
 }

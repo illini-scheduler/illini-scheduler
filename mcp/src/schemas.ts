@@ -51,17 +51,19 @@ export const BUILD_ARGS = {
   term: z.string().optional().describe("Term id like '2027-sp' (from term_info). Default: next term"),
   locked_crns: z
     .array(z.string().regex(/^\d{5}$/))
+    .max(20)
     .optional()
     .describe("CRNs of sections that must be in every schedule (a lecture, discussion or lab the student already chose)"),
   no_classes_before: clock.optional().describe("No class may start before this, e.g. '10am' (no 8am classes: '9am')"),
   done_by: clock.optional().describe("No class may end after this, e.g. '5pm'"),
-  days_off: z.array(z.string()).optional().describe("Weekdays to keep free: 'M', 'T', 'W', 'R' (Thursday), 'F' or day names"),
+  days_off: z.array(z.string()).max(7).optional().describe("Weekdays to keep free: 'M', 'T', 'W', 'R' (Thursday), 'F' or day names"),
   lunch_break: z
     .union([z.boolean(), z.object({ from: clock.optional(), to: clock.optional(), minutes: z.number().int().min(5).max(240).optional() })])
     .optional()
     .describe("A lunch break on every day with class. true: at least 45 minutes free between 11am and 2pm; or set the window and length"),
   blocked_times: z
     .array(z.object({ days: z.string().describe("e.g. 'TR' or 'MWF'"), from: clock, to: clock }))
+    .max(30)
     .optional()
     .describe("Times with no class, like work or practice: [{days: 'TR', from: '5pm', to: '7pm'}]"),
   include_special_sections: z.boolean().optional().describe("Allow sections that look reserved for a program (odd codes, notes). Default false"),

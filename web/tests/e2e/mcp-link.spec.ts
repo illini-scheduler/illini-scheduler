@@ -45,7 +45,8 @@ test("build_schedules: each returned link opens that schedule in the builder (#1
   const out = await callTool("build_schedules", { courses: ["CS 124", "STAT 100", "PSYC 100"], no_classes_before: "9:30am", what_matters: { preset: "sleep" }, limit: 2 });
   expect(out.schedules).toHaveLength(2);
   for (const [i, s] of out.schedules.entries()) {
-    await page.goto(`./schedule/${new URL(s.open_on_site).search}`);
+    await page.goto("about:blank");
+    await page.goto(`./schedule/${new URL(s.open_on_site).hash}`);
     await expect(page.getByTestId("schedule-result")).toBeVisible();
     await expect(page.getByText(`Schedule ${i + 1} of`)).toBeVisible();
     // each row's first copy button is its own CRN (the backup line under it has more)

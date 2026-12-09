@@ -47,6 +47,17 @@ def test_release_yml_pushes_tags_only_from_the_job_with_the_key():
     assert not any("npm" in json.dumps(step) for step in jobs["tag"]["steps"])
 
 
+def test_no_job_with_a_secret_installs_packages():
+    # npm ci, npm install, npx and pip install run code from hundreds of packages; a job that holds a deploy or
+    # publish secret takes what another job built instead (#476, D151.5). The workflow's own GITHUB_TOKEN isn't counted.
+    for f in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for name, job in yaml.safe_load(f.read_text(encoding="utf-8"))["jobs"].items():
+            secrets = set(re.findall(r"secrets\.([A-Z_]+)", json.dumps(job))) - {"GITHUB_TOKEN"}
+            runs = [s.get("run", "") for s in job.get("steps", [])]
+            installs = [r for r in runs if re.search(r"\bnpm (ci|install|i)\b|\bnpx\b|pip install", r)]
+            assert not (secrets and installs), f"{f.name} {name} holds {sorted(secrets)} and installs packages"
+
+
 def test_codeowners_paths_exist_and_name_people():
     lines = [x.split() for x in (ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8").splitlines()
              if x.strip() and not x.startswith("#")]

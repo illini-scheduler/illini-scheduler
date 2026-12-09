@@ -38,26 +38,31 @@ jobs:
         run: cd api && npm run typecheck && npm test
       - name: Bundle the Edge Function and load it with nothing installed
         run: cd api && npm run bundle && npm run smoke
+      # The deploy job gets this bundle and runs no npm install, so no dependency's install script runs beside the
+      # account token (#476, D151.5)
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-bundle
+          path: supabase/functions/api/bundle.js
+          if-no-files-found: error
+          retention-days: 1
 
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SUPABASE_PROJECT_REF != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # The access token is given only to the deploy step, not to the setup action
+    # The access token is given only to the steps that use it, not to the setup action. No npm install runs here: the
+    # bundle is the test job's, built without secrets, so no dependency's install script runs beside the token (#476).
     env:
       REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with: { name: api-bundle, path: supabase/functions/api }
       - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: |
-            mcp/package-lock.json
-            api/package-lock.json
-      - run: cd mcp && npm ci --prefer-offline
-      - run: cd api && npm ci --prefer-offline && npm run bundle
+        with: { node-version: "22" }
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with: { version: 3.4.0 }
       # POST /v1/reviews hashes each browser's random ID with this key (docs/BACKEND.md, D99). It's made once and never

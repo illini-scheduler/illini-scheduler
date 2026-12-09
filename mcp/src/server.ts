@@ -16,9 +16,12 @@ function result(a: answers.Answer): CallToolResult {
   return a.ok ? { content: [{ type: "text", text: JSON.stringify(a.value, null, 1) }] } : { isError: true, content: [{ type: "text", text: a.message }] };
 }
 
-/** `seats`: reads Course Explorer for check_seats (web/lib/seats.ts seatChecker); without it, check_seats says it's off. */
-export function createServer(src: DataSource, version = "0.0.0", seats?: SeatChecker): McpServer {
-  const asker: answers.Asker = { src, search: "search_courses", seats };
+/**
+ * `seats`: reads Course Explorer for check_seats (web/lib/seats.ts seatChecker); without it, check_seats says it's off.
+ * `builds`: whether build_schedules may run now (the hosted server's per-address limit, #472).
+ */
+export function createServer(src: DataSource, version = "0.0.0", seats?: SeatChecker, builds?: () => boolean): McpServer {
+  const asker: answers.Asker = { src, search: "search_courses", seats, builds };
   const server = new McpServer(
     { name: "illini-scheduler", title: "Illini Scheduler", version },
     {

@@ -440,14 +440,17 @@ export function prefsOf(a: BuildArgs): { prefs: Prefs; problems: string[] } {
   return { prefs, problems };
 }
 
-/** The builder's link to schedule `i` of these courses and rules: the cart, term, must-have and schedule parameters. */
+/**
+ * The builder's link to schedule `i` of these courses and rules: the cart, term, must-have and schedule parameters,
+ * after `#` so opening it sends none of them to a server (#475).
+ */
 export function scheduleLink(site: string, term: string, items: CartItem[], prefs: Prefs, i: number): string {
   const u = new URLSearchParams();
   u.set("t", term);
   u.set("c", encodeCart(items));
   prefsToParams(prefs, u);
   u.set("i", String(i));
-  return `${site}/schedule/?${u}`;
+  return `${site}/schedule/#${u}`;
 }
 
 function scheduleSection(course: Course, b: Schedule["bundles"][number], s: Section, statusKnown: boolean) {
@@ -467,6 +470,14 @@ function scheduleSection(course: Course, b: Schedule["bundles"][number], s: Sect
     ...(prof ? { professor_best_pick_score: prof.score } : {}),
   };
 }
+
+/**
+ * The longest one build may search (#472, D151.2), on a shared server: the best schedules found by then are shown,
+ * with what to tighten. The site's own builder runs in the student's browser with 1.5 seconds.
+ */
+export const BUILD_BUDGET_MS = 1000;
+/** The longest each "which lock rules everything out" retry may take, with up to 11 retries. */
+const BLAME_BUDGET_MS = 100;
 
 /**
  * The schedule builder for an AI app (#100): the site's own generator, ranking and "why nothing fits", so the top
@@ -491,7 +502,11 @@ export function buildSchedules(found: Loaded[], missing: string[], meta: Meta, s
   // a student who just opened the site: the default best-pick weights and About you not filled in
   const ctx: InputContext = { rmpPrior: meta.score_priors?.rmp?.quality ?? null, priors: meta.score_priors ?? null, weights: DEFAULT_WEIGHTS, me: NOBODY };
   const inputs = found.map((f, i) => courseInput(`${items[i].s} ${items[i].n}`, f.course, items[i].locked, term, ctx));
-  const res = generate(inputs, term, prefs);
+  const res = generate(inputs, term, prefs, 50, BUILD_BUDGET_MS);
+  if (res.truncated)
+    problems.push(
+      `search: there are too many combinations of sections to try them all in ${BUILD_BUDGET_MS / 1000} second, so these are the best of those found. Lock a section, add a day off or a must-have, or leave out a course to search them all.`,
+    );
   const limit = Math.min(Math.max(a.limit ?? 3, 1), 10);
   const offeredNote = new Set(warnings(inputs, term, null, label)); // "X is not offered": cannot_schedule says it
   const schedules = res.schedules.slice(0, limit).map((s, i) => {
@@ -525,7 +540,7 @@ export function buildSchedules(found: Loaded[], missing: string[], meta: Meta, s
   let none: string[] | null = null;
   if (!res.schedules.length && inputs.length > res.emptyCourses.length) {
     none = clashingPairs(inputs, term, prefs).map((c) => `${c.text}.`);
-    const blame = locksToBlame(inputs, term, prefs);
+    const blame = locksToBlame(inputs, term, prefs, BLAME_BUDGET_MS);
     if (blame.each.length) none.push(`The locked sections are what rule every schedule out: unlocking ${blame.each.join(" or ")} lets schedules fit again.`);
     else if (blame.all) none.push("The locked sections together rule every schedule out: no single unlock is enough, but unlocking all of them lets schedules fit again.");
     if (!none.length) none.push(`Every pair of courses can fit, but not all of them at once${prefs.lunch ? " with a lunch break" : ""}. Try removing a must-have or a course.`);

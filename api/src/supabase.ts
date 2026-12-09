@@ -11,6 +11,7 @@ import { memoryLimiter } from "./limit";
 import { serviceKeyFrom, supabaseReviews } from "./reviews";
 import { parseContributors } from "./team";
 import { OUTBOUND_PER_MINUTE, outboundCap } from "./outbound";
+import { BUILDS_PER_MINUTE } from "../../mcp/src/answers";
 
 declare const Deno: { env: { get(name: string): string | undefined } } | undefined;
 const env = (name: string) => (typeof Deno === "undefined" ? undefined : Deno.env.get(name));
@@ -32,6 +33,8 @@ export default createApi(() => liveSource(env("DATA_URL")), {
   reviews: project && serviceKey && hashKey ? { ...supabaseReviews(project, serviceKey), hashKey, limit: memoryLimiter(10, 3_600_000), contributors } : undefined,
   // 10 live reads (seats, departures, check_seats) a minute per address (#467)
   outboundLimit: memoryLimiter(10, 60_000),
+  // 6 schedule builds (POST /v1/schedules, build_schedules) a minute per address: each can search for a second (#472)
+  buildLimit: memoryLimiter(BUILDS_PER_MINUTE, 60_000),
   // GET /v1/seats and check_seats: one course's Course Explorer page when asked, cached 2 minutes per instance (#410)
   seats: seatChecker({ allow: cap && (() => cap("course_explorer", OUTBOUND_PER_MINUTE.course_explorer)), userAgent: `illini-scheduler-api/${version} (one course's seats when a student asks; +https://github.com/illini-scheduler/illini-scheduler)` }),
   // GET /v1/departures: one MTD stop's next buses when a student asks, from MTD's public realtime feed (no key), read at most every 15 seconds (#97).

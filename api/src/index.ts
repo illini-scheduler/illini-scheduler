@@ -39,6 +39,11 @@ export type ApiOptions = {
    * `limit` (#467, D149.3); no extra limit when left out
    */
   outboundLimit?: (key: string) => boolean;
+  /**
+   * false when this address has built too many schedules in a minute (POST /v1/schedules and build_schedules), on top
+   * of `limit` (#472, D151.2); no extra limit when left out
+   */
+  buildLimit?: (key: string) => boolean;
 };
 
 const SEARCH = "GET /v1/courses?q=";
@@ -97,7 +102,7 @@ function error(status: number, message: string, headers: Record<string, string> 
 }
 
 function reply(a: answers.Answer): Response {
-  return a.ok ? json(a.value, 200, CACHE) : error(a.status, a.message);
+  return a.ok ? json(a.value, 200, CACHE) : error(a.status, a.message, a.status === 429 ? { "Retry-After": "60" } : {});
 }
 
 type Shape = Parameters<typeof check>[0];
@@ -213,7 +218,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/reviews/waiting", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -314,6 +319,24 @@ const ROUTES: Route[] = [
       const value = parse(body.text);
       if (value === undefined) return error(400, `The body must be JSON, like {"courses": ["CS 124", "MATH 231"], "no_classes_before": "9am"}. ${DOCS}`);
       return checked(BUILD_ARGS, value, (args) => answers.schedules(asker, args));
+    },
+  },
+  {
+    // How many reviews have a report nobody has checked (#476): only the number, which review-checks.yml already puts
+    // in a public issue, so that workflow needs no account token. Never a review, a reason or a reporter.
+    method: "GET",
+    path: /^\/v1\/reviews\/waiting$/,
+    limited: true,
+    access: "public",
+    run: async ({ reviews }) => {
+      if (!reviews?.waiting) return error(503, "Reviews aren't set up on this server yet.");
+      let waiting;
+      try {
+        waiting = await reviews.waiting();
+      } catch {
+        return meFailed("report count");
+      }
+      return json({ waiting }, 200, NO_STORE);
     },
   },
   {
@@ -574,8 +597,8 @@ const ROUTES: Route[] = [
       // the body has been read: the transport gets it parsed, or as text again so it answers bad JSON its own way
       const res =
         value === undefined
-          ? await handleMcp(new Request(request.url, { method: request.method, headers: request.headers, body: body.text }), asker.src, version, undefined, asker.seats)
-          : await handleMcp(request, asker.src, version, value, asker.seats);
+          ? await handleMcp(new Request(request.url, { method: request.method, headers: request.headers, body: body.text }), asker.src, version, undefined, asker.seats, asker.builds)
+          : await handleMcp(request, asker.src, version, value, asker.seats, asker.builds);
       const headers = new Headers(res.headers);
       for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
       return new Response(res.body, { status: res.status, headers });
@@ -592,7 +615,7 @@ function caller(request: Request): string {
 }
 
 /** The API's fetch handler over `sourceFor()`'s data (tests pass the MCP fixtures). */
-export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews, seats, departures, outboundLimit }: ApiOptions = {}) {
+export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews, seats, departures, outboundLimit, buildLimit }: ApiOptions = {}) {
   /** One request. Anything a route throws answers 500 as JSON with the CORS headers (#465); only the route is logged. */
   async function handle(request: Request): Promise<Response> {
       const url = new URL(request.url);
@@ -617,7 +640,7 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
       if (route.limited && limit && !limit(caller(request)))
         return error(429, "Too many requests: each address gets 60 a minute. Wait a minute, or download the JSON files for bulk use (docs/API.md).", { "Retry-After": "60" });
       try {
-        return await route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats }, match: path.match(route.path)!, log, reviews, departures, caller: caller(request), outboundLimit });
+        return await route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats, ...(buildLimit ? { builds: () => buildLimit(caller(request)) } : {}) }, match: path.match(route.path)!, log, reviews, departures, caller: caller(request), outboundLimit });
       } catch (e) {
         if (e instanceof URIError) return error(400, BAD_ESCAPE, NO_STORE);
         // never the path, query, body or token: only which route failed

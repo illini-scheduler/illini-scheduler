@@ -7,7 +7,8 @@ import { loadIndex } from "./SearchBox";
 import StudentReviews from "./course/StudentReviews";
 import { GradeSummary, ReviewFilterBar, Stars, TagChips, useReviewFilter } from "./ReviewFilters";
 import Icon from "./ui/Icon";
-import { courseHref, fmtDate, termLabel } from "@/lib/format";
+import { courseHref, fmtDate, RMP_HOSTS, termLabel } from "@/lib/format";
+import DataLink from "./ui/DataLink";
 import {
   courseProfs,
   deleteDraft,
@@ -489,9 +490,9 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
                 <blockquote>{r.text}</blockquote>
                 {/* the data keeps the first 200 characters of each review (D3.5): the rest is on Rate My Professors */}
                 {prof.rmp && r.text.endsWith("…") && (
-                  <a href={prof.rmp.url} className="text-sm font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-read-all">
+                  <DataLink href={prof.rmp.url} hosts={RMP_HOSTS} className="text-sm font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-read-all">
                     Read all of it on Rate My Professors
-                  </a>
+                  </DataLink>
                 )}
               </li>
             ))}
@@ -506,9 +507,9 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
         )}
         <p className="mt-2 text-sm" data-testid="prof-rmp">
           {prof.rmp ? (
-            <a href={prof.rmp.url} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
+            <DataLink href={prof.rmp.url} hosts={RMP_HOSTS} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
               Their Rate My Professors page
-            </a>
+            </DataLink>
           ) : (
             <span className="text-muted">No Rate My Professors profile matched to {prof.name}.</span>
           )}

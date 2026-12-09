@@ -16,9 +16,12 @@ test("CS 124 + MATH 221 + RHET 105 + STAT 107, no 8am: no schedule has an 8am cl
   await addViaSearch(page, "cs124");
   await addViaSearch(page, "rhet105");
   await addViaSearch(page, "stat107");
-  // MATH 221 isn't offered in Spring 2027, so search shows no add button; add it through a shared link instead
+  // MATH 221 isn't offered in Spring 2027, so search shows no add button; add it through a shared link instead, whose
+  // state is after # (#475): opening it in the same tab changes only the fragment, and the page loads it again
   const url = new URL(page.url());
-  url.searchParams.set("c", `${url.searchParams.get("c")},MATH221`);
+  const q = new URLSearchParams(url.hash.slice(1));
+  q.set("c", `${q.get("c")},MATH221`);
+  url.hash = q.toString();
   await page.goto(url.toString());
   await expect(page.getByTestId("cart").locator("li")).toHaveCount(4);
   await expect(page.getByTestId("warnings")).toContainText("MATH 221 is not offered in Spring 2027");
