@@ -1,11 +1,7 @@
 {
   "version": 1,
-  "updated_at": "2026-12-09T17:13:25Z",
-  "banner": {
-    "level": "maintenance",
-    "text": "Course data is being refreshed and should be up to date by about 11:30am Central. Until then, check Course Explorer before registering.",
-    "until": null
-  },
+  "updated_at": "2026-12-09T17:28:15Z",
+  "banner": null,
   "components": [
     {
       "id": "site",
