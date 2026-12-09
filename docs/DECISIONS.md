@@ -3184,3 +3184,12 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   publishing with provenance, after which `NPM_TOKEN` is deleted. `review-checks.yml` reads the count from the new
   public `GET /v1/reviews/waiting`, which answers only the number its issue already shows, so it needs no account
   token. `tools/test_rulesets.py` checks every workflow.
+
+## The status check started by the database (2026-12-09)
+
+- **D153 The database starts the status check every 30 minutes.** The site showed data from 2026-12-05 until
+  2026-12-09. The `data-stale` check (48 hours) caught it, but GitHub ran `status.yml`'s 30-minute schedule 9 times in
+  the 3 days to 2026-12-09 instead of 144. A pg_cron job, `start-status-check`, now starts it every 30 minutes through
+  `private.start_workflow` as D128 starts the nightly runs, passing the hour it is in Champaign so it is always due. The
+  GitHub schedule stays as the backup. `status.yml`'s check job now reads `main` as it is when the job runs, not when
+  the run was started, so a run that waited behind another can't write over that one's change.

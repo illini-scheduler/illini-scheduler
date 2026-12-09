@@ -62,7 +62,8 @@ site ignores a file it can't read (parseStatus in `web/lib/status.ts`). Times ar
 
 ## The check
 
-`status.yml` runs `python -m tools.status check` every 30 minutes. Each check opens an incident when it fails and
+`status.yml` runs `python -m tools.status check` every 30 minutes, started by the database's `start-status-check`
+pg_cron job (D153, docs/BACKEND.md) with GitHub's schedule as the backup. Each check opens an incident when it fails and
 resolves its own incident when it passes again. A failure is asked 3 times, 20 seconds apart, before it counts.
 
 | Check (`auto`) | Fails when | Incident |
