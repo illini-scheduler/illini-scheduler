@@ -2,7 +2,7 @@
 // writes a storage key that isn't listed here, or this lists one the code no longer writes.
 import { readSession, signOut } from "./session";
 
-/** `tab`: kept in sessionStorage, for this tab only, instead of localStorage (the sign-in, lib/session.ts). */
+/** `tab`: kept in sessionStorage, for this tab only, instead of localStorage (the sign-in, lib/session.ts; GitHub's answers, lib/team.ts). */
 export type Stored = { key: string; what: string; where: string; tab?: true };
 
 export const STORED: Stored[] = [
@@ -29,6 +29,12 @@ export const STORED: Stored[] = [
     key: "illini-scheduler:sign-in-check:v1",
     what: "A random check made when you start signing in, so only a sign-in you started is used. Gone once you're back",
     where: "Signing in",
+    tab: true,
+  },
+  {
+    key: "illini-scheduler:github-cache:v1",
+    what: "GitHub's public answers about issues, pull requests and checks, kept 10 minutes. Nothing about you",
+    where: "The contributors' page",
     tab: true,
   },
 ];

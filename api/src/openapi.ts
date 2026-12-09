@@ -247,11 +247,39 @@ export function openApi(version: string, origin: string) {
         get: {
           operationId: "teamOverview",
           summary:
-            "The contributors' page (D127): how many reviews show, on how many courses, and the queue of reported reviews (never who wrote or reported them). Needs a contributor's sign-in (Authorization: Bearer)",
+            "The contributors' page (D127): how many reviews show, on how many courses and how many wait, the health checks, and for a maintainer or owner the queue of reported reviews and the last 50 decisions (never who wrote or reported them). Needs a contributor's sign-in (Authorization: Bearer)",
           responses: {
-            "200": { description: "`email`, `handle`, `role`, `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`)" },
+            "200": { description: "`email`, `handle`, `role` (owner, maintainer or viewer), `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`, `decisions`; a viewer's `queue` and `decisions` are empty), `health` (`starts`, `old_sign_ins`)" },
             "401": { description: "No sign-in, or it expired" },
             "403": { description: "Not a contributor's address" },
+          },
+        },
+      },
+      "/v1/team/reviews/{id}/decision": {
+        post: {
+          operationId: "decideReview",
+          summary:
+            "A maintainer's or owner's decision on a reported review (#458): approve shows it again, hide hides it with the reason, delete deletes it. The moderator kept with it is the contributor's handle. 30 an hour per address",
+          parameters: [{ name: "id", in: "path", required: true, description: "The review's id, as the queue gives it", schema: { type: "string", format: "uuid" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["decision", "reason"],
+                  properties: { decision: { type: "string", enum: ["approve", "hide", "delete"] }, reason: { type: "string", minLength: 1, maxLength: 500 } },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": { description: "`result`: approved, hidden or deleted" },
+            "400": { description: "No decision, or a reason that's empty or over 500 characters" },
+            "401": { description: "No sign-in, or it expired" },
+            "403": { description: "Not a contributor's address, or a viewer's" },
+            "404": { description: "No such review" },
+            "429": { description: "More than 30 decisions in an hour from this address" },
           },
         },
       },

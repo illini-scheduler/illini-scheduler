@@ -783,7 +783,8 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | GET /v1/me | Your data: every row stored under your reviewer ID, as stored, and the tables' column names (below) | |
 | DELETE /v1/me, DELETE /v1/me/reviews/{id} | Delete all your reviews and reports, or one review | |
 | POST /v1/me/signout | Delete your sign-in at once | |
-| GET /v1/team | The contributors' page: review counts and the queue of reported reviews, for a contributor's sign-in only (docs/BACKEND.md) | |
+| GET /v1/team | The contributors' page: review counts, the health checks (`health.starts`, `health.old_sign_ins`), and for a maintainer or owner the queue of reported reviews and the last 50 decisions; `role` is owner, maintainer or viewer. For a contributor's sign-in only (docs/BACKEND.md) | |
+| POST /v1/team/reviews/{id}/decision | A maintainer's or owner's decision on a reported review: body `{decision: "approve" \| "hide" \| "delete", reason}`, the reason 1 to 500 characters; answers `{result}`. 30 an hour per address (docs/BACKEND.md, Moderating reviews) | |
 | POST /mcp | The MCP server over Streamable HTTP: add `$API/mcp` to an AI app as a connector, with nothing to install | all six |
 | GET /v1/openapi.json | The OpenAPI 3.1 description of the `/v1/` endpoints | |
 | GET /health | `{"status": "ok", "version": ...}` | |

@@ -3184,3 +3184,23 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   publishing with provenance, after which `NPM_TOKEN` is deleted. `review-checks.yml` reads the count from the new
   public `GET /v1/reviews/waiting`, which answers only the number its issue already shows, so it needs no account
   token. `tools/test_rulesets.py` checks every workflow.
+
+## The contributors' page moderates and watches (2026-12-09, #457, #458, #459, #460, #461)
+
+- **D152.1 Decisions come from the page, under the contributor's handle.** `POST /v1/team/reviews/{id}/decision` calls
+  `public.decide_review` with the service key and the handle from `CONTRIBUTORS` as the moderator, so the history names
+  a GitHub handle and never an address. 30 decisions an hour per address is far over a real queue and stops a stolen
+  sign-in from clearing it in seconds. The SQL editor stays as the fallback.
+- **D152.2 Two or more reports within an hour is a mass-reporting signal.** `reported_reviews` now also gives
+  `last_reported`; the page warns when every waiting report came within an hour of the first. It only warns: the
+  maintainer still decides.
+- **D152.3 Three roles, enforced by the API.** `owner`, `maintainer` and `viewer`, amending D127, where every
+  contributor saw everything. A viewer's answer never reads the queue, so the review text isn't sent; an unknown role
+  is a viewer, the least, and `moderator` is read as `maintainer`. The Supabase links show for the owner only.
+- **D152.4 Red means no 204 from GitHub in 26 hours.** The data read starts once a day; 26 hours leaves 2 hours for a
+  late start before the card turns red. GitHub's answers are copied from `net._http_response` every 15 minutes because
+  it keeps them 6 hours; notes older than 30 days are deleted. Any sign-in older than 2 hours is red, since the hourly
+  cleanup deletes them at 2 hours. Email, phone or anonymous sign-in turned on is red (#463).
+- **D152.5 The Work card reads GitHub in the browser, 10 minutes at a time.** No token and no server: each answer is
+  kept in `sessionStorage` for 10 minutes, at most 10 pull requests' checks are read, and the card says when GitHub
+  refuses (60 unsigned requests an hour per address).

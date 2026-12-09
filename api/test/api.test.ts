@@ -181,7 +181,7 @@ describe("serving", () => {
   it("describes every endpoint and parameter in /v1/openapi.json", async () => {
     const doc = await (await get("/v1/openapi.json")).json();
     expect(doc.servers).toEqual([{ url: "https://api.test" }]);
-    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/departures", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/reviews/waiting", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout", "/v1/team/access", "/v1/team"]);
+    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/departures", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/reviews/waiting", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout", "/v1/team/access", "/v1/team", "/v1/team/reviews/{id}/decision"]);
     const names = (p: string) => doc.paths[p].get.parameters.map((x: { name: string }) => x.name);
     expect(names("/v1/courses")).toEqual(["q", "subject", "gened", "credits", "min_gpa", "offered", "sort", "limit"]);
     expect(names("/v1/courses/{subject}/{number}")).toEqual(["subject", "number", "term", "lectures_only", "max_sections"]);

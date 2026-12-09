@@ -3,11 +3,37 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Icon from "./ui/Icon";
 import useSession from "./useSession";
-import { API_URL, SUPABASE_URL } from "@/lib/backend";
+import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/backend";
 import { fmtAgo, termLabel } from "@/lib/format";
-import { loadTeam, type Answer } from "@/lib/session";
+import { decideReview, loadTeam, type Answer } from "@/lib/session";
 import { API_SOURCE, openIncidents, overall, parseStatus, STATUS_URL, type State, type Status } from "@/lib/status";
-import { lastRun, SITE_DATA_META, WORKFLOWS, type LastRun, type TeamOverview } from "@/lib/team";
+import {
+  apiCheck,
+  authCheck,
+  canModerate,
+  checksOf,
+  githubJson,
+  lastRun,
+  nightlyCheck,
+  REPOS,
+  signals,
+  signInCheck,
+  SITE_DATA_META,
+  span,
+  tabStore,
+  URGENT,
+  urgentIssues,
+  waitingPulls,
+  WORKFLOWS,
+  type Check,
+  type Checks,
+  type Decision,
+  type LastRun,
+  type QueuedReview,
+  type TeamOverview,
+  type UrgentIssue,
+  type WaitingPull,
+} from "@/lib/team";
 import type { Meta } from "@/lib/types";
 
 const H2 = "font-display text-xl font-bold text-heading";
@@ -213,51 +239,288 @@ function Workflows() {
   );
 }
 
-/** The review database: counts and the queue of reported reviews, from GET /v1/team. */
-function Reviews({ team }: { team: TeamOverview }) {
+const CHECK: Record<Check["state"], string> = { ok: "bg-up", bad: "bg-down", unknown: "bg-muted" };
+const PAST: Record<Decision["decision"], string> = { approve: "Approved", hide: "Hidden", delete: "Deleted" };
+const BUTTON = "inline-flex min-h-10 items-center rounded border px-3 font-semibold disabled:opacity-50";
+
+/** What fails without noise (#459): the nightly starter, the sign-in cleanup, Supabase Auth's settings and the API. */
+function Health({ team, siteVersion }: { team: TeamOverview; siteVersion: string }) {
+  const [auth, setAuth] = useState<Check>({ state: "unknown", text: "Reading Auth settings…" });
+  useEffect(() => {
+    fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: PUBLISHABLE_KEY }, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setAuth(authCheck(j)))
+      .catch(() => setAuth(authCheck(null)));
+  }, []);
+  const rows: { name: string; check: Check; fix: string }[] = [
+    { name: "Nightly starter", check: nightlyCheck(team.health.starts), fix: "docs/BACKEND.md, Starting the nightly runs: replace github_actions_token in Vault" },
+    { name: "Sign-in cleanup", check: signInCheck(team.health.old_sign_ins), fix: "Check the forget-old-sign-ins job in Supabase's Cron page" },
+    { name: "Auth settings", check: auth, fix: "Turn email, phone and anonymous sign-in off in Supabase Auth (#463)" },
+    { name: "API", check: apiCheck(team.version, siteVersion), fix: "Check the last API workflow run: it deploys on every push to main" },
+  ];
+  return (
+    <ul className="space-y-2" data-testid="team-health">
+      {rows.map((r) => (
+        <li key={r.name} className="text-sm" data-state={r.check.state}>
+          <p>
+            <Dot className={`mr-2 ${CHECK[r.check.state]}`} />
+            <strong>{r.name}:</strong> {r.check.text}
+            {r.check.at ? `, ${when(r.check.at)}` : ""}
+          </p>
+          {r.check.state === "bad" && <p className="ml-4.5 text-muted">{r.fix}.</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One review in the queue, with its signals and, for a maintainer or owner, the decision buttons (#458). */
+function QueueItem({ q, decide }: { q: QueuedReview; decide: (q: QueuedReview, decision: Decision["decision"], reason: string) => Promise<string | null> }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const sig = signals(q);
+  const go = async (d: Decision["decision"]) => {
+    if (d === "delete" && !sure) return setSure(true);
+    setBusy(true);
+    setProblem(await decide(q, d, reason.trim()));
+    setBusy(false);
+    setSure(false);
+  };
+  const id = `reason-${q.id}`;
+  return (
+    <li className="rounded border border-line p-3 text-sm" data-testid="queue-item">
+      <p className="font-semibold">
+        {q.subject} {q.number}, {termLabel(q.term)}
+        {q.professor ? `, ${q.professor}` : ""} · {q.status === "hidden" ? "hidden" : "showing"}
+      </p>
+      <p className="mt-1 whitespace-pre-wrap">{q.comment || "(no comment)"}</p>
+      <p className="mt-1 text-muted">
+        Waited {span(sig.waitedMs)} · {q.reports} {q.reports === 1 ? "report" : "reports"}, the first {when(q.first_reported)} · Reasons: {q.reasons.join("; ")}
+      </p>
+      {sig.burst && (
+        <p className="mt-1 font-semibold text-down" data-testid="burst">
+          All {q.reports} reports came within an hour: check for mass reporting before you hide it.
+        </p>
+      )}
+      <label htmlFor={id} className="mt-2 block font-semibold">
+        Reason
+      </label>
+      <textarea id={id} className="mt-1 w-full rounded border border-line p-2" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className={`${BUTTON} border-line`} disabled={busy || !reason.trim()} onClick={() => go("approve")}>
+          Approve
+        </button>
+        <button type="button" className={`${BUTTON} border-line`} disabled={busy || !reason.trim()} onClick={() => go("hide")}>
+          Hide
+        </button>
+        <button type="button" className={`${BUTTON} border-down text-down`} disabled={busy || !reason.trim()} onClick={() => go("delete")}>
+          {sure ? "Confirm delete" : "Delete"}
+        </button>
+        {sure && (
+          <button type="button" className={`${BUTTON} border-line`} onClick={() => setSure(false)}>
+            Cancel
+          </button>
+        )}
+      </div>
+      {sure && <p className="mt-1 text-muted">Deleting can&apos;t be undone, and the student can&apos;t post a review of this course and term again.</p>}
+      {problem && (
+        <p role="alert" className="mt-1 text-down">
+          {problem}
+        </p>
+      )}
+      <p className="mt-1 font-mono text-xs text-muted">{q.id}</p>
+    </li>
+  );
+}
+
+/** The review database: counts, the queue with its signals and decisions, and the last decisions, from GET /v1/team. */
+function Reviews({ team, token, owner }: { team: TeamOverview; token: string; owner: boolean }) {
   const r = team.reviews;
+  const moderate = canModerate(team.role);
+  const [queue, setQueue] = useState(r.queue);
+  const [decisions, setDecisions] = useState(r.decisions);
+  const [done, setDone] = useState<string | null>(null);
+  const waiting = moderate ? queue.length : r.waiting;
+  const oldest = queue[0] ? span(signals(queue[0]).waitedMs) : null;
+  const decide = async (q: QueuedReview, decision: Decision["decision"], reason: string) => {
+    const a = await decideReview(token, q.id, decision, reason);
+    if (!a.ok) return a.message;
+    setQueue((v) => v.filter((x) => x.id !== q.id));
+    setDecisions((v) => [{ subject: q.subject, number: q.number, term: q.term, decision, reason, moderator: team.handle, reports: q.reports, decided_at: new Date().toISOString() }, ...v].slice(0, 50));
+    setDone(`${PAST[decision]}: ${q.subject} ${q.number}, ${termLabel(q.term)}.`);
+    return null;
+  };
   return (
     <div data-testid="team-reviews">
       <p>
         <strong>{r.approved.toLocaleString()}</strong> reviews show, on <strong>{r.courses.toLocaleString()}</strong> courses.{" "}
-        <strong>{r.waiting}</strong> {r.waiting === 1 ? "review waits" : "reviews wait"} for a check.
+        <strong>{waiting}</strong> {waiting === 1 ? "review waits" : "reviews wait"} for a check{oldest ? `; the oldest has waited ${oldest}` : ""}.
       </p>
-      {r.queue.length > 0 && (
-        <ol className="mt-3 space-y-3" data-testid="team-queue">
-          {r.queue.map((q) => (
-            <li key={q.id} className="rounded border border-line p-3 text-sm">
-              <p className="font-semibold">
-                {q.subject} {q.number}, {termLabel(q.term)}
-                {q.professor ? `, ${q.professor}` : ""} · {q.status === "hidden" ? "hidden" : "showing"} · {q.reports}{" "}
-                {q.reports === 1 ? "report" : "reports"} since {when(q.first_reported)}
-              </p>
-              <p className="mt-1 whitespace-pre-wrap">{q.comment || "(no comment)"}</p>
-              <p className="mt-1 text-muted">Reasons: {q.reasons.join("; ")}</p>
-              <p className="mt-1 font-mono text-xs text-muted">{q.id}</p>
-            </li>
-          ))}
-        </ol>
+      <p role="status" className="mt-2 font-semibold" data-testid="decided">
+        {done}
+      </p>
+      {!moderate ? (
+        <p className="mt-2 text-sm text-muted" data-testid="viewer-note">
+          You&apos;re a viewer, so the reviews&apos; text and the decisions aren&apos;t sent to you. Ask the owner for the maintainer role to moderate.
+        </p>
+      ) : (
+        <>
+          {queue.length > 0 && (
+            <ol className="mt-3 space-y-3" data-testid="team-queue">
+              {queue.map((q) => (
+                <QueueItem key={q.id} q={q} decide={decide} />
+              ))}
+            </ol>
+          )}
+          <h3 className="mt-4 font-semibold">Last decisions</h3>
+          {decisions.length ? (
+            <ol className="mt-1 space-y-1 text-sm" data-testid="team-decisions">
+              {decisions.map((d, i) => (
+                <li key={`${d.decided_at}-${i}`}>
+                  <strong>{PAST[d.decision]}</strong> {d.subject} {d.number}, {termLabel(d.term)} by {d.moderator}, {when(d.decided_at)} ({d.reports}{" "}
+                  {d.reports === 1 ? "report" : "reports"}): {d.reason}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mt-1 text-sm">No decisions yet.</p>
+          )}
+          <p className="mt-3 text-sm text-muted">
+            If the page can&apos;t decide, use <code>public.decide_review(id, decision, reason, moderator)</code> in the{" "}
+            {owner ? (
+              <a className={LINK} href={`${DASHBOARD}/sql/new`}>
+                SQL editor
+              </a>
+            ) : (
+              "SQL editor"
+            )}{" "}
+            (
+            <a className={LINK} href={DOC("BACKEND.md")}>
+              docs/BACKEND.md
+            </a>
+            , Moderating reviews).
+          </p>
+        </>
       )}
-      <p className="mt-3 text-sm">
-        Decide with <code>public.decide_review(id, decision, reason, moderator)</code> in the{" "}
-        <a className={LINK} href={`${DASHBOARD}/sql/new`}>
-          SQL editor
-        </a>{" "}
-        (
-        <a className={LINK} href={DOC("BACKEND.md")}>
-          docs/BACKEND.md
-        </a>
-        , Moderating reviews).
-      </p>
     </div>
   );
 }
 
-const LINKS: { href: string; label: string }[] = [
+type Work = { issues: UrgentIssue[]; pulls: (WaitingPull & { checks: Checks })[]; main: LastRun; refused: boolean; failed: boolean };
+const CHECKS: Record<Checks, { label: string; dot: string }> = {
+  passed: { label: "checks passed", dot: "bg-up" },
+  failed: { label: "checks failed", dot: "bg-down" },
+  running: { label: "checks running", dot: "bg-action" },
+  none: { label: "no checks", dot: "bg-muted" },
+};
+
+/** What waits on someone (#461): urgent issues, pull requests that aren't drafts, and main's last CI run. */
+function WorkCard() {
+  const [work, setWork] = useState<Work | null>(null);
+  useEffect(() => {
+    let gone = false;
+    const store = tabStore();
+    const get = (url: string) => githubJson(url, fetch, store);
+    const api = "https://api.github.com/repos";
+    (async () => {
+      const answers = await Promise.all([
+        ...REPOS.flatMap((repo) => URGENT.map(async (label) => ({ repo, label, a: await get(`${api}/${repo}/issues?state=open&per_page=50&labels=${encodeURIComponent(label)}`) }))),
+      ]);
+      const pullAnswers = await Promise.all(REPOS.map(async (repo) => ({ repo, a: await get(`${api}/${repo}/pulls?state=open&per_page=30&sort=created&direction=asc`) })));
+      const mainRun = await get(`${api}/illini-scheduler/illini-scheduler/actions/workflows/ci.yml/runs?branch=main&per_page=1`);
+      const all = [...answers.map((x) => x.a), ...pullAnswers.map((x) => x.a), mainRun];
+      const pulls = pullAnswers.flatMap((x) => (x.a.ok ? waitingPulls(x.repo, x.a.body) : [])).slice(0, 10);
+      const checks = await Promise.all(pulls.map((p) => (p.sha ? get(`${api}/${p.repo}/commits/${p.sha}/check-runs?per_page=50`) : Promise.resolve(null))));
+      if (gone) return;
+      setWork({
+        issues: answers.flatMap((x) => (x.a.ok ? urgentIssues(x.repo, x.label, x.a.body) : [])).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+        pulls: pulls.map((p, i) => ({ ...p, checks: checks[i]?.ok ? checksOf(checks[i].body) : "none" })),
+        main: mainRun.ok ? lastRun(mainRun.body) : null,
+        refused: [...all, ...checks].some((a) => a && !a.ok && a.refused),
+        failed: all.some((a) => !a.ok),
+      });
+    })();
+    return () => {
+      gone = true;
+    };
+  }, []);
+  if (!work) return <p className="text-sm">Reading GitHub…</p>;
+  const age = (iso: string) => span(Date.now() - Date.parse(iso));
+  return (
+    <div className="space-y-3 text-sm" data-testid="team-work">
+      {work.refused ? (
+        <p role="alert" className="text-down" data-testid="work-refused">
+          GitHub refused some requests: it allows 60 an hour from one address without signing in. Answers are kept for 10 minutes; try again later.
+        </p>
+      ) : (
+        work.failed && <p className="text-down">Some of GitHub&apos;s answers couldn&apos;t be read.</p>
+      )}
+      <p className="flex items-center gap-2" data-testid="work-main">
+        <Dot className={work.main ? RUN[work.main.state].dot : "bg-muted"} />
+        <strong>main:</strong>{" "}
+        {work.main ? (
+          <a className={LINK} href={work.main.url}>
+            CI {RUN[work.main.state].label.toLowerCase()}, {when(work.main.at)}
+          </a>
+        ) : (
+          "CI's last run couldn't be read"
+        )}
+      </p>
+      <div>
+        <h3 className="font-semibold">Urgent issues</h3>
+        {work.issues.length ? (
+          <ul className="mt-1 space-y-1" data-testid="work-issues">
+            {work.issues.map((i) => (
+              <li key={i.url}>
+                <a className={LINK} href={i.url}>
+                  {i.repo.split("/")[1]}#{i.number} {i.title}
+                </a>{" "}
+                <span className="text-muted">
+                  ({i.priority.replace("priority: ", "")}, open {age(i.created_at)})
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1">No open critical or high priority issues.</p>
+        )}
+      </div>
+      <div>
+        <h3 className="font-semibold">Pull requests waiting</h3>
+        {work.pulls.length ? (
+          <ul className="mt-1 space-y-1" data-testid="work-pulls">
+            {work.pulls.map((p) => (
+              <li key={p.url} className="flex items-start gap-2">
+                <Dot className={`mt-1.5 ${CHECKS[p.checks].dot}`} />
+                <span>
+                  <a className={LINK} href={p.url}>
+                    {p.repo.split("/")[1]}#{p.number} {p.title}
+                  </a>{" "}
+                  <span className="text-muted">
+                    ({CHECKS[p.checks].label}, open {age(p.created_at)})
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1">No open pull requests waiting.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Only the owner gets these (#460): the Supabase dashboard is for the project account. */
+const SUPABASE_LINKS: { href: string; label: string }[] = [
   { href: DASHBOARD, label: "Supabase project" },
   { href: `${DASHBOARD}/functions`, label: "Edge Function logs" },
   { href: `${DASHBOARD}/editor`, label: "Table editor" },
   { href: `${DASHBOARD}/auth/users`, label: "Sign-ins (Auth users)" },
+];
+const LINKS: { href: string; label: string }[] = [
   { href: "https://github.com/illini-scheduler/illini-scheduler/actions", label: "Site workflows" },
   { href: "https://github.com/illini-scheduler/data/actions", label: "Data workflows" },
   { href: "https://github.com/illini-scheduler/illini-scheduler/issues", label: "Issues" },
@@ -271,7 +534,7 @@ const LINKS: { href: string; label: string }[] = [
  * review database's counts and queue come from GET /v1/team, which checks the sign-in and the address itself; the
  * status, the data and the workflows are public, read here so they sit in one place.
  */
-export default function TeamDashboard({ status, meta }: { status: Status | null; meta: Meta | null }) {
+export default function TeamDashboard({ status, meta, siteVersion }: { status: Status | null; meta: Meta | null; siteVersion: string }) {
   const session = useSession();
   const [loaded, setLoaded] = useState(false);
   const [team, setTeam] = useState<Answer<TeamOverview> | null>(null);
@@ -310,10 +573,12 @@ export default function TeamDashboard({ status, meta }: { status: Status | null;
       </p>
     );
 
+  const owner = team.value.role === "owner";
+  const links = owner ? [...SUPABASE_LINKS, ...LINKS] : LINKS;
   return (
     <div className="space-y-6" data-testid="team-dashboard">
-      <p className="text-sm text-muted">
-        Signed in as {team.value.email}. API version {team.value.version} at <code className="break-all">{API_URL}</code>.
+      <p className="text-sm text-muted" data-testid="team-who">
+        Signed in as {team.value.email} ({team.value.handle}, {team.value.role}). API version {team.value.version} at <code className="break-all">{API_URL}</code>.
       </p>
       <section className={CARD}>
         <h2 className={H2}>Status</h2>
@@ -328,16 +593,26 @@ export default function TeamDashboard({ status, meta }: { status: Status | null;
       </section>
       <section className={CARD}>
         <h2 className={H2}>Reviews</h2>
-        <Reviews team={team.value} />
+        <Reviews team={team.value} token={token!} owner={owner} />
       </section>
       <section className={CARD}>
-        <h2 className={H2}>Workflows</h2>
-        <Workflows />
+        <h2 className={H2}>Health</h2>
+        <Health team={team.value} siteVersion={siteVersion} />
       </section>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className={CARD}>
+          <h2 className={H2}>Workflows</h2>
+          <Workflows />
+        </section>
+        <section className={CARD}>
+          <h2 className={H2}>Work</h2>
+          <WorkCard />
+        </section>
+      </div>
       <section className={CARD}>
         <h2 className={H2}>Links</h2>
         <ul className="mt-1 grid gap-1 sm:grid-cols-2">
-          {LINKS.map((l) => (
+          {links.map((l) => (
             <li key={l.href}>
               <a className={`${LINK} inline-flex items-center gap-1`} href={l.href}>
                 {l.label}

@@ -15,5 +15,8 @@ describe("contributors-secret.mjs (D149.2)", () => {
     expect(() => contributors("a@gmail.com, x, maintainer", "k")).toThrow(/line 1/);
     expect(() => contributors("a@illinois.edu, x", "k")).toThrow(/line 1/);
     expect(() => contributors("# nobody\n", "k")).toThrow(/empty/);
+    expect(() => contributors("a@illinois.edu, x, admin", "k")).toThrow(/owner, maintainer, viewer/);
+    expect(() => contributors("a@illinois.edu, two words, viewer", "k")).toThrow(/GitHub handle/);
+    expect(contributors("a@illinois.edu, x, Owner", "k")[0].role).toBe("owner");
   });
 });

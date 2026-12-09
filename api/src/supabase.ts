@@ -30,7 +30,7 @@ export default createApi(() => liveSource(env("DATA_URL")), {
   publicUrl: project ? `${trimTrailingSlashes(project)}/functions/v1/api` : undefined,
   limit: memoryLimiter(),
   // 10 reviews or reports an hour per address, on top of the database's 10 reviews a day per student
-  reviews: project && serviceKey && hashKey ? { ...supabaseReviews(project, serviceKey), hashKey, limit: memoryLimiter(10, 3_600_000), contributors } : undefined,
+  reviews: project && serviceKey && hashKey ? { ...supabaseReviews(project, serviceKey), hashKey, limit: memoryLimiter(10, 3_600_000), decideLimit: memoryLimiter(30, 3_600_000), contributors } : undefined,
   // 10 live reads (seats, departures, check_seats) a minute per address (#467)
   outboundLimit: memoryLimiter(10, 60_000),
   // 6 schedule builds (POST /v1/schedules, build_schedules) a minute per address: each can search for a second (#472)
