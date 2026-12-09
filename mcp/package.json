@@ -1,6 +1,6 @@
 {
   "name": "illini-scheduler-mcp",
-  "version": "0.25.0",
+  "version": "0.25.1",
   "description": "MCP server for Illini Scheduler: search UIUC courses, sections, GPA and gen-eds from your own AI app",
   "license": "MIT",
   "keywords": [

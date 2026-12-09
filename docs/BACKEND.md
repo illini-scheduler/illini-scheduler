@@ -135,8 +135,8 @@ secret `MTD_API_KEY` (D133.2) is no longer read and can be deleted from the dash
 
 ## Secrets
 
-Every secret the project uses, and where it lives (#333, D146). `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` and
-`NPM_TOKEN` come from the shared project account (#346), not a maintainer's own, so they keep working when someone
+Every secret the project uses, and where it lives (#333, D146). `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`
+come from the shared project account (#346), not a maintainer's own, so they keep working when someone
 leaves. Only a repository admin can add or replace the GitHub ones, with `gh secret set NAME` (add `--env NAME` for an
 environment) and the value pasted at the prompt, never in an issue or a chat.
 
@@ -144,7 +144,6 @@ environment) and the value pasted at the prompt, never in an issue or a chat.
 | --- | --- | --- | --- |
 | `SUPABASE_ACCESS_TOKEN` | Actions secret | A personal access token of the project account | `api.yml`'s `deploy` job, `database.yml` |
 | `SUPABASE_DB_PASSWORD` | Actions secret | The database password of `gdohyixadwipbmeennlt` | `database.yml` |
-| `NPM_TOKEN` | Actions secret, to delete | A token of the project account's npm account, used only until npm trusted publishing is set up (below) | `release.yml`'s `npm` job |
 | `STATUS_DEPLOY_KEY` | `status` environment, `main` only | The write deploy key titled `status.yml` (D140) | `status.yml`'s `publish` job |
 | `RELEASE_DEPLOY_KEY` | `release` environment, `main` only | The write deploy key titled `release.yml` (D145) | `release.yml`'s `tag` job |
 | `SITE_DATA_DEPLOY_KEY` | illini-scheduler/data, `site-data` environment, `main` only | That repository's write deploy key titled `nightly.yml` (D147) | Its `nightly.yml`'s `publish` job |
@@ -157,10 +156,11 @@ could read or misuse it (#476, D151.5): `api.yml`'s `deploy` job takes the test 
 and `release` jobs take the `pack` job's tarballs, and `review-checks.yml` reads `GET /v1/reviews/waiting` with no
 secret. `tools/test_rulesets.py` fails when a job does.
 
-**npm trusted publishing, once.** On npmjs.com, signed in as the project account: the `illini-scheduler-mcp` package,
-Settings, Trusted Publisher, GitHub Actions, organization `illini-scheduler`, repository `illini-scheduler`, workflow
-`release.yml`, no environment. After the next release reaches npm with provenance, delete the token:
-`gh secret delete NPM_TOKEN`, and revoke it on npmjs.com.
+**npm needs no secret.** `release.yml`'s `npm` job publishes with npm trusted publishing (set up on 2026-12-09): on
+npmjs.com, the `illini-scheduler-mcp` package's Settings, Trusted Publisher, is GitHub Actions, organization
+`illini-scheduler`, repository `illini-scheduler`, workflow `release.yml`, no environment. Renaming the workflow file
+breaks publishing until that setting matches. Nothing reads the old `NPM_TOKEN` secret: once 0.25.1 is on npm with
+provenance, delete it (`gh secret delete NPM_TOKEN`) and revoke the token on npmjs.com.
 
 `SUPABASE_PROJECT_REF` is an Actions variable, not a secret. There are no organization secrets: no secret is needed by
 more than one repository, and illini-scheduler/data has only `SITE_DATA_DEPLOY_KEY` (2026-12-08). A secret two repositories need

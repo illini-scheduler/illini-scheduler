@@ -8,8 +8,8 @@ name: Release
 # RELEASE_DEPLOY_KEY, a secret of the `release` environment (deployments from main only), and does nothing else.
 # Only the pack job runs `npm ci`, which runs every dependency's install scripts, and it holds no secret and can only
 # read (#476, D151.5). The jobs that attach and publish take its tarballs and install nothing. npm publishing uses
-# trusted publishing (OIDC, with provenance), so `id-token: write` is only on the npm job; until the owner sets the
-# trusted publisher up on npmjs.com, the NPM_TOKEN secret is used if it's there (docs/BACKEND.md, Secrets).
+# trusted publishing (OIDC, with provenance) with no npm token, so `id-token: write` is only on the npm job
+# (docs/BACKEND.md, Secrets).
 on:
   push:
     branches: [main]
@@ -137,11 +137,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-          registry-url: https://registry.npmjs.org
+      # No token: npm trades this job's GitHub OIDC token for a one-time publish token (the trusted publisher set up on
+      # npmjs.com for release.yml), so there's no npm secret to leak (#476)
       - name: Publish the MCP server to npm
-        env:
-          # only until the trusted publisher is set up on npmjs.com; then the secret is deleted (docs/BACKEND.md)
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ "$(npm view "illini-scheduler-mcp@$V" version 2>/dev/null)" = "$V" ]; then echo "$V is already on npm"; exit 0; fi
           printf '%s\n' 11.5.1 "$(npm --version)" | sort -VC || { echo "::error::npm $(npm --version) is older than 11.5.1, which trusted publishing needs"; exit 1; }
