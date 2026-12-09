@@ -58,6 +58,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # main as it is now, not as it was when the run was started: a run that waited behind another (concurrency)
+          # would otherwise write over that one's change (2026-12-09: a banner run dropped the incident opened before it)
+          ref: main
           persist-credentials: false # this job never pushes
       - uses: actions/setup-python@v7
         with: { python-version: "3.11" }

@@ -362,13 +362,14 @@ don't delete a review the sender can't tie to the course, term and comment they 
 GitHub starts scheduled workflows late or skips them (on 2026-12-06 none of the data read's four hourly tries ran in
 Course Explorer's 3am to 7am Central window), so the database starts the ones that matter (D128,
 `supabase/migrations/20261206000000_start_nightly.sql`). Three pg_cron jobs call `private.start_workflow`, which asks
-GitHub's API to run a workflow on `main` through pg_net:
+GitHub's API to run a workflow on `main` through pg_net (a fourth starts the status check, D153):
 
 | Job | When (Central) | Starts |
 | --- | --- | --- |
 | `start-nightly-data` | 3:05am | illini-scheduler/data `nightly.yml`, the data read (about 2 hours 20 minutes) |
 | `start-site-deploy` | 6:30am | `pages.yml`, the deploy with that data, after the read's 200-minute timeout (D147.3) |
 | `start-site-deploy-retry` | 8:00am | `pages.yml` again, in case the 6:30am deploy failed or the data was late (D147.5) |
+| `start-status-check` | every 30 minutes | `status.yml`, the status check, which opens `data-stale` when the data is 48 hours old (D153) |
 
 pg_cron runs in UTC, so each job is scheduled at both UTC hours its Central time can be and does nothing in the wrong
 one. A run started this way always reads; the GitHub schedules stay as backups and skip once today's data is in.
@@ -390,8 +391,9 @@ bad or expired token, 403 a token without Actions: write, 404 a repository the t
 
 `/contributors/` (D127) shows a contributor, after an Illinois sign-in, the status file, where the build's and the
 latest export's terms came from, the review database's counts and queue, the last run of each workflow
-(`WORKFLOWS` in `web/lib/team.ts`, from GitHub's public API in the contributor's browser) and links to the Supabase
-dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
+(`WORKFLOWS` in `web/lib/team.ts`, from GitHub's public API in the contributor's browser), what waits on someone
+(urgent issues, pull requests and their checks, and CI on `main`, in `web/lib/team.ts`, each answer kept 10 minutes,
+#461, D152.5) and links to the Supabase dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
 checks the keyed hash (HMAC-SHA-256 with the function secret `CONTRIBUTOR_HASH_KEY`) of the lower-case address
 against the function secret `CONTRIBUTORS`, and answers 403 to anyone else (keeping their sign-in). The site asks
 `GET /v1/team/access` whether to show the page's link; the list is never in the site's code, so nobody can test an
@@ -442,6 +444,17 @@ across every instance of the function, D149.3); the API lets a read through if t
 Every page carries a Content-Security-Policy that `web/scripts/csp.mjs` writes after the build (D150). A new origin the
 site fetches from must be added to `CONNECT` in that script, or the browser refuses the request;
 `web/tests/e2e/csp.spec.ts` opens each route and fails on any refusal.
+
+What else the review of 2026-12-08 (#462) fixed, and the test that keeps each fixed:
+
+| What | Where it's checked |
+| --- | --- |
+| A bad `%`-escape answers 400 and a route that throws answers 500 JSON, logging only the route (#465) | `api/test/api.test.ts`, "bad addresses and crashes" |
+| Three reports of spam or off-topic only queue a review; 10 reports a day (#468, D149.4) | `supabase/tests/database/security_review.test.sql` |
+| 6 schedule builds a minute per address, 1 second each (#472, D151.2) | `api/test/api.test.ts` |
+| Links from the data go only to `https` on `illinois.edu` or `www.ratemyprofessors.com` (#473, D151.3) | `safeHref` in `web/tests/unit/format.test.ts` |
+| The site deploys only the data files it reads (#470, D151.4) | `tools/site_data_check.py`, run by `tools/site-data.sh`; `tools/test_site_data_check.py` |
+| No job with a deploy or publish secret installs packages (#476, D151.5) | `tools/test_rulesets.py` |
 
 ### Sign-in settings
 

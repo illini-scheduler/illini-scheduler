@@ -135,7 +135,7 @@ export default function SectionsList({
                         {s.instructors.length ? (
                           s.instructors.map((k, i) =>
                             course.instructors[k] ? (
-                              <button key={k} type="button" className="block text-left font-semibold text-action hover:underline" onClick={() => onPickProf(k)}>
+                              <button key={k} type="button" className="block text-left font-semibold text-action hover:underline" onClick={() => onPickProf(k)} data-testid="section-prof">
                                 {course.instructors[k].name}
                               </button>
                             ) : (
