@@ -3193,3 +3193,15 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   `private.start_workflow` as D128 starts the nightly runs, passing the hour it is in Champaign so it is always due. The
   GitHub schedule stays as the backup. `status.yml`'s check job now reads `main` as it is when the job runs, not when
   the run was started, so a run that waited behind another can't write over that one's change.
+
+## What waits on someone, on the contributors' page (2026-12-09, #461)
+
+- **D154 The Work card reads GitHub in the browser and keeps each answer 10 minutes.** The card shows open
+  `priority: critical` and `priority: high` issues in both repositories (one search, critical first, then oldest),
+  open pull requests that aren't drafts with their checks (oldest first) and the last CI run on `main`
+  (`web/lib/work.ts`). It asks GitHub's public API without a sign-in, like the Workflows card, so no token reaches the
+  site. That allows 60 requests an hour per address (the search, 10 a minute), and one load costs 4 plus one per pull
+  request, so each answer that worked is kept for 10 minutes under one `sessionStorage` key,
+  `illini-scheduler:github:v1`, which the privacy page lists as this tab only; a 403 or 429 is never kept and the card
+  says GitHub refused. A check run counts as failed for `failure`, `timed_out`, `action_required` or
+  `startup_failure`.

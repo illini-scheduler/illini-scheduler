@@ -56,7 +56,9 @@ If you follow these and report what you find to us first, we won't take action a
 
 What we check on every change: who can reach each API route (`api/test/access.test.ts`), what the public key can reach
 in the database (`supabase/tests/database/access.test.sql`), and, after each deploy, the live project from outside
-(`api/scripts/access-check.mjs`). docs/BACKEND.md, Security checks, says more.
+(`api/scripts/access-check.mjs`). Each build also checks every page's Content-Security-Policy (`web/scripts/csp.mjs`),
+and every data download is checked before it replaces the old copy (`tools/site_data_check.py`). docs/BACKEND.md,
+Security checks, lists each check and its test.
 
 ## Supported versions
 

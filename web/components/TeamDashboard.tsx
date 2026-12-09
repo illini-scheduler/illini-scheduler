@@ -9,6 +9,7 @@ import { loadTeam, type Answer } from "@/lib/session";
 import { API_SOURCE, openIncidents, overall, parseStatus, STATUS_URL, type State, type Status } from "@/lib/status";
 import { lastRun, SITE_DATA_META, WORKFLOWS, type LastRun, type TeamOverview } from "@/lib/team";
 import type { Meta } from "@/lib/types";
+import { loadWork, type Checks, type Work } from "@/lib/work";
 
 const H2 = "font-display text-xl font-bold text-heading";
 const LINK = "text-action underline hover:text-action-dark";
@@ -213,6 +214,98 @@ function Workflows() {
   );
 }
 
+const CHECKS: Record<Checks, { label: string; dot: string }> = {
+  passed: { label: "Checks pass", dot: "bg-up" },
+  failed: { label: "Checks fail", dot: "bg-down" },
+  running: { label: "Checks running", dot: "bg-action" },
+  none: { label: "No checks", dot: "bg-muted" },
+};
+/** "#462" in this repository, "data#12" in the data repository. */
+const ref = (repo: string, n: number) => `${repo === "illini-scheduler/illini-scheduler" ? "" : repo.split("/")[1]}#${n}`;
+
+/** What waits on someone (#461): urgent issues, pull requests and CI on main, from GitHub's public API. */
+function WorkCard() {
+  const [work, setWork] = useState<Work | null>(null);
+  useEffect(() => {
+    let gone = false;
+    loadWork().then((w) => !gone && setWork(w));
+    return () => {
+      gone = true;
+    };
+  }, []);
+  if (!work) return <p data-testid="team-work">Reading GitHub…</p>;
+  return (
+    <div className="space-y-4 text-sm" data-testid="team-work">
+      {work.refused && (
+        <p role="status" className="rounded border border-restricted bg-restricted-bg p-2" data-testid="team-work-refused">
+          GitHub refused some requests: it answers 60 an hour from one address without a sign-in. What it did answer is kept
+          for 10 minutes; try again later.
+        </p>
+      )}
+      <p className="flex flex-wrap items-center gap-2" data-testid="team-work-main">
+        <strong>CI on main:</strong>
+        {work.main === undefined ? (
+          "couldn't read"
+        ) : work.main === null ? (
+          "no runs"
+        ) : (
+          <a className="inline-flex items-center gap-2 underline" href={work.main.url}>
+            <Dot className={RUN[work.main.state].dot} />
+            {RUN[work.main.state].label}, {when(work.main.at)}
+          </a>
+        )}
+      </p>
+      <div>
+        <h3 className="font-semibold">Urgent issues{work.urgent ? ` (${work.urgent.length})` : ""}</h3>
+        {work.urgent === null ? (
+          <p>Couldn&apos;t read the issues.</p>
+        ) : work.urgent.length === 0 ? (
+          <p>No open critical or high-priority issues.</p>
+        ) : (
+          <ul className="mt-1 space-y-1" data-testid="team-work-urgent">
+            {work.urgent.map((i) => (
+              <li key={i.url}>
+                <span className={`mr-2 rounded px-1.5 text-xs font-semibold text-white ${i.priority === "critical" ? "bg-down" : "bg-restricted"}`}>
+                  {i.priority}
+                </span>
+                <a className={LINK} href={i.url}>
+                  {ref(i.repo, i.number)} {i.title}
+                </a>
+                <span className="text-muted"> · opened {fmtAgo(i.opened)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div>
+        <h3 className="font-semibold">Pull requests waiting{work.prs ? ` (${work.prs.length})` : ""}</h3>
+        {work.prs === null ? (
+          <p>Couldn&apos;t read the pull requests.</p>
+        ) : work.prs.length === 0 ? (
+          <p>No pull requests wait.</p>
+        ) : (
+          <ul className="mt-1 space-y-1" data-testid="team-work-prs">
+            {work.prs.map((p) => (
+              <li key={p.url} className="flex flex-wrap items-center gap-x-2">
+                <span className="inline-flex items-center gap-1.5">
+                  <Dot className={p.checks ? CHECKS[p.checks].dot : "bg-muted"} />
+                  {p.checks ? CHECKS[p.checks].label : "Checks unknown"}
+                </span>
+                <a className={LINK} href={p.url}>
+                  {ref(p.repo, p.number)} {p.title}
+                </a>
+                <span className="text-muted">
+                  {p.author ? `by ${p.author}, ` : ""}opened {fmtAgo(p.opened)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** The review database: counts and the queue of reported reviews, from GET /v1/team. */
 function Reviews({ team }: { team: TeamOverview }) {
   const r = team.reviews;
@@ -329,6 +422,10 @@ export default function TeamDashboard({ status, meta }: { status: Status | null;
       <section className={CARD}>
         <h2 className={H2}>Reviews</h2>
         <Reviews team={team.value} />
+      </section>
+      <section className={CARD}>
+        <h2 className={H2}>Work</h2>
+        <WorkCard />
       </section>
       <section className={CARD}>
         <h2 className={H2}>Workflows</h2>

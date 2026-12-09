@@ -384,8 +384,9 @@ bad or expired token, 403 a token without Actions: write, 404 a repository the t
 
 `/contributors/` (D127) shows a contributor, after an Illinois sign-in, the status file, where the build's and the
 latest export's terms came from, the review database's counts and queue, the last run of each workflow
-(`WORKFLOWS` in `web/lib/team.ts`, from GitHub's public API in the contributor's browser) and links to the Supabase
-dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
+(`WORKFLOWS` in `web/lib/team.ts`, from GitHub's public API in the contributor's browser), what waits on someone
+(urgent issues, pull requests and their checks, and CI on `main`, in `web/lib/work.ts`, each answer kept 10 minutes,
+#461, D154) and links to the Supabase dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
 checks the keyed hash (HMAC-SHA-256 with the function secret `CONTRIBUTOR_HASH_KEY`) of the lower-case address
 against the function secret `CONTRIBUTORS`, and answers 403 to anyone else (keeping their sign-in). The site asks
 `GET /v1/team/access` whether to show the page's link; the list is never in the site's code, so nobody can test an
@@ -421,6 +422,17 @@ across every instance of the function, D149.3); the API lets a read through if t
 Every page carries a Content-Security-Policy that `web/scripts/csp.mjs` writes after the build (D150). A new origin the
 site fetches from must be added to `CONNECT` in that script, or the browser refuses the request;
 `web/tests/e2e/csp.spec.ts` opens each route and fails on any refusal.
+
+What else the review of 2026-12-08 (#462) fixed, and the test that keeps each fixed:
+
+| What | Where it's checked |
+| --- | --- |
+| A bad `%`-escape answers 400 and a route that throws answers 500 JSON, logging only the route (#465) | `api/test/api.test.ts`, "bad addresses and crashes" |
+| Three reports of spam or off-topic only queue a review; 10 reports a day (#468, D149.4) | `supabase/tests/database/security_review.test.sql` |
+| 6 schedule builds a minute per address, 1 second each (#472, D151.2) | `api/test/api.test.ts` |
+| Links from the data go only to `https` on `illinois.edu` or `www.ratemyprofessors.com` (#473, D151.3) | `safeHref` in `web/tests/unit/format.test.ts` |
+| The site deploys only the data files it reads (#470, D151.4) | `tools/site_data_check.py`, run by `tools/site-data.sh`; `tools/test_site_data_check.py` |
+| No job with a deploy or publish secret installs packages (#476, D151.5) | `tools/test_rulesets.py` |
 
 ### Sign-in settings
 
