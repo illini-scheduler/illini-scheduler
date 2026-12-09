@@ -46,6 +46,7 @@ const SAMPLES: Record<string, { path: string; body?: unknown; access: Access }> 
   "POST ^\\/v1\\/me\\/signout$": { path: "/v1/me/signout", access: "public" },
   "GET ^\\/v1\\/team\\/access$": { path: "/v1/team/access", access: "student" },
   "GET ^\\/v1\\/team$": { path: "/v1/team", access: "contributor" },
+  "POST ^\\/v1\\/team\\/reviews\\/([0-9a-f-]{36})\\/decision$": { path: `/v1/team/reviews/${ID}/decision`, body: { decision: "approve", reason: "Fine" }, access: "contributor" },
   "POST ^\\/mcp$": { path: "/mcp", body: { jsonrpc: "2.0", id: 1, method: "tools/list" }, access: "public" },
 };
 
@@ -59,7 +60,8 @@ async function setup(who: Student | null) {
     forget: vi.fn(async () => {}),
     mine: vi.fn(async () => ({ reviews: [], reports: [], deletions: [], columns: { reviews: [], review_reports: [], review_deletions: [] } })),
     deleteMine: vi.fn(async () => 0),
-    team: vi.fn(async () => ({ approved: 0, courses: 0, queue: [] })),
+    team: vi.fn(async () => ({ approved: 0, courses: 0, waiting: 0, queue: [], decisions: [], starts: [], old_sign_ins: 0 })),
+    decide: vi.fn(async () => "approved" as const),
     hashKey: "k",
     contributors: { key: "ck", list: [{ hash: await contributorHash("ck", "boss@illinois.edu"), handle: "boss", role: "maintainer" }] },
   };
@@ -94,12 +96,14 @@ describe("who each route answers (#469)", () => {
     expect(other.cfg.mine).not.toHaveBeenCalled();
     expect(other.cfg.deleteMine).not.toHaveBeenCalled();
     expect(other.cfg.team).not.toHaveBeenCalled();
+    expect(other.cfg.decide).not.toHaveBeenCalled();
   });
 
   it.each(ROUTE_ACCESS.filter((r) => r.access === "contributor").map((r) => [key(r), r] as const))("%s refuses a student who isn't a contributor, and answers one who is", async (_, r) => {
     const student = await setup({ id: "u1", email: "netid@illinois.edu" });
     expect((await student.call(r, "good")).status).toBe(403);
     expect(student.cfg.team).not.toHaveBeenCalled();
+    expect(student.cfg.decide).not.toHaveBeenCalled();
     const boss = await setup({ id: "u3", email: "Boss@illinois.edu" });
     expect((await boss.call(r, "good")).status).toBe(200);
   });

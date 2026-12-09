@@ -381,7 +381,9 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
     reports: 1,
     first_reported: "2026-12-05T12:00:00Z",
   };
-  async function team({ who = STUDENT as Student | null, fails = false, on = true, list = true } = {}) {
+  const DECIDED = { subject: "CS", number: "124", term: "2026-fa", decision: "hide", reason: "Spam", moderator: "netid2", reports: 2, decided_at: "2026-12-06T12:00:00Z" };
+  const START = { started_at: "2026-12-07T09:05:00Z", repo: "illini-scheduler/data", workflow: "nightly.yml", outcome: "started", status: 204 };
+  async function team({ who = STUDENT as Student | null, fails = false, on = true, list = true, role = "maintainer" } = {}) {
     const cfg = {
       store: vi.fn(),
       report: vi.fn(),
@@ -390,17 +392,27 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
       mine: vi.fn(),
       deleteMine: vi.fn(),
       hashKey: KEY,
-      contributors: list ? { key: "contributor-key", list: [{ hash: await contributorHash("contributor-key", "netid2@illinois.edu"), handle: "netid2", role: "maintainer" }] } : undefined,
+      contributors: list ? { key: "contributor-key", list: [{ hash: await contributorHash("contributor-key", "netid2@illinois.edu"), handle: "netid2", role }] } : undefined,
       team: on
-        ? vi.fn(async () => {
+        ? vi.fn(async (moderate: boolean) => {
             if (fails) throw new Error("down");
-            return { approved: 12, courses: 4, queue: [QUEUED] };
+            return { approved: 12, courses: 4, waiting: 1, queue: moderate ? [QUEUED] : [], decisions: moderate ? [DECIDED] : [], starts: [START], old_sign_ins: 0 };
           })
         : undefined,
+      decide: vi.fn(async (id: string) => (id === ID ? ("hidden" as const) : ("not_found" as const))),
+      decideLimit: vi.fn(() => true),
     };
     const api = createApi(() => dataSource(DATA), { reviews: cfg as never });
     const get = (token: string | null = "good", p = "/v1/team") => api.fetch(new Request(`https://api.test${p}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }));
-    return { cfg, get };
+    const decide = (body: unknown, token: string | null = "good", id = ID) =>
+      api.fetch(
+        new Request(`https://api.test/v1/team/reviews/${id}/decision`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify(body),
+        }),
+      );
+    return { cfg, get, decide };
   }
 
   it("answers a contributor's sign-in with the counts and the queue, and keeps the sign-in", async () => {
@@ -409,9 +421,64 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     const body = await res.json();
-    expect(body).toMatchObject({ email: STUDENT.email, handle: "netid2", role: "maintainer", reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED] } });
+    expect(body).toMatchObject({
+      email: STUDENT.email,
+      handle: "netid2",
+      role: "maintainer",
+      reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED], decisions: [DECIDED] },
+      health: { starts: [START], old_sign_ins: 0 },
+    });
+    expect(cfg.team).toHaveBeenCalledWith(true);
     expect(typeof body.version).toBe("string");
     expect(cfg.forget).not.toHaveBeenCalled();
+  });
+
+  it("gives a viewer the counts and health but no queue, no review text and no decisions (#460)", async () => {
+    const { cfg, get } = await team({ role: "viewer" });
+    const body = await (await get()).json();
+    expect(body).toMatchObject({ role: "viewer", reviews: { waiting: 1, queue: [], decisions: [] }, health: { starts: [START] } });
+    expect(JSON.stringify(body)).not.toContain("comment");
+    expect(cfg.team).toHaveBeenCalledWith(false);
+    // an unknown role is a viewer, and "moderator" is a maintainer
+    expect((await (await (await team({ role: "admin" })).get()).json()).role).toBe("viewer");
+    expect((await (await (await team({ role: "Moderator" })).get()).json()).role).toBe("maintainer");
+    expect((await (await (await team({ role: "owner" })).get()).json()).reviews.queue).toEqual([QUEUED]);
+  });
+
+  it("POST /v1/team/reviews/{id}/decision decides with the contributor's handle as the moderator (#458)", async () => {
+    const { cfg, decide } = await team();
+    const res = await decide({ decision: "hide", reason: "  Spam  " });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({ result: "hidden" });
+    expect(cfg.decide).toHaveBeenCalledWith(ID, "hide", "Spam", "netid2");
+    expect(cfg.forget).not.toHaveBeenCalled();
+    expect((await decide({ decision: "approve", reason: "Fine" }, "good", "00000000-0000-4000-8000-000000000000")).status).toBe(404);
+  });
+
+  it("the decision route refuses no sign-in, a non-contributor, a viewer, a bad decision or reason, and too many", async () => {
+    const t = await team();
+    expect((await t.decide({ decision: "hide", reason: "x" }, null)).status).toBe(401);
+    expect((await t.decide({ decision: "hide", reason: "x" }, "bad")).status).toBe(401);
+    expect((await t.decide({ decision: "ban", reason: "x" })).status).toBe(400);
+    expect((await t.decide({ decision: "hide", reason: "   " })).status).toBe(400);
+    expect((await t.decide({ decision: "hide" })).status).toBe(400);
+    expect((await t.decide({ decision: "hide", reason: "x".repeat(501) })).status).toBe(400);
+    expect(t.cfg.decide).not.toHaveBeenCalled();
+    const other = await team({ who: { id: "u2", email: "someone@illinois.edu" } });
+    expect((await other.decide({ decision: "hide", reason: "x" })).status).toBe(403);
+    const viewer = await team({ role: "viewer" });
+    const v = await viewer.decide({ decision: "hide", reason: "x" });
+    expect(v.status).toBe(403);
+    expect(await message(v)).toMatch(/viewer/);
+    expect(other.cfg.decide).not.toHaveBeenCalled();
+    expect(viewer.cfg.decide).not.toHaveBeenCalled();
+    const busy = await team();
+    busy.cfg.decideLimit.mockReturnValue(false);
+    const r = await busy.decide({ decision: "hide", reason: "x" });
+    expect(r.status).toBe(429);
+    expect(r.headers.get("Retry-After")).toBe("3600");
+    expect(busy.cfg.decide).not.toHaveBeenCalled();
   });
 
   it("refuses no sign-in, an expired one and anyone who isn't a contributor, without reading the database", async () => {
@@ -469,16 +536,38 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
     for (const bad of [undefined, "", "nope", "{}", JSON.stringify([{ ...one, hash: "abc" }]), JSON.stringify([{ hash: one.hash }])]) expect(parseContributors(bad)).toBeNull();
   });
 
-  it("supabaseReviews.team: the queue from reported_reviews and the counts from course_review_summaries", async () => {
+  it("supabaseReviews.team: the queue, decisions and health for a maintainer; only counts and health for a viewer", async () => {
     const calls: string[] = [];
+    const bodies: Record<string, unknown> = {};
     const fetcher = vi.fn(async (url: string, init: RequestInit = {}) => {
-      calls.push(`${init.method ?? "GET"} ${url}`);
-      if (url.endsWith("/rpc/reported_reviews")) return new Response(JSON.stringify([QUEUED]));
+      calls.push(`${init.method ?? "GET"} ${url.replace("https://x.supabase.co/rest/v1/", "")}`);
+      const fn = url.split("/rpc/")[1];
+      if (fn) bodies[fn] = JSON.parse(String(init.body));
+      if (fn === "reported_reviews") return new Response(JSON.stringify([QUEUED]));
+      if (fn === "recent_decisions") return new Response(JSON.stringify([DECIDED]));
+      if (fn === "unchecked_report_count") return new Response("4");
+      if (fn === "nightly_starts") return new Response(JSON.stringify([START]));
+      if (fn === "old_sign_in_count") return new Response("1");
       return new Response(JSON.stringify([{ reviews: 3 }, { reviews: 2 }]));
     });
     const s = supabaseReviews("https://x.supabase.co", "k", fetcher as unknown as typeof fetch);
-    expect(await s.team()).toEqual({ approved: 5, courses: 2, queue: [QUEUED] });
-    expect(calls).toEqual(["POST https://x.supabase.co/rest/v1/rpc/reported_reviews", "GET https://x.supabase.co/rest/v1/course_review_summaries?select=reviews"]);
+    expect(await s.team(true)).toEqual({ approved: 5, courses: 2, waiting: 1, queue: [QUEUED], decisions: [DECIDED], starts: [START], old_sign_ins: 1 });
+    expect(calls.sort()).toEqual(["GET course_review_summaries?select=reviews", "POST rpc/nightly_starts", "POST rpc/old_sign_in_count", "POST rpc/recent_decisions", "POST rpc/reported_reviews"]);
+    expect(bodies.recent_decisions).toEqual({ n: 50 });
+    calls.length = 0;
+    expect(await s.team(false)).toEqual({ approved: 5, courses: 2, waiting: 4, queue: [], decisions: [], starts: [START], old_sign_ins: 1 });
+    // a viewer's answer never reads the queue, which holds the reviews' text
+    expect(calls).not.toContain("POST rpc/reported_reviews");
+    expect(calls).not.toContain("POST rpc/recent_decisions");
+  });
+
+  it("supabaseReviews.decide calls decide_review and accepts only its answers", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify("hidden")));
+    const s = supabaseReviews("https://x.supabase.co", "k", fetcher as unknown as typeof fetch);
+    expect(await s.decide(ID, "hide", "Spam", "netid2")).toBe("hidden");
+    expect(fetcher).toHaveBeenCalledWith("https://x.supabase.co/rest/v1/rpc/decide_review", expect.objectContaining({ body: JSON.stringify({ review_id: ID, decision: "hide", reason: "Spam", moderator: "netid2" }) }));
+    const odd = supabaseReviews("https://x.supabase.co", "k", (async () => new Response(JSON.stringify("maybe"))) as unknown as typeof fetch);
+    await expect(odd.decide(ID, "hide", "Spam", "netid2")).rejects.toThrow();
   });
 });
 

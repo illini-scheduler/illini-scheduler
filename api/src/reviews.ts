@@ -6,7 +6,7 @@
 // which needs the same sign-in, so one person can't hide a review alone).
 import { postProblems, REPORT_REASONS, reviewContactProblem, sortPlatforms, type ReviewPost } from "../../web/lib/reviews";
 import { filterComment } from "../../web/lib/wordfilter";
-import type { QueuedReview } from "../../web/lib/team";
+import type { Decision, NightlyStart, QueuedReview } from "../../web/lib/team";
 import type { Contributors } from "./team";
 
 /**
@@ -18,6 +18,8 @@ export type ReviewRow = ReviewPost & { reviewer: string; flagged?: boolean };
 export type StoreResult = "posted" | "duplicate" | "too_many" | "invalid";
 /** What public.report_review answers. */
 export type ReportResult = "reported" | "hidden" | "not_found" | "too_many";
+/** What public.decide_review answers (#458). */
+export type DecideResult = "approved" | "hidden" | "deleted" | "not_found" | "invalid";
 
 /** The signed-in student, from their access token: Supabase Auth's user id and their verified address. */
 export type Student = { id: string; email: string };
@@ -46,8 +48,16 @@ export type ReviewConfig = {
   hashKey: string;
   /** false when this address has posted or reported too often (limit.ts); no limit when left out */
   limit?: (key: string) => boolean;
-  /** the contributors' page (GET /v1/team, D127): how many reviews show, and the queue; 503 when left out */
-  team?: () => Promise<TeamDb>;
+  /**
+   * the contributors' page (GET /v1/team, D127): how many reviews show and wait, and the health checks; with
+   * `moderate` (a maintainer or an owner, #460) also the queue with each review's text and the last decisions. 503
+   * when left out.
+   */
+  team?: (moderate: boolean) => Promise<TeamDb>;
+  /** a maintainer's decision on a reported review (public.decide_review, #458); 503 when left out */
+  decide?: (id: string, decision: string, reason: string, moderator: string) => Promise<DecideResult>;
+  /** false when this address has made too many decisions (30 an hour, #458); no limit when left out */
+  decideLimit?: (key: string) => boolean;
   /** how many reviews have a report nobody has checked (GET /v1/reviews/waiting, #476); 503 when left out */
   waiting?: () => Promise<number>;
   /** who may open the contributors' page: the CONTRIBUTORS and CONTRIBUTOR_HASH_KEY secrets (api/src/team.ts, D149.2) */
@@ -55,8 +65,11 @@ export type ReviewConfig = {
 
 };
 
-/** What the database tells the contributors' page: counts and the queue, never a reviewer's or reporter's hash. */
-export type TeamDb = { approved: number; courses: number; queue: QueuedReview[] };
+/**
+ * What the database tells the contributors' page: counts, the queue and the last decisions (empty for a viewer), the
+ * nightly starter's last starts and how many sign-ins the cleanup missed. Never a reviewer's or reporter's hash.
+ */
+export type TeamDb = { approved: number; courses: number; waiting: number; queue: QueuedReview[]; decisions: Decision[]; starts: NightlyStart[]; old_sign_ins: number };
 
 /** Only addresses at the university count. */
 export const ILLINOIS = /^[^@\s]+@illinois\.edu$/i;
@@ -79,6 +92,7 @@ function serviceHeaders(serviceKey: string): Record<string, string> {
 
 const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid"]);
 const REPORT = new Set<string>(["reported", "hidden", "not_found", "too_many"]);
+const DECIDE = new Set<string>(["approved", "hidden", "deleted", "not_found", "invalid"]);
 
 const isRows = (x: unknown): x is MyRows => {
   const r = x as MyRows | null;
@@ -121,7 +135,7 @@ export function fromIllinoisTenant(u: AuthUser): boolean {
 }
 
 /** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */
-export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> & { team: () => Promise<TeamDb>; waiting: () => Promise<number> } {
+export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> & { team: (moderate: boolean) => Promise<TeamDb>; waiting: () => Promise<number>; decide: NonNullable<ReviewConfig["decide"]> } {
   const base = projectUrl.replace(/\/+$/, "");
   const call = async (fn: string, args: unknown): Promise<unknown> => {
     const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
@@ -154,14 +168,33 @@ export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher:
       if (typeof out === "number" && Number.isInteger(out)) return out;
       throw new Error("delete_my_rows gave an unexpected answer");
     },
-    team: async () => {
-      const queue = await call("reported_reviews", {});
-      const res = await fetcher(`${base}/rest/v1/course_review_summaries?select=reviews`, { headers: serviceHeaders(serviceKey) });
-      if (!res.ok) throw new Error(`course_review_summaries answered ${res.status}`);
-      const rows = (await res.json()) as { reviews?: unknown }[];
-      if (!Array.isArray(queue) || !Array.isArray(rows)) throw new Error("the team overview gave an unexpected answer");
-      return { approved: rows.reduce((n, r) => n + (Number(r.reviews) || 0), 0), courses: rows.length, queue: queue as QueuedReview[] };
+    team: async (moderate) => {
+      // a viewer's answer never reads a review's text: only the count of those waiting
+      const [queue, decisions, waiting, starts, old, rows] = await Promise.all([
+        moderate ? call("reported_reviews", {}) : [],
+        moderate ? call("recent_decisions", { n: 50 }) : [],
+        moderate ? null : call("unchecked_report_count", {}),
+        call("nightly_starts", { n: 20 }),
+        call("old_sign_in_count", {}),
+        fetcher(`${base}/rest/v1/course_review_summaries?select=reviews`, { headers: serviceHeaders(serviceKey) }).then(async (res) => {
+          if (!res.ok) throw new Error(`course_review_summaries answered ${res.status}`);
+          return (await res.json()) as { reviews?: unknown }[];
+        }),
+      ]);
+      if (!Array.isArray(queue) || !Array.isArray(decisions) || !Array.isArray(starts) || !Array.isArray(rows)) throw new Error("the team overview gave an unexpected answer");
+      const n = moderate ? queue.length : waiting;
+      if (typeof n !== "number" || !Number.isInteger(n) || typeof old !== "number" || !Number.isInteger(old)) throw new Error("the team overview gave an unexpected answer");
+      return {
+        approved: rows.reduce((t, r) => t + (Number(r.reviews) || 0), 0),
+        courses: rows.length,
+        waiting: n,
+        queue: queue as QueuedReview[],
+        decisions: decisions as Decision[],
+        starts: starts as NightlyStart[],
+        old_sign_ins: old,
+      };
     },
+    decide: async (id, decision, reason, moderator) => (await rpc("decide_review", { review_id: id, decision, reason, moderator }, DECIDE)) as DecideResult,
     waiting: async () => {
       const out = await call("unchecked_report_count", {});
       if (typeof out === "number" && Number.isInteger(out) && out >= 0) return out;

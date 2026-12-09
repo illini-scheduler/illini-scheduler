@@ -16,7 +16,7 @@ import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, t
 import { DEPARTURE_CACHE_MS, MTD_CREDIT, type DepartureAnswer, type DepartureChecker } from "../../web/lib/departures";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
 import { cisUrl } from "../../web/lib/format";
-import type { TeamAccess, TeamOverview } from "../../web/lib/team";
+import { canModerate, DECISIONS, roleOf, type DecisionResult, type TeamAccess, type TeamOverview } from "../../web/lib/team";
 import { contributorFor } from "./team";
 
 export type ApiOptions = {
@@ -218,7 +218,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/reviews/waiting", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/reviews/waiting", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /v1/team/reviews/{id}/decision", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -550,8 +550,9 @@ const ROUTES: Route[] = [
     },
   },
   {
-    // The contributors' page (D127, D149.2): only a contributor's sign-in gets the database's counts and the review
-    // queue. Anyone else's sign-in is kept, as it is for Your data, and gets a 403.
+    // The contributors' page (D127, D149.2): only a contributor's sign-in gets the database's counts and health checks.
+    // The queue, with each review's text, and the last decisions go to a maintainer or an owner only (#460, D152.3); a
+    // viewer gets the number waiting. Anyone else's sign-in is kept, as it is for Your data, and gets a 403.
     method: "GET",
     path: /^\/v1\/team$/,
     limited: true,
@@ -562,14 +563,58 @@ const ROUTES: Route[] = [
       if (!reviews?.team || !reviews.contributors?.list.length) return error(503, "The contributors' page isn't set up on this server yet.");
       const c = await contributorFor(reviews.contributors, t.email);
       if (!c) return error(403, "This page is for Illini Scheduler's contributors. Ask a maintainer to add your address.");
+      const role = roleOf(c.role);
+      const moderate = canModerate(role);
       let db;
       try {
-        db = await reviews.team();
+        db = await reviews.team(moderate);
       } catch {
         return meFailed("team overview");
       }
-      const body: TeamOverview = { email: t.email, handle: c.handle, role: c.role, version, reviews: { approved: db.approved, courses: db.courses, waiting: db.queue.length, queue: db.queue } };
+      const body: TeamOverview = {
+        email: t.email,
+        handle: c.handle,
+        role,
+        version,
+        reviews: { approved: db.approved, courses: db.courses, waiting: db.waiting, queue: moderate ? db.queue : [], decisions: moderate ? db.decisions : [] },
+        health: { starts: db.starts, old_sign_ins: db.old_sign_ins },
+      };
       return json(body, 200, NO_STORE);
+    },
+  },
+  {
+    // A maintainer's or owner's decision on a reported review (#458, D152.1): public.decide_review with the
+    // contributor's handle from CONTRIBUTORS as the moderator, never the address. The review's text and the reason are
+    // never logged.
+    method: "POST",
+    path: /^\/v1\/team\/reviews\/([0-9a-f-]{36})\/decision$/,
+    limited: true,
+    access: "contributor",
+    run: async ({ request, reviews, match }) => {
+      const t = await signedIn(request, reviews, "to decide on a review");
+      if (t instanceof Response) return t;
+      if (!reviews?.decide || !reviews.contributors?.list.length) return error(503, "Deciding on reviews isn't set up on this server yet.");
+      const c = await contributorFor(reviews.contributors, t.email);
+      if (!c) return error(403, "This page is for Illini Scheduler's contributors. Ask a maintainer to add your address.");
+      if (!canModerate(roleOf(c.role))) return error(403, "Your role is viewer: only a maintainer or an owner can decide on reviews.");
+      const body = await readBody(request);
+      if (!body.ok) return body.res;
+      const input = parse(body.text) as { decision?: unknown; reason?: unknown } | null;
+      const decision = typeof input?.decision === "string" && (DECISIONS as readonly string[]).includes(input.decision) ? input.decision : null;
+      if (!decision) return error(400, `Give a decision: one of ${DECISIONS.join(", ")}.`);
+      const reason = typeof input?.reason === "string" ? input.reason.trim() : "";
+      if (reason.length < 1 || reason.length > 500) return error(400, "Give a reason of 1 to 500 characters.");
+      if (reviews.decideLimit && !reviews.decideLimit(caller(request))) return error(429, "Too many decisions from this address: 30 an hour. Try again later.", { "Retry-After": "3600" });
+      let out;
+      try {
+        out = await reviews.decide(match[1], decision, reason, c.handle);
+      } catch {
+        return meFailed("decision");
+      }
+      if (out === "not_found") return error(404, "There's no such review: someone may have deleted it already.");
+      if (out === "invalid") return error(503, "Your handle in CONTRIBUTORS isn't a GitHub handle, so the decision can't be kept. Ask the owner to fix the list.");
+      const res: DecisionResult = { result: out };
+      return json(res, 200, NO_STORE);
     },
   },
   {

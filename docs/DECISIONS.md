@@ -3185,6 +3185,26 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   public `GET /v1/reviews/waiting`, which answers only the number its issue already shows, so it needs no account
   token. `tools/test_rulesets.py` checks every workflow.
 
+## The contributors' page moderates and watches (2026-12-09, #457, #458, #459, #460, #461)
+
+- **D152.1 Decisions come from the page, under the contributor's handle.** `POST /v1/team/reviews/{id}/decision` calls
+  `public.decide_review` with the service key and the handle from `CONTRIBUTORS` as the moderator, so the history names
+  a GitHub handle and never an address. 30 decisions an hour per address is far over a real queue and stops a stolen
+  sign-in from clearing it in seconds. The SQL editor stays as the fallback.
+- **D152.2 Two or more reports within an hour is a mass-reporting signal.** `reported_reviews` now also gives
+  `last_reported`; the page warns when every waiting report came within an hour of the first. It only warns: the
+  maintainer still decides.
+- **D152.3 Three roles, enforced by the API.** `owner`, `maintainer` and `viewer`, amending D127, where every
+  contributor saw everything. A viewer's answer never reads the queue, so the review text isn't sent; an unknown role
+  is a viewer, the least, and `moderator` is read as `maintainer`. The Supabase links show for the owner only.
+- **D152.4 Red means no 204 from GitHub in 26 hours.** The data read starts once a day; 26 hours leaves 2 hours for a
+  late start before the card turns red. GitHub's answers are copied from `net._http_response` every 15 minutes because
+  it keeps them 6 hours; notes older than 30 days are deleted. Any sign-in older than 2 hours is red, since the hourly
+  cleanup deletes them at 2 hours. Email, phone or anonymous sign-in turned on is red (#463).
+- **D152.5 The Work card reads GitHub in the browser, 10 minutes at a time.** No token and no server: each answer is
+  kept in `sessionStorage` for 10 minutes, at most 10 pull requests' checks are read, and the card says when GitHub
+  refuses (60 unsigned requests an hour per address).
+
 ## The status check started by the database (2026-12-09)
 
 - **D153 The database starts the status check every 30 minutes.** The site showed data from 2026-12-05 until
@@ -3193,15 +3213,3 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   `private.start_workflow` as D128 starts the nightly runs, passing the hour it is in Champaign so it is always due. The
   GitHub schedule stays as the backup. `status.yml`'s check job now reads `main` as it is when the job runs, not when
   the run was started, so a run that waited behind another can't write over that one's change.
-
-## What waits on someone, on the contributors' page (2026-12-09, #461)
-
-- **D154 The Work card reads GitHub in the browser and keeps each answer 10 minutes.** The card shows open
-  `priority: critical` and `priority: high` issues in both repositories (one search, critical first, then oldest),
-  open pull requests that aren't drafts with their checks (oldest first) and the last CI run on `main`
-  (`web/lib/work.ts`). It asks GitHub's public API without a sign-in, like the Workflows card, so no token reaches the
-  site. That allows 60 requests an hour per address (the search, 10 a minute), and one load costs 4 plus one per pull
-  request, so each answer that worked is kept for 10 minutes under one `sessionStorage` key,
-  `illini-scheduler:github:v1`, which the privacy page lists as this tab only; a 403 or 429 is never kept and the card
-  says GitHub refused. A check run counts as failed for `failure`, `timed_out`, `action_required` or
-  `startup_failure`.

@@ -270,8 +270,15 @@ only queue it, so three accounts can't take down a fair review (#468, D149.4). A
 report checked within 2 days. `review-checks.yml` keeps one issue, "Reviews waiting for a check: N", open while any
 wait (it holds only the number) and closes it when none do. Whoever sees it first takes the queue.
 
-**Deciding**, in the dashboard's SQL editor, as the project's owner. Put your own name (letters, digits, `-` or `_`) as
-the last argument, so the decision is kept under it:
+**Deciding**, on the contributors' page, as a maintainer or the owner (#458): each review in the Reviews card has a
+reason box and Approve, Hide and Delete buttons (Delete asks to confirm). The page sends
+`POST /v1/team/reviews/{id}/decision`, which calls `public.decide_review` with your handle from `CONTRIBUTORS` as the
+moderator, never your address; 30 decisions an hour per address. Each item says how long it has waited, its reports
+and their reasons, and warns when 2 or more reports came within an hour (mass reporting, #468). The last 50 decisions
+(`public.recent_decisions`, no comment or hash) show under the queue.
+
+If the page can't decide, use the dashboard's SQL editor, as the project's owner. Put your own name (letters, digits,
+`-` or `_`) as the last argument, so the decision is kept under it:
 
 ```sql
 -- the queue: reviews with a report nobody has checked, oldest first (no hashes)
@@ -385,14 +392,29 @@ bad or expired token, 403 a token without Actions: write, 404 a repository the t
 `/contributors/` (D127) shows a contributor, after an Illinois sign-in, the status file, where the build's and the
 latest export's terms came from, the review database's counts and queue, the last run of each workflow
 (`WORKFLOWS` in `web/lib/team.ts`, from GitHub's public API in the contributor's browser), what waits on someone
-(urgent issues, pull requests and their checks, and CI on `main`, in `web/lib/work.ts`, each answer kept 10 minutes,
-#461, D154) and links to the Supabase dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
+(urgent issues, pull requests and their checks, and CI on `main`, in `web/lib/team.ts`, each answer kept 10 minutes,
+#461, D152.5) and links to the Supabase dashboard. The counts and the queue come from `GET /v1/team`, which checks the sign-in like `GET /v1/me`, then
 checks the keyed hash (HMAC-SHA-256 with the function secret `CONTRIBUTOR_HASH_KEY`) of the lower-case address
 against the function secret `CONTRIBUTORS`, and answers 403 to anyone else (keeping their sign-in). The site asks
 `GET /v1/team/access` whether to show the page's link; the list is never in the site's code, so nobody can test an
 address against it offline (#464, D149.2). Without `CONTRIBUTORS` the page answers 503. It reads `public.reported_reviews()` and `public.course_review_summaries` with
-the service key; it never returns a reviewer's or reporter's hash. Decisions on the queue are still made in the SQL
-editor (Moderating reviews).
+the service key; it never returns a reviewer's or reporter's hash. Decisions are made on the page (Moderating reviews).
+
+**Roles** (#460, D152.3), the third value of each line of the list: `owner` (everything, including the Supabase
+links), `maintainer` (also the queue with each review's text, and the decision buttons) or `viewer` (the status, the
+data, the workflows, the health checks and how many reviews wait, never a review's text). The API enforces it: a
+viewer's `GET /v1/team` has an empty `queue` and `decisions`, and the decision route answers 403. The script refuses
+any other role, and a handle that isn't a GitHub handle.
+
+**Health** (#459): the Health card is red when the nightly starter had no 204 from GitHub in the last 26 hours
+(`public.nightly_starts`, from `private.nightly_starts`, which `private.start_workflow` fills and the
+`note-start-answers` job completes every 15 minutes from `net._http_response`, which keeps answers only 6 hours; no
+token is kept), when any sign-in is older than 2 hours (`public.old_sign_in_count`), when Supabase Auth's public
+settings have email, phone or anonymous sign-in on, or when the API's version isn't the site's.
+
+**Work** (#461): the Work card reads GitHub's public API in the contributor's browser: open `priority: critical` and
+`priority: high` issues in both repositories, open pull requests that aren't drafts with their checks, and `main`'s
+last CI run. Each answer is kept in `sessionStorage` for 10 minutes, since unsigned requests get 60 an hour.
 
 Supabase never shows a secret's value again, so the key and the list are set together, from your own computer. Write
 the list in a file outside the repository, one line per contributor: `netid@illinois.edu, github-handle, role`. Then:

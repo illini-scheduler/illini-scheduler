@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+
+const SITE_VERSION = (JSON.parse(readFileSync(path.join(process.cwd(), "package.json"), "utf8")) as { version: string }).version;
 
 // The contributors' page (D127), with the API, GitHub and the data branch mocked. The API decides who may see it; the
 // header asks GET /v1/team/access whether to show the page's link (D149.2).
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const EMAIL = "netid2@illinois.edu";
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const TOKEN = `${b64({ alg: "HS256" })}.${b64({ email: EMAIL, exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
@@ -19,47 +23,54 @@ const QUEUED = {
   reasons: ["Spam or fake"],
   reports: 1,
   first_reported: "2026-12-05T12:00:00Z",
+  last_reported: "2026-12-05T12:00:00Z",
 };
-
+const BURST = { ...QUEUED, id: "7a2c9b63-69d5-4b18-8a54-2c1e6c9b3e22", subject: "MATH", number: "221", comment: "Reported three times at once.", reports: 3, last_reported: "2026-12-05T12:20:00Z" };
+const DECIDED = { subject: "STAT", number: "107", term: "2026-fa", decision: "approve", reason: "Not spam", moderator: "someone", reports: 1, decided_at: "2026-12-04T12:00:00Z" };
+const ISSUE = { number: 7, title: "The site is down", html_url: "https://github.com/illini-scheduler/illini-scheduler/issues/7", created_at: "2026-12-01T00:00:00Z" };
+const PULL = { number: 9, title: "Fix the thing", html_url: "https://github.com/illini-scheduler/illini-scheduler/pull/9", created_at: "2026-12-02T00:00:00Z", draft: false, head: { sha: "abc" } };
 const RUNS = { workflow_runs: [{ status: "completed", conclusion: "success", html_url: "https://github.com/x/runs/1", created_at: "2026-12-05T10:00:00Z", event: "schedule" }] };
-const URGENT = {
-  items: [
-    {
-      number: 462,
-      title: "Security: fix what the December 2026 review found",
-      html_url: "https://github.com/illini-scheduler/illini-scheduler/issues/462",
-      repository_url: "https://api.github.com/repos/illini-scheduler/illini-scheduler",
-      labels: [{ name: "priority: high" }],
-      created_at: "2026-12-08T00:00:00Z",
-    },
-  ],
-};
-const PULL = { number: 12, title: "Rollover for Fall 2027", html_url: "https://github.com/illini-scheduler/data/pull/12", draft: false, user: { login: "someone" }, head: { sha: "b".repeat(40) }, created_at: "2026-12-07T00:00:00Z" };
 
-/** GitHub's public API: the search, the pull request lists and their checks for the Work card (#461), runs for the rest. */
-async function mockGitHub(page: Page, refuse = false) {
-  await page.route("https://api.github.com/**", (route) => {
-    const url = new URL(route.request().url());
-    if (url.pathname === "/search/issues") return refuse ? route.fulfill({ status: 403, json: { message: "API rate limit exceeded" } }) : route.fulfill({ json: URGENT });
-    if (url.pathname === "/repos/illini-scheduler/data/pulls") return route.fulfill({ json: [PULL] });
-    if (url.pathname.endsWith("/pulls")) return route.fulfill({ json: [] });
-    if (url.pathname.endsWith("/check-runs")) return route.fulfill({ json: { check_runs: [{ status: "completed", conclusion: "failure" }] } });
-    return route.fulfill({ json: RUNS });
-  });
-}
-
-async function mock(page: Page, status: 200 | 403) {
+type Mock = { status?: 200 | 403; role?: string; version?: string; github?: "ok" | "refused" };
+async function mock(page: Page, { status = 200, role = "maintainer", version, github = "ok" }: Mock = {}) {
+  const moderate = role !== "viewer";
+  const body = {
+    email: EMAIL,
+    handle: "netid2",
+    role,
+    version: version ?? SITE_VERSION,
+    reviews: { approved: 12, courses: 4, waiting: 2, queue: moderate ? [QUEUED, BURST] : [], decisions: moderate ? [DECIDED] : [] },
+    // the nightly starter got a 204 an hour ago: green; one sign-in the cleanup missed: red
+    health: { starts: [{ started_at: new Date(Date.now() - 3_600_000).toISOString(), repo: "illini-scheduler/data", workflow: "nightly.yml", outcome: "started", status: 204 }], old_sign_ins: 1 },
+  };
   await page.route("**/functions/v1/api/v1/team", (route) =>
     route.request().method() === "OPTIONS"
       ? route.fulfill({ status: 204, headers: CORS })
       : status === 200
-        ? route.fulfill({ json: { email: EMAIL, version: "0.0.0", reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED] } }, headers: CORS })
+        ? route.fulfill({ json: body, headers: CORS })
         : route.fulfill({ status: 403, json: { error: { status: 403, message: "This page is for Illini Scheduler's contributors." } }, headers: CORS }),
+  );
+  await page.route("**/functions/v1/api/v1/team/reviews/*/decision", (route) =>
+    route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: { result: "hidden" }, headers: CORS }),
+  );
+  await page.route("**/auth/v1/settings", (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fulfill({ status: 204, headers: CORS })
+      : route.fulfill({ json: { external: { google: true, azure: true, email: false, phone: false, anonymous_users: false } }, headers: CORS }),
   );
   await page.route("**/functions/v1/api/v1/team/access", (route) =>
     route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: { contributor: status === 200 }, headers: CORS }),
   );
-  await mockGitHub(page);
+  await page.route("https://api.github.com/**", (route) => {
+    const url = route.request().url();
+    if (url.includes("/issues?")) {
+      if (github === "refused") return route.fulfill({ status: 403, json: { message: "API rate limit exceeded" } });
+      return route.fulfill({ json: url.includes("illini-scheduler/illini-scheduler/") && url.includes("critical") ? [ISSUE] : [] });
+    }
+    if (url.includes("/pulls?")) return route.fulfill({ json: url.includes("illini-scheduler/illini-scheduler/") ? [PULL] : [] });
+    if (url.includes("/check-runs")) return route.fulfill({ json: { check_runs: [{ status: "completed", conclusion: "failure" }] } });
+    return route.fulfill({ json: RUNS });
+  });
   await page.route("https://raw.githubusercontent.com/illini-scheduler/data/site-data/meta.json", (route) => route.fulfill({ status: 404, body: "" }));
   await page.route("https://raw.githubusercontent.com/illini-scheduler/illini-scheduler/main/status/status.json", (route) => route.fulfill({ status: 404, body: "" }));
 }
@@ -67,7 +78,7 @@ const signIn = (page: Page) =>
   page.addInitScript(([token, email]) => sessionStorage.setItem("illini-scheduler:sign-in:v1", JSON.stringify({ token, email, expires: Date.now() + 3_600_000 })), [TOKEN, EMAIL]);
 
 test("signed out, the page asks you to sign in and comes back here", async ({ page }) => {
-  await mock(page, 200);
+  await mock(page);
   await page.goto("./contributors/");
   const out = page.getByTestId("team-signed-out");
   await expect(out.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", /\/sign-in\/\?back=%2Fcontributors%2F$/);
@@ -75,7 +86,7 @@ test("signed out, the page asks you to sign in and comes back here", async ({ pa
 });
 
 test("someone who isn't a contributor gets the API's answer, keeps their sign-in, and has no Contributors link", async ({ page }) => {
-  await mock(page, 403);
+  await mock(page, { status: 403 });
   await signIn(page);
   await page.goto("./contributors/");
   await expect(page.getByTestId("team-refused")).toContainText("for Illini Scheduler's contributors");
@@ -86,53 +97,27 @@ test("someone who isn't a contributor gets the API's answer, keeps their sign-in
 });
 
 test("a contributor sees the status, the data, the review queue, the workflows and the links", async ({ page }) => {
-  await mock(page, 200);
+  await mock(page);
   await signIn(page);
   await page.goto("./contributors/");
   const dash = page.getByTestId("team-dashboard");
   await expect(dash).toContainText(`Signed in as ${EMAIL}`);
-  await expect(page.getByTestId("team-reviews")).toContainText("12 reviews show, on 4 courses. 1 review waits for a check.");
-  await expect(page.getByTestId("team-queue").locator("li")).toHaveCount(1);
+  await expect(dash).toContainText("(netid2, maintainer)");
+  await expect(page.getByTestId("team-reviews")).toContainText("12 reviews show, on 4 courses. 2 reviews wait for a check; the oldest has waited");
+  await expect(page.getByTestId("queue-item")).toHaveCount(2);
   await expect(page.getByTestId("team-queue")).toContainText("A comment someone reported.");
   await expect(page.getByTestId("team-data")).toContainText("On the site");
   await expect(page.getByTestId("team-data")).toContainText("The site-data branch couldn't be read.");
   await expect(page.getByTestId("team-workflows").getByText("Passed").first()).toBeVisible();
-  await expect(dash.getByRole("link", { name: /Supabase project/ })).toHaveAttribute("href", /supabase\.com\/dashboard\/project\//);
+  // the Supabase links are the owner's (#460)
+  await expect(dash.getByRole("link", { name: /Supabase project/ })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(/undefined|NaN/);
   await page.getByTestId("account-button").click();
   await expect(page.getByTestId("contributors-link")).toBeVisible();
 });
 
-test("the Work card shows urgent issues, waiting pull requests with their checks and CI on main (#461)", async ({ page }) => {
-  await mock(page, 200);
-  await signIn(page);
-  await page.goto("./contributors/");
-  const work = page.getByTestId("team-work");
-  await expect(work.getByTestId("team-work-main")).toContainText(/CI on main:\s*Passed/);
-  await expect(work.getByTestId("team-work-urgent").getByRole("link")).toHaveText("#462 Security: fix what the December 2026 review found");
-  await expect(work.getByTestId("team-work-prs")).toContainText("Checks fail");
-  await expect(work.getByTestId("team-work-prs").getByRole("link")).toHaveText("data#12 Rollover for Fall 2027");
-  await expect(work.getByTestId("team-work-refused")).toHaveCount(0);
-});
-
-test("the Work card says when GitHub refuses, and keeps answers for 10 minutes (#461)", async ({ page }) => {
-  await mock(page, 200);
-  await mockGitHub(page, true);
-  await signIn(page);
-  await page.goto("./contributors/");
-  const work = page.getByTestId("team-work");
-  await expect(work.getByTestId("team-work-refused")).toContainText("60 an hour");
-  await expect(work).toContainText("Couldn't read the issues.");
-  await expect(work.getByTestId("team-work-prs")).toContainText("data#12");
-  const asked: string[] = [];
-  page.on("request", (r) => r.url().includes("/pulls") && asked.push(r.url()));
-  await page.reload();
-  await expect(work.getByTestId("team-work-prs")).toContainText("data#12");
-  expect(asked).toEqual([]);
-});
-
 test("the page shows nothing inside another site's frame (#466)", async ({ page }) => {
-  await mock(page, 200);
+  await mock(page);
   await signIn(page);
   await page.goto("./");
   await page.setContent(`<iframe src="${new URL("./contributors/", page.url()).href}" width="800" height="600"></iframe>`);
@@ -155,4 +140,86 @@ test("the Plan menu opens with a click, marks the current page, and closes with 
   await panel.getByRole("link", { name: "Degree checklist" }).click();
   await expect(page).toHaveURL(/\/degree\/$/);
   await expect(panel).toBeHidden();
+});
+
+test("a maintainer decides on a reported review from the page, and it moves to the history (#458)", async ({ page }) => {
+  await mock(page);
+  await signIn(page);
+  const sent: unknown[] = [];
+  page.on("request", (r) => r.url().endsWith("/decision") && r.method() === "POST" && sent.push(r.postDataJSON()));
+  await page.goto("./contributors/");
+  const items = page.getByTestId("queue-item");
+  await expect(items).toHaveCount(2);
+  // the signals: three reports within 20 minutes look like mass reporting
+  await expect(items.nth(1).getByTestId("burst")).toContainText("All 3 reports came within an hour");
+  await expect(items.nth(0).getByTestId("burst")).toHaveCount(0);
+  const first = items.nth(0);
+  await expect(first.getByRole("button", { name: "Hide" })).toBeDisabled();
+  await first.getByLabel("Reason").fill("Spam");
+  await first.getByRole("button", { name: "Hide" }).click();
+  await expect(page.getByTestId("decided")).toHaveText("Hidden: CS 124, Fall 2026.");
+  await expect(items).toHaveCount(1);
+  await expect(page.getByTestId("team-decisions").locator("li").first()).toContainText("Hidden CS 124, Fall 2026 by netid2");
+  expect(sent).toEqual([{ decision: "hide", reason: "Spam" }]);
+  // delete asks to confirm first, on the page, not in a browser dialog
+  const last = items.nth(0);
+  await last.getByLabel("Reason").fill("Abuse");
+  await last.getByRole("button", { name: "Delete" }).click();
+  await expect(last.getByRole("button", { name: "Confirm delete" })).toBeVisible();
+  expect(sent).toHaveLength(1);
+  await last.getByRole("button", { name: "Confirm delete" }).click();
+  await expect(items).toHaveCount(0);
+  expect(sent).toEqual([{ decision: "hide", reason: "Spam" }, { decision: "delete", reason: "Abuse" }]);
+});
+
+test("a viewer sees the counts but no review text and no moderation buttons (#460)", async ({ page }) => {
+  await mock(page, { role: "viewer" });
+  await signIn(page);
+  await page.goto("./contributors/");
+  await expect(page.getByTestId("team-who")).toContainText("(netid2, viewer)");
+  await expect(page.getByTestId("team-reviews")).toContainText("2 reviews wait for a check.");
+  await expect(page.getByTestId("viewer-note")).toBeVisible();
+  await expect(page.getByTestId("queue-item")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Approve|Hide|Delete/ })).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("A comment someone reported.");
+});
+
+test("an owner gets the Supabase links", async ({ page }) => {
+  await mock(page, { role: "owner" });
+  await signIn(page);
+  await page.goto("./contributors/");
+  await expect(page.getByTestId("team-dashboard").getByRole("link", { name: /Supabase project/ })).toHaveAttribute("href", /supabase\.com\/dashboard\/project\//);
+});
+
+test("the Health card shows red for what's wrong and green for what works (#459)", async ({ page }) => {
+  await mock(page, { version: "0.0.1" });
+  await signIn(page);
+  await page.goto("./contributors/");
+  const health = page.getByTestId("team-health");
+  await expect(health.locator("li")).toHaveCount(4);
+  await expect(health.locator('li[data-state="ok"]').filter({ hasText: "Nightly starter" })).toBeVisible();
+  await expect(health.locator('li[data-state="bad"]').filter({ hasText: "1 sign-in is older than 2 hours" })).toBeVisible();
+  await expect(health.locator('li[data-state="ok"]').filter({ hasText: "Only Google and Microsoft sign-in are on" })).toBeVisible();
+  await expect(health.locator('li[data-state="bad"]').filter({ hasText: "The API is 0.0.1" })).toBeVisible();
+});
+
+test("the Work card shows urgent issues, waiting pull requests and main, and says when GitHub refuses (#461)", async ({ page }) => {
+  await mock(page);
+  await signIn(page);
+  await page.goto("./contributors/");
+  const work = page.getByTestId("team-work");
+  await expect(work.getByTestId("work-issues")).toContainText("illini-scheduler#7 The site is down");
+  await expect(work.getByTestId("work-issues")).toContainText("critical");
+  await expect(work.getByTestId("work-pulls")).toContainText("illini-scheduler#9 Fix the thing");
+  await expect(work.getByTestId("work-pulls")).toContainText("checks failed");
+  await expect(work.getByTestId("work-main")).toContainText("CI passed");
+  await expect(work.getByTestId("work-refused")).toHaveCount(0);
+});
+
+test("the Work card says GitHub refused when it does", async ({ page }) => {
+  await mock(page, { github: "refused" });
+  await signIn(page);
+  await page.goto("./contributors/");
+  await expect(page.getByTestId("work-refused")).toContainText("60 an hour");
+  await expect(page.getByTestId("team-work")).toContainText("No open critical or high priority issues.");
 });
