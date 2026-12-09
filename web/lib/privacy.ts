@@ -31,6 +31,12 @@ export const STORED: Stored[] = [
     where: "Signing in",
     tab: true,
   },
+  {
+    key: "illini-scheduler:github:v1",
+    what: "Public GitHub answers (issues, pull requests, workflow runs) for 10 minutes, so the page asks GitHub less. This tab only",
+    where: "Contributors' page",
+    tab: true,
+  },
 ];
 
 /**

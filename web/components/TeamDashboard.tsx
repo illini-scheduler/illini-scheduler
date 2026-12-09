@@ -228,7 +228,7 @@ function WorkCard() {
   const [work, setWork] = useState<Work | null>(null);
   useEffect(() => {
     let gone = false;
-    loadWork({ storage: sessionStorage }).then((w) => !gone && setWork(w));
+    loadWork().then((w) => !gone && setWork(w));
     return () => {
       gone = true;
     };
