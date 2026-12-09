@@ -21,6 +21,33 @@ const QUEUED = {
   first_reported: "2026-12-05T12:00:00Z",
 };
 
+const RUNS = { workflow_runs: [{ status: "completed", conclusion: "success", html_url: "https://github.com/x/runs/1", created_at: "2026-12-05T10:00:00Z", event: "schedule" }] };
+const URGENT = {
+  items: [
+    {
+      number: 462,
+      title: "Security: fix what the December 2026 review found",
+      html_url: "https://github.com/illini-scheduler/illini-scheduler/issues/462",
+      repository_url: "https://api.github.com/repos/illini-scheduler/illini-scheduler",
+      labels: [{ name: "priority: high" }],
+      created_at: "2026-12-08T00:00:00Z",
+    },
+  ],
+};
+const PULL = { number: 12, title: "Rollover for Fall 2027", html_url: "https://github.com/illini-scheduler/data/pull/12", draft: false, user: { login: "someone" }, head: { sha: "b".repeat(40) }, created_at: "2026-12-07T00:00:00Z" };
+
+/** GitHub's public API: the search, the pull request lists and their checks for the Work card (#461), runs for the rest. */
+async function mockGitHub(page: Page, refuse = false) {
+  await page.route("https://api.github.com/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/search/issues") return refuse ? route.fulfill({ status: 403, json: { message: "API rate limit exceeded" } }) : route.fulfill({ json: URGENT });
+    if (url.pathname === "/repos/illini-scheduler/data/pulls") return route.fulfill({ json: [PULL] });
+    if (url.pathname.endsWith("/pulls")) return route.fulfill({ json: [] });
+    if (url.pathname.endsWith("/check-runs")) return route.fulfill({ json: { check_runs: [{ status: "completed", conclusion: "failure" }] } });
+    return route.fulfill({ json: RUNS });
+  });
+}
+
 async function mock(page: Page, status: 200 | 403) {
   await page.route("**/functions/v1/api/v1/team", (route) =>
     route.request().method() === "OPTIONS"
@@ -32,9 +59,7 @@ async function mock(page: Page, status: 200 | 403) {
   await page.route("**/functions/v1/api/v1/team/access", (route) =>
     route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: { contributor: status === 200 }, headers: CORS }),
   );
-  await page.route("https://api.github.com/**", (route) =>
-    route.fulfill({ json: { workflow_runs: [{ status: "completed", conclusion: "success", html_url: "https://github.com/x/runs/1", created_at: "2026-12-05T10:00:00Z", event: "schedule" }] } }),
-  );
+  await mockGitHub(page);
   await page.route("https://raw.githubusercontent.com/illini-scheduler/data/site-data/meta.json", (route) => route.fulfill({ status: 404, body: "" }));
   await page.route("https://raw.githubusercontent.com/illini-scheduler/illini-scheduler/main/status/status.json", (route) => route.fulfill({ status: 404, body: "" }));
 }
@@ -76,6 +101,34 @@ test("a contributor sees the status, the data, the review queue, the workflows a
   await expect(page.locator("body")).not.toContainText(/undefined|NaN/);
   await page.getByTestId("account-button").click();
   await expect(page.getByTestId("contributors-link")).toBeVisible();
+});
+
+test("the Work card shows urgent issues, waiting pull requests with their checks and CI on main (#461)", async ({ page }) => {
+  await mock(page, 200);
+  await signIn(page);
+  await page.goto("./contributors/");
+  const work = page.getByTestId("team-work");
+  await expect(work.getByTestId("team-work-main")).toContainText(/CI on main:\s*Passed/);
+  await expect(work.getByTestId("team-work-urgent").getByRole("link")).toHaveText("#462 Security: fix what the December 2026 review found");
+  await expect(work.getByTestId("team-work-prs")).toContainText("Checks fail");
+  await expect(work.getByTestId("team-work-prs").getByRole("link")).toHaveText("data#12 Rollover for Fall 2027");
+  await expect(work.getByTestId("team-work-refused")).toHaveCount(0);
+});
+
+test("the Work card says when GitHub refuses, and keeps answers for 10 minutes (#461)", async ({ page }) => {
+  await mock(page, 200);
+  await mockGitHub(page, true);
+  await signIn(page);
+  await page.goto("./contributors/");
+  const work = page.getByTestId("team-work");
+  await expect(work.getByTestId("team-work-refused")).toContainText("60 an hour");
+  await expect(work).toContainText("Couldn't read the issues.");
+  await expect(work.getByTestId("team-work-prs")).toContainText("data#12");
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/pulls") && asked.push(r.url()));
+  await page.reload();
+  await expect(work.getByTestId("team-work-prs")).toContainText("data#12");
+  expect(asked).toEqual([]);
 });
 
 test("the page shows nothing inside another site's frame (#466)", async ({ page }) => {
