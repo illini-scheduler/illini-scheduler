@@ -3148,3 +3148,39 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D150.2 The sign-in, Your data and contributors pages refuse to show in a frame.** `frame-ancestors` only works as a
   header, so `FrameGuard` shows a link to open the page in its own tab instead of the page when `window.top` isn't
   the page itself.
+
+## The second security pass (2026-12-08, #470, #472, #473, #475, #476)
+
+- **D151.1 What a student enters stays after `#`.** The degree checklist and the schedule builder kept taken courses,
+  AP, IB and test scores, CRNs and rules in the query string, so every load sent them to GitHub Pages, and same-origin
+  requests carried them in the Referer header (#475). They now live after `#` (`web/lib/linkstate.ts`), written with
+  `history.replaceState`; the MCP server's `open_on_site` links use `#` too. A `?` link from before is read once and
+  moved behind `#`, and is read until 2027-12-01 (LIMITATIONS). Opening another share link in the same tab changes only
+  the fragment, which doesn't load the page again, so a `hashchange` the page didn't make reloads it. An anchor
+  (`#sections`) and the old-site handover (`#old-site=`) aren't state.
+- **D151.2 6 schedule builds a minute, 1 second each, 10 minutes of memory.** One build could use about 1.5 s of CPU,
+  so one address at 60 requests a minute could use 90 CPU-seconds a minute of a shared free function (#472). The
+  hosted API and MCP server allow 6 builds a minute per address, search for at most 1 second (the site's builder, on
+  the student's own computer, keeps 1.5 s), and answer the same courses and rules from memory for 10 minutes or until
+  `built_at` changes. A search that stops early says what to tighten. `locked_crns`, `blocked_times` and `days_off`
+  take at most 20, 30 and 7 items.
+- **D151.3 Links from the data go only to https addresses on known hosts.** `rmp.url`, the degree's `source`, the
+  sample sequence and course map, a rule's `source` and the credit tables' `source` come from scraped pages; a
+  `javascript:` address there would run on the site when clicked (#473). `safeHref` in `web/lib/format.ts` allows only
+  `https:` on `illinois.edu` and its subdomains, or `www.ratemyprofessors.com`, with no user name; `DataLink` shows the
+  words as plain text otherwise. GitHub run links on the contributors' page must be on `github.com`.
+- **D151.4 The site deploys only the files it reads.** GitHub Pages serves every file in `web/public/data/` on the
+  site's origin, which holds the sign-in, so an `.html` file or an XHTML `.xml` file on the `site-data` branch could
+  run script there (#470). `tools/site_data_check.py`, run by `tools/site-data.sh` before the data replaces the old
+  copy, allows only top-level `.json`, `course/<SUBJECT>/<n>.json`, `degrees/<id>.json` and the seat feeds
+  `feeds/<SUBJECT>/<n>.xml`; no symlinks, hidden files or executable bits; every JSON file parses; every feed is a
+  plain `<rss>` document with no DOCTYPE, entity, stylesheet, script or XHTML, SVG, MathML or XSLT namespace; and the
+  file count and size stay within 20% of 14,511 files and 58.9 MB (the 2026-12-08 export), raised on purpose when the
+  export grows. A new kind of file in the data repository needs a line here first.
+- **D151.5 No job with a deploy or publish secret installs packages.** `npm ci` runs every dependency's install
+  scripts, and an install script can leave a file or a `PATH` entry a later step runs (#476). `api.yml`'s deploy job
+  now takes the test job's bundle; `release.yml` builds both tarballs in a `pack` job with no secret and read-only
+  permissions, and the jobs that publish install nothing; only the `npm` job has `id-token: write`, for trusted
+  publishing with provenance, after which `NPM_TOKEN` is deleted. `review-checks.yml` reads the count from the new
+  public `GET /v1/reviews/waiting`, which answers only the number its issue already shows, so it needs no account
+  token. `tools/test_rulesets.py` checks every workflow.

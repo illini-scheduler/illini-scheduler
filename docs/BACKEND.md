@@ -22,7 +22,8 @@ under Deploying.
 | `POST /v1/schedules` | The schedule builder, up to 10 courses (MCP `build_schedules`) |
 | `GET /v1/seats/{term}/{subject}/{number}` | One course's seats, read from its Course Explorer page when asked, cached 2 minutes (MCP `check_seats`, #410) |
 | `POST /v1/reviews` | A course review from the Reviews page, with a Google sign-in at @illinois.edu (#132) |
-| `POST /v1/reviews/{id}/report` | Report a review; the third report hides it |
+| `POST /v1/reviews/{id}/report` | Report a review; three reports of a personal attack or a named person hide it |
+| `GET /v1/reviews/waiting` | How many reviews have a report nobody has checked: only the number (#476) |
 | `POST /mcp` | The MCP server over Streamable HTTP |
 
 Arguments and answers: [API.md](API.md#http-api) and `/v1/openapi.json`.
@@ -141,15 +142,25 @@ environment) and the value pasted at the prompt, never in an issue or a chat.
 
 | Secret | Where | What it is | Read by |
 | --- | --- | --- | --- |
-| `SUPABASE_ACCESS_TOKEN` | Actions secret | A personal access token of the project account | `api.yml`, `database.yml`, `review-checks.yml` |
+| `SUPABASE_ACCESS_TOKEN` | Actions secret | A personal access token of the project account | `api.yml`'s `deploy` job, `database.yml` |
 | `SUPABASE_DB_PASSWORD` | Actions secret | The database password of `gdohyixadwipbmeennlt` | `database.yml` |
-| `NPM_TOKEN` | Actions secret | A token of the project account's npm account | `release.yml`, publishing to npm |
+| `NPM_TOKEN` | Actions secret, to delete | A token of the project account's npm account, used only until npm trusted publishing is set up (below) | `release.yml`'s `npm` job |
 | `STATUS_DEPLOY_KEY` | `status` environment, `main` only | The write deploy key titled `status.yml` (D140) | `status.yml`'s `publish` job |
 | `RELEASE_DEPLOY_KEY` | `release` environment, `main` only | The write deploy key titled `release.yml` (D145) | `release.yml`'s `tag` job |
 | `SITE_DATA_DEPLOY_KEY` | illini-scheduler/data, `site-data` environment, `main` only | That repository's write deploy key titled `nightly.yml` (D147) | Its `nightly.yml`'s `publish` job |
 | `REVIEWER_HASH_KEY` | Supabase function secret | 32 random bytes, made once by `api.yml` (above) | The API |
 | `github_actions_token` | Supabase Vault | A fine-grained GitHub token, Actions: read and write ([Starting the nightly runs](#starting-the-nightly-runs)) | The pg_cron jobs |
 | Google and Microsoft client secrets | Supabase Auth, Sign In / Providers | From Google Cloud and Azure ([Google](#google-sign-in-set-up-once), [Microsoft](#microsoft-sign-in-set-up-once-390)) | Sign-in for reviews |
+
+No job that holds one of these runs `npm ci`, `npm install`, `npx` or `pip install`, whose packages' install scripts
+could read or misuse it (#476, D151.5): `api.yml`'s `deploy` job takes the test job's bundle, `release.yml`'s `npm`
+and `release` jobs take the `pack` job's tarballs, and `review-checks.yml` reads `GET /v1/reviews/waiting` with no
+secret. `tools/test_rulesets.py` fails when a job does.
+
+**npm trusted publishing, once.** On npmjs.com, signed in as the project account: the `illini-scheduler-mcp` package,
+Settings, Trusted Publisher, GitHub Actions, organization `illini-scheduler`, repository `illini-scheduler`, workflow
+`release.yml`, no environment. After the next release reaches npm with provenance, delete the token:
+`gh secret delete NPM_TOKEN`, and revoke it on npmjs.com.
 
 `SUPABASE_PROJECT_REF` is an Actions variable, not a secret. There are no organization secrets: no secret is needed by
 more than one repository, and illini-scheduler/data has only `SITE_DATA_DEPLOY_KEY` (2026-12-08). A secret two repositories need
@@ -171,11 +182,13 @@ Measured on the 2026-11-25 data, once the files are in memory:
 | `/v1/seats/{term}/{subject}/{number}` | a few ms to parse the page; up to 8 s waiting on Course Explorer, which uses no CPU |
 | `/v1/geneds` | about 13 ms |
 | `/v1/courses?q=` | 30 to 50 ms |
-| `POST /v1/schedules`, 5 courses | about 500 ms; up to about 1.5 s with 6 |
+| `POST /v1/schedules`, 5 courses | about 500 ms; at most about 1.2 s with 10 (below) |
 
-The first request in a new instance also parses the files it reads (`search.json` alone takes about 14 ms). All of it
-fits under 2 s except, possibly, a schedule with close to the 10-course maximum; Supabase stops that request with an
-error, and the caller can try fewer courses.
+The first request in a new instance also parses the files it reads (`search.json` alone takes about 14 ms). A
+schedule build searches for at most 1 second (`BUILD_BUDGET_MS` in `mcp/src/tools.ts`) and each "which lock rules
+everything out" retry for 0.1 s, then answers with the best schedules found and a warning naming what to tighten
+(#472). Each address gets 6 builds a minute (`BUILDS_PER_MINUTE`, answered with 429), and the same courses and rules
+are answered from memory for 10 minutes. `locked_crns` takes up to 20 CRNs, `blocked_times` 30 and `days_off` 7.
 
 ## The database
 

@@ -47,8 +47,17 @@ update this page in the same pull request.
   are empty here, the schedule whole or as extra plans (up to 10), and never seat alerts or watched sections, which
   the site no longer has (#409). It only works in the browser the data was saved in, and only by opening an old link.
   GitHub answers those links with status 404 before the page redirects, so search engines drop them.
-- **The HTTP API is on a free plan.** It allows 60 requests a minute from one address, and a schedule with close to
-  10 courses can run past the free plan's 2 s of CPU and fail (docs/BACKEND.md, Limits). The JSON files have no limit.
+- **The HTTP API is on a free plan.** It allows 60 requests a minute from one address, and 6 schedule builds
+  (`POST /v1/schedules` and `build_schedules` together). A build searches for at most 1 second: with many large courses
+  it shows the best schedules found by then and says so (`search_stopped_early`), and the site's own builder may find
+  a better one (docs/BACKEND.md, Limits). The JSON files have no limit.
+- **Old share links still work, until 2027-12-01.** Since #475 the degree checklist and the schedule builder keep what
+  you entered after `#` in the address, which browsers never send to a server. A link from before, with it after `?`,
+  opens the same page and moves it behind `#`; that first load still sent it to GitHub Pages, as every load did before.
+  After 2027-12-01 `?` links may stop being read.
+- **Links from the data go only to known sites.** A catalog, sample-sequence, course-map, credit-table or Rate My
+  Professors link shows as plain text unless it's an `https` address on `illinois.edu` (or a subdomain) or
+  `www.ratemyprofessors.com` (#473).
 - **Rebuilt once a day.** The site rebuilds nightly at 09:00 UTC from the data read in the same run.
 
 ## Seats
