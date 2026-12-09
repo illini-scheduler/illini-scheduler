@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-09T16:19:15Z",
+  "updated_at": "2026-12-09T17:13:25Z",
   "banner": {
     "level": "maintenance",
     "text": "Course data is being refreshed and should be up to date by about 11:30am Central. Until then, check Course Explorer before registering.",
@@ -42,6 +42,11 @@
       "auto": null,
       "quiet": false,
       "updates": [
+        {
+          "at": "2026-12-09T17:13:25Z",
+          "status": "identified",
+          "text": "Reading Course Explorer is taking longer than planned. The refreshed course data should be on the site by about 1:30pm Central. Until then it's from December 5: check Course Explorer before registering."
+        },
         {
           "at": "2026-12-09T16:19:15Z",
           "status": "investigating",
