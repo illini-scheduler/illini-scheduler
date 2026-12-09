@@ -119,7 +119,7 @@ jobs:
             echo "$V is already on GitHub Packages"; exit 0
           fi
           case "$V" in *-*) tag=next ;; *) tag=latest ;; esac
-          npm publish "out/illini-scheduler-illini-scheduler-mcp-$V.tgz" --registry "$reg" --tag "$tag"
+          npm publish "./out/illini-scheduler-illini-scheduler-mcp-$V.tgz" --registry "$reg" --tag "$tag"
 
   # Publishes the tarball to npm with provenance. The only job with `id-token: write`. Installs nothing.
   npm:
@@ -146,5 +146,5 @@ jobs:
           if [ "$(npm view "illini-scheduler-mcp@$V" version 2>/dev/null)" = "$V" ]; then echo "$V is already on npm"; exit 0; fi
           printf '%s\n' 11.5.1 "$(npm --version)" | sort -VC || { echo "::error::npm $(npm --version) is older than 11.5.1, which trusted publishing needs"; exit 1; }
           case "$V" in *-*) tag=next ;; *) tag=latest ;; esac
-          # publishing a tarball runs none of its scripts
-          npm publish "out/illini-scheduler-mcp-$V.tgz" --access public --provenance --tag "$tag"
+          # publishing a tarball runs none of its scripts; ./ so npm reads a file, not a GitHub "user/repo"
+          npm publish "./out/illini-scheduler-mcp-$V.tgz" --access public --provenance --tag "$tag"
