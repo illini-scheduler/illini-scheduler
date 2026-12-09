@@ -10,6 +10,13 @@ history).
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-09
+
+### Changed
+
+- The AI connector's npm package (`illini-scheduler-mcp`) is published straight from GitHub Actions with npm trusted
+  publishing: each version on npm shows the commit and workflow that built it, and no npm password or token exists.
+
 ## [0.25.0] - 2026-12-09
 
 ### Changed
@@ -863,7 +870,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.1...HEAD
+[0.25.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.23.0-beta.1...v0.24.0
 [0.23.0-beta.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.22.0...v0.23.0-beta.1
