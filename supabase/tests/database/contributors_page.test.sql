@@ -35,7 +35,7 @@ select is(
 insert into private.reviews (subject, number, term, hours, major, attendance, difficulty, again, quality, reviewer, status, comment)
 values ('ZZD', '101', '2026-fa', 5, true, 'required', 3, true, 4, encode(sha256('zzd'::bytea), 'hex'), 'approved', 'secret words');
 insert into private.review_reports (review_id, reason, reporter)
-select id, 'Spam or fake', 'r1' from private.reviews where subject = 'ZZD';
+select id, 'Spam or fake', repeat('1', 64) from private.reviews where subject = 'ZZD';
 select is((select reports from public.reported_reviews() where subject = 'ZZD'), 1, 'the queue has the reported review');
 select ok((select last_reported >= first_reported from public.reported_reviews() where subject = 'ZZD'), 'the queue says when the last report came');
 select is(public.decide_review((select public_id from private.reviews where subject = 'ZZD'), 'hide', 'Spam', 'someone'), 'hidden', 'a decision');
