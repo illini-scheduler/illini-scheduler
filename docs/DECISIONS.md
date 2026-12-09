@@ -3201,6 +3201,7 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   open pull requests that aren't drafts with their checks (oldest first) and the last CI run on `main`
   (`web/lib/work.ts`). It asks GitHub's public API without a sign-in, like the Workflows card, so no token reaches the
   site. That allows 60 requests an hour per address (the search, 10 a minute), and one load costs 4 plus one per pull
-  request, so each answer that worked is kept in `sessionStorage` for 10 minutes; a 403 or 429 is never kept and the
-  card says GitHub refused. A check run counts as failed for `failure`, `timed_out`, `action_required` or
+  request, so each answer that worked is kept for 10 minutes under one `sessionStorage` key,
+  `illini-scheduler:github:v1`, which the privacy page lists as this tab only; a 403 or 429 is never kept and the card
+  says GitHub refused. A check run counts as failed for `failure`, `timed_out`, `action_required` or
   `startup_failure`.

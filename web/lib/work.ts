@@ -7,7 +7,8 @@ import { lastRun, type LastRun } from "./team";
 const API = "https://api.github.com";
 export const REPOS = ["illini-scheduler/illini-scheduler", "illini-scheduler/data"] as const;
 export const CACHE_MS = 10 * 60 * 1000;
-const PREFIX = "illini-scheduler:github:v1:";
+/** One sessionStorage key holds every answer, by address; it's on the privacy page (lib/privacy.ts). */
+export const GITHUB_CACHE_KEY = "illini-scheduler:github:v1";
 
 /** Open `priority: critical` and `priority: high` issues in both repositories, oldest first (search API, 10 a minute). */
 export const URGENT_URL = `${API}/search/issues?${new URLSearchParams({
@@ -24,17 +25,33 @@ export const MAIN_URL = `${API}/repos/illini-scheduler/illini-scheduler/actions/
 /** A GitHub answer: its body, or whether GitHub refused (403 or 429, the rate limit) rather than failed. */
 export type Got = { ok: true; body: unknown } | { ok: false; refused: boolean };
 type Store = Pick<Storage, "getItem" | "setItem">;
+type Kept = Record<string, { at: number; body: unknown }>;
+
+/** This tab's sessionStorage, or null where there is none. */
+export function tabStorage(): Store | null {
+  try {
+    return typeof window === "undefined" ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+const fresh = (at: unknown, now: number) => typeof at === "number" && now - at >= 0 && now - at < CACHE_MS;
+
+function readKept(storage: Store | null): Kept {
+  try {
+    const kept = JSON.parse(storage?.getItem(GITHUB_CACHE_KEY) ?? "{}") as unknown;
+    return kept && typeof kept === "object" && !Array.isArray(kept) ? (kept as Kept) : {};
+  } catch {
+    return {}; // a broken entry is read again
+  }
+}
 
 /** GET a GitHub API address, from sessionStorage when it was read in the last 10 minutes. Only answers that worked are kept. */
 export async function getCached(url: string, opts: { fetcher?: typeof fetch; storage?: Store | null; now?: number } = {}): Promise<Got> {
   const { fetcher = fetch, storage = null, now = Date.now() } = opts;
-  const key = PREFIX + url;
-  try {
-    const kept = JSON.parse(storage?.getItem(key) ?? "null") as { at?: number; body?: unknown } | null;
-    if (kept && typeof kept.at === "number" && now - kept.at >= 0 && now - kept.at < CACHE_MS) return { ok: true, body: kept.body };
-  } catch {
-    // a broken entry is read again
-  }
+  const hit = readKept(storage)[url];
+  if (hit && fresh(hit.at, now)) return { ok: true, body: hit.body };
   let res: Response;
   try {
     res = await fetcher(url, { headers: { Accept: "application/vnd.github+json" } });
@@ -49,7 +66,9 @@ export async function getCached(url: string, opts: { fetcher?: typeof fetch; sto
     return { ok: false, refused: false };
   }
   try {
-    storage?.setItem(key, JSON.stringify({ at: now, body }));
+    // read again: other requests may have written since; old answers are dropped
+    const kept = Object.fromEntries(Object.entries(readKept(storage)).filter(([, v]) => fresh(v?.at, now)));
+    storage?.setItem(GITHUB_CACHE_KEY, JSON.stringify({ ...kept, [url]: { at: now, body } }));
   } catch {
     // storage full or off: the answer still shows
   }
@@ -109,6 +128,7 @@ export type Work = { urgent: UrgentIssue[] | null; prs: (WaitingPr & { checks: C
 
 /** Everything the Work card shows: one search, one list per repository, one check list per pull request and CI on `main`. */
 export async function loadWork(opts: { fetcher?: typeof fetch; storage?: Store | null; now?: number } = {}): Promise<Work> {
+  opts = { storage: tabStorage(), ...opts };
   let refused = false;
   const get = async (url: string) => {
     const g = await getCached(url, opts);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CACHE_MS, checksState, getCached, loadWork, MAIN_URL, pullsUrl, URGENT_URL, urgentIssues, waitingPrs } from "@/lib/work";
+import { CACHE_MS, checksState, getCached, GITHUB_CACHE_KEY, loadWork, MAIN_URL, pullsUrl, URGENT_URL, urgentIssues, waitingPrs } from "@/lib/work";
 
 // The Work card on the contributors' page (#461, D154).
 const SHA = "a".repeat(40);
@@ -95,6 +95,16 @@ describe("getCached", () => {
     await getCached("https://api.github.com/x", { fetcher, storage, now: CACHE_MS });
     expect(calls).toHaveLength(2);
   });
+  it("keeps every address under one key and drops old answers when it writes", async () => {
+    const storage = memory();
+    const { fetcher } = counting(200, { n: 1 });
+    await getCached("https://api.github.com/a", { fetcher, storage, now: 0 });
+    await getCached("https://api.github.com/b", { fetcher, storage, now: 1 });
+    expect([...storage.m.keys()]).toEqual([GITHUB_CACHE_KEY]);
+    expect(Object.keys(JSON.parse(storage.getItem(GITHUB_CACHE_KEY)!))).toEqual(["https://api.github.com/a", "https://api.github.com/b"]);
+    await getCached("https://api.github.com/c", { fetcher, storage, now: CACHE_MS + 0.5 });
+    expect(Object.keys(JSON.parse(storage.getItem(GITHUB_CACHE_KEY)!))).toEqual(["https://api.github.com/b", "https://api.github.com/c"]);
+  });
   it("says GitHub refused for 403 and 429, keeps nothing, and asks again next time", async () => {
     const storage = memory();
     for (const status of [403, 429]) {
@@ -109,7 +119,7 @@ describe("getCached", () => {
     expect(await getCached("https://api.github.com/z", { fetcher: counting(500).fetcher })).toEqual({ ok: false, refused: false });
     expect(await getCached("https://api.github.com/z", { fetcher: (async () => Promise.reject(new Error("offline"))) as unknown as typeof fetch })).toEqual({ ok: false, refused: false });
     const storage = memory();
-    storage.setItem("illini-scheduler:github:v1:https://api.github.com/z", "{not json");
+    storage.setItem(GITHUB_CACHE_KEY, "{not json");
     expect(await getCached("https://api.github.com/z", { fetcher: counting(200, [1]).fetcher, storage })).toEqual({ ok: true, body: [1] });
   });
 });
