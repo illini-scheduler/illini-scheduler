@@ -159,8 +159,8 @@ secret. `tools/test_rulesets.py` fails when a job does.
 **npm needs no secret.** `release.yml`'s `npm` job publishes with npm trusted publishing (set up on 2026-12-09): on
 npmjs.com, the `illini-scheduler-mcp` package's Settings, Trusted Publisher, is GitHub Actions, organization
 `illini-scheduler`, repository `illini-scheduler`, workflow `release.yml`, no environment. Renaming the workflow file
-breaks publishing until that setting matches. Nothing reads the old `NPM_TOKEN` secret: once 0.25.1 is on npm with
-provenance, delete it (`gh secret delete NPM_TOKEN`) and revoke the token on npmjs.com.
+breaks publishing until that setting matches. 0.25.1 was the first version published this way; the old `NPM_TOKEN`
+secret was deleted and the token revoked on 2026-12-09.
 
 `SUPABASE_PROJECT_REF` is an Actions variable, not a secret. There are no organization secrets: no secret is needed by
 more than one repository, and illini-scheduler/data has only `SITE_DATA_DEPLOY_KEY` (2026-12-08). A secret two repositories need
