@@ -55,9 +55,19 @@ def check_xml(text: str) -> str | None:
         return f"isn't XML ({e})"
     if root.tag != "rss":
         return f"its root is <{root.tag}>, not <rss>"
+    # Checked on the parsed tree too, since the text check can't see a namespace spelled with character references
+    # (`&#120;html`): the feeds use plain RSS 2.0, so any namespaced element or attribute, other than xml:lang and
+    # the like, and any on... attribute is refused.
     for el in root.iter():
-        if el.tag.rsplit("}", 1)[-1].lower() == "script":
+        if not isinstance(el.tag, str) or el.tag.startswith("{"):
+            return f"has a namespaced element <{el.tag}>"
+        if el.tag.lower() == "script":
             return "has a <script> element"
+        for name in el.attrib:
+            if name.startswith("{") and not name.startswith("{http://www.w3.org/XML/1998/namespace}"):
+                return f"has a namespaced attribute {name}"
+            if name.lower().startswith("on"):
+                return f"has an event attribute {name}"
     return None
 
 

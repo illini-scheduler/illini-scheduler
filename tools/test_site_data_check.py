@@ -45,6 +45,17 @@ def test_a_good_export_passes(tmp_path: Path) -> None:
         ("feeds/CS/128.xml", '<!DOCTYPE rss [<!ENTITY a "aaaa">]><rss>&a;</rss>', "<!DOCTYPE"),
         ("feeds/CS/129.xml", "<channel/>", "not <rss>"),
         ("feeds/CS/130.xml", "<rss><script/></rss>", "<script>"),
+        (
+            "feeds/CS/131.xml",
+            '<rss><x:img xmlns:x="http://www.w3.org/1999/&#120;html" src="a" onerror="alert(1)"/></rss>',
+            "namespaced element",
+        ),
+        (
+            "feeds/CS/132.xml",
+            '<rss><a xmlns:l="http://www.w3.org/1999/xlink" l:href="javascript:alert(1)"/></rss>',
+            "namespaced",
+        ),
+        ("feeds/CS/133.xml", '<rss><channel onload="alert(1)"/></rss>', "event attribute"),
         (".hidden.json", "{}", "not a file the site serves"),
     ],
 )
