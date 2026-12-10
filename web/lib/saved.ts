@@ -18,13 +18,88 @@ export type SyncKey = (typeof SYNC_KEYS)[number];
 /** One account's saved values, key by key. A key that isn't there wasn't set in any browser. */
 export type Snapshot = Partial<Record<SyncKey, string>>;
 
-/** The most an account keeps, as JSON: ten plans and a full checklist fit in about 20 KB. The database checks it too. */
-export const MAX_SAVED_BYTES = 100_000;
+/**
+ * The most an account keeps on the server, gzip-compressed (D154.6): 50 KB, so 10,000 full accounts fit in Supabase's
+ * free 500 MB. JSON plans shrink about 5 to 10 times, so this holds a few hundred KB of plans. The database checks it
+ * too. What doesn't fit stays in the browser only (lib/account.ts packForAccount).
+ */
+export const MAX_SAVED_BYTES = 50_000;
 
-/** What GET /v1/me/saved answers: the saved values and when they last changed, both null when nothing is saved. */
-export type SavedAnswer = { data: Snapshot | null; updated_at: string | null };
+/** The most the saved values may be unpacked, as JSON: a small packed upload that unpacks past this is refused. */
+export const MAX_UNPACKED_BYTES = 500_000;
 
-/** A PUT /v1/me/saved body, `{"data": {...}}`, checked: only SYNC_KEYS, each a string, MAX_SAVED_BYTES at most. */
+/**
+ * What GET /v1/me/saved answers: the saved values, when they last changed (both null when nothing is saved), and how
+ * many bytes the account takes on the server, compressed.
+ */
+export type SavedAnswer = { data: Snapshot | null; updated_at: string | null; bytes?: number };
+
+/** Every chunk of a stream as one array, or null past `max` bytes (the stream is then cancelled) or if it fails. */
+async function readAll(stream: ReadableStream<Uint8Array>, max: number): Promise<Uint8Array | null> {
+  const reader = stream.getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      n += value.length;
+      if (n > max) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      parts.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
+/** The saved values as the server keeps them: their JSON, gzip-compressed (CompressionStream, in browsers, Deno and Node). */
+export async function packSaved(s: Snapshot): Promise<Uint8Array> {
+  const stream = new Blob([JSON.stringify(s)]).stream().pipeThrough(new CompressionStream("gzip"));
+  return (await readAll(stream, Number.POSITIVE_INFINITY))!;
+}
+
+/** packSaved's bytes back as JSON text, or null when they aren't gzip or unpack past `max` bytes (a "zip bomb"). */
+export async function unpackSaved(bytes: Uint8Array, max = MAX_UNPACKED_BYTES): Promise<string | null> {
+  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const out = await readAll(stream, max);
+  if (!out) return null;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(out);
+  } catch {
+    return null;
+  }
+}
+
+/** Bytes as base64, for JSON bodies and the database's `decode(..., 'base64')`. */
+export function toBase64(b: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** base64 back to bytes, or null when it isn't base64. Line breaks (Postgres adds them) are ignored. */
+export function fromBase64(t: string): Uint8Array | null {
+  try {
+    const s = atob(t.replace(/\s+/g, ""));
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/** A PUT /v1/me/saved body's values, `{"data": {...}}`, checked: only SYNC_KEYS, each a string, MAX_UNPACKED_BYTES at most. */
 export function checkSaved(body: unknown): { ok: true; data: Snapshot } | { ok: false; message: string } {
   const data = (body as { data?: unknown } | null)?.data;
   if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, message: 'The body must be {"data": {...}}, the saved values by key.' };
@@ -34,7 +109,7 @@ export function checkSaved(body: unknown): { ok: true; data: Snapshot } | { ok: 
     if (typeof v !== "string") return { ok: false, message: `${k} must be a string, as the browser stores it.` };
     out[k as SyncKey] = v;
   }
-  if (new TextEncoder().encode(JSON.stringify(out)).length > MAX_SAVED_BYTES) return { ok: false, message: `Saved data is limited to ${MAX_SAVED_BYTES / 1000} KB.` };
+  if (new TextEncoder().encode(JSON.stringify(out)).length > MAX_UNPACKED_BYTES) return { ok: false, message: `Saved data is limited to ${MAX_UNPACKED_BYTES / 1000} KB unpacked.` };
   return { ok: true, data: out };
 }
 

@@ -217,10 +217,14 @@ settings (#151):
   (`web/lib/backend.ts`), and the gen-ed finder reads every row of `course_review_summaries` once a visit for its
   Student reviews column (#133).
 - `private.saved_data` (#153, D154): one row per account, `account` (an HMAC-SHA256 of `account:` and the address,
-  keyed with `REVIEWER_HASH_KEY`, so it can't be matched to `reviewer`), `data` (a JSON object of browser storage key
-  to the string the browser keeps, only the keys in `SYNC_KEYS` in `web/lib/saved.ts`, at most 100,000 bytes) and
-  `updated_at`. `public.my_saved(who)`, `public.save_mine(who, body)` and `public.delete_saved(who)` read, replace and
-  delete it; only the service role runs them, through `GET`, `PUT` and `DELETE /v1/me/saved`.
+  keyed with `REVIEWER_HASH_KEY`, so it can't be matched to `reviewer`), `packed` (the gzip of a JSON object of browser
+  storage key to the string the browser keeps, only the keys in `SYNC_KEYS` in `web/lib/saved.ts`, at most 50,000
+  bytes, D154.6), `data` (the same uncompressed, only for rows saved before 2026-12-11, until their next save) and
+  `updated_at`. `public.my_saved(who)`, `public.save_packed(who, packed)` and `public.delete_saved(who)` read, replace
+  and delete it; only the service role runs them, through `GET`, `PUT` and `DELETE /v1/me/saved`. The API unpacks every
+  upload (at most 500,000 bytes unpacked) to check its keys before saving. At 50 KB each, 10,000 full accounts take
+  500 MB, the free plan's database; most take a few KB. To see the total:
+  `select count(*), pg_size_pretty(sum(octet_length(packed))) from private.saved_data;`.
 
 ### Google sign-in (set up once)
 

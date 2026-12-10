@@ -65,7 +65,7 @@ async function setup(who: Student | null) {
     forget: vi.fn(async () => {}),
     mine: vi.fn(async () => ({ reviews: [], reports: [], deletions: [], columns: { reviews: [], review_reports: [], review_deletions: [] } })),
     deleteMine: vi.fn(async () => 0),
-    saved: { read: vi.fn(async () => ({ data: null, updated_at: null })), save: vi.fn(async () => "2026-12-11T00:00:00Z"), remove: vi.fn(async () => 0) },
+    saved: { read: vi.fn(async () => ({ data: null, packed: null, updated_at: null, bytes: 0 })), save: vi.fn(async () => "2026-12-11T00:00:00Z"), remove: vi.fn(async () => 0) },
     team: vi.fn(async () => ({ approved: 0, courses: 0, waiting: 0, queue: [], decisions: [], starts: [], old_sign_ins: 0 })),
     decide: vi.fn(async () => "approved" as const),
     hashKey: "k",

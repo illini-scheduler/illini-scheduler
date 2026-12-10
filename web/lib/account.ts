@@ -4,10 +4,12 @@
 // The first time a tab syncs, the browser's copy and the account's are merged, never overwritten (mergeSnapshots).
 // After that, a change on one side is copied to the other; a change on both since the last sync is merged again.
 // Before the first sign-in the student agrees to what's kept (the notice on the sign-in page, NOTICE_KEY).
+// What's sent is gzip-compressed, and an account keeps 50 KB of it at most (D154.6): plans that don't fit stay in this
+// browser only (packForAccount), and the tab remembers which, so taking the account's copy never deletes them.
 import { API_URL } from "./backend";
 import { decodeState, EMPTY, encodeState, sameState, type MyState } from "./mycourses";
 import { cleanName, MAX_PLANS, newId, readPlans, uniqueName, type Plan, type PlanStore, type Plans } from "./plans";
-import { SYNC_KEYS, type SavedAnswer, type Snapshot, type SyncKey } from "./saved";
+import { MAX_SAVED_BYTES, packSaved, SYNC_KEYS, toBase64, type SavedAnswer, type Snapshot, type SyncKey } from "./saved";
 export { hideNotice, KEPT_IN_WORDS, NOTICE_KEY, noticeHidden } from "./saved";
 import { SYNC_RECORD_KEY } from "./session";
 
@@ -117,8 +119,11 @@ export function applySnapshot(store: Pick<Storage, "setItem" | "removeItem">, s:
   if (typeof window !== "undefined") window.dispatchEvent(new StorageEvent("storage", { key: null }));
 }
 
-/** What this tab last saved: the account's `updated_at` then, and the browser's values then. */
-type SyncRecord = { at: string | null; fp: string; dropped: number };
+/**
+ * What this tab last saved: the account's `updated_at` then, the browser's values then, and the ids of the plans that
+ * didn't fit in the account and stayed in this browser only (`local`).
+ */
+type SyncRecord = { at: string | null; fp: string; dropped: number; local?: string[] };
 
 function readRecord(tab: Pick<Storage, "getItem">): SyncRecord | null {
   try {
@@ -137,9 +142,56 @@ export function changedSinceSync(store: Pick<Storage, "getItem">, tab: Pick<Stor
 /** How many plans from this browser didn't fit in the account at the last sync (MAX_PLANS). */
 export const droppedAtSync = (tab: Pick<Storage, "getItem">) => readRecord(tab)?.dropped ?? 0;
 
+/** A snapshot's plans exactly as saved (not readPlans, which fills the active plan in from the live cart), or null. */
+function savedPlans(s: Snapshot): Plans | null {
+  try {
+    const p = JSON.parse(s[PLANS] ?? "null") as Plans | null;
+    return p && typeof p.active === "string" && Array.isArray(p.plans) && p.plans.every((x) => x && typeof x.id === "string") ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+/** How many of this browser's plans are kept here only, because the account was full at the last sync (D154.6). */
+export const localOnlyAtSync = (tab: Pick<Storage, "getItem">) => readRecord(tab)?.local?.length ?? 0;
+
+/**
+ * What to send the account (D154.6): the values gzip-compressed, at most MAX_SAVED_BYTES. When they don't fit, plans
+ * are left out from the last one back until they do; the active plan, the schedule, My courses and the settings always
+ * go. `local`: the ids of the plans left out, which stay in this browser only. Not ok when even that doesn't fit.
+ */
+export async function packForAccount(
+  data: Snapshot,
+  max = MAX_SAVED_BYTES,
+): Promise<{ ok: true; packed: Uint8Array; sent: Snapshot; local: string[] } | { ok: false; message: string }> {
+  let packed = await packSaved(data);
+  if (packed.length <= max) return { ok: true, packed, sent: data, local: [] };
+  const all = savedPlans(data) ?? { active: "", plans: [] };
+  const keep = [...all.plans];
+  const local: string[] = [];
+  for (let i = keep.length - 1; i >= 0; i--) {
+    if (keep[i].id === all.active) continue;
+    local.unshift(keep[i].id);
+    keep.splice(i, 1);
+    const sent: Snapshot = { ...data, [PLANS]: JSON.stringify({ active: all.active, plans: keep }) };
+    packed = await packSaved(sent);
+    if (packed.length <= max) return { ok: true, packed, sent, local };
+  }
+  return { ok: false, message: `Your current plan and settings are over ${max / 1000} KB even compressed, so they're kept in this browser only.` };
+}
+
+/** The account's values with this browser's plans that were kept here only (`ids`) put back, so taking them loses none. */
+export function withLocalOnly(server: Snapshot, local: Snapshot, ids: string[]): Snapshot {
+  const theirs = savedPlans(server);
+  if (!ids.length || !theirs) return server;
+  const mine = (savedPlans(local)?.plans ?? []).filter((p) => ids.includes(p.id));
+  const plans = [...theirs.plans, ...mine.filter((p) => !theirs.plans.some((x) => x.id === p.id))].slice(0, MAX_PLANS);
+  return { ...server, [PLANS]: JSON.stringify({ active: theirs.active, plans }) };
+}
+
 /**
  * How long a tab waits before syncing again after `failures` failed syncs in a row: 30 seconds, doubling to 10
- * minutes at most, so a failing save (the server down, more than 100 KB) never turns every open tab into a request
+ * minutes at most, so a failing save (the server down, over the limit) never turns every open tab into a request
  * every few seconds (D154.5).
  */
 export const retryDelay = (failures: number) => (failures <= 0 ? 0 : Math.min(30_000 * 2 ** (failures - 1), 600_000));
@@ -184,16 +236,18 @@ export async function syncNow(
   let data = local;
   let dropped = rec?.dropped ?? 0;
   if (serverChanged && localChanged) ({ data, dropped } = mergeSnapshots(server, local));
-  else if (serverChanged) data = server;
+  else if (serverChanged) data = withLocalOnly(server, local, rec?.local ?? []);
   if (fingerprint(data) !== fingerprint(local)) applySnapshot(store, data);
+  const pack = await packForAccount(data);
+  if (!pack.ok) return { ok: false, signIn: false, message: pack.message };
   let at = got.value.updated_at;
-  if (got.value.data === null || fingerprint(data) !== fingerprint(server)) {
-    const put = await api<{ updated_at: string }>("PUT", "/v1/me/saved", token, fetcher, { data });
+  if (got.value.data === null || fingerprint(pack.sent) !== fingerprint(server)) {
+    const put = await api<{ updated_at: string }>("PUT", "/v1/me/saved", token, fetcher, { packed: toBase64(pack.packed) });
     if (!put.ok) return put;
     at = put.value.updated_at;
   }
   try {
-    tab.setItem(SYNC_RECORD_KEY, JSON.stringify({ at, fp: fingerprint(data), dropped } satisfies SyncRecord));
+    tab.setItem(SYNC_RECORD_KEY, JSON.stringify({ at, fp: fingerprint(data), dropped, local: pack.local } satisfies SyncRecord));
   } catch {
     /* blocked: the next sync merges again, which changes nothing */
   }

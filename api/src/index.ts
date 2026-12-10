@@ -12,8 +12,8 @@ import type { Course, Meta } from "../../web/lib/types";
 import { openApi } from "./openapi";
 import { fromQuery } from "./query";
 import { courseProfs, REPORT_REASONS } from "../../web/lib/reviews";
-import { accountHash, checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
-import { checkSaved, MAX_SAVED_BYTES } from "../../web/lib/saved";
+import { accountHash, checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type StoredSaved, type Student } from "./reviews";
+import { checkSaved, fromBase64, MAX_SAVED_BYTES, MAX_UNPACKED_BYTES, packSaved, toBase64, unpackSaved, type SavedAnswer } from "../../web/lib/saved";
 import { DEPARTURE_CACHE_MS, MTD_CREDIT, type DepartureAnswer, type DepartureChecker } from "../../web/lib/departures";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
 import { cisUrl } from "../../web/lib/format";
@@ -180,8 +180,39 @@ function meFailed(step: string): Response {
   return error(503, "Your data couldn't be reached right now. Try again later.");
 }
 const NO_STORE = { "Cache-Control": "no-store" };
+
+/** The account's row as the site reads it (D154.6): the values unpacked, when they changed and how many bytes they take. */
+async function openSaved(s: StoredSaved): Promise<SavedAnswer> {
+  if (s.packed === null) return { data: s.data, updated_at: s.updated_at, bytes: s.bytes };
+  const bytes = fromBase64(s.packed);
+  const text = bytes && (await unpackSaved(bytes));
+  if (!text) throw new Error("saved data didn't unpack");
+  return { data: JSON.parse(text) as SavedAnswer["data"], updated_at: s.updated_at, bytes: s.bytes };
+}
+
+/**
+ * A PUT /v1/me/saved body as the bytes to store: `{"packed": base64}` (the site's: gzip of the values' JSON, D154.6),
+ * unpacked to check it, or `{"data": {...}}`, packed here. Either way only SYNC_KEYS, and MAX_SAVED_BYTES packed.
+ */
+async function savedBody(body: unknown): Promise<{ ok: true; packed: Uint8Array } | { ok: false; res: Response }> {
+  const tooBig = () => ({ ok: false as const, res: error(413, `An account keeps ${MAX_SAVED_BYTES / 1000} KB compressed at most. The site keeps what doesn't fit in your browser.`) });
+  const packedText = (body as { packed?: unknown } | null)?.packed;
+  if (typeof packedText === "string") {
+    const packed = fromBase64(packedText);
+    if (!packed || packed.length === 0) return { ok: false, res: error(400, "`packed` must be base64: the gzip of the saved values' JSON.") };
+    if (packed.length > MAX_SAVED_BYTES) return tooBig();
+    const text = await unpackSaved(packed);
+    if (text === null) return { ok: false, res: error(400, `\`packed\` isn't gzip, or unpacks past ${MAX_UNPACKED_BYTES / 1000} KB.`) };
+    const c = checkSaved({ data: parse(text) });
+    return c.ok ? { ok: true, packed } : { ok: false, res: error(400, c.message) };
+  }
+  const c = checkSaved(body);
+  if (!c.ok) return { ok: false, res: error(400, c.message) };
+  const packed = await packSaved(c.data);
+  return packed.length > MAX_SAVED_BYTES ? tooBig() : { ok: true, packed };
+}
 /** private.saved_data's columns (supabase/migrations/20261211000000_saved_data.sql), for Your data's column check. */
-const SAVED_COLUMNS = ["account", "data", "updated_at"];
+const SAVED_COLUMNS = ["account", "data", "packed", "updated_at"];
 
 /**
  * The signed-in @illinois.edu student's address, or the response that says why not: 503 without reviews set up, 401
@@ -475,7 +506,7 @@ const ROUTES: Route[] = [
       if (m instanceof Response) return m;
       let rows, saved;
       try {
-        [rows, saved] = await Promise.all([reviews!.mine(m.reviewer), reviews!.saved ? reviews!.saved.read(m.account) : null]);
+        [rows, saved] = await Promise.all([reviews!.mine(m.reviewer), reviews!.saved ? reviews!.saved.read(m.account).then(openSaved) : null]);
       } catch {
         return meFailed("read");
       }
@@ -523,14 +554,15 @@ const ROUTES: Route[] = [
       if (m instanceof Response) return m;
       if (!reviews!.saved) return error(503, "Saving to your account isn't set up on this server yet.");
       try {
-        return json(await reviews!.saved.read(m.account), 200, NO_STORE);
+        return json(await openSaved(await reviews!.saved.read(m.account)), 200, NO_STORE);
       } catch {
         return meFailed("saved read");
       }
     },
   },
   {
-    // replaces the account's saved values with the body's {"data": {...}} (the site merges first, web/lib/account.ts)
+    // replaces the account's saved values with the body's {"packed": base64} or {"data": {...}} (the site merges and
+    // packs first, web/lib/account.ts)
     method: "PUT",
     path: /^\/v1\/me\/saved$/,
     limited: true,
@@ -539,18 +571,18 @@ const ROUTES: Route[] = [
       const m = await me(request, reviews);
       if (m instanceof Response) return m;
       if (!reviews!.saved) return error(503, "Saving to your account isn't set up on this server yet.");
-      const body = await readBody(request, MAX_SAVED_BYTES + 1_000);
+      const body = await readBody(request, MAX_UNPACKED_BYTES + 1_000);
       if (!body.ok) return body.res;
-      const c = checkSaved(parse(body.text));
-      if (!c.ok) return error(400, c.message);
+      const s = await savedBody(parse(body.text));
+      if (!s.ok) return s.res;
       let at;
       try {
-        at = await reviews!.saved.save(m.account, c.data);
+        at = await reviews!.saved.save(m.account, toBase64(s.packed));
       } catch {
         return meFailed("save");
       }
-      if (at === null) return error(400, "The database didn't take that data. It's limited to 100 KB.");
-      return json({ updated_at: at }, 200, NO_STORE);
+      if (at === null) return error(400, `The database didn't take that data. It keeps ${MAX_SAVED_BYTES / 1000} KB compressed at most.`);
+      return json({ updated_at: at, bytes: s.packed.length }, 200, NO_STORE);
     },
   },
   {

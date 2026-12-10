@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 // Your data (#377, #379), with the review API mocked: sign in, the header says so, the page shows the rows as stored
@@ -27,8 +28,8 @@ type Backend = {
   deleted: string[];
   signedOut: string[];
   authorized: URL[];
-  /** the account's saved data (#153): what PUT /v1/me/saved last sent */
-  saved: { data: Record<string, string>; updated_at: string } | null;
+  /** the account's saved data (#153): what PUT /v1/me/saved last sent, unpacked, and its size packed (D154.6) */
+  saved: { data: Record<string, string>; updated_at: string; bytes: number } | null;
 };
 /** The mocked API for one page; pass another page's `shared` so two devices use one account. */
 async function backend(page: Page, external: Record<string, boolean> = { google: true }, shared?: Backend): Promise<Backend> {
@@ -61,7 +62,9 @@ async function backend(page: Page, external: Record<string, boolean> = { google:
     if (route.request().headers()["authorization"] !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, json: { error: { status: 401, message: "Sign in." } }, headers: CORS });
     const method = route.request().method();
     if (method === "PUT") {
-      b.saved = { data: route.request().postDataJSON().data, updated_at: new Date().toISOString() };
+      // the site sends the values gzip-compressed, as base64
+      const packed = Buffer.from(route.request().postDataJSON().packed as string, "base64");
+      b.saved = { data: JSON.parse(gunzipSync(packed).toString("utf8")), updated_at: new Date().toISOString(), bytes: packed.length };
       return route.fulfill({ json: { updated_at: b.saved.updated_at }, headers: CORS });
     }
     if (method === "DELETE") {
@@ -305,6 +308,8 @@ test("two devices signed in to one account see each other's plans after a reload
   await b.goto("./your-data/");
   await expect.poll(() => cartOf(b)).toBe("CS124");
   await expect(b.getByTestId("saved-data")).toContainText("illini-scheduler:cart:v1");
+  // stored compressed: a few hundred bytes of the 50 KB
+  await expect(b.getByTestId("saved-bytes")).toHaveText(/^0\.\d KB of 50 KB$/);
 
   // a change on the second device is saved a few seconds later, and the first has it after a reload
   await b.evaluate(() => localStorage.setItem("illini-scheduler:cart:v1", "CS124,MATH231"));

@@ -3219,7 +3219,7 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D154 Signing in saves a student's plans and settings to their account; the owner approved it.** Until now
   everything a student entered stayed in their browser. Now, while they're signed in, the keys in `SYNC_KEYS`
   (`web/lib/saved.ts`: plans, the cart, schedule rules, My courses, About you, score weights) are saved to one row of
-  `private.saved_data`, at most 100,000 bytes, exactly as the browser keeps them. The row is under an HMAC-SHA256 of
+  `private.saved_data`, exactly as the browser keeps them (compressed since D154.6). The row is under an HMAC-SHA256 of
   `account:` and the address, keyed with `REVIEWER_HASH_KEY`, so it can't be matched to the reviewer hash on reviews.
   Only the service role reads it, through `GET`, `PUT` and `DELETE /v1/me/saved`. Where a student lives, review drafts
   and hidden banners never go there. Sign-in stays Google or Microsoft with an Illinois address (D100, D125): #151's
@@ -3244,3 +3244,13 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   minutes at most (`retryDelay` in `web/lib/account.ts`), and stops once the API answers 401 or 403, until the tab
   signs in again. Without this, a save that keeps failing (the server down, more than 100 KB) sent a request and a
   sign-in check every 5 seconds from every open tab.
+- **D154.6 Saved data is compressed, 50 KB an account, and what doesn't fit stays in the browser.** Supabase's free
+  database is 500 MB, and 100 KB of uncompressed JSON an account would fill it at 5,000 students. The site now sends
+  the gzip of the values' JSON (`packSaved` in `web/lib/saved.ts`, the browser's own CompressionStream) and the
+  database keeps those bytes, at most 50,000, so 10,000 full accounts fit; plans shrink about 5 to 10 times, and most
+  accounts take a few KB. When they don't fit, plans are left out from the last one back (never the active one), and
+  the schedule, My courses and settings always go (`packForAccount` in `web/lib/account.ts`). The plans left out stay
+  in that browser only: the tab remembers their ids and puts them back when it takes the account's copy, and Your data
+  says how many. The API unpacks every upload with a 500 KB cap before saving, so a small upload that unpacks huge (a
+  "zip bomb") is refused and only `SYNC_KEYS` are ever stored. Rows saved before keep their uncompressed `data` until
+  their next save. Plans past 10 in a merge still aren't merged in, as in D154.3.

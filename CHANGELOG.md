@@ -10,6 +10,12 @@ history).
 
 ## [Unreleased]
 
+### Changed
+
+- What your account keeps is compressed, so it holds much more: up to 50 KB compressed, usually a few hundred KB of
+  plans. If your plans still don't fit, the ones that don't stay in this browser only, and Your data says how many and
+  how much of the 50 KB you use.
+
 ## [0.26.0] - 2026-12-10
 
 ### Added

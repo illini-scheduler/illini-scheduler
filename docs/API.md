@@ -909,9 +909,12 @@ differently from `reviewer`), `saved` (`{account, data, updated_at}` as stored, 
 column names). `DELETE /v1/me/reviews/{id}` deletes one review by the id `course_reviews` shows, `DELETE /v1/me` deletes
 every review, report and saved plan of yours, and each answers `{"deleted": n}`.
 
-`GET /v1/me/saved` (#153) answers `{"data", "updated_at"}`, both null when nothing is saved. `PUT /v1/me/saved` takes
-`{"data": {...}}`, an object of browser storage key to string with only the keys in `SYNC_KEYS` (`web/lib/saved.ts`),
-at most 100,000 bytes, replaces what's saved and answers `{"updated_at"}`; anything else is 400. `DELETE /v1/me/saved`
+`GET /v1/me/saved` (#153) answers `{"data", "updated_at", "bytes"}`: the values unpacked, both null when nothing is
+saved, and the bytes the account takes, compressed. `PUT /v1/me/saved` takes `{"packed": base64}`, the gzip of the
+values' JSON as the site sends it, or `{"data": {...}}`, which the API packs. The values are an object of browser
+storage key to string with only the keys in `SYNC_KEYS` (`web/lib/saved.ts`), at most 50,000 bytes compressed and
+500,000 unpacked (D154.6). It replaces what's saved and answers `{"updated_at", "bytes"}`; over 50,000 bytes is 413,
+anything else 400. `DELETE /v1/me/saved`
 answers `{"deleted": n}`. All three need the sign-in, and none is logged. These keep the sign-in; `POST /v1/me/signout` deletes it, and any sign-in older than two hours is
 deleted every hour (D105).
 
