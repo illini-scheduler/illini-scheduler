@@ -8,7 +8,9 @@ import { deletionMailto } from "@/lib/contact";
 import { fmtDate, termLabel } from "@/lib/format";
 import { RETIRED, STORED, storageFor, type Stored } from "@/lib/privacy";
 import { beginSignIn, forgetPublicReviews, takeSignIn } from "@/lib/reviews";
-import { deleteSaved, droppedAtSync, localOnlyAtSync } from "@/lib/account";
+import { bringBackOverflow, deleteSaved, forgetOverflow, localOnlyAtSync, readOverflow } from "@/lib/account";
+import { decodeCart } from "@/lib/cart";
+import type { Plan } from "@/lib/plans";
 import { MAX_SAVED_BYTES } from "@/lib/saved";
 import {
   deleteAllMine,
@@ -117,6 +119,56 @@ function DeleteAll({ onConfirm }: { onConfirm: () => Promise<void> }) {
   );
 }
 
+/**
+ * This browser's plans that didn't fit when it was merged with the account (more than 10 together, lib/account.ts
+ * OVERFLOW_KEY): kept here instead of lost, each with Bring back (when there's room) and Delete.
+ */
+function Overflow() {
+  const [plans, setPlans] = useState<Plan[]>(() => readOverflow(window.localStorage));
+  const [note, setNote] = useState<string | null>(null);
+  if (!plans.length) return null;
+  const courses = (p: Plan) => decodeCart(p.cart).map((c) => `${c.s} ${c.n}`).join(", ") || "no courses";
+  return (
+    <div className="space-y-2 text-sm" data-testid="overflow-plans">
+      <p role="note">
+        These plans from this browser didn&apos;t fit when it was merged with your account, which keeps 10 plans at most. They&apos;re kept here,
+        not in your account. Bring one back once you have room.
+      </p>
+      <ul>
+        {plans.map((p, i) => (
+          <li key={`${p.id}-${i}`} className="flex flex-wrap items-center gap-2 border-b border-line py-1">
+            <span>
+              <strong>{p.name}</strong>: {courses(p)}
+            </span>
+            <button
+              type="button"
+              className={BTN}
+              onClick={() => {
+                if (!bringBackOverflow(window.localStorage, i)) return setNote("You already have 10 plans. Delete one in the schedule builder first.");
+                setNote(`Brought back ${p.name}.`);
+                setPlans(readOverflow(window.localStorage));
+              }}
+            >
+              Bring back
+            </button>
+            <button
+              type="button"
+              className={DANGER}
+              onClick={() => {
+                forgetOverflow(window.localStorage, i);
+                setPlans(readOverflow(window.localStorage));
+              }}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+      {note && <p role="status">{note}</p>}
+    </div>
+  );
+}
+
 /** Download what GET /v1/me answered, as one JSON file. */
 function download(data: MyData) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -199,7 +251,6 @@ function ServerData() {
   const personal = data
     ? [...data.columns.reviews, ...data.columns.review_reports, ...data.columns.review_deletions, ...(data.columns.saved_data ?? [])].filter((c) => PERSONAL_COLUMN.test(c))
     : [];
-  const dropped = droppedAtSync(window.sessionStorage);
   const localOnly = localOnlyAtSync(window.sessionStorage);
 
   return (
@@ -282,11 +333,7 @@ function ServerData() {
                 room; your current plan, My courses and settings always fit.
               </p>
             )}
-            {dropped > 0 && (
-              <p className="text-sm" role="note">
-                {dropped} plan{dropped === 1 ? "" : "s"} from this browser didn&apos;t fit in your account&apos;s 10 and stayed out of it.
-              </p>
-            )}
+            <Overflow />
             <p className="flex flex-wrap items-center gap-2">
               <button type="button" className={BTN} onClick={() => download(data)} data-testid="download-data">
                 Download everything (JSON)

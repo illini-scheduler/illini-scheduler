@@ -75,7 +75,7 @@ export type ReviewConfig = {
    */
   saved?: {
     read: (account: string) => Promise<StoredSaved>;
-    /** saves the packed (gzip, base64) values; null when the database refuses them */
+    /** saves the packed (gzip, base64) values: when, "too_many" past 30 a minute (D154.7), or null when the database refuses them */
     save: (account: string, packed: string) => Promise<string | null>;
     remove: (account: string) => Promise<number>;
   };

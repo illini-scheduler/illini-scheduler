@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fingerprint, localOnlyAtSync, mergeMine, mergePlans, mergeSnapshots, packForAccount, retryDelay, snapshot, syncNow, withLocalOnly } from "@/lib/account";
+import { bringBackOverflow, fingerprint, forgetOverflow, localOnlyAtSync, OVERFLOW_KEY, readOverflow, mergeMine, mergePlans, mergeSnapshots, packForAccount, retryDelay, snapshot, syncNow, withLocalOnly } from "@/lib/account";
 import { CART_KEY } from "@/lib/cart";
 import { EMPTY, MYCOURSES_KEY, type MyState } from "@/lib/mycourses";
 import { MAX_PLANS, PLANS_KEY, type Plan, type Plans } from "@/lib/plans";
@@ -267,5 +267,43 @@ describe("compressing what an account keeps (D154.6)", () => {
     await syncNow("t", { fetcher, store, tab });
     expect(store.getItem(CART_KEY)).toBe("CS124");
     expect((JSON.parse(store.getItem(PLANS_KEY)!) as Plans).plans.map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
+  });
+});
+
+describe("plans past 10 when a browser and an account merge", () => {
+  const many = (prefix: string, n: number, subject: string) => plans(`${prefix}0`, ...Array.from({ length: n }, (_, i) => plan(`${prefix}${i}`, `${prefix} ${i}`, `${subject}${100 + i}`)));
+
+  it("are kept in this browser, out of the plan list, instead of lost", async () => {
+    let saved: { data: Snapshot; updated_at: string } | null = { data: { [PLANS_KEY]: JSON.stringify(many("s", 8, "CS")), [CART_KEY]: "CS100" }, updated_at: "t0" };
+    const fetcher = (async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        const { packed } = JSON.parse(String(init.body)) as { packed: string };
+        saved = { data: JSON.parse((await unpackSaved(fromBase64(packed)!))!) as Snapshot, updated_at: "t1" };
+        return new Response(JSON.stringify({ updated_at: "t1" }));
+      }
+      return new Response(JSON.stringify(saved));
+    }) as unknown as typeof fetch;
+    const store = memory({ [PLANS_KEY]: JSON.stringify(many("l", 4, "MATH")), [CART_KEY]: "MATH100" });
+    expect(await syncNow("t", { fetcher, store, tab: memory() })).toMatchObject({ ok: true, dropped: 2 });
+    expect((JSON.parse(store.getItem(PLANS_KEY)!) as Plans).plans).toHaveLength(MAX_PLANS);
+    const kept = readOverflow(store);
+    expect(kept.map((p) => p.cart)).toEqual(["MATH102", "MATH103"]);
+    // never sent to the account
+    expect(JSON.stringify(saved)).not.toContain("MATH103");
+    // a second merge doesn't keep the same plans twice
+    await syncNow("t", { fetcher, store, tab: memory() });
+    expect(readOverflow(store)).toHaveLength(2);
+  });
+
+  it("come back once there's room, and can be deleted", () => {
+    const store = memory({ [PLANS_KEY]: JSON.stringify(many("s", 10, "CS")), [CART_KEY]: "CS100", [OVERFLOW_KEY]: JSON.stringify([plan("x1", "Extra", "STAT100"), plan("x2", "Other", "PSYC100")]) });
+    expect(bringBackOverflow(store, 0)).toBe(false);
+    expect(readOverflow(store)).toHaveLength(2);
+    const ten = JSON.parse(store.getItem(PLANS_KEY)!) as Plans;
+    store.setItem(PLANS_KEY, JSON.stringify({ ...ten, plans: ten.plans.slice(0, 9) }));
+    expect(bringBackOverflow(store, 0)).toBe(true);
+    expect((JSON.parse(store.getItem(PLANS_KEY)!) as Plans).plans.at(-1)).toMatchObject({ name: "Extra", cart: "STAT100" });
+    forgetOverflow(store, 0);
+    expect(store.getItem(OVERFLOW_KEY)).toBeNull();
   });
 });

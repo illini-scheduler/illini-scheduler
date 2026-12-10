@@ -140,4 +140,12 @@ describe("an account's saved data (#153)", () => {
     const res = await call("OPTIONS", "/v1/me/saved", undefined, null);
     expect(res.headers.get("Access-Control-Allow-Methods")).toContain("PUT");
   });
+
+  it("answers 429 when the database counts more than 30 saves a minute for the account (D154.7)", async () => {
+    const { call, saved } = setup();
+    saved.save.mockResolvedValueOnce("too_many");
+    const res = await call("PUT", "/v1/me/saved", { data: { "illini-scheduler:cart:v1": "CS124" } });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("60");
+  });
 });

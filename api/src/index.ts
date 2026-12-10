@@ -582,6 +582,8 @@ const ROUTES: Route[] = [
         return meFailed("save");
       }
       if (at === null) return error(400, `The database didn't take that data. It keeps ${MAX_SAVED_BYTES / 1000} KB compressed at most.`);
+      // counted per account in the database, so it holds across every copy of the API (D154.7)
+      if (at === "too_many") return error(429, "Too many saves to your account: it takes 30 a minute. Your changes are kept in this browser.", { "Retry-After": "60" });
       return json({ updated_at: at, bytes: s.packed.length }, 200, NO_STORE);
     },
   },

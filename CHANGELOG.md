@@ -15,6 +15,12 @@ history).
 - What your account keeps is compressed, so it holds much more: up to 50 KB compressed, usually a few hundred KB of
   plans. If your plans still don't fit, the ones that don't stay in this browser only, and Your data says how many and
   how much of the 50 KB you use.
+- An account nobody signs in to for a year is deleted, and an account takes at most 30 saves a minute.
+
+### Fixed
+
+- When this browser and your account had more than 10 plans together, signing in deleted this browser's extra plans.
+  They now wait on Your data, in this browser, with Bring back and Delete.
 
 ## [0.26.0] - 2026-12-10
 

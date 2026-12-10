@@ -223,7 +223,9 @@ settings (#151):
   `updated_at`. `public.my_saved(who)`, `public.save_packed(who, packed)` and `public.delete_saved(who)` read, replace
   and delete it; only the service role runs them, through `GET`, `PUT` and `DELETE /v1/me/saved`. The API unpacks every
   upload (at most 500,000 bytes unpacked) to check its keys before saving. At 50 KB each, 10,000 full accounts take
-  500 MB, the free plan's database; most take a few KB. To see the total:
+  500 MB, the free plan's database; most take a few KB. 30 saves a minute per account, counted in the row, and the
+  daily pg_cron job `forget-unused-saved` deletes any account nobody has read or saved for 365 days (D154.7). To see the
+  total:
   `select count(*), pg_size_pretty(sum(octet_length(packed))) from private.saved_data;`.
 
 ### Google sign-in (set up once)
@@ -468,6 +470,23 @@ What else the review of 2026-12-08 (#462) fixed, and the test that keeps each fi
 | Links from the data go only to `https` on `illinois.edu` or `www.ratemyprofessors.com` (#473, D151.3) | `safeHref` in `web/tests/unit/format.test.ts` |
 | The site deploys only the data files it reads (#470, D151.4) | `tools/site_data_check.py`, run by `tools/site-data.sh`; `tools/test_site_data_check.py` |
 | No job with a deploy or publish secret installs packages (#476, D151.5) | `tools/test_rulesets.py` |
+
+The review of 2026-12-10 (accounts, D154.5 to D154.7):
+
+| What | Where it's checked |
+| --- | --- |
+| The sign-in notice's Cancel goes only to a path on this site | `safeReturn` in `web/tests/unit/reviews.test.ts` |
+| A failing account sync waits 30 seconds, doubling to 10 minutes, and stops on a refused sign-in (D154.5) | `retryDelay` in `web/tests/unit/account.test.ts` |
+| An upload over 50 KB compressed is 413; one that unpacks past 500 KB (a "zip bomb") or isn't gzip is 400 (D154.6) | `api/test/saved.test.ts`; `supabase/tests/database/saved_data_packed.test.sql` |
+| 30 saves a minute per account, counted in the database across every instance (D154.7) | `supabase/tests/database/saved_data_limits.test.sql`; `api/test/saved.test.ts` |
+| An account unused for 365 days is deleted daily by `forget-unused-saved` (D154.7) | `supabase/tests/database/saved_data_limits.test.sql` |
+
+What isn't fixed, and why: the 60-a-minute limit per address is counted in each instance's memory, so many
+addresses or instances get past it; and the public review views (`course_reviews` and the rest) are read straight from
+Supabase's REST API, which has no per-address limit on the free plan. Both are public data, so the risk is load, not a
+leak: a flood could use up the free plan's monthly Edge Function calls or egress. Fixing either needs a proxy that
+limits by address (Cloudflare in front of the API) or Supabase's paid plan; until then the status check sees the API
+go down and the incident steps in docs/STATUS.md apply.
 
 ### Sign-in settings
 

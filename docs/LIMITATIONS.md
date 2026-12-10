@@ -17,7 +17,8 @@ update this page in the same pull request.
   devices and are lost if you clear site data. Signed in, they're saved to your account (D154), with limits: a sign-in
   lasts one tab and two hours at most, so you sign in again on each device; another device picks up a change when the
   page is opened, focused or reloaded, not at once; the first sync in a browser merges, so a plan with the same name
-  and other courses comes in as "(this device)", and plans past 10 aren't merged in; an account holds 50 KB
+  and other courses comes in as "(this device)", and plans past 10 wait on Your data until there's room (D154.8); an
+  account is deleted after a year nobody signs in to it (D154.7); an account holds 50 KB
   compressed (D154.6), and plans that don't fit stay in the browser that has them, so another device doesn't see them;
   and where you live and review drafts never sync. Sign-in is Google or Microsoft with an Illinois
   address only: there's no email link (#151 asked for one).

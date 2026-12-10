@@ -8,7 +8,7 @@
 // browser only (packForAccount), and the tab remembers which, so taking the account's copy never deletes them.
 import { API_URL } from "./backend";
 import { decodeState, EMPTY, encodeState, sameState, type MyState } from "./mycourses";
-import { cleanName, MAX_PLANS, newId, readPlans, uniqueName, type Plan, type PlanStore, type Plans } from "./plans";
+import { addPlans, cleanName, MAX_PLANS, newId, readPlans, uniqueName, type Plan, type PlanStore, type Plans } from "./plans";
 import { MAX_SAVED_BYTES, packSaved, SYNC_KEYS, toBase64, type SavedAnswer, type Snapshot, type SyncKey } from "./saved";
 export { hideNotice, KEPT_IN_WORDS, NOTICE_KEY, noticeHidden } from "./saved";
 import { SYNC_RECORD_KEY } from "./session";
@@ -43,25 +43,25 @@ const samePlan = (a: Plan, b: Plan) => a.cart === b.cart && a.prefs === b.prefs;
 /**
  * The account's plans with this browser's added, never overwritten (#153): a plan with the same courses and must-haves
  * is there once; one with the same name or id and other courses comes in as "Name (this device)"; empty plans add
- * nothing. The account's plans come first and its active plan stays active. `dropped`: this browser's plans that
- * didn't fit in MAX_PLANS.
+ * nothing. The account's plans come first and its active plan stays active. `left`: this browser's plans that
+ * didn't fit in MAX_PLANS, which the sync keeps in OVERFLOW_KEY so none is lost; `dropped` counts them.
  */
-export function mergePlans(server: Plans, local: Plans): { plans: Plans; dropped: number } {
-  if (local.plans.every(blankPlan)) return { plans: server, dropped: 0 };
-  if (server.plans.every(blankPlan)) return { plans: local, dropped: 0 };
+export function mergePlans(server: Plans, local: Plans): { plans: Plans; dropped: number; left: Plan[] } {
+  if (local.plans.every(blankPlan)) return { plans: server, dropped: 0, left: [] };
+  if (server.plans.every(blankPlan)) return { plans: local, dropped: 0, left: [] };
   const out: Plans = { active: server.active, plans: server.plans.filter((p) => !blankPlan(p) || p.id === server.active) };
-  let dropped = 0;
+  const left: Plan[] = [];
   for (const p of local.plans) {
     if (blankPlan(p) || out.plans.some((x) => samePlan(x, p))) continue;
     if (out.plans.length >= MAX_PLANS) {
-      dropped++;
+      left.push(p);
       continue;
     }
     const taken = out.plans.some((x) => x.name.toLowerCase() === p.name.toLowerCase());
     const name = taken ? uniqueName(out, `${cleanName(p.name).slice(0, 26)} (this device)`) : p.name;
     out.plans.push({ ...p, id: out.plans.some((x) => x.id === p.id) ? newId(out) : p.id, name });
   }
-  return { plans: out, dropped };
+  return { plans: out, dropped: left.length, left };
 }
 
 /**
@@ -93,15 +93,64 @@ export function mergeMine(server: MyState, local: MyState): MyState {
 }
 
 /** The account's saved values merged with this browser's (#153): plans, My courses, and the rest the account's if it has them. */
-export function mergeSnapshots(server: Snapshot, local: Snapshot): { data: Snapshot; dropped: number } {
-  const { plans, dropped } = mergePlans(readPlans(memStore(server)), readPlans(memStore(local)));
+export function mergeSnapshots(server: Snapshot, local: Snapshot): { data: Snapshot; dropped: number; left: Plan[] } {
+  const { plans, dropped, left } = mergePlans(readPlans(memStore(server)), readPlans(memStore(local)));
   const active = plans.plans.find((p) => p.id === plans.active) ?? plans.plans[0];
   const data: Snapshot = { [PLANS]: JSON.stringify(plans), [CART]: active.cart };
   if (active.prefs !== null) data[PREFS] = active.prefs;
   const mine = mergeMine(decodeState(server[MINE] ?? null), decodeState(local[MINE] ?? null));
   if (!sameState(mine, EMPTY)) data[MINE] = encodeState(mine);
   for (const k of SYNC_KEYS) if (!(k in data) && k !== PREFS && k !== MINE && (server[k] ?? local[k]) !== undefined) data[k] = server[k] ?? local[k];
-  return { data, dropped };
+  return { data, dropped, left };
+}
+
+/**
+ * This browser's plans that didn't fit when it was merged with the account (more than MAX_PLANS together): kept here,
+ * never sent, until the student brings one back or deletes it on Your data. Not one of SYNC_KEYS.
+ */
+export const OVERFLOW_KEY = "illini-scheduler:plans-overflow:v1";
+/** The most plans OVERFLOW_KEY keeps: the oldest go first past this. */
+const MAX_OVERFLOW = 20;
+
+/** The plans kept in OVERFLOW_KEY, newest last. */
+export function readOverflow(store: Pick<Storage, "getItem">): Plan[] {
+  try {
+    const v = JSON.parse(store.getItem(OVERFLOW_KEY) ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((p): p is Plan => !!p && typeof p.id === "string" && typeof p.name === "string" && typeof p.cart === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeOverflow(store: Pick<Storage, "setItem" | "removeItem">, plans: Plan[]): void {
+  try {
+    if (plans.length) store.setItem(OVERFLOW_KEY, JSON.stringify(plans.slice(-MAX_OVERFLOW)));
+    else store.removeItem(OVERFLOW_KEY);
+  } catch {
+    /* storage full or blocked */
+  }
+}
+
+/** Keep plans a merge left out, skipping one already kept with the same courses and must-haves. */
+export function keepOverflow(store: Pick<Storage, "getItem" | "setItem" | "removeItem">, plans: Plan[]): void {
+  const kept = readOverflow(store);
+  const fresh = plans.filter((p) => !kept.some((k) => samePlan(k, p)));
+  if (fresh.length) writeOverflow(store, [...kept, ...fresh]);
+}
+
+/** Delete one kept plan by its position in OVERFLOW_KEY. */
+export function forgetOverflow(store: Pick<Storage, "getItem" | "setItem" | "removeItem">, index: number): void {
+  writeOverflow(store, readOverflow(store).filter((_, i) => i !== index));
+}
+
+/** Bring a kept plan back into the plan list; false when the list already has MAX_PLANS. */
+export function bringBackOverflow(store: PlanStore & Pick<Storage, "getItem">, index: number): boolean {
+  const p = readOverflow(store)[index];
+  if (!p) return false;
+  if (readPlans(store).plans.length >= MAX_PLANS) return false;
+  addPlans([p], store);
+  forgetOverflow(store, index);
+  return true;
 }
 
 /** Write a snapshot to the browser's keys (a key it doesn't have is removed), and tell every page to read them again. */
@@ -235,7 +284,12 @@ export async function syncNow(
   const localChanged = !rec || rec.fp !== fingerprint(local);
   let data = local;
   let dropped = rec?.dropped ?? 0;
-  if (serverChanged && localChanged) ({ data, dropped } = mergeSnapshots(server, local));
+  if (serverChanged && localChanged) {
+    const m = mergeSnapshots(server, local);
+    ({ data, dropped } = m);
+    // plans past MAX_PLANS together stay in this browser, out of the plan list, instead of being lost
+    keepOverflow(store, m.left);
+  }
   else if (serverChanged) data = withLocalOnly(server, local, rec?.local ?? []);
   if (fingerprint(data) !== fingerprint(local)) applySnapshot(store, data);
   const pack = await packForAccount(data);
