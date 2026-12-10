@@ -356,7 +356,7 @@ The gen-ed finder: every course with a gen-ed code that has sections next term o
 | `[].gpa` | number \| null | Recent average GPA |
 | `[].gpaN` | number | Grades behind it |
 | `[].pctA` | number \| null | Share of A grades |
-| `[].pctW` | number \| null | Share of withdrawals, recent terms (not exported yet) |
+| `[].pctW` | number \| null | Share of withdrawals |
 | `[].nSec` | number | Lectures next term |
 | `[].nOpen` | number \| null | Lectures open next term |
 | `[].statusKnown` | boolean | Seat status was read |
@@ -373,10 +373,10 @@ The gen-ed finder: every course with a gen-ed code that has sections next term o
 | `[].profs[].d` | number \| null | Their GPA minus the course GPA |
 | `[].profs[].dn` | number | Grades behind `d` |
 | `[].profs[].g` | number \| null | Their own recent GPA in this course, `null` with no grade history |
-| `[].profs[].a` | number \| null | Their share of A grades in this course (not exported yet) |
-| `[].profs[].w` | number \| null | Their share of withdrawals in this course (not exported yet) |
-| `[].profs[].t` | number | Terms they taught this course in the GPA data (not exported yet) |
-| `[].profs[].aw` | string[] | Their teaching awards, as `instructors.<key>.tre` (not exported yet) |
+| `[].profs[].a` | number \| null | Their share of A grades in this course, `null` with no grade history |
+| `[].profs[].w` | number \| null | Their share of withdrawals in this course, `null` with no grade history |
+| `[].profs[].t` | number | Terms they taught this course in the GPA data, 0 with no grade history |
+| `[].profs[].aw` | string[] | Their teaching awards, as `instructors.<key>.tre` |
 | `[].profs[].rmp` | array \| null | `[quality, difficulty, would take again, ratings]` |
 | `[].profs[].open` | [number, number] \| null | `[open lectures, lectures]` they teach, `null` when status isn't known |
 
@@ -602,8 +602,8 @@ files are checked.
 | `courses.<code>.page` | boolean | Has a course file |
 | `courses.<code>.gpa` | number \| null | Recent GPA, or all-time when there's no recent one (courses with a page) |
 | `courses.<code>.gn` | number | Grades behind it |
-| `courses.<code>.pa` | number \| null | Share of A grades, recent terms (not exported yet) |
-| `courses.<code>.pw` | number \| null | Share of withdrawals, recent terms (not exported yet) |
+| `courses.<code>.pa` | number \| null | Share of A grades, as the course file's `gpa.pct.A` |
+| `courses.<code>.pw` | number \| null | Share of withdrawals, as `gpa.pct.W` |
 | `courses.<code>.nx` | 0 \| 1 | Has sections next term |
 | `courses.<code>.nSec` | number | Lectures next term |
 | `courses.<code>.nOpen` | number \| null | Lectures open |
@@ -633,8 +633,8 @@ Every course with a gen-ed code, shared by all programs. Same fields as `courses
 | `<code>.page` | boolean | Has a course file |
 | `<code>.gpa` | number \| null | Recent GPA |
 | `<code>.gn` | number | Grades behind it |
-| `<code>.pa` | number \| null | Share of A grades, recent terms (not exported yet) |
-| `<code>.pw` | number \| null | Share of withdrawals, recent terms (not exported yet) |
+| `<code>.pa` | number \| null | Share of A grades, as the course file's `gpa.pct.A` |
+| `<code>.pw` | number \| null | Share of withdrawals, as `gpa.pct.W` |
 | `<code>.nx` | 0 \| 1 | Has sections next term |
 | `<code>.nSec` | number | Lectures next term |
 | `<code>.nOpen` | number \| null | Lectures open |
