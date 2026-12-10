@@ -8,7 +8,8 @@ import { deletionMailto } from "@/lib/contact";
 import { fmtDate, termLabel } from "@/lib/format";
 import { RETIRED, STORED, storageFor, type Stored } from "@/lib/privacy";
 import { beginSignIn, forgetPublicReviews, takeSignIn } from "@/lib/reviews";
-import { deleteSaved, droppedAtSync } from "@/lib/account";
+import { deleteSaved, droppedAtSync, localOnlyAtSync } from "@/lib/account";
+import { MAX_SAVED_BYTES } from "@/lib/saved";
 import {
   deleteAllMine,
   deleteMyReview,
@@ -199,6 +200,7 @@ function ServerData() {
     ? [...data.columns.reviews, ...data.columns.review_reports, ...data.columns.review_deletions, ...(data.columns.saved_data ?? [])].filter((c) => PERSONAL_COLUMN.test(c))
     : [];
   const dropped = droppedAtSync(window.sessionStorage);
+  const localOnly = localOnlyAtSync(window.sessionStorage);
 
   return (
     <div className="space-y-5">
@@ -252,7 +254,11 @@ function ServerData() {
                 <p className="text-sm">
                   Last saved {new Date(data.saved.updated_at).toLocaleString()}, under your account ID{" "}
                   <code className="font-mono text-xs break-all">{data.saved.account}</code>: a keyed hash made differently from your reviewer ID, so the
-                  two can&apos;t be matched. As stored:
+                  two can&apos;t be matched. It&apos;s stored compressed and takes{" "}
+                  <strong data-testid="saved-bytes">
+                    {((data.saved.bytes ?? 0) / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} KB of {MAX_SAVED_BYTES / 1000} KB
+                  </strong>
+                  . Unpacked, as your browser keeps it:
                 </p>
                 <ul className="text-sm">
                   {Object.entries(data.saved.data).map(([k, v]) => (
@@ -269,6 +275,12 @@ function ServerData() {
               </>
             ) : (
               <p className="text-sm">Nothing is saved to your account yet.</p>
+            )}
+            {localOnly > 0 && (
+              <p className="text-sm" role="note" data-testid="local-only">
+                Your account is full, so {localOnly} plan{localOnly === 1 ? " is" : "s are"} kept in this browser only. Delete or shrink a plan to make
+                room; your current plan, My courses and settings always fit.
+              </p>
             )}
             {dropped > 0 && (
               <p className="text-sm" role="note">

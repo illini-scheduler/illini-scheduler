@@ -162,13 +162,14 @@ export default function PrivacyPage() {
                 <code className="rounded bg-panel px-1 text-[0.85em]">{k}</code>
               </span>
             ))}
-            ), at most 100 KB, in a private table of Illini Scheduler&apos;s database on Supabase that only the site&apos;s server reads. It isn&apos;t
+            ), compressed, at most 50 KB, in a private table of Illini Scheduler&apos;s database on Supabase that only the site&apos;s server reads. It isn&apos;t
             public, and other students and contributors can&apos;t see it. It&apos;s filed under an account ID: a keyed hash of your address, made
             differently from your reviewer ID so the two can&apos;t be matched. Your name and address aren&apos;t stored with it. It&apos;s never sold,
             shared, shown to anyone, or used for ads or AI. Where you live, your review drafts and the banners you hid are never saved to it.
             While you&apos;re signed in, a change is saved a few seconds after you make it, and your other devices pick it up when you open or come
             back to the site. The first time a browser syncs, what it has and what the account has are merged, never overwritten: a plan with
-            the same name and other courses comes in as &ldquo;(this device)&rdquo;. It stays until you delete it on{" "}
+            the same name and other courses comes in as &ldquo;(this device)&rdquo;. If your plans don&apos;t fit in 50 KB, the ones that
+            don&apos;t fit stay in this browser only, and Your data says how many. It stays until you delete it on{" "}
             <Link className={LINK} href="/your-data/">
               Your data
             </Link>

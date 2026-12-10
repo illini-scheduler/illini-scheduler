@@ -3,8 +3,9 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { dataSource } from "../../mcp/src/data";
 import { createApi } from "../src/index";
-import { accountHash, reviewerHash, type Student } from "../src/reviews";
-import { MAX_SAVED_BYTES, type SavedAnswer, type Snapshot } from "../../web/lib/saved";
+import { randomBytes } from "node:crypto";
+import { accountHash, reviewerHash, type StoredSaved, type Student } from "../src/reviews";
+import { fromBase64, MAX_SAVED_BYTES, packSaved, toBase64, unpackSaved, type Snapshot } from "../../web/lib/saved";
 
 const DATA = path.join(import.meta.dirname, "..", "..", "mcp", "test", "fixtures", "data");
 const KEY = "test-key";
@@ -12,13 +13,18 @@ const STUDENT: Student = { id: "user-1", email: "netid@illinois.edu" };
 const PLANS = '{"active":"p1","plans":[{"id":"p1","name":"Plan A","cart":"CS124","prefs":null}]}';
 
 function setup(who: Student | null = STUDENT) {
-  const table = new Map<string, { data: Snapshot; updated_at: string }>();
+  // like private.saved_data: the packed bytes as base64, 50,000 bytes at most
+  const table = new Map<string, { packed: string; updated_at: string }>();
   let n = 0;
   const saved = {
-    read: vi.fn(async (account: string): Promise<SavedAnswer> => table.get(account) ?? { data: null, updated_at: null }),
-    save: vi.fn(async (account: string, data: Snapshot) => {
+    read: vi.fn(async (account: string): Promise<StoredSaved> => {
+      const row = table.get(account);
+      return row ? { data: null, packed: row.packed, updated_at: row.updated_at, bytes: fromBase64(row.packed)!.length } : { data: null, packed: null, updated_at: null, bytes: 0 };
+    }),
+    save: vi.fn(async (account: string, packed: string) => {
+      if (fromBase64(packed)!.length > MAX_SAVED_BYTES) return null;
       const updated_at = `2026-12-11T00:00:0${n++}Z`;
-      table.set(account, { data, updated_at });
+      table.set(account, { packed, updated_at });
       return updated_at;
     }),
     remove: vi.fn(async (account: string) => (table.delete(account) ? 1 : 0)),
@@ -48,27 +54,62 @@ function setup(who: Student | null = STUDENT) {
 describe("an account's saved data (#153)", () => {
   it("is empty at first, then reads back what was saved, under a hash that isn't the reviewer's", async () => {
     const { call, table } = setup();
-    expect(await (await call("GET", "/v1/me/saved")).json()).toEqual({ data: null, updated_at: null });
+    expect(await (await call("GET", "/v1/me/saved")).json()).toEqual({ data: null, updated_at: null, bytes: 0 });
     const put = await call("PUT", "/v1/me/saved", { data: { "illini-scheduler:plans:v1": PLANS } });
     expect(put.status).toBe(200);
     expect(put.headers.get("Cache-Control")).toBe("no-store");
-    const { updated_at } = (await put.json()) as { updated_at: string };
+    const { updated_at, bytes } = (await put.json()) as { updated_at: string; bytes: number };
     const got = await call("GET", "/v1/me/saved");
-    expect(await got.json()).toEqual({ data: { "illini-scheduler:plans:v1": PLANS }, updated_at });
+    expect(await got.json()).toEqual({ data: { "illini-scheduler:plans:v1": PLANS }, updated_at, bytes });
     const account = await accountHash(KEY, STUDENT.email);
     expect([...table.keys()]).toEqual([account]);
     expect(account).toMatch(/^[0-9a-f]{64}$/);
     expect(account).not.toBe(await reviewerHash(KEY, STUDENT.email));
   });
 
-  it("takes only the keys the site syncs, as strings, up to 100 KB", async () => {
+  it("takes only the keys the site syncs, as strings", async () => {
     const { call, saved } = setup();
     expect((await call("PUT", "/v1/me/saved", { data: { "illini-scheduler:home:v1": "{}" } })).status).toBe(400);
     expect((await call("PUT", "/v1/me/saved", { data: { "illini-score-weights": { easiness: 2 } } })).status).toBe(400);
     expect((await call("PUT", "/v1/me/saved", { plans: PLANS })).status).toBe(400);
     expect((await call("PUT", "/v1/me/saved", "not json")).status).toBe(400);
-    expect((await call("PUT", "/v1/me/saved", { data: { "illini-scheduler:plans:v1": "x".repeat(MAX_SAVED_BYTES) } })).status).toBe(400);
-    expect([413, 400]).toContain((await call("PUT", "/v1/me/saved", { data: { "illini-scheduler:plans:v1": "x".repeat(MAX_SAVED_BYTES * 2) } })).status);
+    // packed, the keys are checked the same way once unpacked: where you live is refused
+    const home = toBase64(await packSaved({ "illini-scheduler:home:v1": "{}" } as Snapshot));
+    expect((await call("PUT", "/v1/me/saved", { packed: home })).status).toBe(400);
+    expect(saved.save).not.toHaveBeenCalled();
+  });
+
+  it("stores the site's packed upload as sent, compressed, and reads it back unpacked (D154.6)", async () => {
+    const { call, table } = setup();
+    const data = { "illini-scheduler:plans:v1": PLANS.repeat(1), "illini-scheduler:cart:v1": "CS124,".repeat(2000) };
+    const packed = toBase64(await packSaved(data));
+    const put = await call("PUT", "/v1/me/saved", { packed });
+    expect(put.status).toBe(200);
+    expect([...table.values()][0].packed).toBe(packed);
+    const got = (await (await call("GET", "/v1/me/saved")).json()) as { data: Snapshot; bytes: number };
+    expect(got.data).toEqual(data);
+    // 12 KB of plans take a few hundred bytes
+    expect(got.bytes).toBeLessThan(1_000);
+  });
+
+  it("packs the old {data} body too, so a tab from before still saves", async () => {
+    const { call, table } = setup();
+    expect((await call("PUT", "/v1/me/saved", { data: { "illini-scheduler:plans:v1": PLANS } })).status).toBe(200);
+    expect(await unpackSaved(fromBase64([...table.values()][0].packed)!)).toBe(JSON.stringify({ "illini-scheduler:plans:v1": PLANS }));
+  });
+
+  it("refuses more than 50 KB compressed, a body that unpacks past 500 KB, and what isn't gzip", async () => {
+    const { call, saved } = setup();
+    // random text doesn't compress: about 60 KB packed
+    const noise = randomBytes(60_000).toString("hex");
+    expect((await call("PUT", "/v1/me/saved", { packed: toBase64(await packSaved({ "illini-scheduler:cart:v1": noise })) })).status).toBe(413);
+    expect((await call("PUT", "/v1/me/saved", { data: { "illini-scheduler:cart:v1": noise } })).status).toBe(413);
+    // a "zip bomb": 600 KB of one letter packs to under 1 KB, and is refused once it unpacks past 500 KB
+    const bomb = await packSaved({ "illini-scheduler:cart:v1": "x".repeat(600_000) });
+    expect(bomb.length).toBeLessThan(MAX_SAVED_BYTES);
+    expect((await call("PUT", "/v1/me/saved", { packed: toBase64(bomb) })).status).toBe(400);
+    expect((await call("PUT", "/v1/me/saved", { packed: "bm90IGd6aXA=" })).status).toBe(400);
+    expect((await call("PUT", "/v1/me/saved", { packed: "not base64!" })).status).toBe(400);
     expect(saved.save).not.toHaveBeenCalled();
   });
 
@@ -85,7 +126,7 @@ describe("an account's saved data (#153)", () => {
     await call("PUT", "/v1/me/saved", { data: { "illini-scheduler:plans:v1": PLANS } });
     const me = (await (await call("GET", "/v1/me")).json()) as { saved: { data: Snapshot; account: string } | null; columns: Record<string, string[]> };
     expect(me.saved?.data).toEqual({ "illini-scheduler:plans:v1": PLANS });
-    expect(me.columns.saved_data).toEqual(["account", "data", "updated_at"]);
+    expect(me.columns.saved_data).toEqual(["account", "data", "packed", "updated_at"]);
     expect(await (await call("DELETE", "/v1/me/saved")).json()).toEqual({ deleted: 1 });
     expect(table.size).toBe(0);
     await call("PUT", "/v1/me/saved", { data: {} });

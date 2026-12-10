@@ -250,8 +250,8 @@ export function openApi(version: string, origin: string) {
         },
         put: {
           operationId: "saveMine",
-          summary: "Replace your account's saved data with the body `{\"data\": {key: value}}`: only the keys the site syncs, each a string, 100 KB at most",
-          responses: { "200": { description: "`updated_at`" }, "400": { description: "A key the site doesn't sync, a value that isn't a string, or over 100 KB" }, "401": { description: "No sign-in, or it expired" } },
+          summary: "Replace your account's saved data with the body `{\"packed\": base64}` (the gzip of the values' JSON, as the site sends it) or `{\"data\": {key: value}}`: only the keys the site syncs, each a string, 50 KB compressed and 500 KB unpacked at most",
+          responses: { "200": { description: "`updated_at`" }, "400": { description: "A key the site doesn't sync, a value that isn't a string, `packed` that isn't gzip or unpacks past 500 KB" }, "413": { description: "Over 50 KB compressed" }, "401": { description: "No sign-in, or it expired" } },
         },
         delete: {
           operationId: "deleteSaved",

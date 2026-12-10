@@ -17,8 +17,9 @@ update this page in the same pull request.
   devices and are lost if you clear site data. Signed in, they're saved to your account (D154), with limits: a sign-in
   lasts one tab and two hours at most, so you sign in again on each device; another device picks up a change when the
   page is opened, focused or reloaded, not at once; the first sync in a browser merges, so a plan with the same name
-  and other courses comes in as "(this device)" and anything past 10 plans stays in that browser only; an account
-  holds 100 KB; and where you live and review drafts never sync. Sign-in is Google or Microsoft with an Illinois
+  and other courses comes in as "(this device)", and plans past 10 aren't merged in; an account holds 50 KB
+  compressed (D154.6), and plans that don't fit stay in the browser that has them, so another device doesn't see them;
+  and where you live and review drafts never sync. Sign-in is Google or Microsoft with an Illinois
   address only: there's no email link (#151 asked for one).
 - **Storage shared with the organization's other Pages sites.** Browsers keep `localStorage` per origin, and every GitHub
   Pages site under `illini-scheduler.github.io` is one origin, so a page published there by another repository could read

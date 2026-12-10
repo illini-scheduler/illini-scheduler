@@ -118,7 +118,7 @@ export type MyData = {
   /** the keyed hash the account's saved data is under (#153), made differently from `reviewer` */
   account?: string;
   /** the account's saved plans and settings as stored, or null when nothing is saved (#154) */
-  saved?: { account: string; data: Record<string, string>; updated_at: string } | null;
+  saved?: { account: string; data: Record<string, string>; updated_at: string; bytes?: number } | null;
   columns: { reviews: string[]; review_reports: string[]; review_deletions: string[]; saved_data?: string[] };
 };
 

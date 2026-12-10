@@ -8,7 +8,13 @@ import { postProblems, REPORT_REASONS, reviewContactProblem, sortPlatforms, type
 import { filterComment } from "../../web/lib/wordfilter";
 import type { Decision, NightlyStart, QueuedReview } from "../../web/lib/team";
 import type { Contributors } from "./team";
-import type { SavedAnswer, Snapshot } from "../../web/lib/saved";
+import type { Snapshot } from "../../web/lib/saved";
+
+/**
+ * An account's row as the database keeps it (D154.6): `packed`, the gzip of the saved values' JSON as base64, or `data`
+ * for a row saved before compression; `bytes` is what it takes. All null and 0 when nothing is saved.
+ */
+export type StoredSaved = { data: Snapshot | null; packed: string | null; updated_at: string | null; bytes: number };
 
 /**
  * A review as the database takes it: the answers, the keyed hash of who wrote it, and whether the comment had a slur
@@ -68,8 +74,9 @@ export type ReviewConfig = {
    * GET, PUT and DELETE /v1/me/saved answer 503 without it.
    */
   saved?: {
-    read: (account: string) => Promise<SavedAnswer>;
-    save: (account: string, data: Snapshot) => Promise<string | null>;
+    read: (account: string) => Promise<StoredSaved>;
+    /** saves the packed (gzip, base64) values; null when the database refuses them */
+    save: (account: string, packed: string) => Promise<string | null>;
     remove: (account: string) => Promise<number>;
   };
 
@@ -222,15 +229,17 @@ export function supabaseReviews(
     },
     saved: {
       read: async (account) => {
-        const out = (await call("my_saved", { who: account })) as { data?: unknown; updated_at?: unknown } | null;
-        if (out === null) return { data: null, updated_at: null };
-        if (typeof out.data === "object" && out.data !== null && typeof out.updated_at === "string") return { data: out.data as Snapshot, updated_at: out.updated_at };
+        const out = (await call("my_saved", { who: account })) as { data?: unknown; packed?: unknown; updated_at?: unknown; bytes?: unknown } | null;
+        if (out === null) return { data: null, packed: null, updated_at: null, bytes: 0 };
+        const data = typeof out.data === "object" && out.data !== null && !Array.isArray(out.data) ? (out.data as Snapshot) : null;
+        const packed = typeof out.packed === "string" ? out.packed : null;
+        if ((data || packed) && typeof out.updated_at === "string" && typeof out.bytes === "number") return { data, packed, updated_at: out.updated_at, bytes: out.bytes };
         throw new Error("my_saved gave an unexpected answer");
       },
-      save: async (account, data) => {
-        const out = await call("save_mine", { who: account, body: data });
+      save: async (account, packed) => {
+        const out = await call("save_packed", { who: account, packed });
         if (out === null || typeof out === "string") return out;
-        throw new Error("save_mine gave an unexpected answer");
+        throw new Error("save_packed gave an unexpected answer");
       },
       remove: async (account) => {
         const out = await call("delete_saved", { who: account });
