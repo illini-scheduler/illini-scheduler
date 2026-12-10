@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- The API lists MTD's bus stops near campus (`GET /v1/stops`) and where each class building is (`GET /v1/buildings`),
+  each with its source, its terms and the credit to show, and docs/API.md has a table of every source behind the API.
+
 ## [0.25.1] - 2026-12-09
 
 ### Changed

@@ -218,7 +218,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/reviews/waiting", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /v1/team/reviews/{id}/decision", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "GET /v1/stops", "GET /v1/buildings", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/reviews/waiting", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /v1/team/reviews/{id}/decision", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -307,6 +307,22 @@ const ROUTES: Route[] = [
       if (a.reason === "busy") return error(503, a.message, { "Retry-After": "60" });
       return error(a.reason === "missing" ? 404 : 400, a.message);
     },
+  },
+  {
+    // where each building is, from OpenStreetMap (#159)
+    method: "GET",
+    path: /^\/v1\/buildings$/,
+    limited: true,
+    access: "public",
+    run: async ({ asker }) => reply(await answers.buildings(asker)),
+  },
+  {
+    // MTD's timetable stops, the places GET /v1/departures answers for (#159)
+    method: "GET",
+    path: /^\/v1\/stops$/,
+    limited: true,
+    access: "public",
+    run: async ({ asker }) => reply(await answers.stops(asker)),
   },
   {
     method: "POST",

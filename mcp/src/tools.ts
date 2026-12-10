@@ -24,7 +24,7 @@ export const GENED_HELP = [
 ].join("; ");
 
 /** The build every answer comes from, so the AI can say how fresh it is. */
-function data(meta: Meta, term?: string) {
+export function data(meta: Meta, term?: string) {
   return { built_at: meta.built_at, ...(term ? { term, term_label: termLabel(term) } : {}), note: CHECK_NOTE };
 }
 

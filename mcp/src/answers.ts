@@ -5,7 +5,7 @@ import { BUSY_MESSAGE, type SeatAnswer, type SeatChecker } from "../../web/lib/s
 import type { Course, GenedRow, Meta, SearchIndex } from "../../web/lib/types";
 import { setBuildings, type Point } from "../../web/lib/walk";
 import { NotFound, type DataSource } from "./source";
-import { buildSchedules, findGeneds, getCourse, searchCourses, termInfo, type BuildArgs, type CourseArgs, type GenedArgs, type Loaded, type SearchArgs } from "./tools";
+import { buildSchedules, data, findGeneds, getCourse, searchCourses, termInfo, type BuildArgs, type CourseArgs, type GenedArgs, type Loaded, type SearchArgs } from "./tools";
 
 /**
  * 400: the question can't be answered as asked; 404: no such course; 429: too many schedule builds from one address; 502:
@@ -142,5 +142,56 @@ export function seats(a: Asker, args: { course: string; term?: string }): Promis
       note: "Read from Course Explorer when asked; the same course is answered from this read for 2 minutes. Exact seats and waitlists are only in Self-Service.",
     };
     return ok(value);
+  });
+}
+
+/** Who a free source behind the API is, where its terms are, and what to show with its data (#159, docs/API.md). */
+export type SourceNote = { name: string; url: string; terms: string; credit: string };
+export const OSM_SOURCE: SourceNote = {
+  name: "OpenStreetMap",
+  url: "https://www.openstreetmap.org/",
+  terms: "https://www.openstreetmap.org/copyright",
+  credit: "© OpenStreetMap contributors, under the Open Database License (ODbL)",
+};
+export const MTD_SOURCE: SourceNote = {
+  name: "Champaign-Urbana Mass Transit District (MTD)",
+  url: "https://developer.mtd.org/",
+  terms: "https://developer.mtd.org/",
+  credit: "Data provided by Champaign-Urbana Mass Transit District",
+};
+
+type BuildingsFile = { credit?: string; osm_base?: string | null; buildings: Record<string, { name: string; short: string | null; lat: number; lon: number }> };
+
+/**
+ * Where each building in the section data is (buildings.json, #159), from OpenStreetMap: `building` is the name as a
+ * section's meetings have it. `read_at` is when OpenStreetMap's data was current.
+ */
+export function buildings(a: Asker): Promise<Answer> {
+  return guarded(a, async () => {
+    const [file, meta] = await Promise.all([a.src.read<BuildingsFile>("buildings.json"), a.src.read<Meta>("meta.json")]);
+    const list = Object.entries(file.buildings)
+      .map(([building, b]) => ({ building, name: b.name, short: b.short, lat: b.lat, lon: b.lon }))
+      .sort((x, y) => x.building.localeCompare(y.building));
+    return ok({ count: list.length, buildings: list, source: { ...OSM_SOURCE, read_at: file.osm_base ?? null }, data: data(meta) });
+  });
+}
+
+type TransitFile = { credit?: string; feed?: { version: string; start: string; end: string }; stops: [string, number, number][] };
+
+/**
+ * MTD's timetable stops near class buildings and places to live (transit.json, #159): the places GET /v1/departures
+ * answers for. `read_at` is the timetable's version; it covers `feed_start` to `feed_end`.
+ */
+export function stops(a: Asker): Promise<Answer> {
+  return guarded(a, async () => {
+    const [file, meta] = await Promise.all([a.src.read<TransitFile>("transit.json"), a.src.read<Meta>("meta.json")]);
+    const list = file.stops.map(([name, lat, lon]) => ({ name, lat, lon }));
+    return ok({
+      count: list.length,
+      stops: list,
+      next_buses: "GET /v1/departures?lat=&lon= with a stop's lat and lon",
+      source: { ...MTD_SOURCE, read_at: file.feed?.version ?? null, feed_start: file.feed?.start ?? null, feed_end: file.feed?.end ?? null },
+      data: data(meta),
+    });
   });
 }

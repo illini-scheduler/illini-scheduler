@@ -777,6 +777,8 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | POST /v1/schedules | The schedule builder: a JSON body with `courses` and any must-haves and priorities | build_schedules |
 | GET /v1/seats/2027-sp/CS/124 | One course's seats, read from Course Explorer now (below) | check_seats |
 | GET /v1/departures?lat=40.1097&lon=-88.2272 | The next MTD buses at the stop at a place, from MTD's realtime feed, up to 15 seconds old (below) | |
+| GET /v1/stops | MTD's timetable stops near class buildings and places to live, the places `/v1/departures` answers for (below) | |
+| GET /v1/buildings | Where each building in the section data is, from OpenStreetMap (below) | |
 | POST /v1/reviews | Post a course review, as the Reviews page does (below) | |
 | POST /v1/reviews/{id}/report | Report a review: `{"reason": "Spam or fake"}` | |
 | GET /v1/reviews/waiting | `{"waiting": 2}`: how many reviews have a report nobody has checked yet, only the number (review-checks.yml reads it) | |
@@ -846,6 +848,36 @@ Only tracked buses are listed: a bus MTD isn't tracking, a detour or a cancelled
 doesn't mean no bus runs. 400 when `lat` or `lon` is missing or outside the Champaign-Urbana area, 404 when it isn't one
 of the timetable's stops (MTD isn't asked) or MTD has no stop within 150 m, and 503 with `Retry-After: 60` when MTD's
 feed didn't answer, was unreadable or hasn't been updated for 2 minutes. Answers can be cached for 7 seconds.
+
+### Bus stops and buildings
+
+`GET /v1/stops` and `GET /v1/buildings` answer `transit.json` `stops` and `buildings.json` as lists, for scripts that
+want one place without reading the files (#159). Each has `count`, its list, `source` and `data`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stops[]` | object | `name`, `lat`, `lon`: pass a stop's `lat` and `lon` to `GET /v1/departures` |
+| `buildings[]` | object | `building` (the name as a meeting's `b` field has it), `name` and `short` (OpenStreetMap's), `lat`, `lon`; sorted by `building` |
+| `source.name`, `source.url` | string | Who the data is from |
+| `source.terms` | string | The source's terms or licence |
+| `source.credit` | string | The line to show next to anything drawn from it |
+| `source.read_at` | string | Stops: the version of MTD's timetable (`transit.json` `feed.version`), which covers `source.feed_start` to `source.feed_end`. Buildings: when OpenStreetMap's data was current (`buildings.json` `osm_base`). `null` when the build couldn't read the source |
+
+### Sources behind the API
+
+Every `/v1/` answer comes from one of these. Each answer's `data.built_at` says when the nightly build read them; the
+live ones say `read_at`.
+
+| Source | Endpoints | Terms | Credit | Refreshed |
+| --- | --- | --- | --- | --- |
+| Course Explorer | `/v1/courses`, `/v1/geneds`, `/v1/schedules` | Public pages; its owners asked apps not to track seats (#408, D114) | Link to the course in Course Explorer | Nightly |
+| Course Explorer, live | `/v1/seats` | As above: one course a student asked about, never in a loop | `course_explorer` links the page | When asked, cached 2 minutes |
+| [UIUC GPA dataset](https://github.com/wadefagen/datasets/tree/main/gpa) (Wade Fagen-Ulmschneider) | GPAs in `/v1/courses`, `/v1/geneds` | No licence file yet; reuse asked in #194 | Wade by name, with a link to the dataset | Nightly; a term is added when Wade adds it |
+| Registrar's academic calendar | `/v1/terms` (`instruction`) | Public page | `instruction.source` links the calendar | Nightly |
+| Rate My Professors | Ratings in `/v1/courses`, `/v1/geneds` | Belongs to Rate My Professors and its reviewers (#281) | Link to the professor's page (`rmp.url`) | Nightly |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | `/v1/buildings` | Open Database License (ODbL) | `source.credit`: "© OpenStreetMap contributors" | Nightly; `source.read_at` |
+| [MTD timetable](https://developer.mtd.org/) | `/v1/stops` | MTD's developer terms | `source.credit`: "Data provided by Champaign-Urbana Mass Transit District" | Nightly; MTD publishes a feed a term |
+| MTD realtime feed | `/v1/departures` | mtd.dev/license | `credit`: "Data provided by MTD. Illini Scheduler not affiliated with MTD" | When asked, at most every 15 seconds |
 
 ### Posting a review
 
