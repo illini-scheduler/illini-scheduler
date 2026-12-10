@@ -161,6 +161,13 @@ describe("reviews against awards", () => {
     expect(Math.abs(score({ reviews: rv(2, 0) }) - score({}))).toBeLessThanOrEqual(2);
   });
 
+  it("move a professor with 3 of our ratings less than one with 30 (#156)", () => {
+    for (const again of [0, 100]) {
+      const moved = (n: number) => Math.abs(score({ reviews: rv(n, again) }) - score({}));
+      expect(moved(3)).toBeLessThan(moved(30));
+    }
+  });
+
   it("lean on awards below 5 reviews, then on reviews, the most from 20 on and no more after", () => {
     expect(reviewShare(4)).toBeLessThan(0.5);
     expect(reviewShare(5)).toBeGreaterThan(0.5);
