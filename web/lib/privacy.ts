@@ -18,6 +18,11 @@ export const STORED: Stored[] = [
     where: "Degree checklist",
   },
   { key: "illini-scheduler:banner-hidden:v1", what: "Which status banners you hid, so they stay hidden (no more than 20)", where: "The banner at the top of every page" },
+  {
+    key: "illini-scheduler:account-notice:v1",
+    what: "That you ticked \"Don't show this again\" on the notice about what an account keeps",
+    where: "Signing in",
+  },
   { key: "illini-scheduler:reviews:v1", what: "Your reviews (course, term, answers and comment) and whether each was posted", where: "Reviews" },
   {
     key: "illini-scheduler:sign-in:v1",
@@ -29,6 +34,12 @@ export const STORED: Stored[] = [
     key: "illini-scheduler:sign-in-check:v1",
     what: "A random check made when you start signing in, so only a sign-in you started is used. Gone once you're back",
     where: "Signing in",
+    tab: true,
+  },
+  {
+    key: "illini-scheduler:account-sync:v1",
+    what: "When this tab last saved to your account and a fingerprint of what it saved, so it knows what changed since. Gone when you sign out",
+    where: "Saving to your account",
     tab: true,
   },
   {

@@ -8,7 +8,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
  * HEAD), or any request to another site. */
 const sends = (r: Request, base: string | undefined) => !["GET", "HEAD"].includes(r.method()) || new URL(r.url()).host !== new URL(base!).host;
 
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS" };
 const SUPABASE_HOST = "gdohyixadwipbmeennlt.supabase.co";
 
 /**
@@ -37,6 +37,11 @@ async function backend(page: Page, baseURL: string | undefined, reviews: unknown
     b.reports.push(`${route.request().postDataJSON().reason} ${route.request().headers()["authorization"]}`);
     await route.fulfill({ json: { status: "reported" }, headers: CORS });
   });
+  await page.route("**/functions/v1/api/v1/me/saved", async (route) =>
+    (await preflight(route)) || route.fulfill({ json: route.request().method() === "PUT" ? { updated_at: "2026-12-10T00:00:00Z" } : { data: null, updated_at: null }, headers: CORS }),
+  );
+  // these tests are about posting: the notice about what an account keeps was hidden before (your-data.spec.ts shows it)
+  await page.addInitScript(() => localStorage.setItem("illini-scheduler:account-notice:v1", "hidden"));
   await page.route("**/rest/v1/course_reviews*", async (route) => (await preflight(route)) || route.fulfill({ json: reviews, headers: CORS }));
   await page.route("**/rest/v1/course_review_grades*", async (route) => (await preflight(route)) || route.fulfill({ json: grades, headers: CORS }));
   page.on("request", (r) => {

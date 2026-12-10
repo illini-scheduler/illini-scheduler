@@ -8,6 +8,7 @@ import { deletionMailto } from "@/lib/contact";
 import { fmtDate, termLabel } from "@/lib/format";
 import { RETIRED, STORED, storageFor, type Stored } from "@/lib/privacy";
 import { beginSignIn, forgetPublicReviews, takeSignIn } from "@/lib/reviews";
+import { deleteSaved, droppedAtSync } from "@/lib/account";
 import {
   deleteAllMine,
   deleteMyReview,
@@ -80,6 +81,51 @@ function TwoStep({ label, confirm, onConfirm }: { label: string; confirm: string
   );
 }
 
+/** Delete everything on the server (#154): type "delete" first, then it's gone and you're signed out everywhere. */
+function DeleteAll({ onConfirm }: { onConfirm: () => Promise<void> }) {
+  const id = useId();
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="space-y-2 rounded border border-down/40 p-4" data-testid="delete-all">
+      <h3 className="font-semibold text-heading">Delete everything and sign out</h3>
+      <p className="text-sm">
+        Deletes your saved plans and settings, your reviews and your reports from the server, and your sign-in, which signs you out on every device.
+        What&apos;s in this browser stays: delete it below if you want.
+      </p>
+      <label htmlFor={id} className="block text-sm font-semibold">
+        Type <code className="font-mono">delete</code> to confirm
+      </label>
+      <p className="flex flex-wrap items-center gap-2">
+        <input id={id} value={typed} onChange={(e) => setTyped(e.target.value)} className="rounded border border-line px-2 py-1" autoComplete="off" data-testid="delete-all-input" />
+        <button
+          type="button"
+          className={`${DANGER} disabled:opacity-60`}
+          disabled={typed.trim().toLowerCase() !== "delete" || busy}
+          onClick={async () => {
+            setBusy(true);
+            await onConfirm();
+            setBusy(false);
+          }}
+          data-testid="delete-all-button"
+        >
+          Delete everything
+        </button>
+      </p>
+    </div>
+  );
+}
+
+/** Download what GET /v1/me answered, as one JSON file. */
+function download(data: MyData) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "illini-scheduler-your-data.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function SignIn({ why }: { why: string }) {
   const [state, setState] = useState<"idle" | "off" | "failed">("idle");
   return (
@@ -139,7 +185,7 @@ function ServerData() {
     return (
       <>
         {msg && <p role="alert">{msg}</p>}
-        <SignIn why="Reviews and reports are stored under a keyed hash of your Illinois address, not the address itself, so the only way to find yours is to sign in with the same account. Nothing is posted when you sign in here." />
+        <SignIn why="Your saved plans and settings, reviews and reports are stored under keyed hashes of your Illinois address, not the address itself, so the only way to find yours is to sign in with the same account. Nothing is posted when you sign in here." />
       </>
     );
 
@@ -149,14 +195,17 @@ function ServerData() {
     setMsg(r.ok ? `Deleted ${what}.` : `Couldn't delete it: ${r.message}`);
     if (session) await load(session.token);
   };
-  const personal = data ? [...data.columns.reviews, ...data.columns.review_reports, ...data.columns.review_deletions].filter((c) => PERSONAL_COLUMN.test(c)) : [];
+  const personal = data
+    ? [...data.columns.reviews, ...data.columns.review_reports, ...data.columns.review_deletions, ...(data.columns.saved_data ?? [])].filter((c) => PERSONAL_COLUMN.test(c))
+    : [];
+  const dropped = droppedAtSync(window.sessionStorage);
 
   return (
     <div className="space-y-5">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span>
           Signed in as <strong>{session.email}</strong>. Signing in keeps your address in Supabase&apos;s sign-in list, not with your rows, until you
-          sign out, or for two hours at most.
+          sign out, or for two hours at most. While you&apos;re signed in, your plans and settings are saved to your account.
         </span>
         <button type="button" className={BTN} onClick={() => void signOut()}>
           Sign out
@@ -196,6 +245,55 @@ function ServerData() {
             </p>
           </div>
 
+          <section className="space-y-2 rounded border border-line p-4" data-testid="saved-data">
+            <h3 className="font-semibold text-heading">Saved to your account</h3>
+            {data.saved ? (
+              <>
+                <p className="text-sm">
+                  Last saved {new Date(data.saved.updated_at).toLocaleString()}, under your account ID{" "}
+                  <code className="font-mono text-xs break-all">{data.saved.account}</code>: a keyed hash made differently from your reviewer ID, so the
+                  two can&apos;t be matched. As stored:
+                </p>
+                <ul className="text-sm">
+                  {Object.entries(data.saved.data).map(([k, v]) => (
+                    <li key={k} className="border-b border-line py-1">
+                      <details>
+                        <summary className="cursor-pointer">
+                          <code className="font-mono text-xs">{k}</code> ({v.length.toLocaleString()} characters)
+                        </summary>
+                        <pre className="mt-1 max-h-48 overflow-auto rounded bg-panel p-2 text-xs">{v}</pre>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="text-sm">Nothing is saved to your account yet.</p>
+            )}
+            {dropped > 0 && (
+              <p className="text-sm" role="note">
+                {dropped} plan{dropped === 1 ? "" : "s"} from this browser didn&apos;t fit in your account&apos;s 10 and stayed out of it.
+              </p>
+            )}
+            <p className="flex flex-wrap items-center gap-2">
+              <button type="button" className={BTN} onClick={() => download(data)} data-testid="download-data">
+                Download everything (JSON)
+              </button>
+              {data.saved && (
+                <TwoStep
+                  label="Delete saved data and sign out"
+                  confirm="Your account's copy goes; this browser keeps its own."
+                  onConfirm={async () => {
+                    const r = await deleteSaved(session.token);
+                    if (!r.ok) return setMsg(`Couldn't delete it: ${r.message}`);
+                    await signOut();
+                    setMsg("Deleted your saved plans and settings, and signed you out. This browser keeps its own copy.");
+                  }}
+                />
+              )}
+            </p>
+          </section>
+
           <div className="rounded border border-line p-4" data-testid="columns-check">
             <h3 className="font-semibold text-heading">Every column the database has</h3>
             {(
@@ -203,6 +301,7 @@ function ServerData() {
                 ["private.reviews", data.columns.reviews],
                 ["private.review_reports", data.columns.review_reports],
                 ["private.review_deletions", data.columns.review_deletions],
+                ["private.saved_data", data.columns.saved_data ?? []],
               ] as const
             ).map(([t, cols]) => (
               <p key={t} className="mt-1 text-sm">
@@ -280,11 +379,15 @@ function ServerData() {
             ))}
           </section>
 
-          {(data.reviews.length > 0 || data.reports.length > 0) && (
-            <TwoStep
-              label="Delete all my reviews and reports"
-              confirm={`All ${data.reviews.length} reviews and ${data.reports.length} reports will be gone.`}
-              onConfirm={() => del(() => deleteAllMine(session.token), "your reviews and reports")}
+          {(data.reviews.length > 0 || data.reports.length > 0 || !!data.saved) && (
+            <DeleteAll
+              onConfirm={async () => {
+                const r = await deleteAllMine(session.token);
+                if (!r.ok) return setMsg(`Couldn't delete it: ${r.message}`);
+                forgetPublicReviews();
+                await signOut();
+                setMsg("Deleted everything the server had under your account and signed you out on every device. What's in this browser stays.");
+              }}
             />
           )}
         </>
@@ -367,7 +470,7 @@ export default function YourData() {
     <>
       <section aria-labelledby="server-h" className="space-y-3" data-testid="server-data">
         <h2 id="server-h" className={H2}>
-          On the review server
+          On the server
         </h2>
         <ServerData />
       </section>
@@ -375,7 +478,7 @@ export default function YourData() {
         <h2 id="browser-h" className={H2}>
           In this browser
         </h2>
-        <p>Saved on this device only. The site has no copy.</p>
+        <p>Saved on this device. Signed out, the site has no copy; signed in, your plans and settings are also saved to your account (above).</p>
         <BrowserData />
       </section>
     </>

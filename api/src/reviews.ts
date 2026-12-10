@@ -8,6 +8,7 @@ import { postProblems, REPORT_REASONS, reviewContactProblem, sortPlatforms, type
 import { filterComment } from "../../web/lib/wordfilter";
 import type { Decision, NightlyStart, QueuedReview } from "../../web/lib/team";
 import type { Contributors } from "./team";
+import type { SavedAnswer, Snapshot } from "../../web/lib/saved";
 
 /**
  * A review as the database takes it: the answers, the keyed hash of who wrote it, and whether the comment had a slur
@@ -62,6 +63,15 @@ export type ReviewConfig = {
   waiting?: () => Promise<number>;
   /** who may open the contributors' page: the CONTRIBUTORS and CONTRIBUTOR_HASH_KEY secrets (api/src/team.ts, D149.2) */
   contributors?: Contributors;
+  /**
+   * an account's saved plans and settings (#153, D154), by the keyed hash accountHash makes: read, replace and delete.
+   * GET, PUT and DELETE /v1/me/saved answer 503 without it.
+   */
+  saved?: {
+    read: (account: string) => Promise<SavedAnswer>;
+    save: (account: string, data: Snapshot) => Promise<string | null>;
+    remove: (account: string) => Promise<number>;
+  };
 
 };
 
@@ -82,6 +92,12 @@ export async function reviewerHash(key: string, email: string): Promise<string> 
   const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", k, enc.encode(email.trim().toLowerCase())));
 }
+
+/**
+ * The keyed hash an account's saved data is kept under (#153, D154): the same key as reviewerHash with "account:" in
+ * front of the address, so saved data and reviews can't be matched by their hashes.
+ */
+export const accountHash = (key: string, email: string) => reviewerHash(key, `account:${email.trim().toLowerCase()}`);
 
 /** Headers for the service key: a legacy service-role key is a JWT and goes in Authorization too; a new secret key only in `apikey`. */
 function serviceHeaders(serviceKey: string): Record<string, string> {
@@ -135,7 +151,11 @@ export function fromIllinoisTenant(u: AuthUser): boolean {
 }
 
 /** The database and sign-in calls, over Supabase's REST and Auth APIs with the service key Supabase gives the function. */
-export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher: typeof fetch = fetch): Omit<ReviewConfig, "hashKey" | "limit"> & { team: (moderate: boolean) => Promise<TeamDb>; waiting: () => Promise<number>; decide: NonNullable<ReviewConfig["decide"]> } {
+export function supabaseReviews(
+  projectUrl: string,
+  serviceKey: string,
+  fetcher: typeof fetch = fetch,
+): Omit<ReviewConfig, "hashKey" | "limit"> & { team: (moderate: boolean) => Promise<TeamDb>; waiting: () => Promise<number>; decide: NonNullable<ReviewConfig["decide"]>; saved: NonNullable<ReviewConfig["saved"]> } {
   const base = projectUrl.replace(/\/+$/, "");
   const call = async (fn: string, args: unknown): Promise<unknown> => {
     const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
@@ -199,6 +219,24 @@ export function supabaseReviews(projectUrl: string, serviceKey: string, fetcher:
       const out = await call("unchecked_report_count", {});
       if (typeof out === "number" && Number.isInteger(out) && out >= 0) return out;
       throw new Error("unchecked_report_count gave an unexpected answer");
+    },
+    saved: {
+      read: async (account) => {
+        const out = (await call("my_saved", { who: account })) as { data?: unknown; updated_at?: unknown } | null;
+        if (out === null) return { data: null, updated_at: null };
+        if (typeof out.data === "object" && out.data !== null && typeof out.updated_at === "string") return { data: out.data as Snapshot, updated_at: out.updated_at };
+        throw new Error("my_saved gave an unexpected answer");
+      },
+      save: async (account, data) => {
+        const out = await call("save_mine", { who: account, body: data });
+        if (out === null || typeof out === "string") return out;
+        throw new Error("save_mine gave an unexpected answer");
+      },
+      remove: async (account) => {
+        const out = await call("delete_saved", { who: account });
+        if (typeof out === "number" && Number.isInteger(out)) return out;
+        throw new Error("delete_saved gave an unexpected answer");
+      },
     },
     forget: async (id) => {
       const res = await fetcher(`${base}/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: "DELETE", headers: serviceHeaders(serviceKey) });

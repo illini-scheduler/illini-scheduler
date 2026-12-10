@@ -1,5 +1,6 @@
 // "My courses": what a student has finished, has credit for, or is taking, plus their AP and IB scores. Stored in this browser
-// (localStorage) and encodable into the URL like the cart (lib/cart.ts); nothing is sent anywhere or committed.
+// (localStorage) and encodable into the URL like the cart (lib/cart.ts); nothing is sent anywhere or committed, except to
+// the student's own account while they're signed in (lib/account.ts, D154).
 import { decodeAp, decodeIb, decodeTest, encodeAp, encodeIb, encodeTest, type ApScore, type IbScore, type TestScore } from "./apcredit";
 import { decodePlan, EMPTY_PLAN, encodePlanTerms, type Plan } from "./plan";
 
@@ -27,6 +28,8 @@ export const STATUS_LABEL: Record<CourseStatus, string> = {
 };
 
 const KEY = "illini-scheduler:mycourses:v1";
+/** The browser key My courses is saved under (accounts sync it, lib/account.ts). */
+export const MYCOURSES_KEY = KEY;
 const EVENT = "illini-mycourses-change";
 const SUFFIX: Record<CourseStatus, string> = { done: "", credit: "~c", in_progress: "~p" };
 

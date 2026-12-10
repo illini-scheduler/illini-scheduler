@@ -227,6 +227,8 @@ export function eligibility(text: string, status: string, me: AboutYou): Eligibi
 // --------------------------------------------------------------------------------------------------------------
 
 const KEY = "illini-scheduler:about-you:v1";
+/** The browser key About you is saved under (accounts sync it, lib/account.ts). */
+export const ABOUT_YOU_KEY = KEY;
 
 export function readAboutYou(): Pick<AboutYou, "level" | "standing"> {
   if (typeof window === "undefined") return { level: "", standing: "" };

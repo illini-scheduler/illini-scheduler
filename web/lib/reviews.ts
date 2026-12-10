@@ -3,6 +3,7 @@
 // (DECISIONS D100). The API checks the address ends in @illinois.edu, keeps only a keyed hash of it (one review per
 // student, course and term) and shows no name. The questions are provisional until Reviews 3 (#131) settles them (D84).
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
+import { noticeHidden } from "./saved";
 import { finishSignIn, SIGN_IN_PARAM, startSignIn } from "./session";
 import { basePath, dataUrl } from "./format";
 import { search } from "./search";
@@ -667,7 +668,8 @@ export async function beginSignIn(back: string, go: (url: string) => void = (u) 
   const on = await signInProviders(fetcher);
   if (on === null) return "failed";
   if (!on.length) return "off";
-  go(on.length === 1 ? signInUrl(back, undefined, on[0]) : signInPageUrl(new URL(back).origin, back));
+  // straight to the provider only once the notice about what an account keeps was hidden for good (D154.2)
+  go(on.length === 1 && noticeHidden() ? signInUrl(back, undefined, on[0]) : signInPageUrl(new URL(back).origin, back));
   return "left";
 }
 

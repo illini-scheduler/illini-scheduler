@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 
 // Your data (#377, #379), with the review API mocked: sign in, the header says so, the page shows the rows as stored
 // beside what everyone sees, deletes one, and Sign out ends it in the header, the tab and the API.
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS" };
 const EMAIL = "netid2@illinois.edu";
 const HASH = "ab".repeat(32);
 const ID = "6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11";
@@ -22,8 +22,17 @@ const STORED_ROW = {
 };
 const PUBLIC_ROW = { id: ID, subject: "CS", number: "124", term: "2026-fa", hours: 9, major: true, attendance: "required", difficulty: 3, again: true, tags: ["Engaging"], comment: "Start the MPs early.", professor: "challen|geoffrey" };
 
-async function backend(page: Page, external: Record<string, boolean> = { google: true }) {
-  const b = { reviews: [STORED_ROW] as unknown[], deleted: [] as string[], signedOut: [] as string[], authorized: [] as URL[] };
+type Backend = {
+  reviews: unknown[];
+  deleted: string[];
+  signedOut: string[];
+  authorized: URL[];
+  /** the account's saved data (#153): what PUT /v1/me/saved last sent */
+  saved: { data: Record<string, string>; updated_at: string } | null;
+};
+/** The mocked API for one page; pass another page's `shared` so two devices use one account. */
+async function backend(page: Page, external: Record<string, boolean> = { google: true }, shared?: Backend): Promise<Backend> {
+  const b: Backend = shared ?? { reviews: [STORED_ROW], deleted: [], signedOut: [], authorized: [], saved: null };
   const preflight = (route: Route) => route.request().method() === "OPTIONS" && route.fulfill({ status: 204, headers: CORS });
   await page.route("**/auth/v1/settings", (route) => route.fulfill({ json: { external }, headers: CORS }));
   await page.route("**/auth/v1/authorize?*", (route) => {
@@ -38,9 +47,29 @@ async function backend(page: Page, external: Record<string, boolean> = { google:
     if (route.request().method() === "DELETE") {
       b.deleted.push("all");
       b.reviews = [];
-      return route.fulfill({ json: { deleted: 1 }, headers: CORS });
+      b.saved = null;
+      return route.fulfill({ json: { deleted: 2 }, headers: CORS });
     }
-    return route.fulfill({ json: { email: EMAIL, reviewer: HASH, reviews: b.reviews, reports: [], deletions: [], columns: COLUMNS }, headers: CORS });
+    const saved = b.saved && { account: "cd".repeat(32), ...b.saved };
+    return route.fulfill({
+      json: { email: EMAIL, reviewer: HASH, reviews: b.reviews, reports: [], deletions: [], account: "cd".repeat(32), saved, columns: { ...COLUMNS, saved_data: ["account", "data", "updated_at"] } },
+      headers: CORS,
+    });
+  });
+  await page.route("**/functions/v1/api/v1/me/saved", async (route) => {
+    if (await preflight(route)) return;
+    if (route.request().headers()["authorization"] !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, json: { error: { status: 401, message: "Sign in." } }, headers: CORS });
+    const method = route.request().method();
+    if (method === "PUT") {
+      b.saved = { data: route.request().postDataJSON().data, updated_at: new Date().toISOString() };
+      return route.fulfill({ json: { updated_at: b.saved.updated_at }, headers: CORS });
+    }
+    if (method === "DELETE") {
+      const n = b.saved ? 1 : 0;
+      b.saved = null;
+      return route.fulfill({ json: { deleted: n }, headers: CORS });
+    }
+    return route.fulfill({ json: b.saved ?? { data: null, updated_at: null }, headers: CORS });
   });
   await page.route("**/functions/v1/api/v1/me/reviews/*", async (route) => {
     if (await preflight(route)) return;
@@ -62,7 +91,7 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await page.addInitScript(() => {
     if (sessionStorage.getItem("seeded")) return;
     sessionStorage.setItem("seeded", "1");
-    localStorage.setItem("illini-scheduler:cart:v1", JSON.stringify({ courses: ["CS 124"] }));
+    localStorage.setItem("illini-scheduler:cart:v1", "CS124");
   });
   await page.goto("./");
   await expect(page.getByTestId("account-button")).toHaveCount(0);
@@ -75,6 +104,14 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
 
   const server = page.getByTestId("server-data");
   await server.getByRole("button", { name: "Sign in with your Illinois account" }).click();
+  // the notice says what an account keeps, where, and that it's never sold (D154.2); hidden for good once ticked
+  const notice = page.getByTestId("account-notice");
+  await expect(notice).toContainText("Signing in saves these to your account");
+  await expect(notice).toContainText("What we never do: sell it");
+  await notice.getByTestId("notice-hide").check();
+  await notice.getByTestId("notice-agree").click();
+  await page.getByTestId("sign-in").getByRole("button", { name: "Sign in with Google" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("illini-scheduler:account-notice:v1"))).toBe("hidden");
   // back from Google: the token is gone from the address, and the header says who's signed in
   await expect(page).toHaveURL(/\/your-data\/$/);
   const account = page.getByTestId("account-button");
@@ -107,7 +144,7 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   // in this browser: the cart, shown and deleted
   const cart = page.locator('[data-key="illini-scheduler:cart:v1"]');
   await cart.getByText(/Show what's saved/).click();
-  await expect(cart.locator("pre")).toContainText('"CS 124"');
+  await expect(cart.locator("pre")).toContainText("CS124");
   await cart.getByRole("button", { name: "Delete" }).click();
   await expect(cart).toContainText("Nothing saved");
   expect(await page.evaluate(() => localStorage.getItem("illini-scheduler:cart:v1"))).toBeNull();
@@ -151,6 +188,9 @@ test("375px: signed out, the menu ends with Sign in; the sign-in page signs you 
   await expect(link).toHaveText("Sign in");
   await link.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  await expect(page.getByTestId("account-notice")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.getByTestId("notice-agree").click();
   const box = page.getByTestId("sign-in");
   // Google now; Microsoft shows as coming soon until it's turned on
   await expect(box.getByRole("button")).toHaveText(["Sign in with Google", "Sign in with Microsoft Coming soon"]);
@@ -171,6 +211,7 @@ test("with Microsoft on too, the sign-in page offers both, and Your data goes th
   await page.goto("./your-data/");
   await page.getByTestId("server-data").getByRole("button", { name: "Sign in with your Illinois account" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  await page.getByTestId("notice-agree").click();
   const box = page.getByTestId("sign-in");
   await expect(box.getByRole("button")).toHaveText(["Sign in with Google", "Sign in with Microsoft"]);
   await box.getByRole("button", { name: "Sign in with Microsoft" }).click();
@@ -186,6 +227,7 @@ test("with Microsoft on too, the sign-in page offers both, and Your data goes th
 test("the sign-in page won't send you to another site", async ({ page }) => {
   await backend(page);
   await page.goto("./sign-in/?next=https%3A%2F%2Fevil.test%2F");
+  await page.getByTestId("notice-agree").click();
   await page.getByTestId("sign-in").getByRole("button", { name: "Sign in with Google" }).click();
   await expect(page).toHaveURL(/\/sign-in\/$/);
 });
@@ -215,6 +257,7 @@ test("a review deleted on Your data is gone from the course page opened next, wi
   const b = await backend(page);
   // sign in from the course page and come back to it, so the page stays open from here on
   await page.goto("./sign-in/?back=%2Fcourse%2FCS%2F124%2F");
+  await page.getByTestId("notice-agree").click();
   await page.getByTestId("sign-in").getByRole("button", { name: "Sign in with Google" }).click();
   await expect(page).toHaveURL(/\/course\/CS\/124\/$/);
   const reviews = page.getByTestId("student-reviews").getByTestId("public-review");
@@ -233,4 +276,53 @@ test("a review deleted on Your data is gone from the course page opened next, wi
   await expect(page.getByTestId("student-reviews")).toBeVisible();
   await expect(page.getByTestId("student-reviews").getByTestId("public-review")).toHaveCount(0);
   await expect(page.getByTestId("student-reviews")).not.toContainText("Start the MPs early.");
+});
+
+test("two devices signed in to one account see each other's plans after a reload, then Delete everything (#153, #154)", async ({ browser, baseURL }) => {
+  const one = await browser.newContext({ baseURL });
+  const two = await browser.newContext({ baseURL });
+  const a = await one.newPage();
+  const b = await two.newPage();
+  const state = await backend(a);
+  await backend(b, undefined, state);
+  for (const p of [a, b])
+    await p.addInitScript(
+      ([token, email]) => sessionStorage.setItem("illini-scheduler:sign-in:v1", JSON.stringify({ token, email, expires: Date.now() + 3_600_000 })),
+      [TOKEN, EMAIL],
+    );
+  await a.addInitScript(() => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("illini-scheduler:cart:v1", "CS124");
+    // where you live is never saved to the account
+    localStorage.setItem("illini-scheduler:home:v1", JSON.stringify({ name: "Busey-Evans" }));
+  });
+  const cartOf = (p: Page) => p.evaluate(() => localStorage.getItem("illini-scheduler:cart:v1"));
+
+  await a.goto("./your-data/");
+  await expect.poll(() => state.saved?.data["illini-scheduler:cart:v1"]).toBe("CS124");
+  expect(Object.keys(state.saved!.data)).not.toContain("illini-scheduler:home:v1");
+  await b.goto("./your-data/");
+  await expect.poll(() => cartOf(b)).toBe("CS124");
+  await expect(b.getByTestId("saved-data")).toContainText("illini-scheduler:cart:v1");
+
+  // a change on the second device is saved a few seconds later, and the first has it after a reload
+  await b.evaluate(() => localStorage.setItem("illini-scheduler:cart:v1", "CS124,MATH231"));
+  await expect.poll(() => state.saved?.data["illini-scheduler:cart:v1"], { timeout: 15_000 }).toBe("CS124,MATH231");
+  await a.reload();
+  await expect.poll(() => cartOf(a)).toBe("CS124,MATH231");
+
+  // Delete everything: type delete, then the server's copy, the reviews and the sign-in go; this browser keeps its copy
+  await a.reload();
+  const del = a.getByTestId("delete-all");
+  await expect(del.getByTestId("delete-all-button")).toBeDisabled();
+  await del.getByTestId("delete-all-input").fill("delete");
+  await del.getByTestId("delete-all-button").click();
+  await expect(a.getByTestId("server-data").getByRole("alert")).toContainText("Deleted everything");
+  expect(state.saved).toBeNull();
+  expect(state.signedOut).toEqual([`Bearer ${TOKEN}`]);
+  await expect(a.getByTestId("account-button")).toHaveCount(0);
+  expect(await cartOf(a)).toBe("CS124,MATH231");
+  await one.close();
+  await two.close();
 });

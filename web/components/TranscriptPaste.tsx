@@ -62,7 +62,8 @@ export default function TranscriptPaste({ st, update, estimated }: { st: MyState
       <div className="space-y-2" data-testid="transcript-paste">
         <p className="text-muted">
           In Self-Service, open <strong>Academic History</strong> (the unofficial transcript) or run a <strong>DARS audit</strong>, select everything,
-          copy it and paste it here. It&apos;s read in this browser and never sent anywhere or saved; only the courses you apply are kept, in My courses.
+          copy it and paste it here. It&apos;s read in this browser and never sent anywhere or saved; only the courses you apply are kept, in My courses (and in your account while
+          you&apos;re signed in).
         </p>
         <textarea
           aria-label="Pasted transcript or DARS audit"

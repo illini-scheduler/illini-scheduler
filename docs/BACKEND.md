@@ -193,7 +193,8 @@ are answered from memory for 10 minutes. `locked_crns` takes up to 20 CRNs, `blo
 ## The database
 
 The schema is in `supabase/migrations/`, one SQL file per change, applied in name order and never edited in the
-dashboard (#149, #311). The only thing students write to it is reviews (#132):
+dashboard (#149, #311). Students write two things to it: reviews (#132) and, while signed in, their saved plans and
+settings (#151):
 
 - An event trigger, `rls_auto_enable`, turns on row-level security for every table created in `public`, so a new
   table answers nothing to the public key until a migration adds its policies.
@@ -215,6 +216,11 @@ dashboard (#149, #311). The only thing students write to it is reviews (#132):
   for a course (`professor` null) and each professor in it, only once 5 approved reviews give one (D134.2). The Reviews page and course pages read `course_reviews` with the publishable key
   (`web/lib/backend.ts`), and the gen-ed finder reads every row of `course_review_summaries` once a visit for its
   Student reviews column (#133).
+- `private.saved_data` (#153, D154): one row per account, `account` (an HMAC-SHA256 of `account:` and the address,
+  keyed with `REVIEWER_HASH_KEY`, so it can't be matched to `reviewer`), `data` (a JSON object of browser storage key
+  to the string the browser keeps, only the keys in `SYNC_KEYS` in `web/lib/saved.ts`, at most 100,000 bytes) and
+  `updated_at`. `public.my_saved(who)`, `public.save_mine(who, body)` and `public.delete_saved(who)` read, replace and
+  delete it; only the service role runs them, through `GET`, `PUT` and `DELETE /v1/me/saved`.
 
 ### Google sign-in (set up once)
 
@@ -315,6 +321,8 @@ A signed-in student reads their own rows with `GET /v1/me` and deletes them with
 only the service role runs. Those keep the sign-in until `POST /v1/me/signout`. The pg_cron job `forget-old-sign-ins`
 runs `private.forget_old_sign_ins()` at 17 past each hour and deletes every Supabase Auth user whose last sign-in is
 over two hours old. To check it ran: `select * from cron.job_run_details order by start_time desc limit 5;`.
+Deleting a sign-in leaves `private.saved_data` alone: the account's plans come back at the next sign-in. `DELETE
+/v1/me` deletes them too, and Your data's "Delete everything" then signs out.
 
 `.github/workflows/database.yml` applies every migration to a fresh local database and runs the pgTAP tests in
 `supabase/tests/database/` on each pull request that touches them. On `main` it runs `supabase db push` to the project,
@@ -341,7 +349,8 @@ days. Never copy a request, a reviewer ID or the sender's address into a public 
 act on. In the SQL editor, as the project's owner:
 
 ```sql
--- what is stored under it (counts only)
+-- what is stored under it (counts only). Saved plans are under the account ID, which Your data also shows:
+-- select public.delete_saved('<account 64 hex>');
 select (select count(*) from private.reviews where reviewer = '<64 hex>') as reviews,
        (select count(*) from private.review_reports where reporter = '<64 hex>') as reports;
 

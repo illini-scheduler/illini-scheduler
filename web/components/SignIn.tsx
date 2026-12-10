@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import AccountNotice from "./AccountNotice";
 import Icon from "./ui/Icon";
 import useSession from "./useSession";
 import { PROVIDERS, safeReturn, signInProviders, signInUrl, takeSignIn, type Provider } from "@/lib/reviews";
+import { noticeHidden } from "@/lib/saved";
 import { saveSession, signOut } from "@/lib/session";
 
 const BTN = "inline-flex min-h-11 items-center gap-2 rounded bg-action px-4 font-semibold text-white hover:bg-action-dark";
@@ -24,6 +26,9 @@ export default function SignIn() {
   const [msg, setMsg] = useState<string | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [back, setBack] = useState<string | null>(null);
+  // the notice about what an account keeps comes first, until it's hidden for good (D154.2); unknown until the page
+  // runs, so neither shows (or takes a click) before then
+  const [agreed, setAgreed] = useState<boolean | undefined>(undefined);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -31,6 +36,7 @@ export default function SignIn() {
     const b = safeReturn(q.get("back"), window.location.origin);
     setNext(n && !n.startsWith("/") ? n : null);
     setBack(b && b.startsWith("/") ? b : null);
+    setAgreed(noticeHidden());
     // back from the provider, after the header's Sign in: keep it for the tab and go back where the student was
     const got = takeSignIn(window.location, window.history);
     if (got && "error" in got) setMsg(`Signing in didn't work: ${got.error}.`);
@@ -45,7 +51,8 @@ export default function SignIn() {
     return (
       <div className="space-y-3" data-testid="signed-in">
         <p>
-          Signed in as <strong>{session.email}</strong>. The sign-in ends when you sign out, or after two hours at most.
+          Signed in as <strong>{session.email}</strong>. Your plans, My courses and settings are saved to your account while you&apos;re
+          signed in. The sign-in ends when you sign out, or after two hours at most; sign in again to pick up where you left off.
         </p>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {back && (
@@ -63,8 +70,11 @@ export default function SignIn() {
       </div>
     );
 
+  if (agreed === undefined) return <p className="text-sm text-muted">Checking which sign-ins are on...</p>;
+  if (!agreed) return <AccountNotice onAgree={() => setAgreed(true)} cancelHref={back ?? (next ? new URL(next).pathname : "/")} />;
+
   return (
-    <div className="max-w-sm space-y-4 rounded border border-line bg-panel p-5" data-testid="sign-in">
+    <div className="mx-auto max-w-sm space-y-4 rounded border border-line bg-panel p-5" data-testid="sign-in">
       <h2 className="font-display text-lg font-bold text-heading">Sign in with your Illinois account</h2>
       {msg && <p role="alert">{msg}</p>}
       {providers === null && <p role="alert">The sign-in server couldn&apos;t be reached. Try again in a minute.</p>}

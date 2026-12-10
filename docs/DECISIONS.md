@@ -3213,3 +3213,30 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   `private.start_workflow` as D128 starts the nightly runs, passing the hour it is in Champaign so it is always due. The
   GitHub schedule stays as the backup. `status.yml`'s check job now reads `main` as it is when the job runs, not when
   the run was started, so a run that waited behind another can't write over that one's change.
+
+## Accounts save plans and settings while signed in (2026-12-10, #151, #152, #153, #154)
+
+- **D154 Signing in saves a student's plans and settings to their account; the owner approved it.** Until now
+  everything a student entered stayed in their browser. Now, while they're signed in, the keys in `SYNC_KEYS`
+  (`web/lib/saved.ts`: plans, the cart, schedule rules, My courses, About you, score weights) are saved to one row of
+  `private.saved_data`, at most 100,000 bytes, exactly as the browser keeps them. The row is under an HMAC-SHA256 of
+  `account:` and the address, keyed with `REVIEWER_HASH_KEY`, so it can't be matched to the reviewer hash on reviews.
+  Only the service role reads it, through `GET`, `PUT` and `DELETE /v1/me/saved`. Where a student lives, review drafts
+  and hidden banners never go there. Sign-in stays Google or Microsoft with an Illinois address (D100, D125): #151's
+  email link isn't built, since it would need another provider and mail sending.
+- **D154.2 A notice comes before the first sign-in.** The sign-in page first shows what an account keeps, where (a
+  private database only the site's server reads), and that it's never sold, shared, shown or used for ads or AI. "I
+  agree" goes on to the providers; "Don't show this again" saves `illini-scheduler:account-notice:v1` so it's skipped
+  next time. A sign-in started from a review or Your data goes straight to the provider only when one provider is on
+  and the notice was hidden.
+- **D154.3 The first sync merges, after that the newer side wins.** The first sync in a tab merges the account and the
+  browser and never overwrites: a plan with the same name and the same courses is kept once, one with other courses
+  comes in as "(this device)", the account's plans come first and anything past 10 is left out and counted; My courses
+  keeps every course from both. The tab then remembers a fingerprint of what it saved (`illini-scheduler:account-sync:v1`,
+  sessionStorage). If only the account changed, the browser takes it; if only the browser changed, it's saved; if both
+  did, they're merged again. A change is saved 2 seconds after the page sees it (it looks every 3 seconds), and the
+  account is read on load and when the tab is focused. A failed sync keeps the browser's copy and tries again later.
+- **D154.4 Deleting is two places.** Your data shows the row as stored, downloads everything as JSON, and deletes the
+  saved data (then signs out, or the next sync would save it again). "Delete everything" asks the student to type
+  `delete`, deletes their reviews, reports and saved data, and signs them out everywhere; the browser's own copy stays
+  until they delete it below. A sign-in deleted after 2 hours (D105) leaves the saved data for the next sign-in.

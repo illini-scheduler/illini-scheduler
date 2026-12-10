@@ -6,7 +6,7 @@ const SITE_VERSION = (JSON.parse(readFileSync(path.join(process.cwd(), "package.
 
 // The contributors' page (D127), with the API, GitHub and the data branch mocked. The API decides who may see it; the
 // header asks GET /v1/team/access whether to show the page's link (D149.2).
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS" };
 const EMAIL = "netid2@illinois.edu";
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const TOKEN = `${b64({ alg: "HS256" })}.${b64({ email: EMAIL, exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
@@ -57,6 +57,12 @@ async function mock(page: Page, { status = 200, role = "maintainer", version, gi
     route.request().method() === "OPTIONS"
       ? route.fulfill({ status: 204, headers: CORS })
       : route.fulfill({ json: { external: { google: true, azure: true, email: false, phone: false, anonymous_users: false } }, headers: CORS }),
+  );
+  // signed in, the page saves to the account (#153): an empty one here
+  await page.route("**/functions/v1/api/v1/me/saved", (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fulfill({ status: 204, headers: CORS })
+      : route.fulfill({ json: route.request().method() === "PUT" ? { updated_at: "2026-12-10T00:00:00Z" } : { data: null, updated_at: null }, headers: CORS }),
   );
   await page.route("**/functions/v1/api/v1/team/access", (route) =>
     route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: { contributor: status === 200 }, headers: CORS }),

@@ -5,14 +5,15 @@ import { CONTACT_EMAIL } from "@/lib/contact";
 import { getMeta } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
 import { RETIRED, STORED } from "@/lib/privacy";
+import { KEPT_IN_WORDS, SYNC_KEYS } from "@/lib/saved";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "What Illini Scheduler keeps in your browser, what it sends anywhere (almost nothing), and how to delete it.",
+  description: "What Illini Scheduler keeps in your browser, what your account keeps when you sign in, what it sends anywhere, and how to delete it.",
 };
 
 /** Change this date in the same pull request as any change the page describes (#141). */
-const UPDATED = "2026-12-04";
+const UPDATED = "2026-12-10";
 const LINK = "text-action underline hover:text-action-dark";
 const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 
@@ -24,8 +25,9 @@ export default function PrivacyPage() {
         <h1 className="font-display text-2xl font-bold text-heading">Privacy</h1>
         <p className="mt-1 text-muted">Last updated {fmtDate(UPDATED)}</p>
         <p className="mt-3">
-          The short version: everything you enter stays in your browser. There are no accounts, no analytics, no ads and no trackers. The only things
-          that leave your browser are what you put in a link you share and the reviews you post.
+          The short version: signed out, everything you enter stays in your browser. There are no analytics, no ads and no trackers. The only things
+          that leave your browser are what you put in a link you share, the reviews you post, and, while you&apos;re signed in, your plans and
+          settings, saved to your account so they come back on your other devices. Your data is never sold.
         </p>
       </header>
 
@@ -35,7 +37,7 @@ export default function PrivacyPage() {
         </h2>
         <p className="mt-2">
           The site saves these in your browser&apos;s storage (localStorage) so they&apos;re there when you come back, apart from your sign-in, which
-          is kept for the open tab only (sessionStorage). They stay on this device and in this browser; the site has no copy. The{" "}
+          is kept for the open tab only (sessionStorage). They stay on this device and in this browser; signed out, the site has no copy. The{" "}
           <Link className={LINK} href="/your-data/">
             Your data
           </Link>{" "}
@@ -145,6 +147,34 @@ export default function PrivacyPage() {
             ). Curse words and slurs are starred out before
             your review is saved, and a maintainer checks every review someone reports, or that had a slur starred out.
           </li>
+          <li data-testid="account-privacy">
+            <strong>Your account, while you&apos;re signed in.</strong> Signing in saves these to your account, so they come back on any device
+            where you sign in with the same Illinois account:
+            <ul className="mt-1 list-disc pl-5">
+              {KEPT_IN_WORDS.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+            They&apos;re saved exactly as your browser keeps them (
+            {SYNC_KEYS.map((k, i) => (
+              <span key={k}>
+                {i ? ", " : ""}
+                <code className="rounded bg-panel px-1 text-[0.85em]">{k}</code>
+              </span>
+            ))}
+            ), at most 100 KB, in a private table of Illini Scheduler&apos;s database on Supabase that only the site&apos;s server reads. It isn&apos;t
+            public, and other students and contributors can&apos;t see it. It&apos;s filed under an account ID: a keyed hash of your address, made
+            differently from your reviewer ID so the two can&apos;t be matched. Your name and address aren&apos;t stored with it. It&apos;s never sold,
+            shared, shown to anyone, or used for ads or AI. Where you live, your review drafts and the banners you hid are never saved to it.
+            While you&apos;re signed in, a change is saved a few seconds after you make it, and your other devices pick it up when you open or come
+            back to the site. The first time a browser syncs, what it has and what the account has are merged, never overwritten: a plan with
+            the same name and other courses comes in as &ldquo;(this device)&rdquo;. It stays until you delete it on{" "}
+            <Link className={LINK} href="/your-data/">
+              Your data
+            </Link>
+            , which also downloads it. Signing out stops saving and leaves this browser&apos;s copy as it is. Before your first sign-in, a notice
+            says all this; tick &ldquo;Don&apos;t show this again&rdquo; to skip it next time.
+          </li>
           <li>
             <strong>Loading the site.</strong> GitHub hosts the site, the live seat file and the status file the banner reads, so like any web host it sees your IP address and browser
             when pages load, under{" "}
@@ -162,10 +192,6 @@ export default function PrivacyPage() {
             does. What you type into your AI app is covered by that app&apos;s policy.
           </li>
         </ul>
-        <p className="mt-3">
-          Accounts are planned. Before they go live, this page will say exactly what they store, and you&apos;ll be able to download or delete
-          it.
-        </p>
       </section>
 
       <section aria-labelledby="delete-h">
@@ -175,6 +201,11 @@ export default function PrivacyPage() {
         <p className="mt-2">
           This deletes everything in the table above from this browser, and any service worker left from the seat alerts the site once had. Removing the
           individual pieces works too: the Remove buttons on each page, or your browser&apos;s settings for this site (&ldquo;Clear site data&rdquo;).
+          It doesn&apos;t touch your account: delete that on{" "}
+          <Link className={LINK} href="/your-data/">
+            Your data
+          </Link>
+          .
         </p>
         <div className="mt-3">
           <ClearData />

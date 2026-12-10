@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { DEFAULT_WEIGHTS, type ScoreWeights } from "./score";
 
 const KEY = "illini-score-weights";
+/** The browser key the weights are saved under (accounts sync it, lib/account.ts). */
+export const WEIGHTS_KEY = KEY;
 const EVENT = "illini-weights-change";
 const MAX = 3;
 
