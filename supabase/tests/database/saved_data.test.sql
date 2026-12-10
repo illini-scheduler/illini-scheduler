@@ -23,6 +23,8 @@ select is(public.my_saved(pg_temp.h('b')), null, 'another account sees nothing o
 select is(public.save_mine('not a hash', '{}'::jsonb), null, 'a bad account hash is refused');
 select is(public.save_mine(pg_temp.h('a'), jsonb_build_object('k', repeat('x', 100001))), null, 'more than 100 KB is refused');
 select is(public.delete_saved(pg_temp.h('a')), 1, 'deleting answers 1');
+-- only the owner reads the table itself: the service role goes through the functions
+reset role;
 select is((select count(*)::int from private.saved_data), 0, 'and leaves no row behind');
 
 select * from finish();
