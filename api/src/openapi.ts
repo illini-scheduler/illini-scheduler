@@ -110,6 +110,22 @@ export function openApi(version: string, origin: string) {
           },
         },
       },
+      "/v1/stops": {
+        get: {
+          operationId: "busStops",
+          summary: "MTD's timetable stops near class buildings and places to live: the places GET /v1/departures answers for",
+          description: "From MTD's published timetable (transit.json). `source` names MTD, links its terms, and gives the timetable's version and the days it covers. The credit line has to be shown with the stops.",
+          responses: { "200": answer("Each stop's name, lat and lon, and the source"), ...errors },
+        },
+      },
+      "/v1/buildings": {
+        get: {
+          operationId: "buildings",
+          summary: "Where each building in the section data is, from OpenStreetMap",
+          description: "From buildings.json: `building` is the name as a section's meetings have it. `source` names OpenStreetMap, links its licence and says when its data was current. The credit line has to be shown with the places.",
+          responses: { "200": answer("Each building's name, short name, lat and lon, and the source"), ...errors },
+        },
+      },
       "/v1/schedules": {
         post: {
           operationId: "buildSchedules",

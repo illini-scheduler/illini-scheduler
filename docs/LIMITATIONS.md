@@ -146,6 +146,8 @@ update this page in the same pull request.
 
 ## Best pick score
 
+- **A heuristic, not a prediction.** It's built from official grades, teaching awards and this site's reviews, with
+  small samples pulled toward an average (D119). It doesn't predict your grade, and you can change the weights.
 - **The score is curved (D135).** A score is the weighted average stretched about 1.4 to 1.5 times its distance from
   50, so 88 means "among the best here", not "88% good", and two scores 10 apart were about 7 apart before the curve.
 - **Awards are the campus lists only.** Teachers Ranked as Excellent (to Summer 2025) and the ISG FLEX Award (from
@@ -160,10 +162,10 @@ update this page in the same pull request.
   theirs.
 - **% A and withdrawals: the professor against the course over all terms.** The GPA difference compares the same
   terms (D13.18); the % A and % W differences compare the professor's terms with all of the course's.
-- **Lists score with fewer parts until the data has them.** The gen-ed finder and the degree checklist get % A, %
-  withdrawals, terms taught and awards from `pa`, `pw`, `a`, `w`, `t` and `aw` (docs/API.md). Until the data
-  repository exports them, the % A and withdrawal parts are left out there, every professor counts as having no
-  awards and about 1 term of experience, and course pages and lists can disagree.
+- **Lists weigh % A and withdrawals over all terms.** The gen-ed finder and the degree checklist get % A, %
+  withdrawals, terms taught and awards from `pa`, `pw`, `a`, `w`, `t` and `aw` (docs/API.md, exported since
+  illini-scheduler/data#29). Course pages weight recent terms more (`TERM_DECAY`) and the lists have only the
+  all-terms shares, so a course page and a list can give a professor different scores.
 - **Consistency and trend wait for term-by-term grades.** Until the data has `instructors.<key>.gpa.by_term`,
   every professor's consistency is 0.5 and no decline is found. The lists (gen-ed finder, degree checklist, MCP)
   won't have them even then, since `profs[]` carries no terms. A trend over 4 to 8 terms has little power: only a
@@ -205,11 +207,6 @@ update this page in the same pull request.
 - **Credit-hour warnings** use the campus undergraduate limits (18 hours in fall and spring, 12 for full-time). Your
   college may add its own rules, graduate limits differ, and a variable-credit course counts as a range until you pick
   its hours in Self-Service.
-
-## Best pick score
-
-- It's a heuristic built from course GPA, the professor's GPA difference and RMP, with small samples
-  pulled toward an average (D13.18). It doesn't predict your grade. You can change the weights.
 
 ## Degree planner
 

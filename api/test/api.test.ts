@@ -181,7 +181,7 @@ describe("serving", () => {
   it("describes every endpoint and parameter in /v1/openapi.json", async () => {
     const doc = await (await get("/v1/openapi.json")).json();
     expect(doc.servers).toEqual([{ url: "https://api.test" }]);
-    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/departures", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/reviews/waiting", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout", "/v1/team/access", "/v1/team", "/v1/team/reviews/{id}/decision"]);
+    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/departures", "/v1/stops", "/v1/buildings", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/reviews/waiting", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/signout", "/v1/team/access", "/v1/team", "/v1/team/reviews/{id}/decision"]);
     const names = (p: string) => doc.paths[p].get.parameters.map((x: { name: string }) => x.name);
     expect(names("/v1/courses")).toEqual(["q", "subject", "gened", "credits", "min_gpa", "offered", "sort", "limit"]);
     expect(names("/v1/courses/{subject}/{number}")).toEqual(["subject", "number", "term", "lectures_only", "max_sections"]);
@@ -321,6 +321,48 @@ describe("bad addresses and crashes (#465)", () => {
     expect(((await res.json()) as { error: { message: string } }).error.message).toBe("That address has a bad %-escape.");
   });
 
+});
+
+describe("GET /v1/buildings and GET /v1/stops (#159)", () => {
+  // the data folder plus a saved-shape buildings.json and transit.json (docs/API.md)
+  const BUILDINGS = {
+    credit: "© OpenStreetMap contributors",
+    osm_base: "2026-12-09T03:00:00Z",
+    buildings: {
+      "Siebel Center for Comp Sci": { name: "Thomas M. Siebel Center for Computer Science", short: "SC", lat: 40.1138, lon: -88.2249 },
+      "Altgeld Hall": { name: "Altgeld Hall", short: null, lat: 40.1092, lon: -88.2283 },
+    },
+  };
+  const TRANSIT = { credit: "Data provided by Champaign-Urbana Mass Transit District", feed: { version: "2026-fall-v3", start: "2026-08-16", end: "2026-12-19" }, stops: [["Illini Union", 40.109, -88.2272]] };
+  const withFiles = () => {
+    const base = dataSource(DATA);
+    const files: Record<string, unknown> = { "buildings.json": BUILDINGS, "transit.json": TRANSIT };
+    return { ...base, read: (f: string) => (f in files ? Promise.resolve(files[f]) : base.read(f)) } as typeof base;
+  };
+  const ask = (p: string) => createApi(withFiles).fetch(new Request(`https://api.test${p}`));
+
+  it("lists the buildings in name order, with OpenStreetMap's credit, terms and date", async () => {
+    const res = await ask("/v1/buildings");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=600");
+    const body = await res.json();
+    expect(body.count).toBe(2);
+    expect(body.buildings[0]).toEqual({ building: "Altgeld Hall", name: "Altgeld Hall", short: null, lat: 40.1092, lon: -88.2283 });
+    expect(body.source).toMatchObject({ name: "OpenStreetMap", terms: "https://www.openstreetmap.org/copyright", read_at: "2026-12-09T03:00:00Z" });
+    expect(body.source.credit).toMatch(/ODbL/);
+    expect(body.data.built_at).toBe("2026-11-19T05:05:22+00:00");
+  });
+
+  it("lists the timetable's stops with MTD's credit and the feed's version and dates", async () => {
+    const body = await (await ask("/v1/stops")).json();
+    expect(body.stops).toEqual([{ name: "Illini Union", lat: 40.109, lon: -88.2272 }]);
+    expect(body.source).toMatchObject({ credit: "Data provided by Champaign-Urbana Mass Transit District", read_at: "2026-fall-v3", feed_start: "2026-08-16", feed_end: "2026-12-19" });
+    expect(body.next_buses).toMatch(/\/v1\/departures/);
+  });
+
+  it("answers 404 when the data has no such file", async () => {
+    expect((await get("/v1/buildings")).status).toBe(404);
+  });
 });
 
 describe("GET /v1/departures (#97)", () => {
