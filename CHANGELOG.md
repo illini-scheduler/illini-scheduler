@@ -10,6 +10,8 @@ history).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-10
+
 ### Added
 
 - The API lists MTD's bus stops near campus (`GET /v1/stops`) and where each class building is (`GET /v1/buildings`),
@@ -884,7 +886,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.1...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.23.0-beta.1...v0.24.0
