@@ -29,8 +29,8 @@ An unofficial course planner for UIUC students, live at https://illini-scheduler
 pipeline in [illini-scheduler/data](https://github.com/illini-scheduler/data) reads public sources and exports JSON to its `site-data` branch (#339);
 this repository downloads it (`make data`), and a Next.js static export turns that JSON into about 7,100
 course pages plus the gen-ed finder, degree checklist, schedule builder and reviews. The same JSON feeds an MCP
-server and an HTTP API. There are no accounts, and the only student data on a server is a review a student chooses
-to post (#318).
+server and an HTTP API. Signing in is optional: signed out, the only student data on a server is a review a student
+chooses to post (#318); signed in, their plans and settings are also saved to their account (#151, D154).
 
 | Path | What's there |
 | --- | --- |
@@ -101,13 +101,17 @@ ignores case; it passes on CI. Write files as UTF-8 explicitly.
 **Students' data and AI**
 
 - Everything a student enters stays in their browser and their share link. No page sends it to a server or calls an
-  AI API. There are two exceptions. A review the student posts (#132) goes through `POST /v1/reviews` to
+  AI API. There are three exceptions. A review the student posts (#132) goes through `POST /v1/reviews` to
   `private.reviews` in Supabase after a Google sign-in with an @illinois.edu address. Only a keyed hash of the address
   is stored, never the address, the sign-in is deleted after posting, and anyone sees reviews only through the
   `course_reviews` views, which never show who wrote a review (docs/BACKEND.md, DECISIONS D86, D100, D101). And
   when a student presses "Show the next buses there" (#97), the location of one MTD stop from the public timetable, the
   stop nearest their class, goes to `GET /v1/departures`: never their schedule, classes, home or position, and it is
-  never logged (DECISIONS D132.4, D133; approved by the owner).
+  never logged (DECISIONS D132.4, D133; approved by the owner). And while a student is signed in (#151), the keys in
+  `SYNC_KEYS` (`web/lib/saved.ts`: plans, cart, schedule rules, My courses, About you, score weights) go through
+  `PUT /v1/me/saved` to `private.saved_data`, under a keyed hash of the address made differently from the reviewer
+  hash. Where they live, review drafts and banners are never saved there. The sign-in page shows what's kept and
+  that it's never sold before the first sign-in, and Your data downloads and deletes it (D154; approved by the owner).
 - The MCP server and the API keep nothing between requests and never log the arguments of a call.
 
 **When something breaks**

@@ -12,9 +12,14 @@ update this page in the same pull request.
 - **Status can be 30 minutes late.** The check behind the status page runs every 30 minutes, GitHub caches the status
   file for up to 5 minutes, and a person writes the cause and the report. Without JavaScript the banner doesn't show
   and the status page shows the file as of the last deploy (D124).
-- **Static, no accounts.** The site is a set of files on GitHub Pages. Your courses, degree progress and schedule live
-  in your browser's storage (and in the share link), so they don't sync between devices and are lost if you clear site
-  data. Accounts are planned (#151) but not built.
+- **Saved to an account only while signed in.** The site is a set of files on GitHub Pages. Signed out, your courses,
+  degree progress and schedule live in your browser's storage (and in the share link), so they don't sync between
+  devices and are lost if you clear site data. Signed in, they're saved to your account (D154), with limits: a sign-in
+  lasts one tab and two hours at most, so you sign in again on each device; another device picks up a change when the
+  page is opened, focused or reloaded, not at once; the first sync in a browser merges, so a plan with the same name
+  and other courses comes in as "(this device)" and anything past 10 plans stays in that browser only; an account
+  holds 100 KB; and where you live and review drafts never sync. Sign-in is Google or Microsoft with an Illinois
+  address only: there's no email link (#151 asked for one).
 - **Storage shared with the organization's other Pages sites.** Browsers keep `localStorage` per origin, and every GitHub
   Pages site under `illini-scheduler.github.io` is one origin, so a page published there by another repository could read
   students' saved data (My courses, About you, where they live). Nothing else may be published from that organization

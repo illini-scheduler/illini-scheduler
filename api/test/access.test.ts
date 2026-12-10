@@ -45,6 +45,9 @@ const SAMPLES: Record<string, { path: string; body?: unknown; access: Access }> 
   "GET ^\\/v1\\/me$": { path: "/v1/me", access: "student" },
   "DELETE ^\\/v1\\/me$": { path: "/v1/me", access: "student" },
   "DELETE ^\\/v1\\/me\\/reviews\\/([0-9a-f-]{36})$": { path: `/v1/me/reviews/${ID}`, access: "student" },
+  "GET ^\\/v1\\/me\\/saved$": { path: "/v1/me/saved", access: "student" },
+  "PUT ^\\/v1\\/me\\/saved$": { path: "/v1/me/saved", body: { data: {} }, access: "student" },
+  "DELETE ^\\/v1\\/me\\/saved$": { path: "/v1/me/saved", access: "student" },
   "POST ^\\/v1\\/me\\/signout$": { path: "/v1/me/signout", access: "public" },
   "GET ^\\/v1\\/team\\/access$": { path: "/v1/team/access", access: "student" },
   "GET ^\\/v1\\/team$": { path: "/v1/team", access: "contributor" },
@@ -62,6 +65,7 @@ async function setup(who: Student | null) {
     forget: vi.fn(async () => {}),
     mine: vi.fn(async () => ({ reviews: [], reports: [], deletions: [], columns: { reviews: [], review_reports: [], review_deletions: [] } })),
     deleteMine: vi.fn(async () => 0),
+    saved: { read: vi.fn(async () => ({ data: null, updated_at: null })), save: vi.fn(async () => "2026-12-11T00:00:00Z"), remove: vi.fn(async () => 0) },
     team: vi.fn(async () => ({ approved: 0, courses: 0, waiting: 0, queue: [], decisions: [], starts: [], old_sign_ins: 0 })),
     decide: vi.fn(async () => "approved" as const),
     hashKey: "k",
@@ -97,6 +101,9 @@ describe("who each route answers (#469)", () => {
     expect(other.cfg.report).not.toHaveBeenCalled();
     expect(other.cfg.mine).not.toHaveBeenCalled();
     expect(other.cfg.deleteMine).not.toHaveBeenCalled();
+    expect(other.cfg.saved.read).not.toHaveBeenCalled();
+    expect(other.cfg.saved.save).not.toHaveBeenCalled();
+    expect(other.cfg.saved.remove).not.toHaveBeenCalled();
     expect(other.cfg.team).not.toHaveBeenCalled();
     expect(other.cfg.decide).not.toHaveBeenCalled();
   });

@@ -782,8 +782,9 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | POST /v1/reviews | Post a course review, as the Reviews page does (below) | |
 | POST /v1/reviews/{id}/report | Report a review: `{"reason": "Spam or fake"}` | |
 | GET /v1/reviews/waiting | `{"waiting": 2}`: how many reviews have a report nobody has checked yet, only the number (review-checks.yml reads it) | |
-| GET /v1/me | Your data: every row stored under your reviewer ID, as stored, and the tables' column names (below) | |
-| DELETE /v1/me, DELETE /v1/me/reviews/{id} | Delete all your reviews and reports, or one review | |
+| GET /v1/me | Your data: every row stored under your reviewer ID, your saved plans and settings, as stored, and the tables' column names (below) | |
+| DELETE /v1/me, DELETE /v1/me/reviews/{id} | Delete all your reviews, reports and saved plans and settings, or one review | |
+| GET, PUT, DELETE /v1/me/saved | Read, replace or delete the plans and settings saved to your account (below) | |
 | POST /v1/me/signout | Delete your sign-in at once | |
 | GET /v1/team | The contributors' page: review counts, the health checks (`health.starts`, `health.old_sign_ins`), and for a maintainer or owner the queue of reported reviews and the last 50 decisions; `role` is owner, maintainer or viewer. For a contributor's sign-in only (docs/BACKEND.md) | |
 | POST /v1/team/reviews/{id}/decision | A maintainer's or owner's decision on a reported review: body `{decision: "approve" \| "hide" \| "delete", reason}`, the reason 1 to 500 characters; answers `{result}`. 30 an hour per address (docs/BACKEND.md, Moderating reviews) | |
@@ -903,9 +904,15 @@ names a student or TA hide the review, and other reasons only queue it for a mai
 `GET /v1/me` (#378) takes the same sign-in and answers `email` (the sign-in's address, which isn't stored), `reviewer`
 (the keyed hash your rows are under), `reviews` and `reports` (every column of your rows in `private.reviews` and
 `private.review_reports`, as stored), `deletions` (a note for each review you deleted: the course, the term, whether
-reports had hidden it, and when, with none of what it said) and `columns` (the three tables' column names). `DELETE /v1/me/reviews/{id}` deletes one
-review by the id `course_reviews` shows, `DELETE /v1/me` deletes every review and report of yours, and each answers
-`{"deleted": n}`. These keep the sign-in; `POST /v1/me/signout` deletes it, and any sign-in older than two hours is
+reports had hidden it, and when, with none of what it said), `account` (the keyed hash your saved data is under, made
+differently from `reviewer`), `saved` (`{account, data, updated_at}` as stored, or null) and `columns` (the four tables'
+column names). `DELETE /v1/me/reviews/{id}` deletes one review by the id `course_reviews` shows, `DELETE /v1/me` deletes
+every review, report and saved plan of yours, and each answers `{"deleted": n}`.
+
+`GET /v1/me/saved` (#153) answers `{"data", "updated_at"}`, both null when nothing is saved. `PUT /v1/me/saved` takes
+`{"data": {...}}`, an object of browser storage key to string with only the keys in `SYNC_KEYS` (`web/lib/saved.ts`),
+at most 100,000 bytes, replaces what's saved and answers `{"updated_at"}`; anything else is 400. `DELETE /v1/me/saved`
+answers `{"deleted": n}`. All three need the sign-in, and none is logged. These keep the sign-in; `POST /v1/me/signout` deletes it, and any sign-in older than two hours is
 deleted every hour (D105).
 
 Approved reviews are read from Supabase's REST API with the publishable key: `GET

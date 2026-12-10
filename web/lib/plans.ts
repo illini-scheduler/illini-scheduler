@@ -125,7 +125,8 @@ export function readPlans(store: PlanStore = local()): Plans {
 
 export const activePlan = (p: Plans): Plan => p.plans.find((x) => x.id === p.active) ?? p.plans[0];
 
-function newId(p: Plans): string {
+/** "p1", "p2", ...: the first id no plan has. */
+export function newId(p: Plans): string {
   let i = p.plans.length + 1;
   while (p.plans.some((x) => x.id === `p${i}`)) i++;
   return `p${i}`;

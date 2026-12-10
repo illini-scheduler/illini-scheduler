@@ -97,10 +97,14 @@ weights. Every setting is in `SCORE_CONFIG` (`web/lib/score.ts`); the formula is
 
 ## Privacy
 
-There are no accounts. Everything a student enters (courses, schedules, where they live) stays in their browser and
-their share link, and no page sends it to a server or an AI service. There are two exceptions. One is a review a student
-chooses to post: it needs an Illinois sign-in, only a keyed hash of the address is stored, and nobody can see who wrote it.
-The other is the button "Show the next buses there": it sends the location of one MTD bus stop, never a schedule, home or position.
+Signed out, everything a student enters (courses, schedules, where they live) stays in their browser and their share
+link, and no page sends it to a server or an AI service. There are three exceptions. One is a review a student chooses
+to post: it needs an Illinois sign-in, only a keyed hash of the address is stored, and nobody can see who wrote it.
+Another is the button "Show the next buses there": it sends the location of one MTD bus stop, never a schedule, home or position.
+The third is signing in: while signed in, a student's plans, My courses and settings are saved to their account so
+they come back on their other devices. Before the first sign-in the page says what's kept, that it's in a private
+database only the site's server reads, and that it's never sold; Your data downloads or deletes it, and where they
+live is never saved there.
 Details are on the site's [privacy page](https://illini-scheduler.github.io/illini-scheduler/privacy/) and in
 [docs/BACKEND.md](docs/BACKEND.md). Questions, corrections and removal requests go to illinischeduler@gmail.com.
 

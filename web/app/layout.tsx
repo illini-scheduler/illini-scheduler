@@ -4,6 +4,7 @@ import Link from "next/link";
 import Contributors from "@/components/Contributors";
 import Logo from "@/components/Logo";
 import ForgetRetired from "@/components/ForgetRetired";
+import AccountSync from "@/components/AccountSync";
 import OldSiteImport from "@/components/OldSiteImport";
 import SiteNav from "@/components/SiteNav";
 import StatusBanner from "@/components/StatusBanner";
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           <OldSiteImport />
           <ForgetRetired />
+          <AccountSync />
           {children}
         </main>
         <footer className="border-t-4 border-orange bg-navy text-white">

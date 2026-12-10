@@ -12,7 +12,8 @@ import type { Course, Meta } from "../../web/lib/types";
 import { openApi } from "./openapi";
 import { fromQuery } from "./query";
 import { courseProfs, REPORT_REASONS } from "../../web/lib/reviews";
-import { checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
+import { accountHash, checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type Student } from "./reviews";
+import { checkSaved, MAX_SAVED_BYTES } from "../../web/lib/saved";
 import { DEPARTURE_CACHE_MS, MTD_CREDIT, type DepartureAnswer, type DepartureChecker } from "../../web/lib/departures";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
 import { cisUrl } from "../../web/lib/format";
@@ -54,9 +55,9 @@ const MAX_BODY = 20_000;
  * A POST body's text, read up to MAX_BODY bytes whether or not the request says its length: a chunked body has no
  * Content-Length, and reading it whole would let one request use any amount of memory.
  */
-async function readBody(request: Request): Promise<{ ok: true; text: string } | { ok: false; res: Response }> {
-  const tooBig = { ok: false as const, res: error(413, `The request body is over ${MAX_BODY} bytes.`) };
-  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) return tooBig;
+async function readBody(request: Request, max = MAX_BODY): Promise<{ ok: true; text: string } | { ok: false; res: Response }> {
+  const tooBig = { ok: false as const, res: error(413, `The request body is over ${max} bytes.`) };
+  if (Number(request.headers.get("Content-Length") ?? 0) > max) return tooBig;
   const chunks: Uint8Array[] = [];
   let size = 0;
   if (request.body) {
@@ -65,7 +66,7 @@ async function readBody(request: Request): Promise<{ ok: true; text: string } | 
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY) {
+      if (size > max) {
         await reader.cancel();
         return tooBig;
       }
@@ -132,7 +133,7 @@ type Ctx = {
  * domain, so a new route must say which it is.
  */
 export type Access = "public" | "student" | "contributor";
-type Route = { method: "GET" | "POST" | "DELETE"; path: RegExp; limited: boolean; access: Access; run: (c: Ctx) => Response | Promise<Response> };
+type Route = { method: "GET" | "POST" | "PUT" | "DELETE"; path: RegExp; limited: boolean; access: Access; run: (c: Ctx) => Response | Promise<Response> };
 
 /** A path part decoded, or null for a bad %-escape (#465). */
 function decodePart(part: string): string | null {
@@ -157,7 +158,7 @@ const queryOf = () => (query ??= { search: jsonSchema(SEARCH_ARGS), course: json
  * why not. The sign-in is kept, so one sign-in can look, delete and sign out; POST /v1/me/signout deletes it, and the
  * database deletes any older than two hours. Nothing about the student is logged, only which step failed.
  */
-async function me(request: Request, reviews: ReviewConfig | undefined): Promise<{ who: Student; reviewer: string } | Response> {
+async function me(request: Request, reviews: ReviewConfig | undefined): Promise<{ who: Student; reviewer: string; account: string } | Response> {
   if (!reviews) return error(503, "Your data isn't set up on this server yet.");
   const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
   if (!token) return error(401, "Sign in with your @illinois.edu Google account to see your data.");
@@ -172,13 +173,15 @@ async function me(request: Request, reviews: ReviewConfig | undefined): Promise<
     await reviews.forget(who.id).catch(() => {});
     return error(403, "Only @illinois.edu accounts have reviews here. Sign in with your Illinois Google account.");
   }
-  return { who, reviewer: await reviewerHash(reviews.hashKey, who.email) };
+  return { who, reviewer: await reviewerHash(reviews.hashKey, who.email), account: await accountHash(reviews.hashKey, who.email) };
 }
 function meFailed(step: string): Response {
   console.error(JSON.stringify({ me: `${step} failed` }));
   return error(503, "Your data couldn't be reached right now. Try again later.");
 }
 const NO_STORE = { "Cache-Control": "no-store" };
+/** private.saved_data's columns (supabase/migrations/20261211000000_saved_data.sql), for Your data's column check. */
+const SAVED_COLUMNS = ["account", "data", "updated_at"];
 
 /**
  * The signed-in @illinois.edu student's address, or the response that says why not: 503 without reviews set up, 401
@@ -218,7 +221,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "GET /v1/stops", "GET /v1/buildings", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/reviews/waiting", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /v1/team/reviews/{id}/decision", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "GET /v1/stops", "GET /v1/buildings", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/reviews/waiting", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "GET /v1/me/saved", "PUT /v1/me/saved", "DELETE /v1/me/saved", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /v1/team/reviews/{id}/decision", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -470,9 +473,9 @@ const ROUTES: Route[] = [
     run: async ({ request, reviews }) => {
       const m = await me(request, reviews);
       if (m instanceof Response) return m;
-      let rows;
+      let rows, saved;
       try {
-        rows = await reviews!.mine(m.reviewer);
+        [rows, saved] = await Promise.all([reviews!.mine(m.reviewer), reviews!.saved ? reviews!.saved.read(m.account) : null]);
       } catch {
         return meFailed("read");
       }
@@ -483,8 +486,10 @@ const ROUTES: Route[] = [
           reviews: rows.reviews,
           reports: rows.reports,
           deletions: rows.deletions,
-          columns: rows.columns,
-          note: "Every row the database holds under your reviewer ID, as stored. The reviewer ID is a keyed hash of your address; the address itself isn't stored, and course_reviews never shows the reviewer.",
+          account: m.account,
+          saved: saved && saved.data !== null ? { account: m.account, ...saved } : null,
+          columns: { ...rows.columns, saved_data: SAVED_COLUMNS },
+          note: "Every row the database holds under your reviewer ID and your account ID, as stored. Both are keyed hashes of your address, made differently so they can't be matched; the address itself isn't stored, and course_reviews never shows the reviewer.",
         },
         200,
         NO_STORE,
@@ -500,9 +505,67 @@ const ROUTES: Route[] = [
       const m = await me(request, reviews);
       if (m instanceof Response) return m;
       try {
-        return json({ deleted: await reviews!.deleteMine(m.reviewer, null) }, 200, NO_STORE);
+        const [n, s] = await Promise.all([reviews!.deleteMine(m.reviewer, null), reviews!.saved ? reviews!.saved.remove(m.account) : 0]);
+        return json({ deleted: n + s }, 200, NO_STORE);
       } catch {
         return meFailed("delete");
+      }
+    },
+  },
+  {
+    // an account's saved plans and settings (#153, D154): what was saved and when, both null when nothing is
+    method: "GET",
+    path: /^\/v1\/me\/saved$/,
+    limited: true,
+    access: "student",
+    run: async ({ request, reviews }) => {
+      const m = await me(request, reviews);
+      if (m instanceof Response) return m;
+      if (!reviews!.saved) return error(503, "Saving to your account isn't set up on this server yet.");
+      try {
+        return json(await reviews!.saved.read(m.account), 200, NO_STORE);
+      } catch {
+        return meFailed("saved read");
+      }
+    },
+  },
+  {
+    // replaces the account's saved values with the body's {"data": {...}} (the site merges first, web/lib/account.ts)
+    method: "PUT",
+    path: /^\/v1\/me\/saved$/,
+    limited: true,
+    access: "student",
+    run: async ({ request, reviews }) => {
+      const m = await me(request, reviews);
+      if (m instanceof Response) return m;
+      if (!reviews!.saved) return error(503, "Saving to your account isn't set up on this server yet.");
+      const body = await readBody(request, MAX_SAVED_BYTES + 1_000);
+      if (!body.ok) return body.res;
+      const c = checkSaved(parse(body.text));
+      if (!c.ok) return error(400, c.message);
+      let at;
+      try {
+        at = await reviews!.saved.save(m.account, c.data);
+      } catch {
+        return meFailed("save");
+      }
+      if (at === null) return error(400, "The database didn't take that data. It's limited to 100 KB.");
+      return json({ updated_at: at }, 200, NO_STORE);
+    },
+  },
+  {
+    method: "DELETE",
+    path: /^\/v1\/me\/saved$/,
+    limited: true,
+    access: "student",
+    run: async ({ request, reviews }) => {
+      const m = await me(request, reviews);
+      if (m instanceof Response) return m;
+      if (!reviews!.saved) return error(503, "Saving to your account isn't set up on this server yet.");
+      try {
+        return json({ deleted: await reviews!.saved.remove(m.account) }, 200, NO_STORE);
+      } catch {
+        return meFailed("delete saved");
       }
     },
   },
@@ -688,7 +751,7 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
           status: 204,
           headers: {
             ...CORS,
-            "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+            "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
             "Access-Control-Max-Age": "86400",
           },

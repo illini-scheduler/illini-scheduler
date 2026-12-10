@@ -10,6 +10,8 @@ export const SESSION_KEY = "illini-scheduler:sign-in:v1";
 export const SIGN_IN_CHECK_KEY = "illini-scheduler:sign-in-check:v1";
 /** The query parameter that carries the check through Supabase and back. */
 export const SIGN_IN_PARAM = "signin";
+/** What this tab last saved to the account (lib/account.ts), so it knows what changed since; gone at sign-out. */
+export const SYNC_RECORD_KEY = "illini-scheduler:account-sync:v1";
 /** Fired on window whenever the sign-in starts or ends, so the header and pages update in the same tab. */
 export const SESSION_EVENT = "illini-scheduler:sign-in";
 
@@ -86,6 +88,7 @@ export function saveSession(token: string): Session | null {
 /** Forget the sign-in in this tab (the API's copy is deleted by signOut). */
 export function clearSession(): void {
   store()?.removeItem(SESSION_KEY);
+  store()?.removeItem(SYNC_RECORD_KEY);
   announce();
 }
 
@@ -112,7 +115,11 @@ export type MyData = {
   reviews: Row[];
   reports: Row[];
   deletions: Row[];
-  columns: { reviews: string[]; review_reports: string[]; review_deletions: string[] };
+  /** the keyed hash the account's saved data is under (#153), made differently from `reviewer` */
+  account?: string;
+  /** the account's saved plans and settings as stored, or null when nothing is saved (#154) */
+  saved?: { account: string; data: Record<string, string>; updated_at: string } | null;
+  columns: { reviews: string[]; review_reports: string[]; review_deletions: string[]; saved_data?: string[] };
 };
 
 export type Answer<T> = { ok: true; value: T } | { ok: false; message: string; signIn: boolean };

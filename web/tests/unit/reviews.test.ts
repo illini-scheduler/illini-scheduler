@@ -491,11 +491,17 @@ describe("posting a review (#132, D100)", () => {
     expect(new URL(signInUrl("https://site.test/reviews/", "c1")).searchParams.get("scopes")).toBeNull();
   });
 
-  it("beginSignIn goes straight to the one provider that's on, or to the sign-in page to pick one (D108)", async () => {
+  it("beginSignIn goes straight to the one provider that's on once the account notice is hidden, or to the sign-in page (D108, D154.2)", async () => {
     const f = (external: unknown) => answer(200, { external }) as unknown as typeof fetch;
     const went: string[] = [];
     const go = (u: string) => void went.push(u);
     const back = "https://site.test/reviews/?write=1";
+    const store: Record<string, string> = {};
+    vi.stubGlobal("window", { localStorage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => (store[k] = v) } });
+    // the notice hasn't been hidden: the sign-in page shows it first
+    expect(await beginSignIn(back, go, f({ google: true }))).toBe("left");
+    expect(went.pop()).toBe(signInPageUrl("https://site.test", back));
+    store["illini-scheduler:account-notice:v1"] = "hidden";
     expect(await beginSignIn(back, go, f({ google: true }))).toBe("left");
     expect(new URL(went.pop()!).searchParams.get("provider")).toBe("google");
     expect(await beginSignIn(back, go, f({ google: true, azure: true }))).toBe("left");

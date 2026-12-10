@@ -1,6 +1,7 @@
 "use client";
 // About you (#80): level and standing saved in this browser, major and minor from the degree checklist
-// (lib/mycourses.ts). Shared by the schedule builder and course pages; nothing leaves the browser.
+// (lib/mycourses.ts). Shared by the schedule builder and course pages; nothing leaves the browser, except to the
+// student's own account while they're signed in (lib/account.ts, D154).
 import { useEffect, useMemo, useState } from "react";
 import type { DegreeIndex } from "./degree";
 import { dataUrl } from "./format";

@@ -1,0 +1,194 @@
+// Accounts (#151, #153, DECISIONS D154): signed in, your plans, My courses, About you and best-pick weights are saved
+// to your account and come back on any device. The browser keys stay the working copy, so the site works the same
+// signed out and offline; signing in only copies them to and from the account (GET and PUT /v1/me/saved).
+// The first time a tab syncs, the browser's copy and the account's are merged, never overwritten (mergeSnapshots).
+// After that, a change on one side is copied to the other; a change on both since the last sync is merged again.
+// Before the first sign-in the student agrees to what's kept (the notice on the sign-in page, NOTICE_KEY).
+import { API_URL } from "./backend";
+import { decodeState, EMPTY, encodeState, sameState, type MyState } from "./mycourses";
+import { cleanName, MAX_PLANS, newId, readPlans, uniqueName, type Plan, type PlanStore, type Plans } from "./plans";
+import { SYNC_KEYS, type SavedAnswer, type Snapshot, type SyncKey } from "./saved";
+export { hideNotice, KEPT_IN_WORDS, NOTICE_KEY, noticeHidden } from "./saved";
+import { SYNC_RECORD_KEY } from "./session";
+
+const PLANS: SyncKey = "illini-scheduler:plans:v1";
+const CART: SyncKey = "illini-scheduler:cart:v1";
+const PREFS: SyncKey = "illini-scheduler:prefs:v1";
+const MINE: SyncKey = "illini-scheduler:mycourses:v1";
+
+/** The saved values of SYNC_KEYS in `store`. */
+export function snapshot(store: Pick<Storage, "getItem">): Snapshot {
+  const out: Snapshot = {};
+  for (const k of SYNC_KEYS) {
+    const v = store.getItem(k);
+    if (v !== null) out[k] = v;
+  }
+  return out;
+}
+
+/** The same string for the same values, whatever order they were set in. */
+export const fingerprint = (s: Snapshot) => JSON.stringify(SYNC_KEYS.map((k) => s[k] ?? null));
+
+/** A store holding a snapshot, for reading it with readPlans. */
+function memStore(s: Snapshot): PlanStore {
+  const m = new Map<string, string>(Object.entries(s));
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+}
+
+const blankPlan = (p: Plan) => p.cart === "" && p.prefs === null;
+const samePlan = (a: Plan, b: Plan) => a.cart === b.cart && a.prefs === b.prefs;
+
+/**
+ * The account's plans with this browser's added, never overwritten (#153): a plan with the same courses and must-haves
+ * is there once; one with the same name or id and other courses comes in as "Name (this device)"; empty plans add
+ * nothing. The account's plans come first and its active plan stays active. `dropped`: this browser's plans that
+ * didn't fit in MAX_PLANS.
+ */
+export function mergePlans(server: Plans, local: Plans): { plans: Plans; dropped: number } {
+  if (local.plans.every(blankPlan)) return { plans: server, dropped: 0 };
+  if (server.plans.every(blankPlan)) return { plans: local, dropped: 0 };
+  const out: Plans = { active: server.active, plans: server.plans.filter((p) => !blankPlan(p) || p.id === server.active) };
+  let dropped = 0;
+  for (const p of local.plans) {
+    if (blankPlan(p) || out.plans.some((x) => samePlan(x, p))) continue;
+    if (out.plans.length >= MAX_PLANS) {
+      dropped++;
+      continue;
+    }
+    const taken = out.plans.some((x) => x.name.toLowerCase() === p.name.toLowerCase());
+    const name = taken ? uniqueName(out, `${cleanName(p.name).slice(0, 26)} (this device)`) : p.name;
+    out.plans.push({ ...p, id: out.plans.some((x) => x.id === p.id) ? newId(out) : p.id, name });
+  }
+  return { plans: out, dropped };
+}
+
+/**
+ * The account's My courses with this browser's added (#153): every course from both (the account's status wins for
+ * one in both), minors and ticked boxes from both, and for the rest (major, scores, tracks, entering year, the
+ * four-year plan) the account's when it has one, else this browser's.
+ */
+export function mergeMine(server: MyState, local: MyState): MyState {
+  if (sameState(local, EMPTY)) return server;
+  if (sameState(server, EMPTY)) return local;
+  const union = <T>(a: T[], b: T[], key: (x: T) => string) => [...a, ...b.filter((x) => !a.some((y) => key(y) === key(x)))];
+  const either = <T>(a: T[], b: T[]) => (a.length ? a : b);
+  const program = server.program || local.program;
+  const major2 = server.major2 || (local.major2 !== program ? local.major2 : "");
+  return {
+    courses: union(server.courses, local.courses, (c) => `${c.s} ${c.n}`),
+    program,
+    major2,
+    minors: union(server.minors, local.minors, (m) => m).slice(0, 3),
+    ticked: union(server.ticked, local.ticked, (t) => t),
+    ap: union(server.ap, local.ap, (a) => a.exam),
+    ib: union(server.ib, local.ib, (a) => `${a.exam} ${a.level}`),
+    tests: union(server.tests, local.tests, (a) => a.exam),
+    tracks: either(server.tracks, local.tracks),
+    year: server.year || local.year,
+    declined: union(server.declined, local.declined, (d) => d),
+    plan: server.plan.grad || Object.keys(server.plan.terms).length ? server.plan : local.plan,
+  };
+}
+
+/** The account's saved values merged with this browser's (#153): plans, My courses, and the rest the account's if it has them. */
+export function mergeSnapshots(server: Snapshot, local: Snapshot): { data: Snapshot; dropped: number } {
+  const { plans, dropped } = mergePlans(readPlans(memStore(server)), readPlans(memStore(local)));
+  const active = plans.plans.find((p) => p.id === plans.active) ?? plans.plans[0];
+  const data: Snapshot = { [PLANS]: JSON.stringify(plans), [CART]: active.cart };
+  if (active.prefs !== null) data[PREFS] = active.prefs;
+  const mine = mergeMine(decodeState(server[MINE] ?? null), decodeState(local[MINE] ?? null));
+  if (!sameState(mine, EMPTY)) data[MINE] = encodeState(mine);
+  for (const k of SYNC_KEYS) if (!(k in data) && k !== PREFS && k !== MINE && (server[k] ?? local[k]) !== undefined) data[k] = server[k] ?? local[k];
+  return { data, dropped };
+}
+
+/** Write a snapshot to the browser's keys (a key it doesn't have is removed), and tell every page to read them again. */
+export function applySnapshot(store: Pick<Storage, "setItem" | "removeItem">, s: Snapshot): void {
+  try {
+    for (const k of SYNC_KEYS) {
+      const v = s[k];
+      if (v === undefined) store.removeItem(k);
+      else store.setItem(k, v);
+    }
+  } catch {
+    /* storage full or blocked: this tab keeps what it had */
+  }
+  // every page that reads these keys also listens for other tabs' changes; a null key means "read everything again"
+  if (typeof window !== "undefined") window.dispatchEvent(new StorageEvent("storage", { key: null }));
+}
+
+/** What this tab last saved: the account's `updated_at` then, and the browser's values then. */
+type SyncRecord = { at: string | null; fp: string; dropped: number };
+
+function readRecord(tab: Pick<Storage, "getItem">): SyncRecord | null {
+  try {
+    const r = JSON.parse(tab.getItem(SYNC_RECORD_KEY) ?? "null") as SyncRecord | null;
+    return r && typeof r.fp === "string" ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the browser's values changed since this tab last saved them (or it hasn't yet). */
+export function changedSinceSync(store: Pick<Storage, "getItem">, tab: Pick<Storage, "getItem">): boolean {
+  return readRecord(tab)?.fp !== fingerprint(snapshot(store));
+}
+
+/** How many plans from this browser didn't fit in the account at the last sync (MAX_PLANS). */
+export const droppedAtSync = (tab: Pick<Storage, "getItem">) => readRecord(tab)?.dropped ?? 0;
+
+export type SyncOutcome = { ok: true; at: string | null; dropped: number } | { ok: false; signIn: boolean; message: string };
+
+async function api<T>(method: string, path: string, token: string, fetcher: typeof fetch, payload?: unknown): Promise<{ ok: true; value: T } | { ok: false; signIn: boolean; message: string }> {
+  try {
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (payload !== undefined) headers["Content-Type"] = "application/json";
+    const res = await fetcher(`${API_URL}${path}`, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload) });
+    const body = (await res.json().catch(() => null)) as (T & { error?: { message?: string } }) | null;
+    if (res.ok && body) return { ok: true, value: body };
+    // a failed sync never signs the tab out: it stops saving, and the next thing that needs the sign-in says so
+    const signIn = res.status === 401 || res.status === 403;
+    return { ok: false, signIn, message: body?.error?.message ?? `The server answered ${res.status}.` };
+  } catch {
+    return { ok: false, signIn: false, message: "Your account couldn't be reached right now. Your changes are kept in this browser." };
+  }
+}
+
+/** The account's saved values (GET /v1/me/saved). */
+export const loadSaved = (token: string, fetcher: typeof fetch = fetch) => api<SavedAnswer>("GET", "/v1/me/saved", token, fetcher);
+/** Delete the account's saved values (DELETE /v1/me/saved); this browser's copy stays. */
+export const deleteSaved = (token: string, fetcher: typeof fetch = fetch) => api<{ deleted: number }>("DELETE", "/v1/me/saved", token, fetcher);
+
+/**
+ * Copy between this browser and the account: read the account, then merge, take one side or the other, or do nothing,
+ * by what changed since this tab last synced (the first sync in a tab always merges), and save the result to both.
+ */
+export async function syncNow(
+  token: string,
+  { fetcher = fetch, store = window.localStorage, tab = window.sessionStorage }: { fetcher?: typeof fetch; store?: Storage; tab?: Storage } = {},
+): Promise<SyncOutcome> {
+  const got = await loadSaved(token, fetcher);
+  if (!got.ok) return got;
+  const server = got.value.data ?? {};
+  const local = snapshot(store);
+  const rec = readRecord(tab);
+  const serverChanged = !rec || rec.at !== got.value.updated_at;
+  const localChanged = !rec || rec.fp !== fingerprint(local);
+  let data = local;
+  let dropped = rec?.dropped ?? 0;
+  if (serverChanged && localChanged) ({ data, dropped } = mergeSnapshots(server, local));
+  else if (serverChanged) data = server;
+  if (fingerprint(data) !== fingerprint(local)) applySnapshot(store, data);
+  let at = got.value.updated_at;
+  if (got.value.data === null || fingerprint(data) !== fingerprint(server)) {
+    const put = await api<{ updated_at: string }>("PUT", "/v1/me/saved", token, fetcher, { data });
+    if (!put.ok) return put;
+    at = put.value.updated_at;
+  }
+  try {
+    tab.setItem(SYNC_RECORD_KEY, JSON.stringify({ at, fp: fingerprint(data), dropped } satisfies SyncRecord));
+  } catch {
+    /* blocked: the next sync merges again, which changes nothing */
+  }
+  return { ok: true, at, dropped };
+}

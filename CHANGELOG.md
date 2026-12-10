@@ -14,6 +14,10 @@ history).
 
 - The API lists MTD's bus stops near campus (`GET /v1/stops`) and where each class building is (`GET /v1/buildings`),
   each with its source, its terms and the credit to show, and docs/API.md has a table of every source behind the API.
+- Sign in with your Illinois account to keep your plans, My courses and settings on every device. Before your first
+  sign-in a notice says what's saved, that it's in a private database only the site's server reads, and that it's
+  never sold; tick "Don't show this again" to skip it. Your data shows what your account holds, downloads it, and
+  deletes it. Where you live never leaves your browser.
 
 ### Changed
 
