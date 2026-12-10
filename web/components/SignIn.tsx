@@ -71,7 +71,7 @@ export default function SignIn() {
     );
 
   if (agreed === undefined) return <p className="text-sm text-muted">Checking which sign-ins are on...</p>;
-  if (!agreed) return <AccountNotice onAgree={() => setAgreed(true)} cancelHref={back ?? (next ? new URL(next).pathname : "/")} />;
+  if (!agreed) return <AccountNotice onAgree={() => setAgreed(true)} cancelHref={back ?? ((next && safeReturn(new URL(next).pathname, window.location.origin)) || "/")} />;
 
   return (
     <div className="mx-auto max-w-sm space-y-4 rounded border border-line bg-panel p-5" data-testid="sign-in">
