@@ -3240,3 +3240,7 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   saved data (then signs out, or the next sync would save it again). "Delete everything" asks the student to type
   `delete`, deletes their reviews, reports and saved data, and signs them out everywhere; the browser's own copy stays
   until they delete it below. A sign-in deleted after 2 hours (D105) leaves the saved data for the next sign-in.
+- **D154.5 A failing sync backs off.** A tab whose sync fails waits 30 seconds before the next try, doubling to 10
+  minutes at most (`retryDelay` in `web/lib/account.ts`), and stops once the API answers 401 or 403, until the tab
+  signs in again. Without this, a save that keeps failing (the server down, more than 100 KB) sent a request and a
+  sign-in check every 5 seconds from every open tab.

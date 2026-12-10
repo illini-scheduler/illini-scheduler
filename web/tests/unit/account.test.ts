@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fingerprint, mergeMine, mergePlans, mergeSnapshots, snapshot, syncNow } from "@/lib/account";
+import { fingerprint, mergeMine, mergePlans, mergeSnapshots, retryDelay, snapshot, syncNow } from "@/lib/account";
 import { CART_KEY } from "@/lib/cart";
 import { EMPTY, MYCOURSES_KEY, type MyState } from "@/lib/mycourses";
 import { MAX_PLANS, PLANS_KEY, type Plan, type Plans } from "@/lib/plans";
@@ -170,5 +170,16 @@ describe("syncing with the account", () => {
     const { data } = mergeSnapshots({ [WEIGHTS_KEY]: "server" }, { [WEIGHTS_KEY]: "local", [ABOUT_YOU_KEY]: "local" });
     expect(data[WEIGHTS_KEY]).toBe("server");
     expect(data[ABOUT_YOU_KEY]).toBe("local");
+  });
+});
+
+describe("after a failed sync", () => {
+  it("waits 30 seconds, doubling to 10 minutes at most, and not at all after a success", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 50].map(retryDelay)).toEqual([0, 30_000, 60_000, 120_000, 240_000, 480_000, 600_000, 600_000]);
+  });
+
+  it("says when the sign-in is no good, so the tab stops trying", async () => {
+    const refused = (async () => new Response(JSON.stringify({ error: { status: 401, message: "Sign in." } }), { status: 401 })) as unknown as typeof fetch;
+    expect(await syncNow("t", { fetcher: refused, store: memory(), tab: memory() })).toMatchObject({ ok: false, signIn: true });
   });
 });
