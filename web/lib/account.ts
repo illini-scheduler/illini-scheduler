@@ -137,6 +137,13 @@ export function changedSinceSync(store: Pick<Storage, "getItem">, tab: Pick<Stor
 /** How many plans from this browser didn't fit in the account at the last sync (MAX_PLANS). */
 export const droppedAtSync = (tab: Pick<Storage, "getItem">) => readRecord(tab)?.dropped ?? 0;
 
+/**
+ * How long a tab waits before syncing again after `failures` failed syncs in a row: 30 seconds, doubling to 10
+ * minutes at most, so a failing save (the server down, more than 100 KB) never turns every open tab into a request
+ * every few seconds (D154.5).
+ */
+export const retryDelay = (failures: number) => (failures <= 0 ? 0 : Math.min(30_000 * 2 ** (failures - 1), 600_000));
+
 export type SyncOutcome = { ok: true; at: string | null; dropped: number } | { ok: false; signIn: boolean; message: string };
 
 async function api<T>(method: string, path: string, token: string, fetcher: typeof fetch, payload?: unknown): Promise<{ ok: true; value: T } | { ok: false; signIn: boolean; message: string }> {
