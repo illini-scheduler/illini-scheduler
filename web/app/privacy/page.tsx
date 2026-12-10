@@ -169,7 +169,9 @@ export default function PrivacyPage() {
             While you&apos;re signed in, a change is saved a few seconds after you make it, and your other devices pick it up when you open or come
             back to the site. The first time a browser syncs, what it has and what the account has are merged, never overwritten: a plan with
             the same name and other courses comes in as &ldquo;(this device)&rdquo;. If your plans don&apos;t fit in 50 KB, the ones that
-            don&apos;t fit stay in this browser only, and Your data says how many. It stays until you delete it on{" "}
+            don&apos;t fit stay in this browser only, and Your data says how many. If this browser and your account have more than 10
+            plans together, the extra ones from this browser wait on Your data, in this browser only, until you bring them back or delete them.
+            An account nobody signs in to for a year is deleted. Otherwise it stays until you delete it on{" "}
             <Link className={LINK} href="/your-data/">
               Your data
             </Link>

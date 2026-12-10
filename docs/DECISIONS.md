@@ -3253,4 +3253,14 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   in that browser only: the tab remembers their ids and puts them back when it takes the account's copy, and Your data
   says how many. The API unpacks every upload with a 500 KB cap before saving, so a small upload that unpacks huge (a
   "zip bomb") is refused and only `SYNC_KEYS` are ever stored. Rows saved before keep their uncompressed `data` until
-  their next save. Plans past 10 in a merge still aren't merged in, as in D154.3.
+  their next save.
+- **D154.7 Saves are counted per account in the database, and an unused account is deleted after a year.** The API's
+  60 a minute per address is counted in each instance's memory, so it doesn't bound writes to the database. `save_packed`
+  now takes 30 saves a minute per account, counted in the row across every instance (the site saves at most one every
+  few seconds), and answers `too_many`, which the API sends as 429. Saved plans shouldn't outlive their student: the
+  daily pg_cron job `forget-unused-saved` deletes an account neither read nor saved for 365 days, and reading an account
+  notes when (`seen_at`, at most once a day). The privacy page says so.
+- **D154.8 Plans past 10 in a merge are kept in the browser, not lost.** When a browser and an account together have
+  more than 10 plans, the plan list keeps 10 (the account's first). Until now the browser's extra plans were deleted.
+  They're now kept in `illini-scheduler:plans-overflow:v1` (20 at most, never sent), and Your data lists them with Bring
+  back, once the list has room, and Delete.

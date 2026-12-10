@@ -37,6 +37,11 @@ export const STORED: Stored[] = [
     tab: true,
   },
   {
+    key: "illini-scheduler:plans-overflow:v1",
+    what: "Plans from this browser that didn't fit when it was merged with your account (more than 10 together), until you bring them back or delete them",
+    where: "Your data",
+  },
+  {
     key: "illini-scheduler:account-sync:v1",
     what: "When this tab last saved to your account and a fingerprint of what it saved, so it knows what changed since. Gone when you sign out",
     where: "Saving to your account",
