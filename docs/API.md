@@ -788,7 +788,7 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | POST /v1/me/signout | Delete your sign-in at once | |
 | GET /v1/team | The contributors' page: review counts, the health checks (`health.starts`, `health.old_sign_ins`), and for a maintainer or owner the queue of reported reviews and the last 50 decisions; `role` is owner, maintainer or viewer. For a contributor's sign-in only (docs/BACKEND.md) | |
 | POST /v1/team/reviews/{id}/decision | A maintainer's or owner's decision on a reported review: body `{decision: "approve" \| "hide" \| "delete", reason}`, the reason 1 to 500 characters; answers `{result}`. 30 an hour per address (docs/BACKEND.md, Moderating reviews) | |
-| POST /mcp | The MCP server over Streamable HTTP: add `$API/mcp` to an AI app as a connector, with nothing to install | all six |
+| POST /mcp | The MCP server over Streamable HTTP: add `$API/mcp` to an AI app as a connector, with nothing to install. Each message of a JSON-RPC batch counts as one of the 60 requests a minute | all six |
 | GET /v1/openapi.json | The OpenAPI 3.1 description of the `/v1/` endpoints | |
 | GET /health | `{"status": "ok", "version": ...}` | |
 
@@ -804,7 +804,7 @@ curl -X POST "$API/v1/schedules" \
 - **Every answer** has `data`: `built_at`, the term where one applies, and a note to confirm in Course Explorer.
 - **Errors** are `{"error": {"status": 400, "message": "..."}}`. The message names the parameter to fix. 404 means no
   such course (a renumbered course leads to its new number, with `renumbered` saying so), 429 more than 60 requests in
-  a minute from one address (wait for `Retry-After`), and 502 that the site's data couldn't be read.
+  a minute from one address, each message of a `POST /mcp` batch counting as one (wait for `Retry-After`), and 502 that the site's data couldn't be read.
 - **CORS:** any site may call it. Answers can be cached for 10 minutes; the data changes once a night.
 - **For bulk use**, download the JSON files above instead of calling the API in a loop.
 

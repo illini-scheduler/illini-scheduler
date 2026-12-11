@@ -481,6 +481,13 @@ The review of 2026-12-10 (accounts, D154.5 to D154.7):
 | 30 saves a minute per account, counted in the database across every instance (D154.7) | `supabase/tests/database/saved_data_limits.test.sql`; `api/test/saved.test.ts` |
 | An account unused for 365 days is deleted daily by `forget-unused-saved` (D154.7) | `supabase/tests/database/saved_data_limits.test.sql` |
 
+The review of 2026-12-10 (the third pass, D155):
+
+| What | Where it's checked |
+| --- | --- |
+| Each message of a `POST /mcp` batch counts toward the 60 a minute (D155.1) | `api/test/mcp.test.ts`, "counts each message of a batch" |
+| One student's posts and reports take a lock first, so a burst can't get past the daily caps (D155.2) | `supabase/tests/database/review_limits_lock.test.sql` |
+
 What isn't fixed, and why: the 60-a-minute limit per address is counted in each instance's memory, so many
 addresses or instances get past it; and the public review views (`course_reviews` and the rest) are read straight from
 Supabase's REST API, which has no per-address limit on the free plan. Both are public data, so the risk is load, not a

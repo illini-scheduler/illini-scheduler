@@ -19,6 +19,8 @@ history).
 
 ### Fixed
 
+- The hosted MCP server counts each message of a batch toward the 60 requests a minute, and the limits of 10 reviews
+  and 10 reports a day can no longer be passed by sending many at once.
 - When this browser and your account had more than 10 plans together, signing in deleted this browser's extra plans.
   They now wait on Your data, in this browser, with Bring back and Delete.
 
