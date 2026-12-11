@@ -87,6 +87,38 @@ describe("serving /mcp", () => {
     expect((await limited.fetch(new Request("https://api.test/mcp", init))).status).toBe(429);
   });
 
+  it("counts each message of a batch toward the address's limit, so a batch can't multiply it", async () => {
+    const { memoryLimiter } = await import("../src/limit");
+    const limited = createApi(() => dataSource(DATA), { limit: memoryLimiter(3, 60_000), log: () => {} });
+    const call = (id: number) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "term_info", arguments: {} } });
+    const post = (body: unknown) =>
+      limited.fetch(
+        new Request("https://api.test/mcp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "Mcp-Protocol-Version": "2025-03-26", "CF-Connecting-IP": "203.0.113.10" },
+          body: JSON.stringify(body),
+        }),
+      );
+    // 3 messages in one request: within the 3 a minute
+    const ok = await post([call(1), call(2), call(3)]);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toHaveLength(3);
+    // the address has used its 3: one more message is refused, alone or in a batch
+    const batch = await post([call(4), call(5)]);
+    expect(batch.status).toBe(429);
+    expect(batch.headers.get("Retry-After")).toBe("60");
+    // a batch bigger than the limit is refused whole, from a fresh address
+    const other = createApi(() => dataSource(DATA), { limit: memoryLimiter(3, 60_000), log: () => {} });
+    const big = await other.fetch(
+      new Request("https://api.test/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "Mcp-Protocol-Version": "2025-03-26", "CF-Connecting-IP": "203.0.113.11" },
+        body: JSON.stringify(Array.from({ length: 10 }, (_, i) => call(i + 1))),
+      }),
+    );
+    expect(big.status).toBe(429);
+  });
+
   it("answers a body that isn't JSON with MCP's own parse error, after reading it once (#275)", async () => {
     const res = await api.fetch(new Request("https://api.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: "{not json" }));
     expect(res.status).toBe(400);

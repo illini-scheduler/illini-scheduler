@@ -126,6 +126,8 @@ type Ctx = {
   /** the request's address, for the live-read limit */
   caller: string;
   outboundLimit?: (key: string) => boolean;
+  /** counts `n` more requests from this address toward the 60 a minute; false once it's past them */
+  charge: (n: number) => boolean;
 };
 /**
  * Who a route answers (#469): anyone (`public`), a signed-in @illinois.edu student (`student`), or a contributor
@@ -144,6 +146,8 @@ function decodePart(part: string): string | null {
   }
 }
 const BAD_ESCAPE = "That address has a bad %-escape.";
+const tooMany = () =>
+  error(429, "Too many requests: each address gets 60 a minute, and each message of a JSON-RPC batch counts as one. Wait a minute, or download the JSON files for bulk use (docs/API.md).", { "Retry-After": "60" });
 
 /** Live reads (Course Explorer, MTD) allowed per address a minute, on top of the 60 requests (#467, D149.3). */
 export const LIVE_PER_MINUTE = 10;
@@ -735,7 +739,7 @@ const ROUTES: Route[] = [
     path: /^\/mcp$/,
     limited: true,
     access: "public",
-    run: async ({ request, asker: given, log, caller, outboundLimit }) => {
+    run: async ({ request, asker: given, log, caller, outboundLimit, charge }) => {
       // check_seats counts toward the same live-read limit as GET /v1/seats (#467)
       const seats = given.seats;
       const asker: answers.Asker =
@@ -751,6 +755,9 @@ const ROUTES: Route[] = [
       const body = await readBody(request);
       if (!body.ok) return body.res;
       const value = parse(body.text);
+      // a JSON-RPC batch holds up to 100 messages: each past the first counts as a request too, or one request a
+      // second could make 100 calls a second (D155.1)
+      if (Array.isArray(value) && value.length > 1 && !charge(value.length - 1)) return tooMany();
       for (const tool of toolsCalled(value)) log({ mcp_tool: tool });
       // the body has been read: the transport gets it parsed, or as text again so it answers bad JSON its own way
       const res =
@@ -795,10 +802,13 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
       const method = request.method === "HEAD" ? "GET" : request.method;
       const route = at.find((r) => r.method === method);
       if (!route) return error(405, `${url.pathname} takes ${at.map((r) => r.method).join(" or ")}.`, { Allow: [...at.map((r) => r.method), "OPTIONS"].join(", ") });
-      if (route.limited && limit && !limit(caller(request)))
-        return error(429, "Too many requests: each address gets 60 a minute. Wait a minute, or download the JSON files for bulk use (docs/API.md).", { "Retry-After": "60" });
+      if (route.limited && limit && !limit(caller(request))) return tooMany();
+      const charge = (n: number) => {
+        for (let i = 0; i < n; i++) if (limit && !limit(caller(request))) return false;
+        return true;
+      };
       try {
-        return await route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats, ...(buildLimit ? { builds: () => buildLimit(caller(request)) } : {}) }, match: path.match(route.path)!, log, reviews, departures, caller: caller(request), outboundLimit });
+        return await route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats, ...(buildLimit ? { builds: () => buildLimit(caller(request)) } : {}) }, match: path.match(route.path)!, log, reviews, departures, caller: caller(request), outboundLimit, charge });
       } catch (e) {
         if (e instanceof URIError) return error(400, BAD_ESCAPE, NO_STORE);
         // never the path, query, body or token: only which route failed

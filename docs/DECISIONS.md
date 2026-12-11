@@ -3264,3 +3264,18 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   more than 10 plans, the plan list keeps 10 (the account's first). Until now the browser's extra plans were deleted.
   They're now kept in `illini-scheduler:plans-overflow:v1` (20 at most, never sent), and Your data lists them with Bring
   back, once the list has room, and Delete.
+
+## The third security pass (2026-12-10)
+
+- **D155.1 Each message of an MCP batch counts toward the 60 a minute.** `POST /mcp` takes a JSON-RPC batch of up to
+  100 messages (the MCP SDK's `MAX_BATCH_SIZE`), and the per-address limit counted the request once, so one address
+  could make 100 tool calls for each of its 60 requests: 6,000 a minute. Schedule builds (D151.2) and seat checks
+  (D149.3) were already counted per call; searches, courses and gen-eds weren't. The API now counts every message past
+  the first, and a batch that goes past the limit is refused whole with 429. MCP clients send one message a request
+  (the 2025-06-18 protocol dropped batches), so they don't notice.
+- **D155.2 A student's daily caps on reviews and reports are taken one at a time.** `post_review` (10 reviews a day,
+  D149.4) and `report_review` (10 reports a day) count today's rows, then insert. Requests from one student sent at the
+  same moment each counted before the others' rows were committed, so a burst could get past either cap. Each now
+  takes `pg_advisory_xact_lock` on the student's keyed hash first, so one student's posts run one after another; other
+  students don't wait. The bodies moved unchanged to `private.post_review` and `private.report_review`, which only
+  the `public` functions can run; a later change to either body is made there.
