@@ -3285,5 +3285,8 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D156 The deploy job tries `deploy-pages` twice.** Deploys usually take under a minute, but GitHub Pages sometimes
   sits on `syncing_files` until `actions/deploy-pages` gives up at 10 minutes, a limit the action won't raise (runs on
   2026-12-09 19:32 and 2026-12-11 02:42 UTC failed this way after the build and every browser test passed). The action
-  cancels its deployment when it times out, so the job now runs it a second time on the same artifact before failing.
-  The site then waits up to 20 minutes for a deploy instead of the next scheduled run.
+  cancels its deployment when it times out, so the job now deploys the same artifact a second time before failing.
+  The second try can't be `deploy-pages` again: it names its deployment after the commit, so a second run finds the
+  deployment it just cancelled and polls an empty status for 10 minutes (the 6:30am and 8am Central runs on
+  2026-12-11). The retry calls `POST /repos/{owner}/{repo}/pages/deployments` itself under the name
+  `<sha>-retry-<attempt>` and waits up to 30 minutes, so a slow sync now costs up to 40 minutes instead of a day's data.

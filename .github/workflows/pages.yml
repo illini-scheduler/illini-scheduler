@@ -148,13 +148,38 @@ jobs:
     steps:
       # GitHub Pages sometimes sits on "syncing_files" past deploy-pages' 10-minute limit, which can't be raised
       # (12-09 and 12-11 runs, D156). The action cancels its deployment when it times out, so the same artifact is
-      # deployed once more before the job fails.
+      # deployed once more before the job fails. deploy-pages names its deployment after the commit, so running it
+      # again only finds the one it cancelled; the retry makes a new deployment through the REST API under another
+      # name and waits up to 30 minutes for it.
       - id: deployment
         uses: actions/deploy-pages@v5
         continue-on-error: true
       - id: retry
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts[0].id')
+          oidc=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)
+          echo "::add-mask::$oidc"
+          version="$GITHUB_SHA-retry-$GITHUB_RUN_ATTEMPT"
+          created=$(jq -n --argjson a "$artifact" --arg v "$version" --arg t "$oidc" \
+              '{artifact_id: $a, pages_build_version: $v, oidc_token: $t}' \
+            | gh api -X POST "repos/$GITHUB_REPOSITORY/pages/deployments" --input -)
+          id=$(jq -r .id <<<"$created")
+          echo "page_url=$(jq -r .page_url <<<"$created")" >> "$GITHUB_OUTPUT"
+          echo "Deploying artifact $artifact as $version (deployment $id)"
+          for _ in $(seq 1 90); do
+            sleep 20
+            status=$(gh api "repos/$GITHUB_REPOSITORY/pages/deployments/$id" --jq .status || echo "")
+            echo "$(date -u +%H:%M:%S) $status"
+            case "$status" in
+              succeed) exit 0 ;;
+              deployment_failed|deployment_content_failed|deployment_cancelled|deployment_lost|deployment_attempt_error) exit 1 ;;
+            esac
+          done
+          echo "::error::GitHub Pages didn't finish the deploy in 30 minutes"
+          exit 1
 
   smoke:
     # Load the live site after every deploy and run the core browser tests against it.
