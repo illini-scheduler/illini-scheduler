@@ -141,12 +141,19 @@ jobs:
     if: ${{ !cancelled() && needs.build.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
     runs-on: ubuntu-24.04
     outputs:
-      page_url: ${{ steps.deployment.outputs.page_url }}
+      page_url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
+      # GitHub Pages sometimes sits on "syncing_files" past deploy-pages' 10-minute limit, which can't be raised
+      # (12-09 and 12-11 runs, D156). The action cancels its deployment when it times out, so the same artifact is
+      # deployed once more before the job fails.
       - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
 
   smoke:

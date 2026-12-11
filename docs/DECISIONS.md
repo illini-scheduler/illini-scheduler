@@ -3279,3 +3279,11 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   takes `pg_advisory_xact_lock` on the student's keyed hash first, so one student's posts run one after another; other
   students don't wait. The bodies moved unchanged to `private.post_review` and `private.report_review`, which only
   the `public` functions can run; a later change to either body is made there.
+
+## A stalled Pages deploy is tried again (2026-12-10)
+
+- **D156 The deploy job tries `deploy-pages` twice.** Deploys usually take under a minute, but GitHub Pages sometimes
+  sits on `syncing_files` until `actions/deploy-pages` gives up at 10 minutes, a limit the action won't raise (runs on
+  2026-12-09 19:32 and 2026-12-11 02:42 UTC failed this way after the build and every browser test passed). The action
+  cancels its deployment when it times out, so the job now runs it a second time on the same artifact before failing.
+  The site then waits up to 20 minutes for a deploy instead of the next scheduled run.
