@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-11T03:30:21Z",
+  "updated_at": "2026-12-11T13:00:12Z",
   "banner": null,
   "components": [
     {
@@ -26,6 +26,26 @@
   ],
   "maintenance": [],
   "incidents": [
+    {
+      "id": "2026-12-11-deploys-failing-2",
+      "title": "Site updates are paused",
+      "impact": "minor",
+      "components": [
+        "site"
+      ],
+      "started_at": "2026-12-11T13:00:12Z",
+      "resolved_at": null,
+      "auto": "deploys-failing",
+      "quiet": true,
+      "updates": [
+        {
+          "at": "2026-12-11T13:00:12Z",
+          "status": "investigating",
+          "text": "The last deploy stopped at its checks, so the site keeps its previous version, which still works. Changes and new data wait until a deploy passes."
+        }
+      ],
+      "report": null
+    },
     {
       "id": "2026-12-11-deploys-failing",
       "title": "Site updates are paused",
