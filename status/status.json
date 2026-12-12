@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-12T21:04:13Z",
+  "updated_at": "2026-12-12T21:30:16Z",
   "banner": null,
   "components": [
     {
@@ -34,10 +34,15 @@
         "site"
       ],
       "started_at": "2026-12-12T19:30:11Z",
-      "resolved_at": null,
+      "resolved_at": "2026-12-12T21:30:16Z",
       "auto": "deploys-failing",
       "quiet": true,
       "updates": [
+        {
+          "at": "2026-12-12T21:30:16Z",
+          "status": "resolved",
+          "text": "The last deploy passed its checks, so the site is up to date again."
+        },
         {
           "at": "2026-12-12T21:04:13Z",
           "status": "identified",
