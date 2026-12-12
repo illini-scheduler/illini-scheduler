@@ -10,6 +10,12 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- The schedule builder's term menu offers every term you can plan once Course Explorer publishes it, winter and summer
+  included, and drops a term after its last day of classes. A shared link to a term that has ended opens in the next
+  term with your courses.
+
 ### Changed
 
 - What your account keeps is compressed, so it holds much more: up to 50 KB compressed, usually a few hundred KB of

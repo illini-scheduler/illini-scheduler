@@ -3,6 +3,10 @@
 // from the same page. The nightly build reads the calendar itself and exports it as meta.json `term_dates` (D131), so a
 // new term needs nothing here: termDates() takes the export first, then the hand copies below, then estimateTermDates()
 // from the usual pattern with `estimated: true`, which the builder and the exported events say.
+
+import { termOrder } from "./format";
+import type { Meta } from "./types";
+
 export type TermDates = {
   start: string; // first day of instruction (POT 1 and POT A)
   end: string; // last day of instruction (POT 1 and POT B)
@@ -136,4 +140,13 @@ export function tabTerms(current: string): string[] {
     out.push(t);
   }
   return out;
+}
+
+/**
+ * The terms students can plan now, oldest first: meta.json `open_terms` (D158), or this term and the next for an export
+ * from before it.
+ */
+export function openTerms(meta: Pick<Meta, "open_terms" | "current_term" | "next_term">): string[] {
+  const list = meta.open_terms?.length ? meta.open_terms : [meta.current_term, meta.next_term];
+  return [...new Set(list)].sort((a, b) => termOrder(a) - termOrder(b));
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { estimateTermDates, inSession, TERM_DATES, tabTerms, termAfter, termDates } from "@/lib/terms";
+import { estimateTermDates, inSession, openTerms, TERM_DATES, tabTerms, termAfter, termDates } from "@/lib/terms";
 
 // Course pages' term tabs (#140): this term, next term, and the next summer and fall.
 it("tabTerms lists this term, the next, and the next summer and fall in order", () => {
@@ -41,4 +41,12 @@ it("inSession is true on days of instruction only: inside the term and outside i
   const [from, to] = d.breaks[0];
   expect(inSession(d, from)).toBe(false);
   expect(inSession(d, to)).toBe(false);
+});
+
+// The builder's term menu and the AI apps (#502, D158): every open term, oldest first.
+it("openTerms reads open_terms, and falls back to this term and the next", () => {
+  expect(openTerms({ current_term: "2026-fa", next_term: "2027-sp", open_terms: ["2027-sp", "2027-wi"] })).toEqual(["2027-wi", "2027-sp"]);
+  expect(openTerms({ current_term: "2027-sp", next_term: "2027-fa", open_terms: ["2027-sp", "2027-su", "2027-fa"] })).toEqual(["2027-sp", "2027-su", "2027-fa"]);
+  expect(openTerms({ current_term: "2026-fa", next_term: "2027-sp" })).toEqual(["2026-fa", "2027-sp"]);
+  expect(openTerms({ current_term: "2027-sp", next_term: "2027-sp", open_terms: [] })).toEqual(["2027-sp"]);
 });
