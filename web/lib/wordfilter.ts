@@ -69,7 +69,7 @@ export function rot13(s: string): string {
 
 const LOOK_ALIKE: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "@": "a", "5": "s", $: "s", "7": "t", "8": "b" };
 /** How a word is compared: lower case, no accents, look-alike digits and symbols as letters. */
-export function normalWord(token: string): string {
+function normalWord(token: string): string {
   return token
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")

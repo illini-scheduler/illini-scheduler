@@ -11,12 +11,12 @@ export const SEAT_CACHE_MS = 2 * 60_000;
 /** How long a "busy" answer from Course Explorer is kept, so a busy site isn't asked again at once. */
 export const BUSY_CACHE_MS = 60_000;
 /** How long to wait for Course Explorer before saying it's busy. */
-export const SEAT_TIMEOUT_MS = 8_000;
+const SEAT_TIMEOUT_MS = 8_000;
 
 export const BUSY_MESSAGE = "Course Explorer is busy, try again in a minute.";
 
 export type SectionSeats = { crn: string; availability: string };
-export type SeatCheck =
+type SeatCheck =
   | { ok: true; term: string; course: string; url: string; read_at: string; sections: SectionSeats[] }
   | { ok: false; reason: "busy" | "missing"; url: string; message: string };
 

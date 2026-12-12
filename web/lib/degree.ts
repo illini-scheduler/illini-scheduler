@@ -3,7 +3,7 @@
 import type { CourseStatus, MyCourse } from "./mycourses";
 import type { DegreeProf } from "./rank";
 
-export { rankCourse, rankTeachers, type DegreeProf, type Ranked } from "./rank";
+export { rankCourse, rankTeachers,  type Ranked } from "./rank";
 
 export type DegreeGroup = {
   id: string;
@@ -150,7 +150,7 @@ export type Verdict = { allow: boolean | "unclear"; rule: DcRule | null; why: st
 const code = (c: MyCourse) => `${c.s} ${c.n}`;
 
 /** Credit hours a course contributes: its fixed value, or the minimum of a variable range (shown as a caveat). */
-export function hoursOf(course: DegreeCourse | undefined): number {
+function hoursOf(course: DegreeCourse | undefined): number {
   if (!course) return 0;
   return course.cr[0] || course.cr[1] || 0;
 }
@@ -197,8 +197,8 @@ export function canShare(a: DegreeGroup, b: DegreeGroup, rules: DcRule[], course
   return { allow: "unclear", rule: null, why: "The catalog doesn't say whether one course can count for both." };
 }
 
-export type Used = { code: string; status: CourseStatus; hours: number; ap?: string };
-export type Blocked = { code: string; other: string; verdict: Verdict };
+type Used = { code: string; status: CourseStatus; hours: number; ap?: string };
+type Blocked = { code: string; other: string; verdict: Verdict };
 export type GroupStatus = "done" | "in_progress" | "partial" | "open";
 export type GroupResult = {
   group: DegreeGroup;

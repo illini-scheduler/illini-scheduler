@@ -3,8 +3,8 @@
 // just the stops each trip will reach and when, not vehicle positions or alerts, and it throws away the rest, so the
 // API needs no protobuf library. Nothing here imports Node.
 
-export type StopTime = { stopId: string; /** seconds since 1970 */ time: number };
-export type TripUpdate = { tripId: string; routeId: string; stops: StopTime[] };
+type StopTime = { stopId: string; /** seconds since 1970 */ time: number };
+type TripUpdate = { tripId: string; routeId: string; stops: StopTime[] };
 export type TripFeed = {
   /** when MTD made the feed, seconds since 1970 (0 when it didn't say) */
   timestamp: number;

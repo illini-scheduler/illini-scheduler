@@ -3,7 +3,7 @@
  * squares (the dots of the i's) are classes dropped into them. Flat brand colours, no gradient, no Block I (that's the
  * University's trademark and this site is unofficial). app/icon.svg is the same mark on a navy tile.
  */
-export function LogoMark({ className = "" }: { className?: string }) {
+function LogoMark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="6 5 20 22" className={className} aria-hidden focusable="false">
       <rect x="6.5" y="13" width="5" height="13" rx="1.25" fill="#fff" />

@@ -66,9 +66,11 @@ jobs:
           cache-dependency-path: |
             web/package-lock.json
             mcp/package-lock.json
+            api/package-lock.json
       - run: pip install -r requirements.txt
       - run: cd web && npm ci --prefer-offline
       - run: cd mcp && npm ci --prefer-offline
+      - run: cd api && npm ci --prefer-offline # Knip in make lint reads api/ too
       - name: Lint + typecheck
         run: make lint
       - name: Unit tests

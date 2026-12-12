@@ -5,7 +5,7 @@ import { shrink } from "./score";
 import { examConflicts } from "./finals";
 
 /** RMP ratings it takes to count half as measured, half as the UIUC mean (the schedule builder's own RMP weight). */
-export const K_RMP_RATINGS = 10;
+const K_RMP_RATINGS = 10;
 
 export type Mtg = { d: number; s: number | null; e: number | null; part: string; b: string; crn: string; course: string };
 
@@ -83,7 +83,7 @@ export type LunchWindow = { from: number; to: number; min: number };
 export const lunchOf = (p: Pick<Prefs, "lunchFrom" | "lunchTo" | "lunchMin">): LunchWindow => ({ from: p.lunchFrom, to: p.lunchTo, min: p.lunchMin });
 
 /** Closed at the last check (Course Explorer's status; "Open (Restricted)" isn't closed). */
-export function isClosed(s: Section): boolean {
+function isClosed(s: Section): boolean {
   return /closed/i.test(s.status);
 }
 
@@ -101,14 +101,14 @@ export type ScheduleStats = {
   walks: RushedWalk[];
 };
 
-export type RushedWalk = { day: string; from: string; to: string; fromCourse: string; toCourse: string; walk: number | null; gap: number };
+type RushedWalk = { day: string; from: string; to: string; fromCourse: string; toCourse: string; walk: number | null; gap: number };
 
 // ---------------------------------------------------------------------------------------------------------
 // Time primitives
 // ---------------------------------------------------------------------------------------------------------
 
 /** Parts of term "A" (first half) and "B" (second half) never overlap each other; anything else overlaps all. */
-export function partsOverlap(a: string, b: string): boolean {
+function partsOverlap(a: string, b: string): boolean {
   if (a === b) return true;
   if ((a === "A" && b === "B") || (a === "B" && b === "A")) return false;
   return true;
@@ -207,7 +207,7 @@ export function bundleProf(secs: Section[], scores: Record<string, number | null
 const profValue = (p: Bundle["prof"]) => (p ? p.score / 100 : 0.5);
 
 /** Bundles with hard preferences applied and equivalent ones (same times + campus areas) merged. */
-export function prepareBundles(input: CourseInput, term: string, prefs: Prefs): Bundle[] {
+function prepareBundles(input: CourseInput, term: string, prefs: Prefs): Bundle[] {
   const block = input.course.terms[term];
   if (!block) return [];
   const raw = buildBundles(block.sections, input.key, prefs.includeSpecial, input.locked).filter(

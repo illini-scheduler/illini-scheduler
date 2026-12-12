@@ -11,7 +11,7 @@ export function looksLikeCrn(q: string): boolean {
   return /^\s*(crn\s*:?\s*)?\d{3,5}\s*$/i.test(q);
 }
 
-export function crnDigits(q: string): string {
+function crnDigits(q: string): string {
   return q.replace(/\D/g, "");
 }
 

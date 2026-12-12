@@ -8,7 +8,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 export { maplibregl };
 
-export const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 export const CAMPUS_CENTER: [number, number] = [-88.2272, 40.1092]; // Illini Union, [lon, lat]
 
 // MapLibre 6 finds its worker next to its own module, which the bundler moves; this makes the bundler copy the worker

@@ -20,7 +20,7 @@ export type ApTable = { years: ApYear[] };
 export type ApScore = { exam: string; score: number; sub: number | null };
 
 const PART = /^([A-Z][A-Z0-9]{1,9})-([1-5])(?:-([0-5]))?$/;
-export const ELECTIVE = /^([A-Z]{2,5}) ([1-4])--$/;
+const ELECTIVE = /^([A-Z]{2,5}) ([1-4])--$/;
 export const isElective = (code: string) => ELECTIVE.test(code);
 
 /** "CALCBC-3-4,CHEM-5": exam id, score, and the subscore when there is one. */
@@ -73,7 +73,7 @@ function effectiveSub(exam: ApExam, a: ApScore): number | null {
   return opts.includes(0) ? 0 : null;
 }
 
-export function rowFor(exam: ApExam, a: ApScore, grainger: boolean, scores: Map<string, number>): ApRow | null {
+function rowFor(exam: ApExam, a: ApScore, grainger: boolean, scores: Map<string, number>): ApRow | null {
   const sub = effectiveSub(exam, a);
   if (sub === null) return null;
   const college = grainger ? "grainger" : "other";
@@ -93,7 +93,7 @@ export function scoreLabel(exam: ApExam | undefined, a: ApScore): string {
   return `AP ${exam?.name ?? a.exam}, ${a.score}${sub}`;
 }
 
-export type ApResult = {
+type ApResult = {
   score: ApScore;
   exam: ApExam | undefined; // undefined: the exam isn't in this year's table
   label: string;

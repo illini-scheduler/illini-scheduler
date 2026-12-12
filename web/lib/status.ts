@@ -8,13 +8,13 @@ import type { Meta } from "./types";
 
 export const STATUS_URL = "https://raw.githubusercontent.com/illini-scheduler/illini-scheduler/main/status/status.json";
 
-export type Impact = "minor" | "major" | "maintenance";
+type Impact = "minor" | "major" | "maintenance";
 export type Phase = "investigating" | "identified" | "monitoring" | "resolved";
 /** The banner's colour (D129): operational green, warning yellow, outage red; info and maintenance blue. */
 export type Level = "info" | "operational" | "maintenance" | "warning" | "outage";
-export type Component = { id: string; name: string; about?: string };
+type Component = { id: string; name: string; about?: string };
 /** What's wrong and what to do, never who wrote it (D126.1). */
-export type Update = { at: string; status: Phase; text: string };
+type Update = { at: string; status: Phase; text: string };
 export type Incident = {
   id: string;
   title: string;
@@ -32,7 +32,7 @@ export type Incident = {
   report?: string | null;
 };
 export type Maintenance = { id: string; title: string; components: string[]; starts_at: string; ends_at: string; text: string };
-export type Banner = { level: Level; text: string; until?: string | null };
+type Banner = { level: Level; text: string; until?: string | null };
 export type Status = {
   version: 1;
   updated_at: string;
@@ -87,7 +87,7 @@ export function overall(s: Status, now = Date.now()): State {
 }
 
 export const openIncidents = (s: Status) => s.incidents.filter(isOpen);
-export const activeMaintenance = (s: Status, now = Date.now()) => s.maintenance.filter((m) => inWindow(m, now));
+const activeMaintenance = (s: Status, now = Date.now()) => s.maintenance.filter((m) => inWindow(m, now));
 export const upcomingMaintenance = (s: Status, now = Date.now()) => s.maintenance.filter((m) => Date.parse(m.starts_at) > now);
 /** Resolved incidents from the last `days` days, newest first. */
 export function pastIncidents(s: Status, now = Date.now(), days = 90): Incident[] {
@@ -97,7 +97,7 @@ export function pastIncidents(s: Status, now = Date.now(), days = 90): Incident[
 }
 
 /** How long a fixed incident shows as a green banner after it's resolved (D129). */
-export const FIXED_MS = 24 * 3600000;
+const FIXED_MS = 24 * 3600000;
 
 /**
  * What the banner at the top of every page says, if anything: the banner someone set (until it runs out), else a
@@ -123,7 +123,7 @@ export function bannerFor(s: Status | null, notice: string | null, now = Date.no
 }
 
 /** A day in Champaign's time zone, "2026-12-05": the status page's bars count days the way students live them. */
-export function centralDay(t: number): string {
+function centralDay(t: number): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
 }
 

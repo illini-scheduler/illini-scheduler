@@ -17,7 +17,7 @@ const WIDTH: Record<keyof CourseCols, string> = { score: "4rem", gpa: "6.5rem", 
 const TABLE_WIDTH: Record<keyof CourseCols, string> = { score: "5rem", gpa: "7.5rem", best: "11.5rem", rmp: "4.5rem", next: "7rem", action: "10rem" };
 const ORDER: (keyof CourseCols)[] = ["score", "gpa", "best", "rmp", "next", "action"];
 
-export function gridTemplate(cols: CourseCols, table = false): string {
+function gridTemplate(cols: CourseCols, table = false): string {
   const w = table ? TABLE_WIDTH : WIDTH;
   return ["minmax(0,1fr)", ...ORDER.filter((k) => cols[k]).map((k) => w[k])].join(" ");
 }

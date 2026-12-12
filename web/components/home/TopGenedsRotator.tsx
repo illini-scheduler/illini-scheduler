@@ -5,7 +5,7 @@ import { courseHref, fmtGpa } from "@/lib/format";
 import type { TopGenedPick } from "@/lib/geneds";
 import Icon from "../ui/Icon";
 
-/** How long each page of picks shows before the next (D123). */
+/** How long each page of picks shows before the next (D123). @public: D123.1 names it. */
 export const ROTATE_MS = 5000;
 
 /**

@@ -10,7 +10,7 @@ export type Plan = { grad: string; summers: boolean; terms: Record<string, strin
 export const EMPTY_PLAN: Plan = { grad: "", summers: false, terms: {} };
 
 /** How far ahead a plan goes, and how much one term or the whole link can hold. */
-export const MAX_YEARS = 6;
+const MAX_YEARS = 6;
 const MAX_PER_TERM = 12;
 const MAX_TERMS = 3 * MAX_YEARS + 3;
 

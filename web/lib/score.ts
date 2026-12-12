@@ -160,7 +160,7 @@ export type ScoreInput = {
   profTerms?: TermGpa[];
 };
 
-export type TermGpa = { term: string; gpa: number | null; students: number; course?: number | null };
+type TermGpa = { term: string; gpa: number | null; students: number; course?: number | null };
 
 /**
  * `hours`: their mean hours a week, lectures included (0 to 40 on the review form). `quality`: mean stars (1 to 5) over
@@ -168,7 +168,7 @@ export type TermGpa = { term: string; gpa: number | null; students: number; cour
  */
 export type ReviewStats = { n: number; againPercent: number; good: number; bad: number; hours?: number | null; quality?: number | null };
 
-export type ScorePart = {
+type ScorePart = {
   key: keyof ScoreWeights | "consistency";
   label: string;
   value: number; // 0 to 1
@@ -208,7 +208,7 @@ export function decayed(terms: { value: number | null; students: number }[], dec
 }
 
 /** Easiness, 0 to 1, from official grades only. */
-export function easiness(input: ScoreInput, priors: ScorePriors, cfg: ScoreConfig = SCORE_CONFIG): { value: number; lines: string[]; missing: string[] } | null {
+function easiness(input: ScoreInput, priors: ScorePriors, cfg: ScoreConfig = SCORE_CONFIG): { value: number; lines: string[]; missing: string[] } | null {
   const parts: [number, number][] = []; // [weight, value]
   const lines: string[] = [];
   const missing: string[] = [];
@@ -305,7 +305,7 @@ export function likeWeight(n: number, cfg: ScoreConfig = SCORE_CONFIG): number {
   return tier ? tier.wLike : cfg.W_LIKE_FEW;
 }
 
-export function likeability(input: ScoreInput, priors: ScorePriors, cfg: ScoreConfig = SCORE_CONFIG): { value: number; lines: string[] } {
+function likeability(input: ScoreInput, priors: ScorePriors, cfg: ScoreConfig = SCORE_CONFIG): { value: number; lines: string[] } {
   const a = awardScore(input, priors, cfg);
   const n = input.reviews?.n ?? 0;
   const share = reviewShare(n, cfg);
@@ -333,7 +333,7 @@ export function workload(input: ScoreInput, cfg: ScoreConfig = SCORE_CONFIG): { 
 }
 
 /** Experience and workload, 0 to 1. */
-export function experience(input: ScoreInput, cfg: ScoreConfig = SCORE_CONFIG): { value: number; lines: string[] } {
+function experience(input: ScoreInput, cfg: ScoreConfig = SCORE_CONFIG): { value: number; lines: string[] } {
   const t = input.terms ?? 0;
   const exp = t <= 0 ? cfg.EXP_NO_HISTORY : 1 - Math.exp(-t / cfg.EXP_SCALE);
   const w = workload(input, cfg);

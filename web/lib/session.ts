@@ -7,7 +7,7 @@ import type { DecisionResult, TeamOverview } from "./team";
 
 export const SESSION_KEY = "illini-scheduler:sign-in:v1";
 /** The one-time check for a sign-in this tab started (startSignIn), until Supabase sends the student back. */
-export const SIGN_IN_CHECK_KEY = "illini-scheduler:sign-in-check:v1";
+const SIGN_IN_CHECK_KEY = "illini-scheduler:sign-in-check:v1";
 /** The query parameter that carries the check through Supabase and back. */
 export const SIGN_IN_PARAM = "signin";
 /** What this tab last saved to the account (lib/account.ts), so it knows what changed since; gone at sign-out. */

@@ -9,7 +9,7 @@
 import type { CourseStatus } from "./mycourses";
 
 export type ImportedCourse = { s: string; n: string; status: CourseStatus; grade: string; term: string };
-export type SkippedCourse = { code: string; grade: string; term: string; why: string };
+type SkippedCourse = { code: string; grade: string; term: string; why: string };
 export type TranscriptImport = {
   found: ImportedCourse[];
   /** attempts that don't count (withdrawn, failed, audited…), unless the course was passed another time */

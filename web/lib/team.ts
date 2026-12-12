@@ -41,7 +41,7 @@ export type QueuedReview = {
  * maintainer also decides on reported reviews; a viewer sees the status, the data, the workflows and the review counts,
  * but never a review's text. The API enforces it: a viewer's answer has no queue and no decisions.
  */
-export const ROLES = ["owner", "maintainer", "viewer"] as const;
+const ROLES = ["owner", "maintainer", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 /** The role a CONTRIBUTORS entry names; anything else is a viewer, the least. "moderator" is a maintainer. */
 export function roleOf(role: unknown): Role {

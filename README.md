@@ -203,7 +203,7 @@ Course Explorer, asked outside apps not to (#408), so each section links to its 
 | `make test` | Vitest (web and the MCP server) |
 | `make test-quick` | Only the unit tests for what changed since `origin/main` (`python -m tools.quick_test` without make) |
 | `make test-api` | The HTTP API in `api/`: type-check and Vitest |
-| `make lint` | ESLint, tsc |
+| `make lint` | ESLint, tsc, and Knip for unused files and exports (`knip.json`) |
 | `make lint-tools`, `make test-tools` | ruff, mypy and pytest for `tools/` (after `pip install -r requirements.txt`) |
 | `make dev` | Next.js dev server on :3000 |
 | `make build` / `make serve` | Static export to `web/out`, served on :4173 |

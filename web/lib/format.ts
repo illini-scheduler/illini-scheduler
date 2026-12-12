@@ -27,7 +27,7 @@ export function fmtTime(min: number | null | undefined): string {
   return `${hh}:${String(m).padStart(2, "0")}${h < 12 ? "am" : "pm"}`;
 }
 
-export const DAY_LETTERS: [string, number][] = [
+const DAY_LETTERS: [string, number][] = [
   ["M", 1],
   ["T", 2],
   ["W", 4],

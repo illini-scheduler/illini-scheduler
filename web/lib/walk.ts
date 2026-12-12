@@ -5,7 +5,7 @@ import { walkMinutes as walkBetween } from "./commute";
 
 export type Point = { lat: number; lon: number };
 /** Classes further apart than `window` minutes never make a rushed walk. */
-export const WALK = { window: 30 };
+const WALK = { window: 30 };
 
 let points: Record<string, Point> = {};
 /** buildings.json's `buildings`, once it has loaded; until then (or if it fails) walks fall back to campus areas. */

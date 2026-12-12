@@ -42,6 +42,7 @@ test-tools:
 
 lint: typecheck
 	cd web && npm run lint --silent
+	web/node_modules/.bin/knip --no-progress # unused files and exports in web/, mcp/ and api/ (knip.json)
 
 lint-tools:
 	ruff check tools

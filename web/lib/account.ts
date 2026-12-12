@@ -10,7 +10,6 @@ import { API_URL } from "./backend";
 import { decodeState, EMPTY, encodeState, sameState, type MyState } from "./mycourses";
 import { addPlans, cleanName, MAX_PLANS, newId, readPlans, uniqueName, type Plan, type PlanStore, type Plans } from "./plans";
 import { MAX_SAVED_BYTES, packSaved, SYNC_KEYS, toBase64, type SavedAnswer, type Snapshot, type SyncKey } from "./saved";
-export { hideNotice, KEPT_IN_WORDS, NOTICE_KEY, noticeHidden } from "./saved";
 import { SYNC_RECORD_KEY } from "./session";
 
 const PLANS: SyncKey = "illini-scheduler:plans:v1";
@@ -132,7 +131,7 @@ function writeOverflow(store: Pick<Storage, "setItem" | "removeItem">, plans: Pl
 }
 
 /** Keep plans a merge left out, skipping one already kept with the same courses and must-haves. */
-export function keepOverflow(store: Pick<Storage, "getItem" | "setItem" | "removeItem">, plans: Plan[]): void {
+function keepOverflow(store: Pick<Storage, "getItem" | "setItem" | "removeItem">, plans: Plan[]): void {
   const kept = readOverflow(store);
   const fresh = plans.filter((p) => !kept.some((k) => samePlan(k, p)));
   if (fresh.length) writeOverflow(store, [...kept, ...fresh]);
@@ -154,7 +153,7 @@ export function bringBackOverflow(store: PlanStore & Pick<Storage, "getItem">, i
 }
 
 /** Write a snapshot to the browser's keys (a key it doesn't have is removed), and tell every page to read them again. */
-export function applySnapshot(store: Pick<Storage, "setItem" | "removeItem">, s: Snapshot): void {
+function applySnapshot(store: Pick<Storage, "setItem" | "removeItem">, s: Snapshot): void {
   try {
     for (const k of SYNC_KEYS) {
       const v = s[k];
@@ -187,9 +186,6 @@ function readRecord(tab: Pick<Storage, "getItem">): SyncRecord | null {
 export function changedSinceSync(store: Pick<Storage, "getItem">, tab: Pick<Storage, "getItem">): boolean {
   return readRecord(tab)?.fp !== fingerprint(snapshot(store));
 }
-
-/** How many plans from this browser didn't fit in the account at the last sync (MAX_PLANS). */
-export const droppedAtSync = (tab: Pick<Storage, "getItem">) => readRecord(tab)?.dropped ?? 0;
 
 /** A snapshot's plans exactly as saved (not readPlans, which fills the active plan in from the live cart), or null. */
 function savedPlans(s: Snapshot): Plans | null {
@@ -263,7 +259,7 @@ async function api<T>(method: string, path: string, token: string, fetcher: type
 }
 
 /** The account's saved values (GET /v1/me/saved). */
-export const loadSaved = (token: string, fetcher: typeof fetch = fetch) => api<SavedAnswer>("GET", "/v1/me/saved", token, fetcher);
+const loadSaved = (token: string, fetcher: typeof fetch = fetch) => api<SavedAnswer>("GET", "/v1/me/saved", token, fetcher);
 /** Delete the account's saved values (DELETE /v1/me/saved); this browser's copy stays. */
 export const deleteSaved = (token: string, fetcher: typeof fetch = fetch) => api<{ deleted: number }>("DELETE", "/v1/me/saved", token, fetcher);
 

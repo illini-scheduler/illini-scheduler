@@ -9,7 +9,7 @@ import { componentName } from "./sections";
 import type { Section } from "./types";
 
 export const PLANS_KEY = "illini-scheduler:plans:v1";
-export const PLANS_EVENT = "illini-plans-change";
+const PLANS_EVENT = "illini-plans-change";
 /** How many plans this browser keeps, so storage stays small. A share link past it opens without being saved. */
 export const MAX_PLANS = 10;
 export const MAX_NAME = 40;

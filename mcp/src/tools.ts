@@ -45,7 +45,7 @@ export function genedsMatch(codes: string[], wanted: string[]): boolean {
   return wanted.every((w) => (CATEGORIES[w] ? CATEGORIES[w].some((c) => codes.includes(c)) : codes.includes(w)));
 }
 
-export function unknownGeneds(wanted: string[]): string[] {
+function unknownGeneds(wanted: string[]): string[] {
   return wanted.filter((w) => !GENED_NAMES[w] && !CATEGORIES[w]);
 }
 
@@ -309,7 +309,7 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
 
 // ---- build_schedules --------------------------------------------------------------------------------------------
 
-export type Weights = Partial<
+type Weights = Partial<
   Record<"gpa" | "best_professor" | "professor_ratings" | "more_days_off" | "fewer_gaps" | "avoid_early" | "avoid_late" | "short_walks", number>
 >;
 
@@ -444,7 +444,7 @@ export function prefsOf(a: BuildArgs): { prefs: Prefs; problems: string[] } {
  * The builder's link to schedule `i` of these courses and rules: the cart, term, must-have and schedule parameters,
  * after `#` so opening it sends none of them to a server (#475).
  */
-export function scheduleLink(site: string, term: string, items: CartItem[], prefs: Prefs, i: number): string {
+function scheduleLink(site: string, term: string, items: CartItem[], prefs: Prefs, i: number): string {
   const u = new URLSearchParams();
   u.set("t", term);
   u.set("c", encodeCart(items));

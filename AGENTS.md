@@ -49,7 +49,7 @@ chooses to post (#318); signed in, their plans and settings are also saved to th
 make data                          # download the nightly export from illini-scheduler/data (no Python)
 make test-quick                    # only the unit tests for what changed since origin/main
 make test                          # Vitest (web and mcp)
-make lint                          # ESLint, tsc
+make lint                          # ESLint, tsc, Knip (unused exports)
 make lint-tools test-tools         # ruff, mypy, pytest for tools/ (pip install -r requirements.txt)
 make test-api                      # api/: type-check and Vitest (needs `npm ci` in api/ and mcp/)
 PAGES_LIMIT=50 make build          # static export with 50 course pages instead of ~7,100
