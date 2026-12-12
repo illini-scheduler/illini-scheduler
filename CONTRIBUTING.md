@@ -180,6 +180,21 @@ failed, use "Run workflow" on the Release workflow in the Actions tab; it only d
 
 **Hotfix:** branch `hotfix/short-name` from `main`, fix it, `make release V=patch`, open the pull request, merge.
 
+## Who owns what
+
+Each service belongs to the GitHub organization or to the shared project account (email `illinischeduler@gmail.com`),
+not to one maintainer, so nothing is lost when someone leaves (#346, D94, D146). The project account's passwords and
+recovery codes are in the shared vault. Never put one in the repository or an issue.
+
+| Service | Owned by |
+| --- | --- |
+| GitHub organization `illini-scheduler` (this repository and illini-scheduler/data) | Owners: kamransingri, and the project account `illinischeduler`, invited as the second owner on 2026-12-11 (#495) |
+| Supabase project `gdohyixadwipbmeennlt` (the API, the hosted MCP server, reviews, saved data) | The project account's Supabase organization (D94) |
+| npm package `illini-scheduler-mcp` | The npm user `illini-scheduler`, on the project account. `release.yml` publishes it with trusted publishing and no token ([docs/BACKEND.md](docs/BACKEND.md), Secrets) |
+| GitHub Packages `@illini-scheduler/illini-scheduler-mcp` | The GitHub organization (D90) |
+| Old Supabase project `ttmnndoukapuazzqyxhi`, unused since D94 | ishaanmanoor's own account, until it's deleted (#495) |
+| The shared vault | Who can open it isn't written down yet (#495) |
+
 ## Repository settings (owner)
 
 These need admin rights on the repository, so they're kept as files to apply rather than applied by the workflows:
