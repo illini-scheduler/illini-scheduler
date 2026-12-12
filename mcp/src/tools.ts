@@ -496,7 +496,7 @@ export function buildSchedules(found: Loaded[], missing: string[], meta: Meta, s
     else if (!items[i].locked.includes(crn)) items[i].locked.push(crn);
   }
   // a student who just opened the site: the default best-pick weights and About you not filled in
-  const ctx: InputContext = { rmpPrior: meta.score_priors?.rmp?.quality ?? null, priors: meta.score_priors ?? null, weights: DEFAULT_WEIGHTS, me: NOBODY };
+  const ctx: InputContext = { rmpPrior: meta.score_priors?.rmp?.quality ?? null, priors: meta.score_priors ?? null, weights: DEFAULT_WEIGHTS, me: NOBODY, termDates: meta.term_dates };
   const inputs = found.map((f, i) => courseInput(`${items[i].s} ${items[i].n}`, f.course, items[i].locked, term, ctx));
   const res = generate(inputs, term, prefs, 50, BUILD_BUDGET_MS);
   if (res.truncated)

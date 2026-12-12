@@ -13,6 +13,8 @@ export type TermDates = {
   aEnd: string; // last day of POT A (first 8 weeks)
   bStart: string; // first day of POT B (second 8 weeks)
   breaks: [string, string, string][]; // [first day, last day, name]
+  /** summer and winter: each part of term's first and last day (meta.json term_dates.<term>.parts) */
+  parts?: Record<string, [string, string]>;
   source: string;
   read_on: string;
   estimated?: boolean;
@@ -109,6 +111,8 @@ export function estimateTermDates(term: string): TermDates | null {
 export function termDates(term: string, exported?: Record<string, ExportedTermDates> | null): TermDates | null {
   const e = exported?.[term];
   if (e?.start && e.end && e.a_end && e.b_start) return { start: e.start, end: e.end, aEnd: e.a_end, bStart: e.b_start, breaks: e.breaks ?? [], source: e.source, read_on: e.read_on };
+  // summer and winter have parts of term instead of halves; a section in no listed part runs the whole term
+  if (e?.start && e.end && e.parts) return { start: e.start, end: e.end, aEnd: e.end, bStart: e.start, breaks: e.breaks ?? [], parts: e.parts, source: e.source, read_on: e.read_on };
   return TERM_DATES[term] ?? estimateTermDates(term);
 }
 

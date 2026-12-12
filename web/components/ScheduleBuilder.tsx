@@ -317,7 +317,10 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
 
   // Each lecturer's best-pick score for the chosen term, exactly as the course page ranks them (#49).
   const scoreWeights = useWeights();
-  const ctx = useMemo<InputContext>(() => ({ rmpPrior: meta.rmpPrior ?? null, priors: meta.scorePriors ?? null, weights: scoreWeights, me }), [meta.rmpPrior, meta.scorePriors, scoreWeights, me]);
+  const ctx = useMemo<InputContext>(
+    () => ({ rmpPrior: meta.rmpPrior ?? null, priors: meta.scorePriors ?? null, weights: scoreWeights, me, termDates: meta.termDates }),
+    [meta.rmpPrior, meta.scorePriors, scoreWeights, me, meta.termDates],
+  );
   const profRanks = useMemo(() => {
     const out: Record<string, { scores: Record<string, number | null>; best: string | null }> = {};
     for (const [key, course] of Object.entries(courses)) {
@@ -1297,7 +1300,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                 ))}
               </div>
               {view === "week" ? (
-                <WeekCalendar schedule={sched} colorOf={colorOf} blocked={prefs.blocked} daysOff={prefs.daysOff} isLocked={isLockedSec} onToggleLock={toggleLock} />
+                <WeekCalendar schedule={sched} term={term} colorOf={colorOf} blocked={prefs.blocked} daysOff={prefs.daysOff} isLocked={isLockedSec} onToggleLock={toggleLock} />
               ) : view === "finals" ? (
                 <FinalsWeek schedule={sched} colorOf={colorOf} termName={termLabel(term)} />
               ) : (

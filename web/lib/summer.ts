@@ -48,6 +48,13 @@ export const SESSION_SHORT: Record<string, string> = {
   other: "Dates vary",
 };
 
+/** A summer section's session ("Session II") from its part of term, as SESSION_SHORT names it; null outside summer. */
+export function sessionName(term: string, part: string): string | null {
+  if (!term.endsWith("-su")) return null;
+  const id = ["1", "SF", "LF"].includes(part) ? "full" : part in SESSION_SHORT ? part : "other";
+  return SESSION_SHORT[id];
+}
+
 /** `gened`: "any" (the default, in the gen-ed finder) any gen-ed, "all" every class, or one gen-ed code. */
 export type SummerFilters = { q: string; gened: string; session: string; online: boolean; campus: boolean; every: boolean; undergrad: boolean };
 export const DEFAULT_SUMMER: SummerFilters = { q: "", gened: "any", session: "", online: false, campus: false, every: false, undergrad: true };

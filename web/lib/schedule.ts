@@ -7,7 +7,8 @@ import { examConflicts } from "./finals";
 /** RMP ratings it takes to count half as measured, half as the UIUC mean (the schedule builder's own RMP weight). */
 const K_RMP_RATINGS = 10;
 
-export type Mtg = { d: number; s: number | null; e: number | null; part: string; b: string; crn: string; course: string };
+/** `span`: the part of term's first and last day, when the term lists them (summer and winter, term_dates.<term>.parts). */
+export type Mtg = { d: number; s: number | null; e: number | null; part: string; span?: [string, string]; b: string; crn: string; course: string };
 
 export type Bundle = {
   course: string; // "CS 124"
@@ -37,6 +38,8 @@ export type CourseInput = {
   profScores?: Record<string, number | null>;
   /** CRNs whose restriction clearly excludes the student (lib/restrictions.ts), skipped when `eligibleOnly` is on */
   cannot?: string[];
+  /** the term's parts of term and their dates (summer and winter), so Session I and Session II classes don't clash */
+  parts?: Record<string, [string, string]>;
 };
 
 /** Must-haves (hard rules: a schedule breaking one is never shown) and what matters to you (weights 0-3). */
@@ -102,24 +105,29 @@ type RushedWalk = { day: string; from: string; to: string; fromCourse: string; t
 // Time primitives
 // ---------------------------------------------------------------------------------------------------------
 
-/** Parts of term "A" (first half) and "B" (second half) never overlap each other; anything else overlaps all. */
-function partsOverlap(a: string, b: string): boolean {
+type Part = Pick<Mtg, "part" | "span">;
+
+/** With dates for both parts (summer and winter), they overlap when their dates do. Otherwise parts of term "A"
+ * (first half) and "B" (second half) never overlap each other, and anything else overlaps all. */
+function partsOverlap(x: Part, y: Part): boolean {
+  if (x.span && y.span) return x.span[0] <= y.span[1] && y.span[0] <= x.span[1];
+  const [a, b] = [x.part, y.part];
   if (a === b) return true;
   if ((a === "A" && b === "B") || (a === "B" && b === "A")) return false;
   return true;
 }
 
-export function meetingsConflict(a: Pick<Mtg, "d" | "s" | "e" | "part">, b: Pick<Mtg, "d" | "s" | "e" | "part">): boolean {
+export function meetingsConflict(a: Pick<Mtg, "d" | "s" | "e" | "part" | "span">, b: Pick<Mtg, "d" | "s" | "e" | "part" | "span">): boolean {
   if (a.s === null || a.e === null || b.s === null || b.e === null) return false; // online / arranged
   if (!(a.d & b.d)) return false;
-  if (!partsOverlap(a.part, b.part)) return false;
+  if (!partsOverlap(a, b)) return false;
   return a.s < b.e && b.s < a.e;
 }
 
 /** Back-to-back: same day, no overlap, and the next class starts within 10 minutes of the previous one ending. */
-export function backToBack(a: Pick<Mtg, "d" | "s" | "e" | "part">, b: Pick<Mtg, "d" | "s" | "e" | "part">): boolean {
+export function backToBack(a: Pick<Mtg, "d" | "s" | "e" | "part" | "span">, b: Pick<Mtg, "d" | "s" | "e" | "part" | "span">): boolean {
   if (a.s === null || a.e === null || b.s === null || b.e === null) return false;
-  if (!(a.d & b.d) || !partsOverlap(a.part, b.part)) return false;
+  if (!(a.d & b.d) || !partsOverlap(a, b)) return false;
   if (meetingsConflict(a, b)) return false;
   const gap = a.e <= b.s ? b.s - a.e : a.s - b.e;
   return gap >= 0 && gap <= 10;
@@ -129,8 +137,10 @@ export function backToBack(a: Pick<Mtg, "d" | "s" | "e" | "part">, b: Pick<Mtg, 
 // Bundles
 // ---------------------------------------------------------------------------------------------------------
 
-export function sectionMeetings(s: Section, course: string): Mtg[] {
-  return s.meetings.map((m) => ({ d: m.d, s: m.s, e: m.e, part: s.part || "1", b: m.b, crn: s.crn, course }));
+export function sectionMeetings(s: Section, course: string, parts?: Record<string, [string, string]>): Mtg[] {
+  const part = s.part || "1";
+  const span = parts?.[part];
+  return s.meetings.map((m) => ({ d: m.d, s: m.s, e: m.e, part, ...(span ? { span } : {}), b: m.b, crn: s.crn, course }));
 }
 
 function product<T>(lists: T[][]): T[][] {
@@ -213,7 +223,7 @@ function prepareBundles(input: CourseInput, term: string, prefs: Prefs): Bundle[
   );
   const byKey = new Map<string, Bundle>();
   for (const secs of raw) {
-    const meetings = secs.flatMap((s) => sectionMeetings(s, input.key));
+    const meetings = secs.flatMap((s) => sectionMeetings(s, input.key, input.parts));
     if (!hardOk(meetings, prefs)) continue;
     const { gpa, rmp } = instructorStats(input.course, secs, input.rmpPrior ?? null);
     const sig = meetings
@@ -262,7 +272,7 @@ function rushedPairs(a: Mtg[], b: Mtg[]): number {
   for (const x of a)
     for (const y of b) {
       if (a === b && x === y) continue;
-      if (!partsOverlap(x.part, y.part) || meetingsConflict(x, y)) continue;
+      if (!partsOverlap(x, y) || meetingsConflict(x, y)) continue;
       if (rushedWalk(x, y)) n++;
       else if (a !== b && rushedWalk(y, x)) n++;
     }
@@ -304,7 +314,7 @@ export function scheduleStats(bundles: Bundle[], credits: number[]): ScheduleSta
       if (g > 10) gap += g - 10;
       if (backToBack(day[i - 1], day[i])) b2b++;
       const [x, y] = [day[i - 1], day[i]];
-      const r = partsOverlap(x.part, y.part) && !meetingsConflict(x, y) ? rushedWalk(x, y) : null;
+      const r = partsOverlap(x, y) && !meetingsConflict(x, y) ? rushedWalk(x, y) : null;
       if (r) walks.push({ day: name, from: x.b, to: y.b, fromCourse: x.course, toCourse: y.course, ...r });
     }
   }
