@@ -78,3 +78,56 @@ test("375px: the Winter view doesn't make the page scroll sideways", async ({ pa
   const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(sw).toBeLessThanOrEqual(iw);
 });
+
+/** Two winter courses whose course files have Winter sections (data#32: every open term's sections). */
+async function winterSections(request: APIRequestContext, baseURL: string | undefined, w: Winter, n: number) {
+  const out: { s: string; n: string }[] = [];
+  for (const c of w.courses) {
+    const r = await request.get(new URL(`data/course/${c.s}/${c.n}.json`, baseURL).toString());
+    if (r.ok() && (await r.json()).terms?.[w.term]?.sections?.length) out.push(c);
+    if (out.length === n) break;
+  }
+  return out;
+}
+
+async function openWinter(request: APIRequestContext, baseURL: string | undefined, w: Winter | null) {
+  const meta = await (await request.get(new URL("data/meta.json", baseURL).toString())).json();
+  return w && (meta.open_terms ?? []).includes(w.term) ? w : null;
+}
+
+for (const width of [1280, 375]) {
+  test(`${width}px: the builder plans the coming winter (#502)`, async ({ page, request, baseURL }) => {
+    const w = await openWinter(request, baseURL, await comingWinter(request, baseURL));
+    test.skip(!w, "no open winter in this build");
+    const two = await winterSections(request, baseURL, w!, 2);
+    test.skip(two.length < 2, "no winter sections in this build");
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`./schedule/?c=${two.map((c) => c.s + c.n).join(",")}`);
+    await expect(page.getByTestId("cart").locator("li")).toHaveCount(2);
+    await page.getByLabel("Term", { exact: true }).selectOption(w!.term);
+    await expect(page.getByLabel("Term", { exact: true })).toHaveValue(w!.term);
+    await page.getByRole("button", { name: "Generate schedules" }).click();
+    await expect(page.getByTestId("schedule-result")).toBeVisible();
+    await expect(page.getByTestId("missing")).toHaveCount(0);
+    for (const c of two) await expect(page.getByTestId("schedule-result")).toContainText(`${c.s} ${c.n}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test("375px: a course page has a winter tab with its sections (#504)", async ({ page, request, baseURL }) => {
+  const w = await openWinter(request, baseURL, await comingWinter(request, baseURL));
+  test.skip(!w, "no open winter in this build");
+  let c: { s: string; n: string } | null = null;
+  for (const x of await winterSections(request, baseURL, w!, 10))
+    if ((await request.get(new URL(`course/${x.s}/${x.n}/`, baseURL).toString())).ok()) { c = x; break; }
+  test.skip(!c, "no winter course page in this build");
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto(`./course/${c!.s}/${c!.n}/`);
+  const winterTab = page.getByRole("tablist", { name: "Term" }).locator("visible=true").getByRole("tab", { name: w!.label, exact: true });
+  await winterTab.click();
+  await expect(winterTab).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Sections" }).click();
+  await expect(page.getByRole("heading", { name: `Sections in ${w!.label}` })).toBeVisible();
+  await expect(page.locator("#sections")).not.toContainText(`Not offered in ${w!.label}`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
