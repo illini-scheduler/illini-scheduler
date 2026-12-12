@@ -3299,3 +3299,12 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   realistic way in. The job never ran and the site never showed its data, but it cost 1,278 lines, a weekly workflow
   and four secrets, so illini-scheduler/data#34 deletes it. D31 stays as history. What students say about a course
   comes from reviews posted on the site (#128).
+
+## Every published term is open until its last day (2026-12-12, issue #500)
+
+- **D158 Open terms follow what Course Explorer publishes.** meta.json `open_terms` lists every term Course Explorer
+  has published whose last day of instruction (`term_dates.<term>.end`) hasn't passed, summer and winter included, and
+  always `next_term`. A term closes the day after its last day of instruction, not at the end of finals, because no
+  one plans classes for a term whose classes are over. The site, the MCP server and the API read the list and name no
+  term in code. The list follows publishing, not the month: when Course Explorer publishes a term isn't fixed, a term it
+  hasn't published has no sections to plan with, and one it has published is one students are already planning.

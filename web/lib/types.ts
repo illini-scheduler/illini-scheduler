@@ -159,6 +159,8 @@ export type Meta = {
   built_at: string;
   current_term: string;
   next_term: string;
+  /** terms students can plan now, oldest first (D158); missing in older builds */
+  open_terms?: string[];
   terms: Record<string, { label: string; source: string; checked_at: string }>;
   gpa: { window: string[]; recent: string[]; snapshot: string };
   geneds_snapshot: string;

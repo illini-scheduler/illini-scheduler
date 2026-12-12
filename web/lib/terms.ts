@@ -42,8 +42,11 @@ export const TERM_DATES: Record<string, TermDates> = {
 export type ExportedTermDates = {
   start: string;
   end: string;
-  a_end: string;
-  b_start: string;
+  /** fall and spring only */
+  a_end?: string;
+  b_start?: string;
+  /** summer and winter only: part of term code -> [first day, last day] */
+  parts?: Record<string, [string, string]>;
   breaks: [string, string, string][];
   source: string;
   read_on: string;
