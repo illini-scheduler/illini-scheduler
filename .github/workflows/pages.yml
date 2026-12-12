@@ -41,8 +41,10 @@ jobs:
           cache-dependency-path: |
             web/package-lock.json
             mcp/package-lock.json
+            api/package-lock.json
       - run: cd web && npm ci --prefer-offline
       - run: cd mcp && npm ci --prefer-offline
+      - run: cd api && npm ci --prefer-offline # Knip in make lint reads api/ too
       - name: The data, from illini-scheduler/data's site-data branch
         run: tools/site-data.sh
       - name: Lint + type check + unit tests
