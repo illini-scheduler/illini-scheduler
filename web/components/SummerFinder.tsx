@@ -148,7 +148,7 @@ export default function SummerFinder({ season = "summer", openTerms = [] }: { se
       {rows.length === 0 ? (
         <p>No classes match. Try fewer filters.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse text-left" data-testid="summer-table">
             <thead className="border-b border-line text-sm text-muted">
               <tr>

@@ -19,7 +19,7 @@ export default function SectionHeader({
         <H id={id} className={level === 2 ? "font-display text-xl font-bold text-heading" : "text-lg font-semibold text-heading"}>
           {title}
         </H>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {lead && <p className="mt-1 max-w-prose text-muted">{lead}</p>}
     </div>

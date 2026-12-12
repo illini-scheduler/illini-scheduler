@@ -29,6 +29,8 @@ history).
 
 ### Fixed
 
+- On a phone, a course page's term tabs and the gen-ed finder's Winter and Summer tables no longer make the
+  page scroll sideways now that the winter session has its own tab.
 - The hosted MCP server counts each message of a batch toward the 60 requests a minute, and the limits of 10 reviews
   and 10 reports a day can no longer be passed by sending many at once.
 - When this browser and your account had more than 10 plans together, signing in deleted this browser's extra plans.
