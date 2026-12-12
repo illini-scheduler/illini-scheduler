@@ -219,7 +219,7 @@ repository's README.
 
 ## Automation
 
-The workflows that read data sources (`nightly.yml`, the term, CITL and quarterly checks, Reddit and the fixture
+The workflows that read data sources (`nightly.yml`, the term, CITL and quarterly checks and the fixture
 refresh) run in [illini-scheduler/data](https://github.com/illini-scheduler/data), with its one-commit `site-data`
 branch (#338). No workflow reads seat status: Technology Services asked outside apps not to (#408).
 This repository's workflows:

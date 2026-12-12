@@ -3290,3 +3290,12 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   deployment it just cancelled and polls an empty status for 10 minutes (the 6:30am and 8am Central runs on
   2026-12-11). The retry calls `POST /repos/{owner}/{repo}/pages/deployments` itself under the name
   `<sha>-retry-<attempt>` and waits up to 30 minutes, so a slow sync now costs up to 40 minutes instead of a day's data.
+
+## The r/UIUC signal is removed (2026-12-12, issue #505)
+
+- **D157 Reddit's data is out of reach, so the job is deleted.** D31 built the r/UIUC course and instructor signal and
+  left it switched off until Reddit approved Data API access. Reddit gives tokens only to apps it approves under its
+  Responsible Builder Policy, and its Data API Terms limit use to the approved case, so a student project has no
+  realistic way in. The job never ran and the site never showed its data, but it cost 1,278 lines, a weekly workflow
+  and four secrets, so illini-scheduler/data#34 deletes it. D31 stays as history. What students say about a course
+  comes from reviews posted on the site (#128).
