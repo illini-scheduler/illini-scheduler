@@ -105,6 +105,7 @@ Build information. Read it first to learn the current and next term.
 | `built_at` | string | When the data was built |
 | `current_term` | string | Term in progress, e.g. `2026-fa` |
 | `next_term` | string | Term students are registering for, e.g. `2027-sp` |
+| `open_terms` | string[] | Terms students can plan now, oldest first: every term Course Explorer has published whose last day of instruction (`term_dates.<term>.end`) hasn't passed, summer and winter included. Always includes `next_term` (DECISIONS D158) |
 | `terms.<term>.label` | string | "Spring 2027" |
 | `terms.<term>.source` | string | Where that term's sections came from |
 | `terms.<term>.checked_at` | string | When that term's sections and seats were last read |
@@ -129,10 +130,11 @@ Build information. Read it first to learn the current and next term.
 | `live_url` | string | URL of `live.json`, which is no longer written (#408) |
 | `n_courses` | number | Course files in `course/` |
 | `history_terms` | string[] | Every term in the offering history, oldest first |
-| `term_dates.<term>.start` | string | First day of instruction (POT 1 and A), from the Registrar's academic calendar for the current and next term; a term whose calendar couldn't be read is left out (DECISIONS D131) |
+| `term_dates.<term>.start` | string | First day of instruction (POT 1 and A), from the Registrar's academic calendar for the current and next term and every open term, summer and winter included; a term whose calendar couldn't be read is left out (DECISIONS D131) |
 | `term_dates.<term>.end` | string | Last day of instruction (POT 1 and B) |
-| `term_dates.<term>.a_end` | string | Last day of POT A, the first 8 weeks |
-| `term_dates.<term>.b_start` | string | First day of POT B, the second 8 weeks |
+| `term_dates.<term>.a_end` | string | Last day of POT A, the first 8 weeks. Fall and spring only |
+| `term_dates.<term>.b_start` | string | First day of POT B, the second 8 weeks. Fall and spring only |
+| `term_dates.<term>.parts` | object | Each part of term's code with its first and last day of instruction, as the Registrar's calendar gives them: `{"S1": ["2027-05-17", "2027-06-11"]}`. Summer and winter only |
 | `term_dates.<term>.breaks` | string[][] | Days with no classes inside the term: `[first day, last day, name]` |
 | `term_dates.<term>.source` | string | The calendar page read |
 | `term_dates.<term>.read_on` | string | When it was read |
@@ -178,7 +180,7 @@ them: `HUM` (HP, LA), `NAT` (LS, PS), `SBS` (SS, BSC), `CS` cultural studies (NW
 
 ### `data/course/<SUBJECT>/<NUMBER>.json`
 
-One file per course offered this term or next, or with recent GPA data: `data/course/CS/124.json`.
+One file per course offered in an open term, or with recent GPA data: `data/course/CS/124.json`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
