@@ -12,7 +12,6 @@ export type Section = {
   component: string; // "primary" or the secondary type (DIS, LAB, ...)
   group: string; // link group; "*" = pairs with any
   part: string; // part of term: "1" full, "A" first half, "B" second half
-  status: string;
   status_code: string;
   credits: string;
   title: string;
@@ -21,8 +20,6 @@ export type Section = {
   instructors: string[];
   instructors_raw: string[];
   special: string; // non-empty = looks restricted / special-program (reason)
-  status_at?: string; // when this section's status was read
-  status_since?: string; // when it last changed to this status ("" = unknown)
   /** final exams: [date YYYY-MM-DD, start, end (minutes), type]; type "Conflict" = the official make-up slot */
   fx?: [string, number | null, number | null, string][];
 };
@@ -31,9 +28,7 @@ export type TermBlock = {
   label: string;
   checked_at: string;
   source: string;
-  status_known: boolean;
   n_primary: number;
-  n_open: number | null;
   sections: Section[];
 };
 

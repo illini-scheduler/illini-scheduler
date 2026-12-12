@@ -55,7 +55,7 @@ import AboutYouFields from "./AboutYouFields";
 import AskAi from "./AskAi";
 import CopyButton from "./CopyButton";
 import GettingThere from "./GettingThere";
-import { Badge, SeatStatus } from "./ui/Badge";
+import { Badge } from "./ui/Badge";
 import Icon from "./ui/Icon";
 import Expandable from "./ui/Expandable";
 import Info from "./ui/Info";
@@ -101,8 +101,7 @@ function parseHHMM(v: string): number | null {
 
 function sectionLabel(s: Section): string {
   const t = s.meetings.map((m) => (m.s === null ? "no set time" : `${daysStr(m.d)} ${fmtTime(m.s)}`)).join(", ");
-  const st = /closed/i.test(s.status) ? ", closed" : "";
-  return `${s.code} ${s.type}, ${t}, CRN ${s.crn}${st}${s.special ? ", special" : ""}`;
+  return `${s.code} ${s.type}, ${t}, CRN ${s.crn}${s.special ? ", special" : ""}`;
 }
 
 /** A share link that opened as a new plan (a banner), or as one of yours, or a delete to undo (toasts). */
@@ -330,7 +329,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   /** Each section's eligibility for this student (#81), by CRN, for the courses in the cart. */
   const elig = useMemo(() => {
     const m = new Map<string, Eligibility>();
-    for (const c of Object.values(courses)) for (const x of c.terms[term]?.sections ?? []) m.set(x.crn, eligibility(x.text, x.status, me));
+    for (const c of Object.values(courses)) for (const x of c.terms[term]?.sections ?? []) m.set(x.crn, eligibility(x.text, me));
     return m;
   }, [courses, term, me]);
   const inputs: CourseInput[] = useMemo(
@@ -400,9 +399,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   const sched = result?.schedules[idx] ?? null;
   const warns = warnings(inputs, term, sched, termLabel(term), (course, s) => {
     const e = elig.get(s.crn);
-    if (!e) return undefined;
-    if (e.status === "open") return /restricted/i.test(s.status) ? undefined : null;
-    if (e.status === "ok") return null;
+    if (!e || e.status === "open" || e.status === "ok") return null;
     const locked = cart.find((c) => `${c.s} ${c.n}` === course)?.locked.includes(s.crn); // itemOf is declared below
     if (e.status === "no") return `${course} ${s.code} (CRN ${s.crn}) ${locked ? "is locked, but its restriction leaves you out" : "is restricted to students you aren't"}: ${e.because.join(" ")}`;
     return `${course} ${s.code} (CRN ${s.crn}) may be restricted: ${e.because.join(" ")}${aboutSummary(me) ? "" : " Fill in About you to check."}`;
@@ -713,7 +710,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                 const block = course?.terms[term];
                 const comps = block ? [...new Set(block.sections.map((s) => s.component))].sort((a, b) => (a === "primary" ? -1 : b === "primary" ? 1 : a.localeCompare(b))) : [];
                 const prim = block?.sections.filter((s) => s.component === "primary") ?? [];
-                const openPrim = prim.filter((s) => !/closed/i.test(s.status)).length;
                 const lockedCodes = block ? block.sections.filter((s) => c.locked.includes(s.crn)).map((s) => s.code) : [];
                 return (
                   <li key={key} className={`course-swatch border-b border-l-4 border-b-line py-3 pl-3 ${colorOf(key)}`}>
@@ -726,7 +722,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                         {course && (
                           <span className="block text-sm text-muted">
                             {course.credits.replace(" hours.", "")} credit hours
-                            {block?.status_known && prim.length > 0 ? `, ${openPrim} of ${prim.length} lectures open` : ""}
                           </span>
                         )}
                         {course && block && prim.length > 0 && prim.every((x) => elig.get(x.crn)?.status === "no") && (
@@ -1312,7 +1307,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                 {sched.bundles.flatMap((b) =>
                   b.sections.map((s, si) => {
                     const locked = isLockedSec(b.course, s.crn);
-                    const status = s.status;
                     const e = elig.get(s.crn);
                     const problem = !!e && (e.status === "no" || e.status === "maybe");
                     const info = backups.find((x) => x.section.crn === s.crn);
@@ -1320,7 +1314,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                     const alts = si === 0 ? b.alternatives.filter((alt) => alt.map((x) => x.crn).join() !== b.crns.join()) : [];
                     return (
                       <li key={s.crn} className="border-b border-line py-2" data-start={Math.min(...s.meetings.map((m) => m.s ?? 9999))} data-testid="schedule-row">
-                        {/* the row: course, section, times, seats, Copy CRN and Lock; a closed or restricted section says so here too */}
+                        {/* the row: course, section, times, Copy CRN and Lock; a restricted section says so here too */}
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           <span className={`course-swatch inline-block size-3 rounded-sm border-l-[12px] ${colorOf(b.course)}`} aria-hidden />
                           <span className="w-24 font-semibold">{b.course}</span>
@@ -1328,7 +1322,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                             {s.code} {s.type}
                           </span>
                           <span className="min-w-[9rem] flex-1 tnum">{s.meetings.map((m) => (m.s === null ? "No set time" : `${daysStr(m.d)} ${fmtTime(m.s)}–${fmtTime(m.e)}`)).join("; ")}</span>
-                          {status && <SeatStatus status={status} />}
                           <CopyButton text={s.crn} />
                           <button
                             type="button"
@@ -1606,7 +1599,6 @@ function BackupLine({ info, onUse }: { info: SectionBackups | undefined; onUse: 
         {bk.changed.map((x) => (
           <CopyButton key={x.crn} text={x.crn} />
         ))}
-        {bk.changed.map((x) => x.status && <SeatStatus key={`st-${x.crn}`} status={x.status} />)}
         {why && <span className="text-sm text-muted">{why}</span>}
         <button type="button" className="font-semibold text-action underline" onClick={() => onUse(bk)} aria-label={`Use ${bk.changed.map((x) => x.code).join(" + ")} instead of ${info.section.code} for ${info.course}`}>
           Use this instead

@@ -46,66 +46,65 @@ describe("reading restrictions (#79)", () => {
 
 describe("who can register (#81)", () => {
   it("a CS-majors-only section: yes for a CS major, no for a finance major, maybe when the major isn't known", () => {
-    expect(eligibility(CS_ONLY, "Open (Restricted)", csJunior).status).toBe("ok");
-    const no = eligibility(CS_ONLY, "Open (Restricted)", finSoph);
+    expect(eligibility(CS_ONLY, csJunior).status).toBe("ok");
+    const no = eligibility(CS_ONLY, finSoph);
     expect(no.status).toBe("no");
     expect(no.because).toEqual(["Restricted to CS and blended CS majors students."]);
-    expect(eligibility(CS_ONLY, "Open (Restricted)", me({ level: "undergrad" })).status).toBe("maybe");
-    expect(eligibility(CS_ONLY, "Open (Restricted)", NOBODY).status).toBe("maybe");
+    expect(eligibility(CS_ONLY, me({ level: "undergrad" })).status).toBe("maybe");
+    expect(eligibility(CS_ONLY, NOBODY).status).toBe("maybe");
   });
 
   it("'Not intended for' counts against a student who fits it", () => {
-    expect(eligibility(NOT_CS, "Open (Restricted)", csJunior).status).toBe("no");
-    expect(eligibility(NOT_CS, "Open (Restricted)", finSoph).status).toBe("ok");
+    expect(eligibility(NOT_CS, csJunior).status).toBe("no");
+    expect(eligibility(NOT_CS, finSoph).status).toBe("ok");
     // a group we can't read doesn't flag the section
-    expect(eligibility("Not intended for ESL-placed students.", "Open", finSoph).status).toBe("ok");
+    expect(eligibility("Not intended for ESL-placed students.", finSoph).status).toBe("ok");
   });
 
   it("any of your minors counts when the section names minors", () => {
     const dance = "Restricted to Dance or Dance and Kinesiology major(s) or minor(s).";
     const two = me({ ...finSoph, minors: [{ name: "History Minor" }, { name: "Dance Minor" }] });
-    expect(eligibility(dance, "Open (Restricted)", two).status).toBe("ok");
-    expect(eligibility(dance, "Open (Restricted)", me({ ...finSoph, minors: [{ name: "History Minor" }] })).status).toBe("no");
+    expect(eligibility(dance, two).status).toBe("ok");
+    expect(eligibility(dance, me({ ...finSoph, minors: [{ name: "History Minor" }] })).status).toBe("no");
     // a majors-only section isn't opened by a minor
-    expect(eligibility("Restricted to Dance major(s).", "Open (Restricted)", two).status).toBe("no");
+    expect(eligibility("Restricted to Dance major(s).", two).status).toBe("no");
   });
 
   it("class standing and level", () => {
     const jrsr = "Restricted to students with Junior or Senior class standing.";
-    expect(eligibility(jrsr, "Open (Restricted)", csJunior).status).toBe("ok");
-    expect(eligibility(jrsr, "Open (Restricted)", finSoph).status).toBe("no");
-    expect(eligibility(jrsr, "Open (Restricted)", me({ level: "undergrad" })).status).toBe("maybe");
-    expect(eligibility("Restricted to Graduate - Urbana-Champaign.", "Open (Restricted)", finSoph).status).toBe("no");
-    expect(eligibility("Restricted to Graduate - Urbana-Champaign.", "Open (Restricted)", me({ standing: "graduate" })).status).toBe("ok");
-    expect(eligibility("Restricted to MS: Civil Engr - Online - UIUC.", "Open (Restricted)", finSoph).status).toBe("no");
-    expect(eligibility("Restricted to First Time Freshman students.", "Open (Restricted)", finSoph).status).toBe("no");
-    expect(eligibility("Restricted to First Time Freshman students.", "Open (Restricted)", me({ standing: "freshman" })).status).toBe("maybe");
+    expect(eligibility(jrsr, csJunior).status).toBe("ok");
+    expect(eligibility(jrsr, finSoph).status).toBe("no");
+    expect(eligibility(jrsr, me({ level: "undergrad" })).status).toBe("maybe");
+    expect(eligibility("Restricted to Graduate - Urbana-Champaign.", finSoph).status).toBe("no");
+    expect(eligibility("Restricted to Graduate - Urbana-Champaign.", me({ standing: "graduate" })).status).toBe("ok");
+    expect(eligibility("Restricted to MS: Civil Engr - Online - UIUC.", finSoph).status).toBe("no");
+    expect(eligibility("Restricted to First Time Freshman students.", finSoph).status).toBe("no");
+    expect(eligibility("Restricted to First Time Freshman students.", me({ standing: "freshman" })).status).toBe("maybe");
   });
 
   it("colleges and departments", () => {
-    expect(eligibility("Restricted to Gies College of Business.", "Open (Restricted)", finSoph).status).toBe("ok");
-    expect(eligibility("Restricted to Gies College of Business.", "Open (Restricted)", csJunior).status).toBe("no");
-    expect(eligibility("Restricted to Grainger Engineering.", "Open (Restricted)", csJunior).status).toBe("ok");
+    expect(eligibility("Restricted to Gies College of Business.", finSoph).status).toBe("ok");
+    expect(eligibility("Restricted to Gies College of Business.", csJunior).status).toBe("no");
+    expect(eligibility("Restricted to Grainger Engineering.", csJunior).status).toBe("ok");
     // a department we can't tie to the major is unclear, not a no
-    expect(eligibility("Restricted to students in the Music department.", "Open (Restricted)", csJunior).status).toBe("maybe");
-    expect(eligibility("Restricted to students in the Electrical & Computer Eng department.", "Open (Restricted)", me({ program: { name: "Computer Engineering, BS", college: "" } })).status).toBe("ok");
+    expect(eligibility("Restricted to students in the Music department.", csJunior).status).toBe("maybe");
+    expect(eligibility("Restricted to students in the Electrical & Computer Eng department.", me({ program: { name: "Computer Engineering, BS", college: "" } })).status).toBe("ok");
   });
 
   it("every sentence must pass; the one that fails is the reason", () => {
     const text = "Restricted to Undergrad - Urbana-Champaign. Restricted to students with Senior class standing. Restricted to Finance major(s).";
-    const e = eligibility(text, "Open (Restricted)", finSoph);
+    const e = eligibility(text, finSoph);
     expect(e).toEqual({ status: "no", because: ["Restricted to students with Senior class standing."] });
   });
 
-  it("no restriction text: open, unless Course Explorer still marks it Restricted", () => {
-    expect(eligibility("", "Open", finSoph).status).toBe("open");
-    expect(eligibility("", "Open (Restricted)", finSoph).status).toBe("maybe");
+  it("no restriction text: open", () => {
+    expect(eligibility("", finSoph).status).toBe("open");
   });
 });
 
 describe("the builder skips sections you can't take (#81)", () => {
   const sec = (code: string, d: number, s: number): Section =>
-    ({ crn: code, code, type: "LEC", type_name: "Lecture", component: "primary", group: "*", part: "1", status: "Open", status_code: "A", text: "", meetings: [{ d, s, e: s + 50, b: "", r: "" }], instructors: [], instructors_raw: [], special: "" }) as unknown as Section;
+    ({ crn: code, code, type: "LEC", type_name: "Lecture", component: "primary", group: "*", part: "1", status_code: "A", text: "", meetings: [{ d, s, e: s + 50, b: "", r: "" }], instructors: [], instructors_raw: [], special: "" }) as unknown as Section;
   const course = { terms: { "2027-sp": { sections: [sec("A1", 1, 600), sec("A2", 2, 600)] } }, instructors: {}, gpa: null } as unknown as Course;
   const input = (cannot: string[], locked: string[] = []): CourseInput => ({ key: "X 1", course, credits: 3, locked, cannot });
 

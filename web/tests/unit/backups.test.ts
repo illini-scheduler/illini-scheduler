@@ -11,7 +11,7 @@ let crn = 70000;
 function sec(code: string, component: string, group: string, d: number, s: number, len = 50, extra: Partial<Section> = {}): Section {
   return {
     crn: String(crn++), code, type: component === "primary" ? "LEC" : component, type_name: component === "primary" ? "Lecture" : "Discussion", component, group, part: "1",
-    status: "Open", status_code: "A", credits: "", title: "", text: "", instructors: [], instructors_raw: [], special: "",
+    status_code: "A", credits: "", title: "", text: "", instructors: [], instructors_raw: [], special: "",
     meetings: [{ d, s, e: s + len, b: "Lincoln Hall", r: "1" }], ...extra,
   } as Section;
 }
@@ -19,7 +19,7 @@ function course(n: string, sections: Section[]): CourseInput {
   const c = {
     subject: "X", number: n, title: "t", subject_name: "", credits: "3 hours.", credit_range: [3, 3], description: "", prereq: "",
     section_info: "", schedule_info: "", latest_term: TERM, geneds: { codes: [], categories: [] }, gpa: null, pattern: null, history: [],
-    terms: { [TERM]: { label: "Spring 2027", checked_at: "", source: "", status_known: true, n_primary: 0, n_open: null, sections } },
+    terms: { [TERM]: { label: "Spring 2027", checked_at: "", source: "", n_primary: 0, sections } },
     instructors: {}, changes: [], biggest_change: null, exam_course: null, notes: [],
   } as unknown as Course;
   return { key: `X ${n}`, course: c, credits: 3, locked: [] };
@@ -64,10 +64,9 @@ describe("registration backups (#75)", () => {
     expect(forLec.backups[0].bundle.sections.every((x) => x.group !== lec.group)).toBe(true);
   });
 
-  it("never offers a closed section, a must-have breaker or a clash, and says why when nothing fits", () => {
+  it("never offers a must-have breaker or a clash, and says why when nothing fits", () => {
     const a = course("101", [
       sec("A1", "primary", "*", M | W | F, 600),
-      sec("A2", "primary", "*", M | W | F, 660, 50, { status: "Closed" }),
       sec("A3", "primary", "*", T | R, 480, 75), // 8am: breaks "no classes before 9"
       sec("A4", "primary", "*", T | R, 600, 75), // clashes with B1
     ]);
@@ -77,7 +76,7 @@ describe("registration backups (#75)", () => {
     expect(s.bundles.find((x) => x.course === "X 101")!.sections[0].code).toBe("A1");
     const forA = backupsFor(s, [a, b], TERM, prefs).find((x) => x.course === "X 101")!;
     expect(forA.backups).toEqual([]);
-    expect(forA.none).toBe("No backup for X 101 A1: of the other options, 1 is closed, 1 clashes with X 102 and 1 breaks a must-have (it starts at 8:00am, before 9:00am).");
+    expect(forA.none).toBe("No backup for X 101 A1: of the other options, 1 clashes with X 102 and 1 breaks a must-have (it starts at 8:00am, before 9:00am).");
   });
 
   it("a course with a single lecture says so", () => {
@@ -92,17 +91,6 @@ describe("registration backups (#75)", () => {
     const s = first([a]);
     expect(s.bundles[0].sections[0].code).toBe("A2");
     expect(backupsFor(s, [a], TERM, DEFAULT_PREFS)[0].backups[0].changed[0].code).toBe("A1");
-  });
-
-  it("a section the data says is Closed isn't a backup", () => {
-    const a = course("101", [sec("A1", "primary", "*", M | W | F, 600), sec("A2", "primary", "*", T | R, 600, 75), sec("A3", "primary", "*", T | R, 840, 75)]);
-    const s = first([a]);
-    const res = backupsFor(s, [a], TERM, DEFAULT_PREFS);
-    const top = res[0].backups[0].changed[0];
-    top.status = "Closed";
-    const after = backupsFor(s, [a], TERM, DEFAULT_PREFS);
-    expect(after[0].backups.map((bk) => bk.changed[0].crn)).not.toContain(top.crn);
-    expect(after[0].backups).toHaveLength(res[0].backups.length - 1);
   });
 
   it("backups keep the lunch break and fit with every other course", () => {
