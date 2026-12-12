@@ -97,8 +97,9 @@ export function buildIcs(
       s.meetings.forEach((m, mi) => {
         if (m.s === null || m.e === null || !m.d) return;
         const part = s.part || "1";
-        const start = parseDate(part === "B" ? dates.bStart : dates.start);
-        const end = part === "A" ? dates.aEnd : dates.end;
+        const span = dates.parts?.[part]; // summer and winter: the part of term's own dates
+        const start = parseDate(span ? span[0] : part === "B" ? dates.bStart : dates.start);
+        const end = span ? span[1] : part === "A" ? dates.aEnd : dates.end;
         const days = BYDAY.filter(([bit]) => m.d & bit);
         // first date on/after start that falls on one of the meeting days
         let first = start;

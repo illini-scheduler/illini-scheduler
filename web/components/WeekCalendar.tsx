@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { Schedule } from "@/lib/schedule";
 import { daysStr, fmtTime } from "@/lib/format";
+import { sessionName } from "@/lib/summer";
 import type { Section } from "@/lib/types";
 import Icon from "./ui/Icon";
 
@@ -17,8 +18,35 @@ const DAYS: [number, string][] = [
   [16, "Fri"],
 ];
 
+/** Side by side: classes that meet at the same time in different parts of term (fall's A and B halves, summer
+ * sessions) share the column. Returns each item's lane and how many lanes its group of overlapping classes needs. */
+export function lanes(items: { s: number; e: number }[]): { lane: number; of: number }[] {
+  const out = items.map(() => ({ lane: 0, of: 1 }));
+  const order = items.map((_, i) => i).sort((a, b) => items[a].s - items[b].s);
+  let group: number[] = [];
+  let ends: number[] = []; // each lane's last end in the current group
+  let groupEnd = -1;
+  const close = () => group.forEach((i) => (out[i].of = ends.length));
+  for (const i of order) {
+    if (items[i].s >= groupEnd) {
+      close();
+      group = [];
+      ends = [];
+    }
+    const free = ends.findIndex((e) => e <= items[i].s);
+    const lane = free === -1 ? ends.length : free;
+    ends[lane] = items[i].e;
+    out[i].lane = lane;
+    group.push(i);
+    groupEnd = Math.max(groupEnd, items[i].e);
+  }
+  close();
+  return out;
+}
+
 export default function WeekCalendar({
   schedule,
+  term,
   colorOf,
   blocked = [],
   daysOff = 0,
@@ -26,6 +54,8 @@ export default function WeekCalendar({
   onToggleLock,
 }: {
   schedule: Schedule;
+  /** names each summer class's session */
+  term?: string;
   colorOf: (course: string) => string;
   blocked?: { d: number; s: number; e: number }[];
   /** days kept free by the student's must-haves (bit mask), shaded */
@@ -42,6 +72,13 @@ export default function WeekCalendar({
     else onToggleLock?.(course, sec);
   };
   const timed = schedule.bundles.flatMap((b) => b.sections.flatMap((s) => s.meetings.filter((m) => m.s !== null).map((m) => ({ b, s, m }))));
+  const byDay = new Map(
+    DAYS.map(([bit]) => {
+      const day = timed.filter((t) => t.m.d & bit).sort((x, y) => x.m.s! - y.m.s!);
+      const at = lanes(day.map((t) => ({ s: t.m.s!, e: t.m.e! })));
+      return [bit, day.map((t, i) => ({ ...t, i, ...at[i] }))];
+    }),
+  );
   const untimed = schedule.bundles.flatMap((b) => b.sections.filter((s) => s.meetings.every((m) => m.s === null)).map((s) => ({ b, s })));
   const starts = [...timed.map((t) => t.m.s!), ...blocked.map((x) => x.s)];
   const ends = [...timed.map((t) => t.m.e!), ...blocked.map((x) => x.e)];
@@ -87,55 +124,69 @@ export default function WeekCalendar({
                   Blocked
                 </div>
               ))}
-            {timed
-              .filter((t) => t.m.d & bit)
-              .sort((x, y) => x.m.s! - y.m.s!)
-              .map(({ b, s, m }, i) => {
-                const locked = !!isLocked?.(b.course, s.crn);
-                const Tag = interactive ? "button" : "div";
-                return (
-                  <Tag
-                    key={`${s.crn}-${i}`}
-                    {...(interactive
+            {byDay.get(bit)!.map(({ b, s, m, i, lane, of }) => {
+              const locked = !!isLocked?.(b.course, s.crn);
+              const session = term ? sessionName(term, s.part || "1") : null;
+              const Tag = interactive ? "button" : "div";
+              return (
+                <Tag
+                  key={`${s.crn}-${i}`}
+                  {...(interactive
+                    ? {
+                        type: "button" as const,
+                        "aria-pressed": locked,
+                        "aria-label": `${locked ? "Unlock" : "Lock"} ${b.course} ${s.code}, ${n} ${fmtTime(m.s)}`,
+                        onClick: () => press(b.course, s),
+                        "data-testid": "calendar-class",
+                      }
+                    : {})}
+                  className={`course-block absolute ${of > 1 ? "" : "inset-x-0.5"} overflow-hidden rounded border-l-4 px-1 py-0.5 text-left ${colorOf(b.course)} ${
+                    locked ? "border-2 border-l-8 font-semibold" : ""
+                  } ${interactive ? "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1" : ""}`}
+                  style={{
+                    top: (m.s! - lo) * PX,
+                    height: Math.max(18, (m.e! - m.s!) * PX),
+                    ...(of > 1
                       ? {
-                          type: "button" as const,
-                          "aria-pressed": locked,
-                          "aria-label": `${locked ? "Unlock" : "Lock"} ${b.course} ${s.code}, ${n} ${fmtTime(m.s)}`,
-                          onClick: () => press(b.course, s),
-                          "data-testid": "calendar-class",
+                          left: `calc(${(lane / of) * 100}% + 2px)`,
+                          width: `calc(${100 / of}% - 4px)`,
                         }
-                      : {})}
-                    className={`course-block absolute inset-x-0.5 overflow-hidden rounded border-l-4 px-1 py-0.5 text-left ${colorOf(b.course)} ${
-                      locked ? "border-2 border-l-8 font-semibold" : ""
-                    } ${interactive ? "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1" : ""}`}
-                    style={{ top: (m.s! - lo) * PX, height: Math.max(18, (m.e! - m.s!) * PX) }}
-                    title={`${b.course} ${s.code} (${s.type}) ${fmtTime(m.s)}–${fmtTime(m.e)} ${m.r} ${m.b}${s.part !== "1" ? ` · part of term ${s.part}` : ""}${
-                      interactive ? (locked ? ". Locked: press to unlock" : ". Press to lock this section") : ""
-                    }`}
-                  >
-                    <span className="flex items-center gap-0.5 truncate font-semibold">
-                      {locked && <Icon name="lock" className="size-3" />}
-                      <span className="sm:hidden">{b.course.split(" ")[0]}</span>
-                      <span className="hidden sm:inline">{b.course}</span>
-                    </span>
-                    <span className="block truncate">
-                      <span className="font-semibold sm:hidden">{b.course.split(" ")[1]} </span>
-                      {s.code}
-                      <span className="hidden sm:inline"> {s.type}</span>
-                    </span>
-                  </Tag>
-                );
-              })}
+                      : {}),
+                  }}
+                  title={`${b.course} ${s.code} (${s.type}) ${fmtTime(m.s)}–${fmtTime(m.e)} ${m.r} ${m.b}${session ? ` · ${session}` : s.part !== "1" ? ` · part of term ${s.part}` : ""}${
+                    interactive ? (locked ? ". Locked: press to unlock" : ". Press to lock this section") : ""
+                  }`}
+                >
+                  <span className="flex items-center gap-0.5 truncate font-semibold">
+                    {locked && <Icon name="lock" className="size-3" />}
+                    <span className="sm:hidden">{b.course.split(" ")[0]}</span>
+                    <span className="hidden sm:inline">{b.course}</span>
+                  </span>
+                  <span className="block truncate">
+                    <span className="font-semibold sm:hidden">{b.course.split(" ")[1]} </span>
+                    {s.code}
+                    <span className="hidden sm:inline"> {s.type}</span>
+                  </span>
+                  {session && <span className="block truncate text-xs">{session}</span>}
+                </Tag>
+              );
+            })}
           </div>
         ))}
       </div>
       {menu && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded border border-line bg-panel p-2 text-sm" role="dialog" aria-label={`${menu.course} ${menu.sec.code}`} data-testid="calendar-menu">
+        <div
+          className="mt-2 flex flex-wrap items-center gap-2 rounded border border-line bg-panel p-2 text-sm"
+          role="dialog"
+          aria-label={`${menu.course} ${menu.sec.code}`}
+          data-testid="calendar-menu"
+        >
           <span className="min-w-0 flex-1">
             <strong>
               {menu.course} {menu.sec.code}
             </strong>{" "}
-            {menu.sec.type}, {menu.sec.meetings.map((m) => (m.s === null ? "no set time" : `${daysStr(m.d)} ${fmtTime(m.s)}–${fmtTime(m.e)} ${m.b}`)).join("; ")}
+            {menu.sec.type},{" "}
+            {menu.sec.meetings.map((m) => (m.s === null ? "no set time" : `${daysStr(m.d)} ${fmtTime(m.s)}–${fmtTime(m.e)} ${m.b}`)).join("; ")}
           </span>
           <button
             type="button"
@@ -154,9 +205,7 @@ export default function WeekCalendar({
         </div>
       )}
       {untimed.length > 0 && (
-        <p className="mt-2 text-sm text-muted">
-          No set time (online / arranged): {untimed.map(({ b, s }) => `${b.course} ${s.code}`).join(", ")}
-        </p>
+        <p className="mt-2 text-sm text-muted">No set time (online / arranged): {untimed.map(({ b, s }) => `${b.course} ${s.code}`).join(", ")}</p>
       )}
     </div>
   );

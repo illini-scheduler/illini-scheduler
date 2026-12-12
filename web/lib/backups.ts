@@ -52,7 +52,7 @@ const profs = (secs: Section[]) =>
     .join("|");
 
 function makeBundle(input: CourseInput, secs: Section[]): Bundle {
-  const meetings = secs.flatMap((s) => sectionMeetings(s, input.key));
+  const meetings = secs.flatMap((s) => sectionMeetings(s, input.key, input.parts));
   const { gpa, rmp } = instructorStats(input.course, secs, input.rmpPrior ?? null);
   return { course: input.key, sections: secs, meetings, crns: secs.map((s) => s.crn), gpa, rmp, prof: bundleProf(secs, input.profScores), alternatives: [secs] };
 }

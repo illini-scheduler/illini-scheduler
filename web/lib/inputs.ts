@@ -5,6 +5,7 @@ import { rankProfs } from "./rank";
 import { eligibility, type AboutYou } from "./restrictions";
 import type { CourseInput } from "./schedule";
 import type { ScorePriors, ScoreWeights } from "./score";
+import type { ExportedTermDates } from "./terms";
 import { professorsFor } from "./sections";
 import type { Course } from "./types";
 
@@ -16,6 +17,8 @@ export type InputContext = {
   weights: ScoreWeights;
   /** About you (#80); NOBODY when it isn't set */
   me: AboutYou;
+  /** meta.json term_dates, for summer and winter parts of term */
+  termDates?: Record<string, ExportedTermDates> | null;
 };
 
 /** Each lecturer's best-pick score for the term, exactly as the course page ranks them (#49), and the top one. */
@@ -39,5 +42,6 @@ export function courseInput(
   ctx: InputContext,
   scores: Record<string, number | null> | undefined = profScoresFor(course, term, ctx.priors, ctx.weights)?.scores,
 ): CourseInput {
-  return { key, course, credits: course.credit_range[1] || 3, locked, rmpPrior: ctx.rmpPrior, profScores: scores, cannot: cannotRegister(course, term, ctx.me) };
+  const parts = ctx.termDates?.[term]?.parts;
+  return { key, course, credits: course.credit_range[1] || 3, locked, rmpPrior: ctx.rmpPrior, profScores: scores, cannot: cannotRegister(course, term, ctx.me), ...(parts ? { parts } : {}) };
 }

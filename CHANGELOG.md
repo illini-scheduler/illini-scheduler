@@ -15,6 +15,8 @@ history).
 - The schedule builder's term menu offers every term you can plan once Course Explorer publishes it, winter and summer
   included, and drops a term after its last day of classes. A shared link to a term that has ended opens in the next
   term with your courses.
+- In summer, classes in different sessions can meet at the same hour: Session I and Session II don't clash, the weekly
+  calendar names each class's session, and the calendar export dates each class from its own session.
 
 ### Changed
 
