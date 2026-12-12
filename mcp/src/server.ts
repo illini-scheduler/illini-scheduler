@@ -38,7 +38,7 @@ export function createServer(src: DataSource, version = "0.0.0", seats?: SeatChe
     {
       title: "Terms and data freshness",
       description:
-        "The current term and the next term (the one students register for), each with first and last day of instruction, the half-term dates and breaks, and when its sections and seats were last read. " +
+        "The current term, the next term (the one students register for) and open_terms (every term students can plan now, summer and winter included), each with first and last day of instruction, the half-term or summer session dates and breaks, and when its sections were last read. " +
         "Also: when the data was built, which terms the GPA data covers (`gpa_data.recent` is the window behind every 'recent GPA'), and whether Rate My Professors data is available.",
       inputSchema: {},
       annotations: READ_ONLY,

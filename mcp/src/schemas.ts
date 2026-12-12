@@ -20,12 +20,12 @@ export const SEARCH_ARGS = {
 /** check_seats: one course's seats, read from Course Explorer now (#410). In the API, the path holds both. */
 export const SEATS_ARGS = {
   course: z.string().describe("Course code, e.g. 'MATH 220' or 'CS124'"),
-  term: z.string().optional().describe("Term id like '2027-sp' (from term_info). Default: next term"),
+  term: z.string().optional().describe("Term id like '2027-sp' or '2027-wi': any of term_info's open_terms, summer and winter included. Default: next term"),
 };
 
 /** get_course's options; `course` is the code (in the API, the path). */
 export const COURSE_OPTIONS = {
-  term: z.string().optional().describe("Term id like '2027-sp' (from term_info). Default: next term, else this term"),
+  term: z.string().optional().describe("Term id like '2027-sp' or '2027-wi': any of term_info's open_terms, summer and winter included. Default: next term, else this term"),
   lectures_only: z.boolean().optional().describe("Leave out discussions and labs"),
   max_sections: z.number().int().min(1).max(300).optional().describe("Default 100"),
 };
@@ -48,7 +48,7 @@ export const GENED_ARGS = {
 
 export const BUILD_ARGS = {
   courses: z.array(z.string()).min(1).max(10).describe("Course codes, e.g. ['CS 124', 'MATH 231', 'RHET 105']"),
-  term: z.string().optional().describe("Term id like '2027-sp' (from term_info). Default: next term"),
+  term: z.string().optional().describe("Term id like '2027-sp' or '2027-wi': any of term_info's open_terms, summer and winter included. Default: next term"),
   locked_crns: z
     .array(z.string().regex(/^\d{5}$/))
     .max(20)

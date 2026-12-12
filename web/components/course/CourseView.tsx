@@ -4,7 +4,7 @@ import type { Course } from "@/lib/types";
 import { fmtGpa, fmtInt, termLabel, termOrder, termRange } from "@/lib/format";
 import { loadData } from "@/lib/load";
 import { professorsFor, profDomId } from "@/lib/sections";
-import { tabTerms } from "@/lib/terms";
+import { openTerms, tabTerms } from "@/lib/terms";
 import { rankProfs } from "@/lib/rank";
 import type { ScorePriors } from "@/lib/score";
 import { reviewStats } from "@/lib/reviews";
@@ -28,6 +28,8 @@ export type CourseMeta = {
   score_priors?: ScorePriors | null;
   /** terms Course Explorer has published (meta.json `terms`); others are greyed out (#140) */
   published?: string[];
+  /** terms students can plan now (meta.json `open_terms`, D158): each gets a tab, summer and winter included */
+  open_terms?: string[];
   /** this course's line from summer.json (#122), shown on the summer tab instead of sections */
   summer?: { term: string; line: string | null } | null;
   /** this course's line from winter.json, only when it ran last winter: adds a winter tab showing the line */
@@ -154,9 +156,9 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   // The same tabs on every course page (#140): this term, next term, and the next summer and fall, plus any other term
   // this course's file has, and the winter for a course that runs in winter. A term not published yet is disabled; one
   // with no sections for this course is greyed.
-  const published = meta.published ?? Object.keys(course.terms);
+  const published = [...(meta.published ?? Object.keys(course.terms)), ...(meta.open_terms ?? [])];
   const extra = (t: string) => (meta.summer?.term === t ? meta.summer.line : meta.winter?.term === t ? meta.winter.line : null);
-  const tabs: Tab[] = [...new Set([...tabTerms(meta.current_term), ...Object.keys(course.terms), ...(meta.winter ? [meta.winter.term] : [])])]
+  const tabs: Tab[] = [...new Set([...tabTerms(meta.current_term), ...openTerms(meta), ...Object.keys(course.terms), ...(meta.winter ? [meta.winter.term] : [])])]
     .sort((a, b) => termOrder(a) - termOrder(b))
     .map((t) => ({
       term: t,

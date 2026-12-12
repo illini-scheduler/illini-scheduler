@@ -12,7 +12,7 @@ import { NOBODY, parseRestrictions } from "../../web/lib/restrictions";
 import { clashingPairs, DEFAULT_PREFS, explainEmpty, generate, locksToBlame, summaryLine, warnings, type Prefs, type Schedule } from "../../web/lib/schedule";
 import { DEFAULT_WEIGHTS } from "../../web/lib/score";
 import { search } from "../../web/lib/search";
-import { termDates } from "../../web/lib/terms";
+import { openTerms, termDates } from "../../web/lib/terms";
 import type { Course, GenedRow, Meta, SearchCourse, SearchIndex, Section } from "../../web/lib/types";
 
 export const CHECK_NOTE = "Unofficial data; confirm sections, seats and restrictions in Course Explorer and Self-Service before registering.";
@@ -62,8 +62,9 @@ export function termInfo(meta: Meta, site: string) {
         ? {
             first_day: d.start,
             last_day: d.end,
-            first_half_ends: d.aEnd,
-            second_half_starts: d.bStart,
+            ...(d.parts
+              ? { parts_of_term: Object.entries(d.parts).map(([part, [from, to]]) => ({ part, from, to })) }
+              : { first_half_ends: d.aEnd, second_half_starts: d.bStart }),
             no_classes: d.breaks.map(([from, to, name]) => ({ name, from, to })),
             ...(d.estimated ? { estimated: true } : {}),
             source: d.source,
@@ -75,6 +76,7 @@ export function termInfo(meta: Meta, site: string) {
     current_term: term(meta.current_term),
     next_term: term(meta.next_term),
     registering_for: termLabel(meta.next_term),
+    open_terms: openTerms(meta).map(term),
     gpa_data: { terms: termRange(meta.gpa.window[0], meta.gpa.window[1]), recent: termRange(meta.gpa.recent[0], meta.gpa.recent[meta.gpa.recent.length - 1]) },
     rate_my_professors: meta.rmp_status,
     courses: meta.n_courses,
@@ -153,7 +155,7 @@ const PART: Record<string, string> = { "1": "full term", A: "first 8 weeks", B: 
 export function pickTerm(course: Course, meta: Meta, asked?: string): string | null {
   const have = Object.keys(course.terms);
   if (asked) return have.includes(asked) ? asked : null;
-  return [meta.next_term, meta.current_term].find((t) => have.includes(t)) ?? have.sort().at(-1) ?? null;
+  return [meta.next_term, ...openTerms(meta)].find((t) => have.includes(t)) ?? have.sort().at(-1) ?? null;
 }
 
 function section(s: Section, course: Course) {

@@ -3,6 +3,7 @@ import GenedFinder from "@/components/GenedFinder";
 import Info from "@/components/ui/Info";
 import { getMeta, getSummer, getWinter } from "@/lib/data";
 import { fmtDate, termLabel, termRange } from "@/lib/format";
+import { openTerms } from "@/lib/terms";
 
 export const metadata: Metadata = { title: "Gen-ed finder" };
 
@@ -29,7 +30,7 @@ export default function GenedsPage() {
           mirror for the two winters before it.
         </Info>
       </p>
-      <GenedFinder nextTerm={meta.next_term} summerTerm={summer?.term ?? null} winterTerm={showWinter?.term ?? null} rmpAvailable={!meta.rmp_status.startsWith("unavailable")} priors={meta.score_priors ?? null} />
+      <GenedFinder nextTerm={meta.next_term} openTerms={openTerms(meta)} summerTerm={summer?.term ?? null} winterTerm={showWinter?.term ?? null} rmpAvailable={!meta.rmp_status.startsWith("unavailable")} priors={meta.score_priors ?? null} />
     </div>
   );
 }

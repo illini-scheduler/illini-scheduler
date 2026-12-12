@@ -15,7 +15,7 @@ under Deploying.
 | --- | --- |
 | `GET /health` | `{"status": "ok", "version": ...}`, for the deploy check |
 | `GET /v1/openapi.json` | The OpenAPI description of every endpoint |
-| `GET /v1/terms` | The current and next term and when the data was built (MCP `term_info`) |
+| `GET /v1/terms` | The current, next and open terms and when the data was built (MCP `term_info`) |
 | `GET /v1/courses?q=` | Course search (MCP `search_courses`) |
 | `GET /v1/courses/{subject}/{number}` | One course and its sections (MCP `get_course`) |
 | `GET /v1/geneds` | The gen-ed finder (MCP `find_geneds`) |

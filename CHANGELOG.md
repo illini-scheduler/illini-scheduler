@@ -17,6 +17,8 @@ history).
   term with your courses.
 - In summer, classes in different sessions can meet at the same hour: Session I and Session II don't clash, the weekly
   calendar names each class's session, and the calendar export dates each class from its own session.
+- Course pages have a tab for every term you can plan, summer and winter included, and the gen-ed finder's Summer and
+  Winter views add a class and open the schedule builder on that term. The AI apps answer for any open term.
 
 ### Changed
 
