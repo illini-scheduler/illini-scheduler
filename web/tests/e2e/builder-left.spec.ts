@@ -23,6 +23,9 @@ test("a fresh visit shows at most 3 selects and no option checkboxes until More 
 
 test("a link with a lunch break, blocked times and custom sliders opens with all of them on, and More options says so", async ({ page }) => {
   await page.goto("./schedule/?c=STAT107&t=2027-sp");
+  // the course loads and the panel above grows twice in the first second: click once it has settled
+  await expect(page.getByTestId("cart-hours")).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.getByTestId("more-options-toggle").click();
   await page.getByLabel("Keep a lunch break").check();
   await page.getByTestId("more-options").locator("label[title=\"Tuesday\"]").click(); // the day toggle is its label
