@@ -160,7 +160,7 @@ describe("named schedules: share links (#117)", () => {
 
 let crn = 50000;
 function sec(code: string, component: string, d: number, s: number | null): Section {
-  return { crn: String(crn++), code, type: "LEC", type_name: "", component, group: "*", part: "1", status: "Open", status_code: "A", credits: "", title: "", text: "", meetings: [{ d, s, e: s === null ? null : s + 50, b: "", r: "" }], instructors: [], instructors_raw: [], special: "" } as Section;
+  return { crn: String(crn++), code, type: "LEC", type_name: "", component, group: "*", part: "1", status_code: "A", credits: "", title: "", text: "", meetings: [{ d, s, e: s === null ? null : s + 50, b: "", r: "" }], instructors: [], instructors_raw: [], special: "" } as Section;
 }
 function sched(bundles: [string, Section[]][], daysOff: string[]): Schedule {
   return {

@@ -6,7 +6,7 @@ import type { Course, Section } from "@/lib/types";
 // Time locks (#139): "Keep 11am MWF, any section".
 const MWF = 1 | 4 | 16;
 const lec = (crn: string, code: string, d: number, s: number): Section => ({
-  crn, code, type: "LEC", type_name: "", component: "primary", group: "*", part: "1", status: "Open", status_code: "A", credits: "", title: "", text: "",
+  crn, code, type: "LEC", type_name: "", component: "primary", group: "*", part: "1", status_code: "A", credits: "", title: "", text: "",
   instructors: [], instructors_raw: [], special: "", meetings: [{ d, s, e: s + 50, b: "Lincoln Hall", r: "1" }],
 });
 const course = (sections: Section[]) =>

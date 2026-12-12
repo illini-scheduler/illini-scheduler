@@ -13,7 +13,7 @@ import Stat from "@/components/ui/Stat";
 import { courseParams, getCourse, getMeta, getSummer, getWinter } from "@/lib/data";
 import { cisUrl, fmtDate, fmtGpa, fmtInt, GENED_NAMES, GPA_DATASET, GPA_SOURCES, gpaRelease, termLabel, termRange } from "@/lib/format";
 import { profInput } from "@/lib/rank";
-import { professorsFor, tally } from "@/lib/sections";
+import { professorsFor } from "@/lib/sections";
 import { DEFAULT_SUMMER, summerHref, summerLine } from "@/lib/summer";
 
 export const dynamicParams = false;
@@ -43,7 +43,6 @@ export default async function CoursePage({ params }: Props) {
   const g = course.gpa;
   const cisTerm = next ? meta.next_term : (course.latest_term ?? meta.current_term);
   const recentLabel = g?.recent_terms?.length ? termRange(g.recent_terms[0], g.recent_terms[1]) : "";
-  const t = next ? tally(next.sections) : null;
   const candidates = next ? professorsFor(course, meta.next_term).profs.map((p) => ({ key: p.key, name: p.ins.name, input: profInput(course, p) })) : [];
   const credits = course.credits.replace(" hours.", "");
   const summer = getSummer();
@@ -129,18 +128,10 @@ export default async function CoursePage({ params }: Props) {
           <Stat
             label={`${termLabel(meta.next_term)} lectures`}
             value={
-              !next || !next.sections.length ? (
-                "Not offered"
-              ) : t && t.known ? (
-                <span>
-                  {t.open} of {t.total} open
-                </span>
-              ) : (
-                <span>{next.n_primary} listed</span>
-              )
+              !next || !next.sections.length ? "Not offered" : <span>{next.n_primary} listed</span>
             }
-            sub={!next || !next.sections.length ? (course.pattern ? `Usually ${course.pattern.label.toLowerCase()}` : undefined) : t && t.known ? `Checked ${fmtDate(next.checked_at)}` : "Seat status isn't tracked"}
-            source={next ? `Course Explorer, ${termLabel(meta.next_term)} schedule, read ${fmtDate(next.checked_at)}.${t && t.known ? ' "Open" includes Open (Restricted).' : " Illini Scheduler doesn't track seats; Course Explorer shows them."}` : `Course Explorer: no ${termLabel(meta.next_term)} sections.`}
+            sub={!next || !next.sections.length ? (course.pattern ? `Usually ${course.pattern.label.toLowerCase()}` : undefined) : "Seat status isn't tracked"}
+            source={next ? `Course Explorer, ${termLabel(meta.next_term)} schedule, read ${fmtDate(next.checked_at)}. Illini Scheduler doesn't track seats; Course Explorer shows them.` : `Course Explorer: no ${termLabel(meta.next_term)} sections.`}
           />
           {meta.score_priors && candidates.length > 0 ? (
             <BestPick course={[course.subject, course.number]} candidates={candidates} priors={meta.score_priors} termLabel={termLabel(meta.next_term)} />

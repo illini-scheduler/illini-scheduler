@@ -1,19 +1,19 @@
 "use client";
 import { Fragment, useEffect, useState } from "react";
 import type { Course, TermBlock } from "@/lib/types";
-import { daysStr, fmtDate, fmtTime, termLabel } from "@/lib/format";
+import { daysStr, fmtTime, termLabel } from "@/lib/format";
 import { eligibility } from "@/lib/restrictions";
 import { groupSections } from "@/lib/sections";
 import { useAboutYou } from "@/lib/useAboutYou";
 import AddToCart from "../AddToCart";
 import CopyButton from "../CopyButton";
-import { Badge, SeatStatus } from "../ui/Badge";
+import { Badge } from "../ui/Badge";
 import Info from "../ui/Info";
 
 const TH = "px-2 py-2 text-left align-bottom font-normal whitespace-nowrap";
 const TD = "px-2 py-3 text-left align-top";
 
-/** A term's sections as one table: CRN, section, time, room, professor, seats (only when the data has them), Add. A
+/** A term's sections as one table: CRN, section, time, room, professor, Add. A
  * course with lectures paired to their own discussions gets a heading row for each group. */
 export default function SectionsList({
   course,
@@ -35,8 +35,6 @@ export default function SectionsList({
   const focusAt = focusCrn ? flat.findIndex((s) => s.crn === focusCrn) : -1;
   const [showAll, setShowAll] = useState(focusAt >= 40);
   const total = block.sections.length;
-  const seats = block.status_known;
-  const cols = seats ? 7 : 6;
   useEffect(() => {
     if (focusAt < 0) return;
     if (focusAt >= 40) setShowAll(true);
@@ -56,7 +54,6 @@ export default function SectionsList({
               <th scope="col" className={TH}>Time</th>
               <th scope="col" className={TH}>Room</th>
               <th scope="col" className={TH}>Professor</th>
-              {seats && <th scope="col" className={`${TH} text-right`}>Seats</th>}
               <th scope="col" className={`${TH} w-20`}>
                 <span className="sr-only">Add</span>
               </th>
@@ -71,7 +68,7 @@ export default function SectionsList({
                 <Fragment key={g.key}>
                   {g.title && groups.length > 1 && (
                     <tr data-testid="section-group">
-                      <th scope="colgroup" colSpan={cols} className="px-2 pt-4 pb-1 text-left font-normal">
+                      <th scope="colgroup" colSpan={6} className="px-2 pt-4 pb-1 text-left font-normal">
                         <span className="font-semibold text-heading">{g.title}</span>
                         {g.hint && <span className="ml-3 text-sm text-muted">{g.hint}</span>}
                       </th>
@@ -99,7 +96,7 @@ export default function SectionsList({
                                 special
                               </Badge>
                             )}
-                            <SectionRestriction text={s.text} status={s.status} me={me} />
+                            <SectionRestriction text={s.text} me={me} />
                           </span>
                         )}
                       </td>
@@ -148,14 +145,6 @@ export default function SectionsList({
                           <span className="text-muted">Professor TBA</span>
                         )}
                       </td>
-                      {seats && (
-                        <td className={`${TD} text-right`}>
-                          <SeatStatus
-                            status={s.status}
-                            title={s.status_at ? `Checked ${fmtDate(s.status_at)}${s.status_since ? `; ${s.status} since ${fmtDate(s.status_since)}` : ""}` : undefined}
-                          />
-                        </td>
-                      )}
                       <td className={`${TD} text-right`}>
                         <AddToCart subject={course.subject} number={course.number} lock={s.crn} small short />
                       </td>
@@ -177,8 +166,8 @@ export default function SectionsList({
 }
 
 /** Whether this student can take a restricted section (#81), from About you; the full text is in the section's (i). */
-function SectionRestriction({ text, status, me }: { text: string; status: string; me: import("@/lib/restrictions").AboutYou }) {
-  const e = eligibility(text, status, me);
+function SectionRestriction({ text, me }: { text: string; me: import("@/lib/restrictions").AboutYou }) {
+  const e = eligibility(text, me);
   if (e.status === "open") return null;
   const label = e.status === "no" ? "not for you" : e.status === "maybe" ? "restricted" : "restricted: you qualify";
   return (

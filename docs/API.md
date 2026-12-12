@@ -12,7 +12,9 @@ end of this page.
   `meta.json` `built_at` says when.
 - **No seat status.** Technology Services, who run Course Explorer, asked outside apps not to track it (#408, DECISIONS
   D114). Every term's `status_known` is false and every section's `status` empty, `seat-events.json` is `[]`, the
-  course feeds have no items and `live.json` is no longer written. The fields stay until a format change removes them.
+  course feeds have no items and `live.json` is no longer written. The site, the MCP server and the API no longer
+  read them, and the next format version removes `status_known`, `n_open`, `sections[].status`, `status_at`,
+  `status_since`, `seat_events` and `seat-events.json` (#512).
 - **Format version:** `meta.json` `format_version`. It goes up when a field is renamed or removed, or changes meaning
   or units, and the change goes in [CHANGELOG.md](../CHANGELOG.md). New fields don't change it, so ignore fields you
   don't know.
@@ -87,7 +89,7 @@ Credit these sources if you republish the data:
 | `renumbered.json` | Old course numbers to new ones | small |
 | `buildings.json` | Where each building in the section data is | ~12 KB |
 | `transit.json` | MTD bus stops, routes and a normal week's times near campus, and places to live | ~170 KB |
-| `seat-events.json` | Seat status changes; `[]` since seat status isn't tracked (#408) | tiny |
+| `seat-events.json` | Seat status changes; `[]` since seat status isn't tracked (#408). Removed in the next data format (#512) | tiny |
 | `degrees/index.json` | Every major and minor | ~60 KB |
 | `degrees/<id>.json` | One program's requirements | 5–150 KB each |
 | `degrees/gened-courses.json` | Every course with a gen-ed code | ~250 KB |
@@ -233,9 +235,9 @@ One file per course offered in an open term, or with recent GPA data: `data/cour
 | `terms.<term>.label` | string | "Spring 2027" (only this term and next) |
 | `terms.<term>.checked_at` | string | When sections and seats were read |
 | `terms.<term>.source` | string | Where they came from |
-| `terms.<term>.status_known` | boolean | Seat status was read. Always false since 2026-12-04: seat status isn't tracked (#408) |
+| `terms.<term>.status_known` | boolean | Seat status was read. Always false since 2026-12-04: seat status isn't tracked (#408). Removed in the next data format (#512) |
 | `terms.<term>.n_primary` | number | Lectures (primary sections) |
-| `terms.<term>.n_open` | number \| null | Lectures open, `null` when status isn't known |
+| `terms.<term>.n_open` | number \| null | Lectures open, `null` when status isn't known. Removed in the next data format (#512) |
 | `terms.<term>.sections[].crn` | string | CRN, 5 digits |
 | `terms.<term>.sections[].code` | string | Section code, `AL1` |
 | `terms.<term>.sections[].type` | string | Type code, `LEC`, `DIS`, `LAB`, `ONL`, ... |
@@ -243,10 +245,10 @@ One file per course offered in an open term, or with recent GPA data: `data/cour
 | `terms.<term>.sections[].component` | string | `primary`, or the secondary type (`DIS`, `LAB`) you take with it |
 | `terms.<term>.sections[].group` | string | Link group: sections pair within a group; `*` pairs with any |
 | `terms.<term>.sections[].part` | string | Part of term: `1` full term, `A` first half, `B` second half |
-| `terms.<term>.sections[].status` | string | Seat status as printed: `Open`, `Closed`, `Open (Restricted)`, `CrossListOpen`, ... |
+| `terms.<term>.sections[].status` | string | Seat status as printed: `Open`, `Closed`, `Open (Restricted)`, `CrossListOpen`, ... Removed in the next data format (#512) |
 | `terms.<term>.sections[].status_code` | string | Course Explorer status code; `P` is pending (not yet open) |
-| `terms.<term>.sections[].status_at` | string | When the status was read (`""` unknown) |
-| `terms.<term>.sections[].status_since` | string | When it last changed to this status (`""` unknown) |
+| `terms.<term>.sections[].status_at` | string | When the status was read (`""` unknown). Removed in the next data format (#512) |
+| `terms.<term>.sections[].status_since` | string | When it last changed to this status (`""` unknown). Removed in the next data format (#512) |
 | `terms.<term>.sections[].credits` | string | Section credit hours, if different from the course |
 | `terms.<term>.sections[].title` | string | Section title (topics courses) |
 | `terms.<term>.sections[].text` | string | Section text and notes, including restrictions |
@@ -325,7 +327,7 @@ One file per course offered in an open term, or with recent GPA data: `data/cour
 | `notes[].term` | string | Term, or `""` |
 | `notes[].text` | string | A maintainer's note |
 | `notes[].source` | string | Where it's from |
-| `seat_events[].term` | string | Seat changes for this course, newest first (see `seat-events.json`) |
+| `seat_events[].term` | string | Seat changes for this course, newest first (see `seat-events.json`). Removed in the next data format (#512) |
 | `seat_events[].at` | string | |
 | `seat_events[].crn` | string | |
 | `seat_events[].s` | string | |
@@ -496,7 +498,7 @@ downloaded.
 ### `data/seat-events.json`
 
 Seat status changes from the last 7 days, newest first, at most 3,000. Always `[]` since seat status stopped being
-tracked (#408); the site no longer reads it.
+tracked (#408); the site no longer reads it. Removed in the next data format (#512).
 
 | Field | Type | Meaning |
 | --- | --- | --- |

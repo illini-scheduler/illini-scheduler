@@ -55,23 +55,7 @@ export function groupSections(sections: Section[]): SectionGroup[] {
   return out;
 }
 
-export type Tally = { total: number; open: number; restricted: number; closed: number; known: boolean };
-
-/** Status counts over primary (lecture) sections. "Open (Restricted)" and "CrossListOpen" count as open, as on the rest of the site. */
-export function tally(sections: Section[]): Tally {
-  const prim = sections.filter((s) => s.component === "primary");
-  const t: Tally = { total: prim.length, open: 0, restricted: 0, closed: 0, known: prim.some((s) => s.status) };
-  for (const s of prim) {
-    const st = s.status.toLowerCase();
-    if (st.includes("open")) {
-      t.open += 1;
-      if (st.includes("restricted")) t.restricted += 1;
-    } else if (st.includes("closed")) t.closed += 1;
-  }
-  return t;
-}
-
-export type ProfEntry = { key: string; ins: Instructor; sections: Section[]; lectures: number; tally: Tally };
+export type ProfEntry = { key: string; ins: Instructor; sections: Section[]; lectures: number };
 
 /**
  * Professors for a term: everyone on a lecture (primary) section, then the people who only lead discussions/labs.
@@ -81,7 +65,7 @@ export function professorsFor(course: Course, term: string | null): { profs: Pro
   const secs = term ? (course.terms[term]?.sections ?? []) : [];
   const entry = (key: string): ProfEntry => {
     const mine = sortSections(secs.filter((s) => s.instructors.includes(key)));
-    return { key, ins: course.instructors[key], sections: mine, lectures: mine.filter((s) => s.component === "primary").length, tally: tally(mine) };
+    return { key, ins: course.instructors[key], sections: mine, lectures: mine.filter((s) => s.component === "primary").length };
   };
   const onLecture: string[] = [];
   const onOther: string[] = [];

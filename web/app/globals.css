@@ -23,13 +23,9 @@
   --color-up: #006230; /* il-prairie */
   --color-down: #b42318; /* data red (the brand palette has no red; brand allows extra colours for data) */
 
-  /* seat status: its own three colours, always with a text label */
-  --color-open: #00606c; /* il-patina shade */
-  --color-open-bg: #e0f2f4;
+  /* warnings (status banners), always with a text label */
   --color-restricted: #7d3e13; /* il-earth */
   --color-restricted-bg: #fef0d0; /* il-harvest tint */
-  --color-closed: #4a4c4b; /* il-storm shade */
-  --color-closed-bg: #eeeeee;
 
   /* grade distribution ramp (A darkest -> D/F lightest): blues + storm, no green/red */
   --color-grade-a: #13294b;

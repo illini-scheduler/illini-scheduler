@@ -27,7 +27,7 @@ export function profScoresFor(course: Course, term: string, priors: ScorePriors 
 
 /** The sections whose restriction clearly leaves this student out (#81). */
 function cannotRegister(course: Course, term: string, me: AboutYou): string[] {
-  return (course.terms[term]?.sections ?? []).filter((x) => eligibility(x.text, x.status, me).status === "no").map((x) => x.crn);
+  return (course.terms[term]?.sections ?? []).filter((x) => eligibility(x.text, me).status === "no").map((x) => x.crn);
 }
 
 /** One course of the cart as the generator's input. `scores` can be passed when the caller already has them. */

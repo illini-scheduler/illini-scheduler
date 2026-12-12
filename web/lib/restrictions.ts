@@ -207,9 +207,9 @@ export type Eligibility = {
  * mismatch; "maybe": a restriction we can't read, or they haven't said enough. "Not intended for" sentences count
  * against a student who fits them; one we can't read doesn't flag the section.
  */
-export function eligibility(text: string, status: string, me: AboutYou): Eligibility {
+export function eligibility(text: string, me: AboutYou): Eligibility {
   const clauses = parseRestrictions(text);
-  if (!clauses.length) return /restricted/i.test(status) ? { status: "maybe", because: ["Course Explorer marks this section Restricted without saying for whom."] } : { status: "open", because: [] };
+  if (!clauses.length) return { status: "open", because: [] };
   const verdicts = clauses.map((c) => {
     const v = judge(c, me);
     if (!c.not) return v;

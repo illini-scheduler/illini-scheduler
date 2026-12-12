@@ -58,7 +58,7 @@ function sec(code: string, component: string, group: string, online = false): Se
   const len = pick([50, 80, 110]);
   return {
     crn: String(crn++), code, type: component === "primary" ? "LEC" : component, type_name: "", component, group, part: pick(["1", "1", "1", "A", "B"]),
-    status: "", status_code: "A", credits: "", title: "", text: "", instructors: [], instructors_raw: [], special: "",
+    status_code: "A", credits: "", title: "", text: "", instructors: [], instructors_raw: [], special: "",
     meetings: [online ? { d: 0, s: null, e: null, b: "", r: "" } : { d: pick(DAYS), s, e: s + len, b: "Lincoln Hall", r: "1" }],
   };
 }
@@ -79,7 +79,7 @@ function randomCourse(i: number): Course {
   return {
     subject: "X", number: String(100 + i), title: "t", subject_name: "", credits: "3 hours.", credit_range: [3, 3], description: "", prereq: "",
     section_info: "", schedule_info: "", latest_term: "2027-sp", geneds: { codes: [], categories: [] }, gpa: null, pattern: null, history: [],
-    terms: { "2027-sp": { label: "Spring 2027", checked_at: "", source: "", status_known: false, n_primary: 0, n_open: null, sections } },
+    terms: { "2027-sp": { label: "Spring 2027", checked_at: "", source: "", n_primary: 0, sections } },
     instructors: {}, changes: [], biggest_change: null, exam_course: null, notes: [],
   };
 }
@@ -241,24 +241,8 @@ describe("explanations", () => {
     expect(generate([c], "2027-sp", DEFAULT_PREFS).schedules.length).toBe(1);
   });
   it("an old link's open-sections-only rule is ignored: seat status isn't tracked (#409)", () => {
-    const c = mk("150", [{ ...fixed("A", "primary", "*", M, 600, 650), status: "Closed" }, { ...fixed("B", "primary", "*", T, 600, 650), status: "Open" }]);
+    const c = mk("150", [fixed("A", "primary", "*", M, 600, 650), fixed("B", "primary", "*", T, 600, 650)]);
     expect(generate([c], "2027-sp", prefsFromParams(new URLSearchParams("oo=1"))).schedules).toHaveLength(2);
-  });
-  it("prefers open sections when that weight is on", () => {
-    const c = mk("152", [{ ...fixed("A", "primary", "*", M, 600, 650), status: "Closed" }, { ...fixed("B", "primary", "*", T, 600, 650), status: "Open" }]);
-    const w0 = { gpa: 0, rmp: 0, early: 0, late: 0, daysOff: 0, compact: 0, walking: 0, open: 0, prof: 0 };
-    expect(generate([c], "2027-sp", { ...DEFAULT_PREFS, weights: { ...w0, open: 3 } }).schedules[0].bundles[0].sections[0].code).toBe("B");
-  });
-  it("lists the closed sections a schedule needs, and ranks schedules that need fewer of them first (#27)", () => {
-    const a = mk("154", [{ ...fixed("A", "primary", "*", M, 600, 650), status: "Closed" }, { ...fixed("B", "primary", "*", T, 600, 650), status: "Open" }]);
-    const b = mk("155", [{ ...fixed("C", "primary", "*", W, 600, 650), status: "Closed" }, { ...fixed("D", "primary", "*", R, 600, 650), status: "Closed" }]);
-    const w0 = { gpa: 0, rmp: 0, early: 0, late: 0, daysOff: 0, compact: 0, walking: 0, open: 1, prof: 0 };
-    const { schedules } = generate([a, b], "2027-sp", { ...DEFAULT_PREFS, weights: w0 });
-    const watch = schedules.map((s) => s.bundles.flatMap((b) => b.sections.filter((x) => x.status === "Closed").map((x) => `${b.course} ${x.code}`)));
-    expect(watch[0]).toHaveLength(1); // B is open; X 155 has no open section, so one closed section is the least
-    expect(watch[0][0]).toMatch(/^X 155 [CD]$/);
-    expect(watch[watch.length - 1]).toHaveLength(2);
-    expect(schedules[0].score).toBeGreaterThan(schedules[schedules.length - 1].score);
   });
   it("late classes count against the 'avoid classes after' time the student picks", () => {
     const c = mk("153", [fixed("A", "primary", "*", M, 1080, 1170), fixed("B", "primary", "*", M, 600, 650)]);

@@ -38,10 +38,6 @@ export type SectionBackups = {
   none: string | null;
 };
 
-/** Closed in the section data. Seat status isn't tracked since #409, so this only rules out a section when a term's
- * data still carries one. */
-const closed = (s: Section) => /closed/i.test(s.status);
-
 const timed = (ms: Mtg[]) => ms.filter((m) => m.s !== null && m.e !== null);
 const sig = (ms: Mtg[]) =>
   timed(ms)
@@ -66,7 +62,7 @@ const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0
 /**
  * Backups for every section of `schedule`. A backup replaces that section (and, when the course's link groups require
  * it, its linked sections) with a bundle of the same course that keeps every must-have, doesn't clash with the other
- * courses, isn't Closed, and keeps a lunch break if one is required. Backups that change fewer of the course's
+ * courses and keeps a lunch break if one is required. Backups that change fewer of the course's
  * sections come first (a full lab is replaced by another lab of the same lecture), then by the schedule's score.
  * Locks don't stop backups: a locked section can fill too.
  */
@@ -88,8 +84,7 @@ export function backupsFor(schedule: Schedule, inputs: CourseInput[], term: stri
     const cands = buildBundles(block.sections, input.key, prefs.includeSpecial, []).map((secs) => {
       const b = makeBundle(input, secs);
       let why: string | null = null;
-      if (secs.some((s) => closed(s))) why = "closed";
-      else if (prefs.eligibleOnly && secs.some((s) => input.cannot?.includes(s.crn))) why = "restricted";
+      if (prefs.eligibleOnly && secs.some((s) => input.cannot?.includes(s.crn))) why = "restricted";
       else {
         const rule = brokenRule(b.meetings, prefs);
         if (rule) why = `rule:${rule}`;
@@ -118,13 +113,11 @@ export function backupsFor(schedule: Schedule, inputs: CourseInput[], term: stri
   return out;
 }
 
-/** "No other lecture of CS 124 fits: 2 are closed, 1 clashes with MATH 221." */
+/** "No other lecture of CS 124 fits: 2 clash with MATH 221, 1 breaks a must-have (...)." */
 function noneReason(course: string, section: Section, whys: string[]): string {
   const what = section.component === "primary" ? "lecture" : (section.type_name || section.type || "section").toLowerCase();
   if (!whys.length) return `${course} has no other ${what} this term.`;
   const parts: string[] = [];
-  const nClosed = whys.filter((w) => w === "closed").length;
-  if (nClosed) parts.push(`${nClosed} ${nClosed === 1 ? "is" : "are"} closed`);
   const clashes = [...new Set(whys.filter((w) => w.startsWith("clash:")).map((w) => w.slice(6)))];
   const nClash = whys.filter((w) => w.startsWith("clash:")).length;
   if (nClash) parts.push(`${nClash} ${nClash === 1 ? "clashes" : "clash"} with ${list(clashes)}`);
