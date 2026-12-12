@@ -1,7 +1,7 @@
 // Grouping and per-professor views of a term's sections (pure functions, shared by the course page and tests).
 import type { Course, Instructor, Section } from "./types";
 
-export const COMPONENT_NAMES: Record<string, string> = {
+const COMPONENT_NAMES: Record<string, string> = {
   primary: "Lecture",
   DIS: "Discussion",
   LAB: "Lab",
@@ -17,7 +17,7 @@ export function componentName(c: string, plural = false): string {
   return plural ? `${n.toLowerCase()}s` : n.toLowerCase();
 }
 
-export function sortSections(sections: Section[]): Section[] {
+function sortSections(sections: Section[]): Section[] {
   return [...sections].sort(
     (a, b) => (a.component === "primary" ? 0 : 1) - (b.component === "primary" ? 0 : 1) || a.code.localeCompare(b.code, "en", { numeric: true }),
   );

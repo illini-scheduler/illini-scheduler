@@ -61,7 +61,7 @@ export function matchesQuery(r: SummerRow, q: string): boolean {
   return t.split(/\s+/).every((w) => r.t.toLowerCase().includes(w) || r.s.toLowerCase() === w);
 }
 
-export function summerMatches(r: SummerRow, f: SummerFilters, recent: number): boolean {
+function summerMatches(r: SummerRow, f: SummerFilters, recent: number): boolean {
   if (f.undergrad && Number(r.n) >= 500) return false;
   if (f.gened === "any" ? !r.codes.length : f.gened !== "all" && !r.codes.includes(f.gened)) return false;
   if (f.session && !r.sess.includes(f.session)) return false;

@@ -1,7 +1,7 @@
 // CHANGELOG.md as data, for the Versions page (read at build time by lib/data.ts getReleases).
 // The file follows Keep a Changelog; tools/release.py writes the version headings.
 
-export type ReleaseGroup = { title: string; items: string[] };
+type ReleaseGroup = { title: string; items: string[] };
 /** One `## [version] - date` section; "Unreleased" has no date. */
 export type Release = { version: string; date: string | null; groups: ReleaseGroup[] };
 

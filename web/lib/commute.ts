@@ -4,9 +4,9 @@
 // One bus, no transfers: the campus routes run between the halls and the buildings directly (DECISIONS.md D50).
 
 export type Place = { name: string; lat: number; lon: number };
-export type Home = Place & { kind: "hall" | "apartments" };
+type Home = Place & { kind: "hall" | "apartments" };
 export type BuildingMap = Record<string, { name: string; short: string | null; lat: number; lon: number }>;
-export type Pattern = { r: number; h: string; s: number[]; o: number[]; t: [number, number][] };
+type Pattern = { r: number; h: string; s: number[]; o: number[]; t: [number, number][] };
 export type Transit = {
   credit: string;
   feed: { version: string | null; start: string | null; end: string | null };
@@ -17,13 +17,15 @@ export type Transit = {
   homes: Home[];
 };
 
-export const WALK_M_PER_MIN = 80; // 4.8 km/h
-export const DETOUR = 1.3; // streets and paths aren't a straight line
-export const STOP_WALK_MAX = 8; // minutes to a stop worth using
-export const AT_STOP_EARLY = 1; // be at the stop a minute before the bus
-export const EARLY = 2; // arrive this long before class starts
-export const BUS_SAVES = 5; // the bus is suggested when it saves at least this many minutes
+const WALK_M_PER_MIN = 80; // 4.8 km/h
+const DETOUR = 1.3; // streets and paths aren't a straight line
+const STOP_WALK_MAX = 8; // minutes to a stop worth using
+const AT_STOP_EARLY = 1; // be at the stop a minute before the bus
+const EARLY = 2; // arrive this long before class starts
+const BUS_SAVES = 5; // the bus is suggested when it saves at least this many minutes
+/** @public Exported because DECISIONS D110.1 names it. */
 export const BIKE_M_PER_MIN = 250; // 15 km/h, an easy pace on campus streets (#392)
+/** @public Exported because DECISIONS D110.1 names it. */
 export const BIKE_PARK = 2; // minutes to lock and unlock the bike at a rack
 export const BIKE_FROM = 8; // a trip this many minutes on foot or more also says how long it is by bike
 
@@ -235,9 +237,9 @@ export function nearestStop(t: Transit, p: { lat: number; lon: number }): { name
 
 // ---- Best bus line (#216): one line from near home that reaches the most of the week's classes ----
 
-export const NEAR_WALK = 10; // a class this close to home is a walk, not a bus
+const NEAR_WALK = 10; // a class this close to home is a walk, not a bus
 
-export type LineStop = { courses: string[]; building: string; lat: number; lon: number; stop: string; walkFrom: number; ride: number; walk: number };
+type LineStop = { courses: string[]; building: string; lat: number; lon: number; stop: string; walkFrom: number; ride: number; walk: number };
 export type BestLine = {
   route: string;
   color: string;
@@ -375,15 +377,15 @@ export function stopsForDay(meetings: DayMeeting[], buildings: BuildingMap): { s
 
 // ---- where you live, kept in this browser only (never in share links, like About you) ----
 
-export const HOME_KEY = "illini-scheduler:home:v1";
+const HOME_KEY = "illini-scheduler:home:v1";
 
 // A dropped pin is saved as "pin:<lat>,<lon>" in the same key, rounded to PIN_DECIMALS places (~110 m north-south,
 // ~85 m east-west here): close enough for walking and bus estimates, without keeping someone's exact address.
-export const PIN_PREFIX = "pin:";
-export const PIN_DECIMALS = 3;
+const PIN_PREFIX = "pin:";
+const PIN_DECIMALS = 3;
 export const PIN_NAME = "Your pin";
 /** Champaign, Urbana and Savoy: MTD's area. A pin outside it isn't saved. */
-export const PIN_AREA = { south: 40.03, north: 40.17, west: -88.33, east: -88.13 };
+const PIN_AREA = { south: 40.03, north: 40.17, west: -88.33, east: -88.13 };
 
 export function inPinArea(lat: number, lon: number): boolean {
   return lat >= PIN_AREA.south && lat <= PIN_AREA.north && lon >= PIN_AREA.west && lon <= PIN_AREA.east;

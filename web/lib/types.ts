@@ -2,7 +2,7 @@
 
 export type Pct = { A: number | null; B: number | null; C: number | null; DF: number | null; W: number | null };
 
-export type Meeting = { d: number; s: number | null; e: number | null; b: string; r: string };
+type Meeting = { d: number; s: number | null; e: number | null; b: string; r: string };
 
 export type Section = {
   crn: string;
@@ -37,7 +37,7 @@ export type TermBlock = {
   sections: Section[];
 };
 
-export type GpaBlock = {
+type GpaBlock = {
   avg: number | null;
   recent: number | null;
   students: number;
@@ -51,7 +51,7 @@ export type GpaBlock = {
   by_term: { term: string; gpa: number | null; students: number; pct: Pct; as?: string }[];
 };
 
-export type InstructorGpa = {
+type InstructorGpa = {
   avg: number | null;
   recent: number | null;
   students: number;
@@ -77,7 +77,7 @@ export type Rmp = {
   fetched_at: string;
 };
 
-export type ExamField = {
+type ExamField = {
   value: string | number | string[];
   agree: number;
   total: number;
@@ -95,7 +95,7 @@ export type Instructor = {
   in_gpa_dataset: boolean;
 };
 
-export type Change = { term: string; field: string; summary: string };
+type Change = { term: string; field: string; summary: string };
 
 export type Course = {
   subject: string;

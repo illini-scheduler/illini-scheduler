@@ -13,7 +13,7 @@ const DayMapCanvas = dynamic(() => import("./DayMapCanvas"), {
   loading: () => <div className="grid h-80 w-full place-items-center rounded border border-line text-muted">Loading the map…</div>,
 });
 
-export function StopList({ stops }: { stops: MapStop[] }) {
+function StopList({ stops }: { stops: MapStop[] }) {
   return (
     <ol className="space-y-1" data-testid="map-stops">
       {stops.map((s) => (

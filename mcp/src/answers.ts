@@ -146,14 +146,14 @@ export function seats(a: Asker, args: { course: string; term?: string }): Promis
 }
 
 /** Who a free source behind the API is, where its terms are, and what to show with its data (#159, docs/API.md). */
-export type SourceNote = { name: string; url: string; terms: string; credit: string };
-export const OSM_SOURCE: SourceNote = {
+type SourceNote = { name: string; url: string; terms: string; credit: string };
+const OSM_SOURCE: SourceNote = {
   name: "OpenStreetMap",
   url: "https://www.openstreetmap.org/",
   terms: "https://www.openstreetmap.org/copyright",
   credit: "© OpenStreetMap contributors, under the Open Database License (ODbL)",
 };
-export const MTD_SOURCE: SourceNote = {
+const MTD_SOURCE: SourceNote = {
   name: "Champaign-Urbana Mass Transit District (MTD)",
   url: "https://developer.mtd.org/",
   terms: "https://developer.mtd.org/",

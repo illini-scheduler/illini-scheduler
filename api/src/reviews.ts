@@ -26,7 +26,7 @@ export type StoreResult = "posted" | "duplicate" | "too_many" | "invalid";
 /** What public.report_review answers. */
 export type ReportResult = "reported" | "hidden" | "not_found" | "too_many";
 /** What public.decide_review answers (#458). */
-export type DecideResult = "approved" | "hidden" | "deleted" | "not_found" | "invalid";
+type DecideResult = "approved" | "hidden" | "deleted" | "not_found" | "invalid";
 
 /** The signed-in student, from their access token: Supabase Auth's user id and their verified address. */
 export type Student = { id: string; email: string };

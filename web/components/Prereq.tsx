@@ -15,7 +15,7 @@ import type { useWeights } from "@/lib/weights";
 
 const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
-export function prereqLabel(c: PreCheck): string {
+function prereqLabel(c: PreCheck): string {
   if (c.status === "met") return "Prerequisites met";
   if (c.status === "with") return `Prerequisites met if you take ${list(c.alongside)} at the same time`;
   if (c.status === "no") return `Prerequisites not met: needs ${c.missing}`;

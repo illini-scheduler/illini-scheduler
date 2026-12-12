@@ -145,7 +145,7 @@ export function courseRunLine(r: { final_format?: FinalFormat | null; platforms?
   return out.join(" ");
 }
 
-/** A question about how the course is run shows in a course's summary once this many reviews answer it (#456, D148). */
+/** A question about how the course is run shows in a course's summary once this many reviews answer it (#456, D148). @public: D148.4 names it. */
 export const MIN_RUN_ANSWERS = 3;
 
 /**
@@ -192,7 +192,7 @@ const KEY = "illini-scheduler:reviews:v1";
 export const MAX_COMMENT = 1000;
 export const MAX_HOURS = 40;
 /** A few dozen drafts at most keeps the stored value small. */
-export const MAX_DRAFTS = 50;
+const MAX_DRAFTS = 50;
 
 /** "cs 124", "CS124" or "cs-124" -> ["CS", "124"]; null when it isn't a course code. */
 export function parseCode(text: string): [string, string] | null {
@@ -275,7 +275,7 @@ export function contactProblem(comment: string, where = "your comment"): string 
 }
 
 /** Where the typed Other platform is, in `contactProblem`'s answer. */
-export const PLATFORM_WHERE = "the platform you typed";
+const PLATFORM_WHERE = "the platform you typed";
 
 /** The first contact-details problem in a review's free text: its comment, then its typed platforms; null when none. */
 export function reviewContactProblem(r: { comment: string; platforms?: readonly string[] }): string | null {
@@ -430,7 +430,7 @@ export function restrictedTerms(course: Pick<Course, "terms">, key: string): Res
 }
 
 /** How far back a professor who isn't teaching the class now still counts: 3 years of terms (D96). */
-export const RECENT_YEARS = 3;
+const RECENT_YEARS = 3;
 
 /** A term as a number that sorts in time order (spring, summer, fall); winter counts as the fall it follows. null when
  * the term can't be read. */
@@ -1002,7 +1002,7 @@ export function topCourseTags(list: PublicReview[], max = 3): string[] {
   return [...order].sort((a, b) => count.get(b)! - count.get(a)! || order.indexOf(a) - order.indexOf(b)).slice(0, max);
 }
 
-/** Reviews must give a grade this many times before a course's or a professor's grades show (#426, D134). */
+/** Reviews must give a grade this many times before a course's or a professor's grades show (#426, D134). @public: D134.2 names it. */
 export const MIN_GRADES = 5;
 
 /**

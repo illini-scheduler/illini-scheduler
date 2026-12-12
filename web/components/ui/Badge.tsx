@@ -18,7 +18,7 @@ export function Badge({ children, icon, title, className = "" }: { children: Rea
 
 export type SeatKind = "open" | "restricted" | "closed" | "unknown";
 
-export function seatKind(status: string): SeatKind {
+function seatKind(status: string): SeatKind {
   const s = status.toLowerCase();
   if (!s || s.includes("pending")) return "unknown";
   if (s.includes("closed")) return "closed";

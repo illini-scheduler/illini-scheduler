@@ -25,7 +25,7 @@ function norm(s: string): string {
 
 const STOP = new Set(["to", "of", "and", "the", "in", "for", "a", "an", "intro"]);
 
-/** Nicknames students actually type -> course codes (best first). Keys are normalised queries. */
+/** Nicknames students actually type -> course codes (best first). Keys are normalised queries. @public: D31.2 names it. */
 export const ALIASES: Record<string, string[]> = {
   "calc 1": ["MATH 221", "MATH 220"],
   "calc i": ["MATH 221", "MATH 220"],

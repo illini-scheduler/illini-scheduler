@@ -21,20 +21,20 @@ export const STATIC_CACHE_MS = 24 * 3_600_000;
 export const FAILED_CACHE_MS = 15_000;
 export const STATIC_FAILED_CACHE_MS = 60_000;
 /** How long to wait for the feed, and for the static zip, before saying it's busy. */
-export const DEPARTURE_TIMEOUT_MS = 8_000;
-export const STATIC_TIMEOUT_MS = 25_000;
+const DEPARTURE_TIMEOUT_MS = 8_000;
+const STATIC_TIMEOUT_MS = 25_000;
 /** A feed MTD made longer ago than this is stale (its buses aren't being tracked), so the answer is "busy" rather than old times. */
 export const FEED_MAX_AGE_S = 120;
 /** The stop found must be this close to the place asked about: the timetable's stops are MTD's own. */
-export const STOP_MATCH_M = 150;
+const STOP_MATCH_M = 150;
 /** Departures returned, and how far ahead (minutes) they're taken from. */
 export const DEPARTURE_COUNT = 6;
-export const DEPARTURE_LOOKAHEAD = 60;
+const DEPARTURE_LOOKAHEAD = 60;
 
 /** The line MTD's license (mtd.dev/license, Identification of MTD and MTD Data) says to show next to its data. */
 export const MTD_CREDIT = "Data provided by MTD. Illini Scheduler not affiliated with MTD";
 
-export type StopPoint = { id: string; name: string; lat: number; lon: number };
+type StopPoint = { id: string; name: string; lat: number; lon: number };
 export type Departure = {
   /** "22 Illini" */
   route: string;
@@ -47,7 +47,7 @@ export type Departure = {
   /** ISO 8601, UTC: when MTD expects it to leave */
   expected: string;
 };
-export type DepartureCheck =
+type DepartureCheck =
   | { ok: true; stop: StopPoint; read_at: string; departures: Departure[] }
   | { ok: false; reason: "busy" | "missing" | "outside"; message: string };
 
