@@ -95,9 +95,7 @@ read 2026-11-16). Each colour has one meaning.
 | `panel` | #F4F4F4 | il-storm-95 | The one quiet surface | — |
 | `up` | #006230 | il-prairie | Higher than the course average | 7.5 |
 | `down` | #B42318 | data red | Lower than the course average. The brand palette has no red; the brand allows extra colours for data | 6.6 |
-| `open` on `open-bg` | #00606C on #E0F2F4 | Patina | Seat status: Open | 6.3 |
-| `restricted` on `restricted-bg` | #7D3E13 on #FEF0D0 | Earth on Harvest tint | Seat status: Open (Restricted) | 7.2 |
-| `closed` on `closed-bg` | #4A4C4B on #EEEEEE | Storm | Seat status: Closed | 7.5 |
+| `restricted` on `restricted-bg` | #7D3E13 on #FEF0D0 | Earth on Harvest tint | Warnings: status banners and the status page's notice | 7.2 |
 
 - Green and red appear **only** as "above / below the course average" (GPA difference). Seat status never uses them.
 - Every coloured state also has words: "+0.12" with "above the course average" for screen readers, "Open",
@@ -136,7 +134,7 @@ can't creep back in. Classes to use:
 | --- | --- |
 | Text | `text-ink`, `text-heading`, `text-muted`, `text-action`, `text-up`, `text-down` |
 | Surfaces | `bg-white`, `bg-panel`, `bg-navy` (site header), `bg-action-tint` (selected / hover) |
-| Seat status | `bg-open-bg text-open`, `bg-restricted-bg text-restricted`, `bg-closed-bg text-closed` (only via `<SeatStatus>`) |
+| Warnings | `bg-restricted-bg text-restricted` (status banners) |
 | Grades | `bg-grade-a`, `bg-grade-b`, `bg-grade-c`, `bg-grade-df` (only via `<GradeBar>`) |
 | Type | `text-sm` 14, `text-base` 16, `text-lg` 19, `text-xl` 24, `text-2xl` 32; `font-display` (Source Sans 3, used bold for headings); `tnum` for numbers |
 | Radius | `rounded` (4px), `rounded-full` for dots |
@@ -150,7 +148,6 @@ can't creep back in. Classes to use:
 | `Info` | (i) button with a popover for a number's source, term range and sample size; hover, focus or tap |
 | `Stat` | One labelled number with optional sub-line and source (`<dl>` item) |
 | `Badge` | Neutral chip: gen-ed code, credit hours, "Limited data", "special" |
-| `SeatStatus` | Open / Restricted / Closed badge: own colours, a dot and the word |
 | `Delta` | ± difference from the course average in green/red, with "above/below the course average" for screen readers |
 | `SectionHeader` | h2/h3 with actions on the right and a one-line lead |
 | `DataRow` | Label/value row inside a `<dl>` |

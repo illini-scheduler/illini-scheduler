@@ -9,7 +9,7 @@ afterEach(() => setBuildings(null));
 
 let crn = 1;
 const lec = (d: number, s: number, b: string): Section => ({
-  crn: String(crn++), code: `L${crn}`, type: "LEC", type_name: "", component: "primary", group: "*", part: "1", status: "", status_code: "A", credits: "",
+  crn: String(crn++), code: `L${crn}`, type: "LEC", type_name: "", component: "primary", group: "*", part: "1", status_code: "A", credits: "",
   title: "", text: "", instructors: [], instructors_raw: [], special: "", meetings: [{ d, s, e: s + 50, b, r: "1" }],
 });
 const input = (n: string, sections: Section[]): CourseInput => {
@@ -17,7 +17,7 @@ const input = (n: string, sections: Section[]): CourseInput => {
     subject: "X", number: n, title: "t", subject_name: "", credits: "3 hours.", credit_range: [3, 3], description: "", prereq: "", section_info: "",
     schedule_info: "", latest_term: "2027-sp", geneds: { codes: [], categories: [] }, gpa: null, pattern: null, history: [], instructors: {}, changes: [],
     biggest_change: null, exam_course: null, notes: [],
-    terms: { "2027-sp": { label: "", checked_at: "", source: "", status_known: false, n_primary: 0, n_open: null, sections } },
+    terms: { "2027-sp": { label: "", checked_at: "", source: "", n_primary: 0, sections } },
   } as unknown as Course;
   return { key: `X ${n}`, course, credits: 3, locked: [] };
 };

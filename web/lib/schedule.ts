@@ -82,11 +82,6 @@ export type LunchWindow = { from: number; to: number; min: number };
 /** The student's lunch window. */
 export const lunchOf = (p: Pick<Prefs, "lunchFrom" | "lunchTo" | "lunchMin">): LunchWindow => ({ from: p.lunchFrom, to: p.lunchTo, min: p.lunchMin });
 
-/** Closed at the last check (Course Explorer's status; "Open (Restricted)" isn't closed). */
-function isClosed(s: Section): boolean {
-  return /closed/i.test(s.status);
-}
-
 export type Schedule = { bundles: Bundle[]; score: number; stats: ScheduleStats };
 
 export type ScheduleStats = {
@@ -236,16 +231,11 @@ function prepareBundles(input: CourseInput, term: string, prefs: Prefs): Bundle[
   return [...byKey.values()];
 }
 
-/** 1 when none of the bundle's sections was Closed at the last check. */
-export function bundleOpen(b: Pick<Bundle, "sections">): number {
-  return b.sections.some(isClosed) ? 0 : 1;
-}
-
 /** How good one course's section choice is on its own: decides which of several same-time sections represents them
  * (so with Best professor on, the better professor's section is the one shown) and the order the search tries them. */
 function bundleValue(b: Bundle, prefs: Prefs): number {
   return (
-    prefs.weights.gpa * ((b.gpa ?? 3) - 2) / 2 + prefs.weights.rmp * (((b.rmp ?? 3) - 1) / 4) + prefs.weights.prof * profValue(b.prof) + (prefs.weights.open + 0.01) * bundleOpen(b)
+    prefs.weights.gpa * ((b.gpa ?? 3) - 2) / 2 + prefs.weights.rmp * (((b.rmp ?? 3) - 1) / 4) + prefs.weights.prof * profValue(b.prof)
   );
 }
 
@@ -353,12 +343,10 @@ export function scoreSchedule(st: ScheduleStats, bundles: Bundle[], prefs: Prefs
   const daysOff = st.daysOff.length / 5;
   const compact = 1 - Math.min(st.gapMinutes / 900, 1);
   const walking = 1 - Math.min(st.backToBackFar / 3, 1);
-  const open = bundles.length ? bundles.reduce((a, b) => a + bundleOpen(b), 0) / bundles.length : 1;
   const profs = bundles.map((b) => b.prof).filter((p): p is NonNullable<Bundle["prof"]> => p !== null);
   const prof = profs.length ? profs.reduce((a, p) => a + p.score, 0) / profs.length / 100 : 0.5;
   return (
-    w.gpa * gpa + w.rmp * rmp + w.early * (1 - earlyDays / 5) + w.late * (1 - lateDays / 5) + w.daysOff * daysOff + w.compact * compact + w.walking * walking + w.open * open +
-    w.prof * prof
+    w.gpa * gpa + w.rmp * rmp + w.early * (1 - earlyDays / 5) + w.late * (1 - lateDays / 5) + w.daysOff * daysOff + w.compact * compact + w.walking * walking + w.prof * prof
   );
 }
 
@@ -380,7 +368,7 @@ export function hasLunch(meetings: Pick<Mtg, "d" | "s" | "e">[], win: LunchWindo
 
 const popcount5 = (x: number) => [1, 2, 4, 8, 16].filter((b) => x & b).length;
 
-type Node = { b: Bundle; timed: Mtg[]; days: number; early: number; late: number; open: number };
+type Node = { b: Bundle; timed: Mtg[]; days: number; early: number; late: number };
 
 
 /**
@@ -408,7 +396,7 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
           if (m.s! < prefs.softEarly) early |= m.d;
           if (m.e! > prefs.softLate) late |= m.d;
         }
-        return { b, timed, days, early, late, open: bundleOpen(b) };
+        return { b, timed, days, early, late };
       })
       .sort((x, y) => bundleValue(y.b, prefs) - bundleValue(x.b, prefs) || popcount5(x.days) - popcount5(y.days)),
   );
@@ -420,8 +408,6 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
   const mustDays = levels.map((l) => l.reduce((acc, n) => acc & n.days, 31));
   const mustEarly = levels.map((l) => l.reduce((acc, n) => acc & n.early, 31));
   const mustLate = levels.map((l) => l.reduce((acc, n) => acc & n.late, 31));
-  const maxOpen = levels.map((l) => Math.max(...l.map((n) => n.open)));
-  const nLevels = levels.length;
   // pair[i][j][a * |Lj| + b] = -1 if bundle a (level i) conflicts with bundle b (level j), else # rushed walks
   const pair: Int8Array[][] = levels.map(() => []);
   for (let i = 0; i < levels.length; i++)
@@ -453,12 +439,11 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
   let truncated = false;
   const chosen: Node[] = [];
 
-  const bound = (depth: number, days: number, early: number, late: number, open: number, far: number, gW: number, gS: number, rN: number, rS: number, pN: number, pS: number) => {
+  const bound = (depth: number, days: number, early: number, late: number, far: number, gW: number, gS: number, rN: number, rS: number, pN: number, pS: number) => {
     for (let i = depth; i < levels.length; i++) {
       days |= mustDays[i];
       early |= mustEarly[i];
       late |= mustLate[i];
-      open += maxOpen[i];
       if (maxG[i] >= 0) {
         gW += credits[i];
         gS += credits[i] * maxG[i];
@@ -476,11 +461,11 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
     for (let i = depth; i < levels.length; i++) if (maxP[i] >= 0) prof = Math.max(prof, maxP[i] / 100);
     return (
       w.gpa * gpa + w.rmp * rmp + w.early * (1 - popcount5(early) / 5) + w.late * (1 - popcount5(late) / 5) + w.daysOff * ((5 - popcount5(days)) / 5) + w.compact +
-      w.walking * (1 - Math.min(far / 3, 1)) + w.open * (nLevels ? open / nLevels : 1) + w.prof * prof
+      w.walking * (1 - Math.min(far / 3, 1)) + w.prof * prof
     );
   };
 
-  const rec = (i: number, days: number, early: number, late: number, open: number, far: number, gW: number, gS: number, rN: number, rS: number, pN: number, pS: number) => {
+  const rec = (i: number, days: number, early: number, late: number, far: number, gW: number, gS: number, rN: number, rS: number, pN: number, pS: number) => {
     if (truncated || (firstOnly && total)) return;
     if (++nodes % 2048 === 0 && Date.now() - t0 > budgetMs) {
       truncated = true;
@@ -506,7 +491,7 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
       const prof = pN ? pS / pN / 100 : 0.5;
       const score =
         w.gpa * gpa + w.rmp * rmp + w.early * (1 - popcount5(early) / 5) + w.late * (1 - popcount5(late) / 5) + w.daysOff * ((5 - popcount5(days)) / 5) +
-        w.compact * (1 - Math.min(gap / 900, 1)) + w.walking * (1 - Math.min(far / 3, 1)) + w.open * (nLevels ? open / nLevels : 1) + w.prof * prof;
+        w.compact * (1 - Math.min(gap / 900, 1)) + w.walking * (1 - Math.min(far / 3, 1)) + w.prof * prof;
       if (best.length < limit || score > worst) {
         const bundles = chosen.map((n) => n.b);
         const sched = { bundles, score, stats: scheduleStats(bundles, credits) };
@@ -532,16 +517,16 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
       const nrN = rN + (r !== null ? 1 : 0), nrS = rS + (r ?? 0);
       const p = n.b.prof;
       const npN = pN + (p ? 1 : 0), npS = pS + (p ? p.score : 0);
-      if (best.length >= limit && bound(i + 1, days | n.days, early | n.early, late | n.late, open + n.open, far + addFar, ngW, ngS, nrN, nrS, npN, npS) <= worst + 1e-9) continue;
+      if (best.length >= limit && bound(i + 1, days | n.days, early | n.early, late | n.late, far + addFar, ngW, ngS, nrN, nrS, npN, npS) <= worst + 1e-9) continue;
       chosen.push(n);
       idx.push(b);
-      rec(i + 1, days | n.days, early | n.early, late | n.late, open + n.open, far + addFar, ngW, ngS, nrN, nrS, npN, npS);
+      rec(i + 1, days | n.days, early | n.early, late | n.late, far + addFar, ngW, ngS, nrN, nrS, npN, npS);
       chosen.pop();
       idx.pop();
       if (truncated || (firstOnly && total)) return;
     }
   };
-  if (levels.length) rec(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  if (levels.length) rec(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   const order = new Map(inputs.map((x, i) => [x.key, i]));
   for (const s of best) s.bundles.sort((a, b) => (order.get(a.course) ?? 0) - (order.get(b.course) ?? 0));
   return { schedules: best, total, truncated, emptyCourses, ms: Date.now() - t0 };
@@ -669,15 +654,14 @@ export function summaryLine(st: ScheduleStats, fmt: (m: number | null) => string
 // ---------------------------------------------------------------------------------------------------------
 
 /**
- * `restriction` (#81) words a section's restriction for this student: a string to show, null for nothing to say,
- * undefined to fall back to the plain "is Restricted" line.
+ * `restriction` (#81) words a section's restriction for this student: a string to show, or null for nothing to say.
  */
 export function warnings(
   inputs: CourseInput[],
   term: string,
   schedule: Schedule | null,
   termLabel: string,
-  restriction?: (course: string, s: Section) => string | null | undefined,
+  restriction?: (course: string, s: Section) => string | null,
 ): string[] {
   const out: string[] = [];
   for (const inp of inputs) {
@@ -688,11 +672,8 @@ export function warnings(
   if (schedule) {
     for (const b of schedule.bundles)
       for (const s of b.sections) {
-        if (/closed/i.test(s.status)) out.push(`${b.course} ${s.code} (CRN ${s.crn}) was Closed at the last snapshot.`);
         const note = restriction?.(b.course, s);
         if (note) out.push(note);
-        else if (note === undefined && /restricted/i.test(s.status) && !/closed/i.test(s.status))
-          out.push(`${b.course} ${s.code} (CRN ${s.crn}) is Restricted: check who can register.`);
       }
     out.push(...examConflicts(schedule).map((c) => c.text));
   }

@@ -101,13 +101,13 @@ describe("search_courses", () => {
 });
 
 describe("get_course", () => {
-  it("shows next term's sections with CRNs, times, seats and restrictions", () => {
+  it("shows next term's sections with CRNs, times and restrictions", () => {
     const c = getCourse(cs124, meta, SITE);
     expect(c.term).toBe("Spring 2027");
     expect(c.sections_total).toBe(cs124.terms["2027-sp"].sections.length);
     expect(c.sections.every((s) => /^\d{5}$/.test(s.crn))).toBe(true);
     const al1 = c.sections.find((s) => s.section === "AL1")!;
-    expect(al1).toMatchObject({ crn: "71571", seats: "CrossListOpen (Restricted)", instructors: ["Colleen Lewis"] });
+    expect(al1).toMatchObject({ crn: "71571", instructors: ["Colleen Lewis"] });
     expect(al1.restrictions).toEqual(["Restricted to Undergrad - Urbana-Champaign.", "Restricted to CS and blended CS majors students."]);
     const dis = c.sections.find((s) => s.section === "AYF")!;
     expect(dis).toMatchObject({ taken_with_a_lecture: true, link_group: "A" });

@@ -9,7 +9,7 @@ import { courseInput, type InputContext } from "../../web/lib/inputs";
 import { prefsFromParams, prefsToParams, PRESETS, timeRulesSummary } from "../../web/lib/prefs";
 import { rankCourse } from "../../web/lib/rank";
 import { NOBODY, parseRestrictions } from "../../web/lib/restrictions";
-import { bundleOpen, clashingPairs, DEFAULT_PREFS, explainEmpty, generate, locksToBlame, summaryLine, warnings, type Prefs, type Schedule } from "../../web/lib/schedule";
+import { clashingPairs, DEFAULT_PREFS, explainEmpty, generate, locksToBlame, summaryLine, warnings, type Prefs, type Schedule } from "../../web/lib/schedule";
 import { DEFAULT_WEIGHTS } from "../../web/lib/score";
 import { search } from "../../web/lib/search";
 import { termDates } from "../../web/lib/terms";
@@ -156,7 +156,7 @@ export function pickTerm(course: Course, meta: Meta, asked?: string): string | n
   return [meta.next_term, meta.current_term].find((t) => have.includes(t)) ?? have.sort().at(-1) ?? null;
 }
 
-function section(s: Section, course: Course, statusKnown: boolean) {
+function section(s: Section, course: Course) {
   const restrictions = parseRestrictions(s.text).map((c) => c.text);
   return {
     crn: s.crn,
@@ -171,7 +171,6 @@ function section(s: Section, course: Course, statusKnown: boolean) {
       where: [m.b, m.r].filter(Boolean).join(" ") || null,
     })),
     instructors: s.instructors.map((k, i) => course.instructors[k]?.name ?? s.instructors_raw[i] ?? k),
-    seats: statusKnown ? s.status || "unknown" : "not tracked",
     ...(s.status_code === "P" ? { pending: true } : {}),
     ...(restrictions.length ? { restrictions } : {}),
     ...(s.special ? { special: s.special } : {}),
@@ -216,12 +215,10 @@ export function getCourse(course: Course, meta: Meta, site: string, a: CourseArg
     term: term ? termLabel(term) : null,
     ...(a.term && !term ? { warning: `No sections for ${termLabel(a.term)}. Terms in the data: ${Object.keys(course.terms).map(termLabel).join(", ") || "none"}.` } : {}),
     other_terms: Object.keys(course.terms).filter((t) => t !== term).map((t) => ({ id: t, label: termLabel(t) })),
-    seat_status_checked_at: block?.status_known ? block.checked_at : null,
     lectures: block?.n_primary ?? 0,
-    open_lectures: block?.n_open ?? null,
     sections_shown: Math.min(max, wanted.length),
     sections_total: all.length,
-    sections: wanted.slice(0, max).map((s) => section(s, course, Boolean(block?.status_known))),
+    sections: wanted.slice(0, max).map((s) => section(s, course)),
     instructors: people.map(({ p, now }) => ({
       name: p.name,
       ...(term ? { teaching_this_term: now } : {}),
@@ -453,7 +450,7 @@ function scheduleLink(site: string, term: string, items: CartItem[], prefs: Pref
   return `${site}/schedule/#${u}`;
 }
 
-function scheduleSection(course: Course, b: Schedule["bundles"][number], s: Section, statusKnown: boolean) {
+function scheduleSection(course: Course, b: Schedule["bundles"][number], s: Section) {
   const prof = b.prof && s.component === "primary" && s.instructors.includes(b.prof.key) ? b.prof : null;
   return {
     course: b.course,
@@ -466,7 +463,6 @@ function scheduleSection(course: Course, b: Schedule["bundles"][number], s: Sect
       where: [m.b, m.r].filter(Boolean).join(" ") || null,
     })),
     instructors: s.instructors.map((k, i) => course.instructors[k]?.name ?? s.instructors_raw[i] ?? k),
-    seats: statusKnown ? s.status || "unknown" : "not tracked",
     ...(prof ? { professor_best_pick_score: prof.score } : {}),
   };
 }
@@ -524,13 +520,12 @@ export function buildSchedules(found: Loaded[], missing: string[], meta: Meta, s
       last_class_ends: s.stats.latest === null ? null : fmtTime(s.stats.latest),
       gaps_minutes_a_week: s.stats.gapMinutes,
       rushed_walks: s.stats.backToBackFar,
-      open_now: `${s.bundles.filter((b) => bundleOpen(b)).length} of ${s.bundles.length}`,
       finals: finalsSummary(s),
       ...(examConflicts(s).some((c) => c.kind !== "exactly-24h") ? { exam_conflict: true } : {}),
       crns: s.bundles.flatMap((b) => b.crns),
       sections: s.bundles.flatMap((b) => {
         const inp = inputs.find((x) => x.key === b.course)!;
-        return b.sections.map((x) => scheduleSection(inp.course, b, x, Boolean(inp.course.terms[term]?.status_known)));
+        return b.sections.map((x) => scheduleSection(inp.course, b, x));
       }),
       ...(notes.length ? { warnings: notes } : {}),
       open_on_site: scheduleLink(site, term, items, prefs, i),

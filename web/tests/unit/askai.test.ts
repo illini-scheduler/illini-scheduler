@@ -5,7 +5,7 @@ import type { Course, Section } from "@/lib/types";
 
 // "Ask your AI" (#103): the text a student copies, for a sample course and a sample schedule.
 const sec = (crn: string, code: string, component: string, d: number, s: number, who: string[]): Section => ({
-  crn, code, type: component === "primary" ? "LEC" : component, type_name: "", component, group: "*", part: "1", status: "Open", status_code: "A",
+  crn, code, type: component === "primary" ? "LEC" : component, type_name: "", component, group: "*", part: "1", status_code: "A",
   credits: "", title: "", text: "", instructors: who, instructors_raw: who, special: "", meetings: [{ d, s, e: s + 50, b: "Siebel Center", r: "1404" }],
 });
 const COURSE = {

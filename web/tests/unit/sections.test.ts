@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { groupSections, normCourse, professorsFor, profDomId, tally } from "@/lib/sections";
+import { groupSections, normCourse, professorsFor, profDomId } from "@/lib/sections";
 import type { Course, Instructor, Section } from "@/lib/types";
 
-function sec(crn: string, code: string, component: string, group: string, instructors: string[] = [], status = ""): Section {
+function sec(crn: string, code: string, component: string, group: string, instructors: string[] = []): Section {
   return {
     crn, code, type: component === "primary" ? "LEC" : component, type_name: component === "primary" ? "Lecture" : "Discussion", component, group,
-    part: "1", status, status_code: "A", credits: "", title: "", text: "", meetings: [], instructors, instructors_raw: instructors, special: "",
+    part: "1", status_code: "A", credits: "", title: "", text: "", meetings: [], instructors, instructors_raw: instructors, special: "",
   };
 }
 
@@ -34,7 +34,7 @@ describe("professors for a term", () => {
   const course = {
     subject: "CS", number: "124",
     instructors: { "lee|a": ins("Ann Lee"), "ta|b": ins("Bo Ta", false), "old|c": ins("Cy Old") },
-    terms: { "2027-sp": { sections: [sec("1", "AL1", "primary", "A", ["lee|a"], "Open"), sec("2", "AL2", "primary", "A", ["lee|a"], "Closed"), sec("3", "AD1", "DIS", "A", ["ta|b"], "Open")] } },
+    terms: { "2027-sp": { sections: [sec("1", "AL1", "primary", "A", ["lee|a"]), sec("2", "AL2", "primary", "A", ["lee|a"]), sec("3", "AD1", "DIS", "A", ["ta|b"])] } },
   } as unknown as Course;
 
   it("lecturers first, discussion leaders apart, past professors only with grade history", () => {
@@ -43,12 +43,6 @@ describe("professors for a term", () => {
     expect(r.assistants.map((p) => p.key)).toEqual(["ta|b"]);
     expect(r.past.map((p) => p.key)).toEqual(["old|c"]);
     expect(r.profs[0].lectures).toBe(2);
-    expect(r.profs[0].tally).toEqual({ total: 2, open: 1, restricted: 0, closed: 1, known: true });
-  });
-
-  it("tally counts Open (Restricted) as open and knows when status isn't published", () => {
-    expect(tally([sec("1", "A", "primary", "A", [], "Open (Restricted)")])).toMatchObject({ open: 1, restricted: 1 });
-    expect(tally([sec("1", "A", "primary", "A")]).known).toBe(false);
   });
 });
 
