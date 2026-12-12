@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { decodeCart, encodeCart, onCartChange, parseAt, readCart, writeCart, type CartItem } from "@/lib/cart";
-import { courseHref, daysStr, fmtGpa, fmtTime, SELF_SERVICE_URL, termLabel } from "@/lib/format";
+import { courseHref, daysStr, fmtGpa, fmtTime, SELF_SERVICE_URL, termLabel, termOrder } from "@/lib/format";
 import { loadData } from "@/lib/load";
 import { fmtCredits, hourWarnings, totalHours } from "@/lib/credits";
 import { examConflicts, examDay, examTime, finalsByDay, finalsOf, finalsPending, finalsSummary, STUDENT_CODE_EXAMS } from "@/lib/finals";
@@ -46,7 +46,7 @@ import {
   type Schedule,
 } from "@/lib/schedule";
 import type { ScorePriors } from "@/lib/score";
-import { breakNames, tabTerms, termDates, type ExportedTermDates } from "@/lib/terms";
+import { breakNames, openTerms, tabTerms, termDates, type ExportedTermDates } from "@/lib/terms";
 import { useWeights } from "@/lib/weights";
 import { scheduleSummary } from "@/lib/askai";
 import { setBuildings, type Point } from "@/lib/walk";
@@ -66,6 +66,7 @@ import WeekCalendar, { COURSE_COLORS } from "./WeekCalendar";
 type MetaLite = {
   next_term: string;
   current_term: string;
+  open_terms?: string[];
   rmpAvailable: boolean;
   rmpPrior?: number | null;
   scorePriors?: ScorePriors | null;
@@ -173,6 +174,8 @@ function Panel({ title, summary, open, onToggle, children, testId }: { title: st
 export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [term, setTerm] = useState(meta.next_term);
+  const termOptions = useMemo(() => openTerms(meta), [meta]);
+  const [termNote, setTermNote] = useState<string | null>(null); // a link's term that isn't open: we open next_term
   const [courses, setCourses] = useState<Record<string, Course>>({});
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
@@ -207,7 +210,15 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   useEffect(() => {
     const params = readLinkState(window.location);
     const t = params.get("t");
-    if (t && /^\d{4}-(sp|su|fa|wi)$/.test(t)) setTerm(t);
+    if (t && /^\d{4}-(sp|su|fa|wi)$/.test(t)) {
+      if (termOptions.includes(t)) setTerm(t);
+      else
+        setTermNote(
+          termOrder(t) < termOrder(meta.next_term)
+            ? `${termLabel(t)} has ended, so this opens in ${termLabel(meta.next_term)}. Your courses are still here.`
+            : `${termLabel(t)} isn't out yet, so this opens in ${termLabel(meta.next_term)}. Your courses are still here.`,
+        );
+    }
     const linkRules = hasPrefParams(params) ? params.toString() : null;
     if (params.has("c")) {
       const fromUrl = decodeCart(params.get("c"));
@@ -245,7 +256,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
       offCart();
       offPlans();
     };
-  }, []);
+  }, [meta.next_term, termOptions]); // once: meta comes from the build
 
   // Keep the URL shareable (courses + term + rules + which schedule + the plan's name) and remember rules locally.
   const written = useRef<string | null>(null);
@@ -454,7 +465,6 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setPrefs((p) => ({ ...p, [k]: v }));
   const setW = (k: W, v: number) => setPrefs((p) => ({ ...p, weights: { ...p.weights, [k]: v } }));
   const dates = termDates(term, meta.termDates);
-  const termOptions = [meta.next_term, meta.current_term].filter((t, i, a) => a.indexOf(t) === i);
   const missing = result ? result.emptyCourses.map((k) => ({ key: k, why: explainEmpty(inputs.find((x) => x.key === k)!, term, prefs) })) : [];
   const clashes = result && !result.schedules.length ? clashingPairs(inputs, term, prefs) : [];
   const lockedCourses = inputs.filter((i) => i.locked.some((crn) => i.course.terms[term]?.sections.some((s) => s.crn === crn))).map((i) => i.key);
@@ -664,7 +674,7 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                   </option>
                 ))}
                 {tabTerms(meta.current_term)
-                  .filter((t) => !termOptions.includes(t))
+                  .filter((t) => termOrder(t) > termOrder(termOptions[termOptions.length - 1]))
                   .map((t) => (
                     <option key={t} value={t} disabled>
                       {termLabel(t)} (not out yet)
@@ -672,6 +682,12 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
                   ))}
               </select>
             </div>
+            {termNote && (
+              <p className="flex items-start gap-2" role="status">
+                <Icon name="alert" className="mt-1" />
+                {termNote}
+              </p>
+            )}
             <SearchBox
               nextTerm={meta.next_term}
               withCart
