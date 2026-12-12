@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { decodeCart, encodeCart, onCartChange, parseAt, readCart, writeCart, type CartItem } from "@/lib/cart";
-import { courseHref, dataUrl, daysStr, fmtGpa, fmtTime, SELF_SERVICE_URL, termLabel } from "@/lib/format";
+import { courseHref, daysStr, fmtGpa, fmtTime, SELF_SERVICE_URL, termLabel } from "@/lib/format";
+import { loadData } from "@/lib/load";
 import { fmtCredits, hourWarnings, totalHours } from "@/lib/credits";
 import { examConflicts, examDay, examTime, finalsByDay, finalsOf, finalsPending, finalsSummary, STUDENT_CODE_EXAMS } from "@/lib/finals";
 import { backupsFor, type Backup, type SectionBackups } from "@/lib/backups";
@@ -48,7 +49,7 @@ import type { ScorePriors } from "@/lib/score";
 import { breakNames, tabTerms, termDates, type ExportedTermDates } from "@/lib/terms";
 import { useWeights } from "@/lib/weights";
 import { scheduleSummary } from "@/lib/askai";
-import { setBuildings } from "@/lib/walk";
+import { setBuildings, type Point } from "@/lib/walk";
 import type { Course, Section } from "@/lib/types";
 import AboutYouFields from "./AboutYouFields";
 import AskAi from "./AskAi";
@@ -90,19 +91,7 @@ const LUNCH_FROM = range(600, 810); // 10:00am - 1:30pm
 const LUNCH_TO = range(720, 930); // 12:00pm - 3:30pm
 const LUNCH_LENGTHS = [30, 45, 60, 75, 90];
 
-const courseCache = new Map<string, Promise<Course>>();
-function loadCourse(s: string, n: string): Promise<Course> {
-  const k = `${s}/${n}`;
-  if (!courseCache.has(k)) {
-    const p = fetch(dataUrl(`course/${s}/${n}.json`)).then((r) => {
-      if (!r.ok) throw new Error(`${s} ${n}: HTTP ${r.status}`);
-      return r.json() as Promise<Course>;
-    });
-    p.catch(() => courseCache.delete(k));
-    courseCache.set(k, p);
-  }
-  return courseCache.get(k)!;
-}
+const loadCourse = (s: string, n: string): Promise<Course> => loadData<Course>(`course/${s}/${n}.json`);
 
 function parseHHMM(v: string): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(v);
@@ -350,9 +339,8 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
   // to campus areas.
   const buildings = useRef<Promise<void> | null>(null);
   useEffect(() => {
-    buildings.current = fetch(dataUrl("buildings.json"))
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setBuildings(d?.buildings))
+    buildings.current = loadData<{ buildings: Record<string, Point> }>("buildings.json")
+      .then((d) => setBuildings(d.buildings))
       .catch(() => setBuildings(null));
   }, []);
 

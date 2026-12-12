@@ -4,17 +4,13 @@
 // student's own account while they're signed in (lib/account.ts, D154).
 import { useEffect, useMemo, useState } from "react";
 import type { DegreeIndex } from "./degree";
-import { dataUrl } from "./format";
+import { loadData } from "./load";
 import { onMineChange, readMine } from "./mycourses";
 import { NOBODY, readAboutYou, writeAboutYou, type AboutYou } from "./restrictions";
 
 type LevelStanding = Pick<AboutYou, "level" | "standing">;
 
-let indexPromise: Promise<DegreeIndex> | null = null;
-const loadIndex = () =>
-  (indexPromise ??= fetch(dataUrl("degrees/index.json"))
-    .then((r) => (r.ok ? (r.json() as Promise<DegreeIndex>) : []))
-    .catch(() => []));
+const loadIndex = () => loadData<DegreeIndex>("degrees/index.json").catch((): DegreeIndex => []);
 
 export function useAboutYou(): { me: AboutYou; about: LevelStanding; setAbout: (k: keyof LevelStanding, v: string) => void } {
   const [about, setAboutState] = useState<LevelStanding>({ level: "", standing: "" });

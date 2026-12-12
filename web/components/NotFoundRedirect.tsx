@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
-import { basePath, dataUrl } from "@/lib/format";
+import { basePath } from "@/lib/format";
+import { loadData } from "@/lib/load";
 
 /**
  * /course/cs/124 -> /course/CS/124/ (course URLs are upper-case), and a renumbered course's old URL -> its page
@@ -16,9 +17,7 @@ export default function NotFoundRedirect() {
     // the fragment goes along: a #crn-... link, or what a link to the old address carries (#334)
     const hash = window.location.hash;
     const go = (s: string, n: string) => window.location.replace(`${bp}/course/${s}/${n}/${hash}`);
-    const renumbered: Promise<Record<string, string>> = fetch(dataUrl("renumbered.json"))
-      .then((r) => (r.ok ? r.json() : {}))
-      .catch(() => ({}));
+    const renumbered: Promise<Record<string, string>> = loadData<Record<string, string>>("renumbered.json").catch(() => ({}));
     renumbered.then((map) => {
       const to = map[`${subject} ${m[2]}`];
       if (to) go(...(to.split(" ") as [string, string]));

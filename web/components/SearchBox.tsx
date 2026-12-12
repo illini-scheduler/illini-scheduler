@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { looksLikeCrn, searchCrn, type CrnHit, type CrnIndex } from "@/lib/crn";
-import { cisUrl, courseHref, dataUrl, fmtGpa, GENED_NAMES, termLabel } from "@/lib/format";
+import { cisUrl, courseHref, fmtGpa, GENED_NAMES, termLabel } from "@/lib/format";
+import { loadData } from "@/lib/load";
 import { search, type SearchHit } from "@/lib/search";
 import { sessionText, WHERE, type SummerData, type SummerRow } from "@/lib/summer";
 import type { SearchIndex } from "@/lib/types";
@@ -15,19 +16,10 @@ import Icon from "./ui/Icon";
 const COLS: CourseCols = { gpa: true, next: true, action: true };
 const COLS_NO_CART: CourseCols = { gpa: true, next: true };
 
-function loader<T>(file: string): () => Promise<T> {
-  let cache: Promise<T> | null = null;
-  return () => {
-    if (!cache) {
-      cache = fetch(dataUrl(file)).then((r) => {
-        if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
-        return r.json() as Promise<T>;
-      });
-      cache.catch(() => (cache = null));
-    }
-    return cache;
-  };
-}
+const loader =
+  <T,>(file: string) =>
+  (): Promise<T> =>
+    loadData<T>(file);
 export const loadIndex = loader<SearchIndex>("search.json");
 const loadCrns = loader<CrnIndex>("crns.json");
 const loadSummer = loader<SummerData>("summer.json");

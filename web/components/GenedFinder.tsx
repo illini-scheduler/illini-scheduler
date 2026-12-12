@@ -17,7 +17,8 @@ import {
   type Fit,
   type SortKey,
 } from "@/lib/geneds";
-import { courseHref, dataUrl, fmtGpa, fmtInt, fmtPct, GENED_NAMES, GENED_SHORT, termLabel, termOrder } from "@/lib/format";
+import { courseHref, fmtGpa, fmtInt, fmtPct, GENED_NAMES, GENED_SHORT, termLabel, termOrder } from "@/lib/format";
+import { loadData } from "@/lib/load";
 import { loadPrefs, onPrefsChange, timeRulesSummary } from "@/lib/prefs";
 import { rankCourse } from "@/lib/rank";
 import { loadReviewSummaries, type ReviewSummary } from "@/lib/reviews";
@@ -134,11 +135,7 @@ export default function GenedFinder({
   const timed = hasTimeRules(rules) ? rules : null;
 
   useEffect(() => {
-    fetch(dataUrl("geneds.json"))
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<GenedRow[]>;
-      })
+    loadData<GenedRow[]>("geneds.json")
       .then(setRows)
       .catch((e: Error) => setError(e.message));
   }, []);

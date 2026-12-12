@@ -5,7 +5,8 @@
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
 import { noticeHidden } from "./saved";
 import { finishSignIn, SIGN_IN_PARAM, startSignIn } from "./session";
-import { basePath, dataUrl } from "./format";
+import { basePath } from "./format";
+import { loadData } from "./load";
 import { search } from "./search";
 import { parseRestrictions } from "./restrictions";
 import { normCourse } from "./sections";
@@ -503,19 +504,8 @@ export function rmpReviewsFor(rmp: Rmp | null, course: Pick<Course, "subject" | 
   return mine.length ? { reviews: mine, others: false } : { reviews: list, others: list.length > 0 };
 }
 
-const courseFiles = new Map<string, Promise<Course | null>>();
 /** A course's file (data/course/CS/124.json), fetched once per page; null when it can't be read. */
-export function loadCourse(s: string, n: string): Promise<Course | null> {
-  const k = `${s}/${n}`;
-  let p = courseFiles.get(k);
-  if (!p) {
-    p = fetch(dataUrl(`course/${k}.json`))
-      .then((r) => (r.ok ? (r.json() as Promise<Course>) : null))
-      .catch(() => null);
-    courseFiles.set(k, p);
-  }
-  return p;
-}
+export const loadCourse = (s: string, n: string): Promise<Course | null> => loadData<Course>(`course/${s}/${n}.json`).catch(() => null);
 
 /** What the site sends to POST /v1/reviews: the answers and the professor's key. Who wrote it comes from the sign-in. */
 export type ReviewPost = {
