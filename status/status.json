@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-12T19:30:11Z",
+  "updated_at": "2026-12-12T21:04:13Z",
   "banner": null,
   "components": [
     {
@@ -38,6 +38,11 @@
       "auto": "deploys-failing",
       "quiet": true,
       "updates": [
+        {
+          "at": "2026-12-12T21:04:13Z",
+          "status": "identified",
+          "text": "The deploy's checks need one more package installed since a code check was added. The site still works on its previous version; the fix is on its way, and the next deploy brings it up to date."
+        },
         {
           "at": "2026-12-12T19:30:11Z",
           "status": "investigating",
