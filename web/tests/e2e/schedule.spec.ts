@@ -154,6 +154,9 @@ test("a locked section that breaks a must-have is named with the rule it breaks 
 
 test("lunch break: the window and length can be changed and go into the share link (#56)", async ({ page }) => {
   await page.goto("./schedule/?c=STAT107&t=2027-sp");
+  // the course loads and the panel above grows twice in the first second: click once it has settled
+  await expect(page.getByTestId("cart-hours")).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.getByTestId("more-options-toggle").click(); // lunch is under More options (#238)
   await page.getByLabel("Keep a lunch break").check();
   await page.getByLabel("Lunch break length").selectOption("60");
