@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { allCredits, apCredit, creditCourses, IB_LEVEL, ibCredit, isElective, isGrainger, nextTable, pickIbYear, pickYear, subOptions, testCredit, testScores, type ApSummary, type ApTable, type ApYear, type IbLevel } from "@/lib/apcredit";
 import { alsoCounts, evaluate, hoursSoFar, hydrate, needText, listedByHand, notOpenRules, options, overlapChecks, parseHours, planLinks, programCourses, rankCourse, rankTeachers, trackSlug, withTrack, type Degree, type DegreeCourse, type DegreeIndex, type Evaluation, type GroupResult, type GroupStatus, type HoursSoFar, type OverlapCheck, type Ranked } from "@/lib/degree";
-import { courseHref, dataUrl, fmtDate, fmtGpa, fmtInt, ILLINOIS_HOSTS, termLabel } from "@/lib/format";
+import { courseHref, fmtDate, fmtGpa, fmtInt, ILLINOIS_HOSTS, termLabel } from "@/lib/format";
+import { loadData } from "@/lib/load";
 import { EMPTY, MAX_MINORS, minorTick, onMineChange, pickedTrack, readMine, sameState, setTrack, STATUS_LABEL, stateFromParams, stateToParams, ticksOf, writeMine, type CourseStatus, type MyCourse, type MyState } from "@/lib/mycourses";
 import { onLinkStateChange, readLinkState, writeLinkState } from "@/lib/linkstate";
 import { COURSE_DRAG, finishTerms, isEmptyPlan, planTerms, type FinishAt } from "@/lib/plan";
@@ -54,33 +55,12 @@ function StatusBadge({ status }: { status: GroupStatus }) {
   );
 }
 
-const getJson = <T,>(path: string): Promise<T> =>
-  fetch(dataUrl(path)).then((r) => {
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return r.json() as Promise<T>;
-  });
-
-// Gen-ed courses are the same for every program: one shared file, loaded once.
-let genedCache: Promise<Record<string, DegreeCourse>> | null = null;
-const loadDegree = (id: string): Promise<Degree> => {
-  if (!genedCache) {
-    genedCache = getJson<Record<string, DegreeCourse>>("degrees/gened-courses.json");
-    genedCache.catch(() => (genedCache = null));
-  }
-  return Promise.all([getJson<Degree>(`degrees/${id}.json`), genedCache]).then(([deg, gened]) => hydrate(deg, gened));
-};
+// Gen-ed courses are the same for every program: one shared file.
+const loadDegree = (id: string): Promise<Degree> =>
+  Promise.all([loadData<Degree>(`degrees/${id}.json`), loadData<Record<string, DegreeCourse>>("degrees/gened-courses.json")]).then(([deg, gened]) => hydrate(deg, gened));
 
 // CITL's AP, IB and ACT/SAT credit tables (pipeline/ap_credit.py), one small file each with every entering year.
-const tableCache = new Map<string, Promise<ApTable>>();
-const loadTable = (file: "ap-credit.json" | "ib-credit.json" | "test-credit.json"): Promise<ApTable> => {
-  let p = tableCache.get(file);
-  if (!p) {
-    p = getJson<ApTable>(file);
-    tableCache.set(file, p);
-    p.catch(() => tableCache.delete(file));
-  }
-  return p;
-};
+const loadTable = (file: "ap-credit.json" | "ib-credit.json" | "test-credit.json"): Promise<ApTable> => loadData<ApTable>(file);
 
 /** "AP", "IB and ACT/SAT", "AP, IB and ACT/SAT": the kinds named, in that order ("AP" when none is). */
 function kindList(ap: unknown, ib: unknown, test: unknown): string {

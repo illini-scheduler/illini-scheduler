@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Course } from "@/lib/types";
-import { dataUrl, fmtGpa, fmtInt, termLabel, termOrder, termRange } from "@/lib/format";
+import { fmtGpa, fmtInt, termLabel, termOrder, termRange } from "@/lib/format";
+import { loadData } from "@/lib/load";
 import { professorsFor, profDomId } from "@/lib/sections";
 import { tabTerms } from "@/lib/terms";
 import { rankProfs } from "@/lib/rank";
@@ -62,11 +63,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   const hashRead = useRef(false);
 
   useEffect(() => {
-    fetch(dataUrl(`course/${subject}/${number}.json`))
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<Course>;
-      })
+    loadData<Course>(`course/${subject}/${number}.json`)
       .then((c) => {
         setCourse(c);
         const terms = Object.keys(c.terms);

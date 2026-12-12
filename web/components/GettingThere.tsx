@@ -17,7 +17,8 @@ import {
   type Ride,
   type Transit,
 } from "@/lib/commute";
-import { dataUrl, fmtTime } from "@/lib/format";
+import { fmtTime } from "@/lib/format";
+import { loadData } from "@/lib/load";
 import type { Schedule } from "@/lib/schedule";
 import type { TermDates } from "@/lib/terms";
 import BestBus from "./BestBus";
@@ -37,18 +38,12 @@ const DAYS: [number, string][] = [
 ];
 
 type Loaded = { transit: Transit | null; buildings: BuildingMap };
-let loading: Promise<Loaded> | null = null;
-
 function load(): Promise<Loaded> {
-  const get = <T,>(f: string) =>
-    fetch(dataUrl(f))
-      .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
-      .catch(() => null);
-  loading ??= Promise.all([get<Transit>("transit.json"), get<{ buildings: BuildingMap }>("buildings.json")]).then(([t, b]) => ({
+  const get = <T,>(f: string) => loadData<T>(f).catch(() => null);
+  return Promise.all([get<Transit>("transit.json"), get<{ buildings: BuildingMap }>("buildings.json")]).then(([t, b]) => ({
     transit: t,
     buildings: b?.buildings ?? {},
   }));
-  return loading;
 }
 
 function fmtDate(iso: string | null): string {

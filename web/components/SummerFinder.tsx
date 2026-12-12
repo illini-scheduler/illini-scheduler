@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { GENED_GROUPS } from "@/lib/geneds";
-import { cisUrl, courseHref, dataUrl, fmtGpa, GENED_NAMES, GENED_SHORT } from "@/lib/format";
+import { cisUrl, courseHref, fmtGpa, GENED_NAMES, GENED_SHORT } from "@/lib/format";
+import { loadData } from "@/lib/load";
 import { DEFAULT_SUMMER, filterSummer, SESSION_LABEL, SESSION_SHORT, summerFromQuery, summerToQuery, type Season, type SummerData, type SummerFilters } from "@/lib/summer";
 import Icon from "./ui/Icon";
 
@@ -27,11 +28,7 @@ export default function SummerFinder({ season = "summer" }: { season?: Season })
     const f0 = summerFromQuery(window.location.search);
     setF(winter ? { ...f0, session: "" } : f0);
     setRestored(true);
-    fetch(dataUrl(`${season}.json`))
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<SummerData>;
-      })
+    loadData<SummerData>(`${season}.json`)
       .then(setData)
       .catch((e: Error) => setError(e.message));
   }, [season, winter]);
