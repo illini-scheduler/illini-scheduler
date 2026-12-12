@@ -18,7 +18,7 @@ import ScoreBreakdown from "./ScoreBreakdown";
 
 type Ctx = { course: Course; term: string | null; rmpStatus: string };
 
-export function rmpSearchUrl(name: string): string {
+function rmpSearchUrl(name: string): string {
   return `https://www.ratemyprofessors.com/search/professors?q=${encodeURIComponent(name + " University of Illinois")}`;
 }
 

@@ -432,7 +432,7 @@ export function renderPrereq(n: PreNode | null): string {
  * met: done; with: met if you take the listed courses in the same term; no: something's missing; unclear: it rests on
  * something the site can't check (consent, "or equivalent", standing…).
  */
-export type PreStatus = "met" | "with" | "no" | "unclear";
+type PreStatus = "met" | "with" | "no" | "unclear";
 /** `standing`: a class standing rule decides it, and the student hasn't said theirs (About you, step 1). */
 export type PreCheck = { status: PreStatus; missing: string; alongside: string[]; consent: boolean; standing: boolean };
 
@@ -440,7 +440,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const or = (xs: string[]) => (xs.length < 3 ? xs.join(" or ") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`);
 
 /** A restriction in a few words: "Junior or Senior class standing", "being in the Music department". */
-export function restrictWords(c: Clause): string {
+function restrictWords(c: Clause): string {
   switch (c.kind) {
     case "standing":
       return `${or(c.standings!.map(cap))} class standing`;

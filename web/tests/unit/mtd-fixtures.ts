@@ -16,7 +16,7 @@ const num = (no: number, n: number) => [...tag(no, 0), ...varint(n)];
 const bytes = (no: number, b: number[]) => [...tag(no, 2), ...varint(b.length), ...b];
 const str = (no: number, s: string) => bytes(no, [...new TextEncoder().encode(s)]);
 
-export type FakeStop = { stop: string; departure?: number; arrival?: number; relationship?: number };
+type FakeStop = { stop: string; departure?: number; arrival?: number; relationship?: number };
 export type FakeTrip = { id: string; route: string; stops: FakeStop[]; cancelled?: boolean; deleted?: boolean };
 
 /** The trips with a last stop added after each one's others, as MTD's feed has (it lists every stop to a trip's end). */

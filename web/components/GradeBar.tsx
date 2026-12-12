@@ -2,7 +2,7 @@ import type { Pct } from "@/lib/types";
 import { fmtPct } from "@/lib/format";
 
 // A darkest -> D/F lightest. Blues and grey only: green and red are reserved for "above / below the course average".
-export const GRADE_SEGS: { k: keyof Pct; label: string; cls: string; color: string }[] = [
+const GRADE_SEGS: { k: keyof Pct; label: string; cls: string; color: string }[] = [
   { k: "A", label: "A", cls: "bg-grade-a", color: "var(--color-grade-a)" },
   { k: "B", label: "B", cls: "bg-grade-b", color: "var(--color-grade-b)" },
   { k: "C", label: "C", cls: "bg-grade-c", color: "var(--color-grade-c)" },

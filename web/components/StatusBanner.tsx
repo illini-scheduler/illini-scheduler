@@ -15,7 +15,7 @@ const STYLE: Record<Level, string> = {
 const PREFIX: Record<Level, string> = { info: "", operational: "Fixed: ", maintenance: "Maintenance: ", warning: "", outage: "Outage: " };
 
 /** Where the banners a student hid are kept (lib/privacy.ts lists it on Your data). */
-export const HIDDEN_KEY = "illini-scheduler:banner-hidden:v1";
+const HIDDEN_KEY = "illini-scheduler:banner-hidden:v1";
 const KEEP = 20;
 
 function readHidden(): string[] {

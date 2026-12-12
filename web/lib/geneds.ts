@@ -154,7 +154,7 @@ export function genedFacts(r: GenedRow): CourseFacts {
 }
 
 /** A course's best-pick score as the gen-ed finder shows it with the default weights (lib/rank.ts), or null. */
-export function defaultScore(r: GenedRow, priors: ScorePriors | null | undefined): number | null {
+function defaultScore(r: GenedRow, priors: ScorePriors | null | undefined): number | null {
   return rankCourse(`${r.s} ${r.n}`, genedFacts(r), priors, DEFAULT_WEIGHTS).score?.score ?? null;
 }
 

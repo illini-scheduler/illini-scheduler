@@ -150,7 +150,7 @@ const tooMany = () =>
   error(429, "Too many requests: each address gets 60 a minute, and each message of a JSON-RPC batch counts as one. Wait a minute, or download the JSON files for bulk use (docs/API.md).", { "Retry-After": "60" });
 
 /** Live reads (Course Explorer, MTD) allowed per address a minute, on top of the 60 requests (#467, D149.3). */
-export const LIVE_PER_MINUTE = 10;
+const LIVE_PER_MINUTE = 10;
 const tooManyLive = () =>
   error(429, `Too many live checks: each address gets ${LIVE_PER_MINUTE} a minute. Wait a minute, or see the course in Course Explorer.`, { "Retry-After": "60" });
 

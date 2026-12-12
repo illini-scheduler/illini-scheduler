@@ -6,7 +6,7 @@ import path from "node:path";
 import { trimTrailingSlashes } from "../../web/lib/format";
 import { cachedSource, NotFound, remoteSource, SITE_URL, TTL_MS, type DataSource } from "./source";
 
-export { NotFound, SITE_URL, type DataSource } from "./source";
+export { NotFound,  type DataSource } from "./source";
 
 /** `root`: a URL (`https://.../data`) or a folder. ILLINI_SCHEDULER_DATA sets it; the live site is the default. */
 export function dataSource(

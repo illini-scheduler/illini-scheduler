@@ -5,7 +5,7 @@
 export type Level = "undergrad" | "graduate" | "professional";
 export type Standing = "freshman" | "sophomore" | "junior" | "senior" | "graduate";
 
-export type ClauseKind = "level" | "standing" | "first-time" | "college" | "major" | "department" | "grad-program" | "other";
+type ClauseKind = "level" | "standing" | "first-time" | "college" | "major" | "department" | "grad-program" | "other";
 export type Clause = { not: boolean; text: string; kind: ClauseKind; levels?: Level[]; standings?: Standing[]; names?: string[] };
 
 /** Every "Restricted to ..." and "Not intended for ..." sentence in a section's text, read into a rule. */

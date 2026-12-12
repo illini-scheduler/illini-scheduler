@@ -1,0 +1,5 @@
+{
+  "name": "illini-scheduler-repo",
+  "private": true,
+  "description": "Only so Knip (make lint) can check web/, mcp/ and api/ together; each has its own package.json and lock file"
+}

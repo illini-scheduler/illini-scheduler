@@ -114,7 +114,7 @@ export function checkSaved(body: unknown): { ok: true; data: Snapshot } | { ok: 
 }
 
 /** "hidden" once the student ticks "Don't show this again" on the notice before signing in. */
-export const NOTICE_KEY = "illini-scheduler:account-notice:v1";
+const NOTICE_KEY = "illini-scheduler:account-notice:v1";
 
 /** Whether the notice before signing in was hidden for good in this browser. */
 export function noticeHidden(): boolean {

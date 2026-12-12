@@ -34,7 +34,7 @@ const DAY = 24 * 60;
 
 export const examDay = (x: { date: string }) =>
   new Date(`${x.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-export const clock = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")}${m < 720 ? "am" : "pm"}`;
+const clock = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")}${m < 720 ? "am" : "pm"}`;
 export const examTime = (x: FinalExam) => `${clock(x.s)}–${clock(x.e)}`;
 
 /** § 3-201(a)(11) order for Registrar-scheduled exams: higher number = lower priority. Unknown types: null. */
