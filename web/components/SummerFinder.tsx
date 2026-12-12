@@ -5,6 +5,7 @@ import { GENED_GROUPS } from "@/lib/geneds";
 import { cisUrl, courseHref, fmtGpa, GENED_NAMES, GENED_SHORT } from "@/lib/format";
 import { loadData } from "@/lib/load";
 import { DEFAULT_SUMMER, filterSummer, SESSION_LABEL, SESSION_SHORT, summerFromQuery, summerToQuery, type Season, type SummerData, type SummerFilters } from "@/lib/summer";
+import AddToCart from "./AddToCart";
 import Icon from "./ui/Icon";
 
 const PAGE = 60;
@@ -16,7 +17,7 @@ const ONLINE_LABEL = { all: "Online", some: "Online or on campus", none: "On cam
 
 /** The gen-ed finder's Summer view, or with season="winter" its Winter view (#270): winter.json has the same fields, and
  * winter is one session, so the session filter and column are left out. */
-export default function SummerFinder({ season = "summer" }: { season?: Season }) {
+export default function SummerFinder({ season = "summer", openTerms = [] }: { season?: Season; openTerms?: string[] }) {
   const winter = season === "winter";
   const [data, setData] = useState<SummerData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +42,8 @@ export default function SummerFinder({ season = "summer" }: { season?: Season })
   const recent = data?.recent.length ?? 0;
   const onlineOnly = data?.courses.filter((r) => r.online === "all").length ?? 0;
   const rows = useMemo(() => (data ? filterSummer(data.courses, f, recent) : []), [data, f, recent]);
+  // the shown term is open in the builder (meta.json open_terms): each class can be added and planned there
+  const plannable = !!data?.upcoming && openTerms.includes(data.term);
   const set = <K extends keyof SummerFilters>(k: K, v: SummerFilters[K]) => {
     setF((old) => ({ ...old, [k]: v }));
     setLimit(PAGE);
@@ -156,6 +159,11 @@ export default function SummerFinder({ season = "summer" }: { season?: Season })
                 <th className={TH}>Gen-ed</th>
                 <th className={`${TH} text-right`}>GPA</th>
                 <th className={`${TH} text-right`}>{winter ? "Winters" : "Summers"}</th>
+                {plannable && (
+                  <th className={TH}>
+                    <span className="sr-only">Plan</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -181,6 +189,14 @@ export default function SummerFinder({ season = "summer" }: { season?: Season })
                   <td className={`${TD} text-right text-sm`} title={`Ran in ${r.ran} of the last ${recent} ${season}s`}>
                     {r.ran} of {recent}
                   </td>
+                  {plannable && data && (
+                    <td className={TD}>
+                      {r.page && <AddToCart subject={r.s} number={r.n} small short />}
+                      <Link href={`/schedule/?t=${data.term}`} className="mt-1 block text-sm whitespace-nowrap text-action hover:underline">
+                        Plan in {data.label}
+                      </Link>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -47,12 +47,14 @@ const TD = "border-l border-line px-2.5 py-2.5 first:border-l-0";
 
 export default function GenedFinder({
   nextTerm,
+  openTerms = [],
   summerTerm,
   winterTerm = null,
   rmpAvailable,
   priors,
 }: {
   nextTerm: string;
+  openTerms?: string[]; // terms students can plan now (meta.json open_terms): their Summer and Winter views link to the builder
   summerTerm: string | null; // the summer the Summer view shows (summer.json), null when there's none
   winterTerm?: string | null; // the coming winter the Winter view shows (winter.json, #270), null when there's none
   rmpAvailable: boolean;
@@ -208,7 +210,7 @@ export default function GenedFinder({
         )}
       </div>
       {season ? (
-        <SummerFinder key={season} season={season} />
+        <SummerFinder key={season} season={season} openTerms={openTerms} />
       ) : (
         <div className="grid grid-cols-1 gap-8 md:grid-cols-[15rem_minmax(0,1fr)]">
           <button

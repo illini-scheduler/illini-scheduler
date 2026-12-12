@@ -34,7 +34,26 @@ describe("helpers", () => {
   });
 });
 
+describe("get_course for a winter term", () => {
+  it("shows a winter term's sections when asked, and picks an open winter when the course has nothing else", () => {
+    const sp = cs124.terms["2027-sp"];
+    const winter = { ...cs124, terms: { "2027-wi": { ...sp, sections: sp.sections.slice(0, 2) } } };
+    const m = { ...meta, open_terms: ["2027-wi", "2027-sp"] };
+    const c = getCourse(winter, m, SITE, { term: "2027-wi" });
+    expect(c.term).toBe("Winter 2027");
+    expect(c.sections).toHaveLength(2);
+    expect(pickTerm(winter, m)).toBe("2027-wi");
+  });
+});
+
 describe("term_info", () => {
+  it("lists every open term, a winter with its parts of term (test dates, not the Registrar's)", () => {
+    const wi = { start: "2026-12-21", end: "2027-01-15", parts: { "1": ["2026-12-21", "2027-01-15"] as [string, string] }, breaks: [], source: "test", read_on: "2026-12-12" };
+    const t = termInfo({ ...meta, open_terms: ["2027-sp", "2027-wi"], term_dates: { ...meta.term_dates, "2027-wi": wi } }, SITE);
+    expect(t.open_terms.map((x) => x.id)).toEqual(["2027-wi", "2027-sp"]);
+    expect(t.open_terms[0].instruction).toMatchObject({ first_day: "2026-12-21", parts_of_term: [{ part: "1", from: "2026-12-21", to: "2027-01-15" }] });
+    expect(termInfo(meta, SITE).open_terms.map((x) => x.id)).toEqual([meta.current_term, meta.next_term]); // an export without open_terms
+  });
   it("names the current and next term with their dates and the build", () => {
     const t = termInfo(meta, SITE);
     expect(t.current_term.id).toBe(meta.current_term);

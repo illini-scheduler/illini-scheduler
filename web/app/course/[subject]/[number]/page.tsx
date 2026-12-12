@@ -223,6 +223,7 @@ export default async function CoursePage({ params }: Props) {
           repo_url: meta.repo_url,
           score_priors: meta.score_priors,
           published: Object.keys(meta.terms ?? {}),
+          open_terms: meta.open_terms,
           summer: summer ? { term: summer.data.upcoming ? summer.data.term : summer.data.next, line: inSummer ? summerLine(inSummer, summer.data) : null } : null,
           winter: winter && inWinter ? { term: winter.data.upcoming ? winter.data.term : winter.data.next, line: summerLine(inWinter, winter.data) } : null,
         }}
