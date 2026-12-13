@@ -451,7 +451,11 @@ and roles; the addresses stay in your file. To add or remove someone, edit the f
 private table has row-level security off. `api/test/access.test.ts` lists every API route with who it answers
 (`ROUTE_ACCESS` in `api/src/index.ts`) and checks each non-public route refuses no sign-in, an expired one and another
 domain; a new route fails it until it's listed. After each deploy, `api/scripts/access-check.mjs` asks the live project
-the same questions with only the publishable key (D149.5).
+the same questions with only the publishable key (D149.5), calling every function the migrations make in `public`.
+
+New tables, sequences and functions start closed: `20261213000001_default_privileges.sql` removes the default grants to
+`anon`, `authenticated` and `PUBLIC`, so a migration grants what it opens (D159). `access.test.sql` checks this, and
+that every security definer function sets its `search_path`.
 
 The live reads of Course Explorer and MTD are capped in the database too (`public.take_outbound`, 30 and 12 a minute
 across every instance of the function, D149.3); the API lets a read through if the database can't answer.

@@ -15,6 +15,8 @@ returns text language sql as $$
     'difficulty', 2, 'again', true, 'quality', 4, 'tags', '[]'::jsonb, 'comment', '',
     'reviewer', encode(sha256(who::bytea), 'hex')) || extra)
 $$;
+-- new functions are closed by default (D159): the helpers the service role calls are granted here
+grant execute on function pg_temp.post(text, jsonb) to service_role;
 set local role service_role;
 select is(
   pg_temp.post('r1', '{"final_format": "in_person", "platforms": ["Canvas", "PrairieLearn"], "textbook": "required"}'),

@@ -32,6 +32,10 @@ $$;
 
 select ok(not has_function_privilege('anon', 'private.forget_unused_saved()', 'execute'), 'the public key cannot run the cleanup');
 
+-- new functions are closed by default (D159): the helpers the service role calls are granted here
+grant execute on function pg_temp.h(text) to service_role;
+grant execute on function pg_temp.save_n(text, integer) to service_role;
+grant execute on function pg_temp.save_matches(text) to service_role;
 set local role service_role;
 select is(pg_temp.save_n(pg_temp.h('a'), 30), 30, '30 saves in a minute are taken');
 select is(public.save_packed(pg_temp.h('a'), 'q80='), 'too_many', 'the 31st is refused');

@@ -22,6 +22,8 @@ values
 insert into private.review_reports (review_id, reason, reporter)
 select id, 'Spam or fake', pg_temp.h('a') from private.reviews where comment = 'Someone else.';
 
+-- new functions are closed by default (D159): the helpers the service role calls are granted here
+grant execute on function pg_temp.h(text) to service_role;
 set local role service_role;
 select is(jsonb_array_length(public.my_rows(pg_temp.h('a')) -> 'reviews'), 2, 'my_rows lists the student''s two reviews');
 select is(jsonb_array_length(public.my_rows(pg_temp.h('a')) -> 'reports'), 1, 'and their one report');
@@ -65,6 +67,8 @@ create function pg_temp.post(who text, num text) returns text language sql as $$
     'subject', 'ECON', 'number', num, 'term', '2026-fa', 'hours', 5, 'major', true, 'attendance', 'required',
     'difficulty', 3, 'again', true, 'quality', 3, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', pg_temp.h(who)))
 $$;
+-- new functions are closed by default (D159): the helpers the service role calls are granted here
+grant execute on function pg_temp.post(text, text) to service_role;
 set local role service_role;
 select is(pg_temp.post('c', '300'), 'posted', 'a student with 9 deletions today can post a tenth review');
 select is(pg_temp.post('c', '301'), 'too_many', 'but not an eleventh: deletions count toward the 10 a day');
