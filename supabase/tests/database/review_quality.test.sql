@@ -23,6 +23,8 @@ returns text language sql as $$
     'attendance', 'optional', 'difficulty', 2, 'again', true, 'quality', quality, 'grade', grade,
     'course_tags', course_tags, 'tags', '[]'::jsonb, 'comment', '', 'reviewer', encode(sha256(who::bytea), 'hex')))
 $$;
+-- new functions are closed by default (D159): the helpers the service role calls are granted here
+grant execute on function pg_temp.post(text, text, int, text, jsonb, text) to service_role;
 set local role service_role;
 select is(pg_temp.post('q1', '100', 5, 'A-', '["Curved exams", "Projects"]'), 'posted', 'post_review saves quality, a grade and course tags');
 select is(

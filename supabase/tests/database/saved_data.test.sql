@@ -13,6 +13,8 @@ select ok(not has_table_privilege('authenticated', 'private.saved_data', 'select
 
 create function pg_temp.h(who text) returns text language sql as $$ select encode(sha256(who::bytea), 'hex') $$;
 
+-- new functions are closed by default (D159): the helpers the service role calls are granted here
+grant execute on function pg_temp.h(text) to service_role;
 set local role service_role;
 select is(public.my_saved(pg_temp.h('a')), null, 'nothing saved yet');
 select isnt(public.save_mine(pg_temp.h('a'), '{"illini-scheduler:plans:v1": "{}"}'::jsonb), null, 'saving answers when');

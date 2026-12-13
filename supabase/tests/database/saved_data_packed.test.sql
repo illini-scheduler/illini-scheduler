@@ -12,6 +12,9 @@ create function pg_temp.b64(n integer) returns text language sql as $$
   select replace(encode(decode(repeat('ab', n), 'hex'), 'base64'), E'\n', '')
 $$;
 
+-- new functions are closed by default (D159): the helpers the service role calls are granted here
+grant execute on function pg_temp.h(text) to service_role;
+grant execute on function pg_temp.b64(integer) to service_role;
 set local role service_role;
 select isnt(public.save_packed(pg_temp.h('a'), pg_temp.b64(100)), null, 'saving 100 bytes answers when');
 select is(public.my_saved(pg_temp.h('a')) ->> 'packed', pg_temp.b64(100), 'and reads back as the same base64, on one line');
