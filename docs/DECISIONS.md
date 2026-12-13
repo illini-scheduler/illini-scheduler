@@ -3308,3 +3308,13 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   one plans classes for a term whose classes are over. The site, the MCP server and the API read the list and name no
   term in code. The list follows publishing, not the month: when Course Explorer publishes a term isn't fixed, a term it
   hasn't published has no sections to plan with, and one it has published is one students are already planning.
+
+## New database objects start closed (2026-12-13)
+
+- **D159 Nothing new in the database is open by default.** Supabase grants the public key and signed-in browsers every
+  table, sequence and function a migration makes in `public`, and Postgres lets anyone run a new function, so each
+  migration had to revoke by hand (D149.5). `20261213000001_default_privileges.sql` turns those defaults off: a new
+  object is reachable only through an explicit `grant`. `access.test.sql` makes a table and a function and fails if
+  either is open, and fails when a security definer function doesn't fix its `search_path`. After each deploy,
+  `api/scripts/access-check.mjs` calls every function the migrations make in `public` with the public key, read from
+  the migrations rather than a list that had fallen 7 functions behind.
