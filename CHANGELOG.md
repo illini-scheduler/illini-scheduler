@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Changed
+
+- Review cards show quality, difficulty and hours a week as colored bars, each with its number, and a short line
+  under them: would take it again, for their major, attendance.
+
 ## [0.28.0] - 2026-12-14
 
 ### Changed
