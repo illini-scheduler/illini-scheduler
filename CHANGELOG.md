@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Changed
+
+- Your data and the contributors page use the full width of the screen instead of stopping two thirds across.
+- The Reviews page no longer has a separate Syllabus facts box: Write a review has the syllabus step.
+
 ## [0.27.0] - 2026-12-14
 
 ### Added
