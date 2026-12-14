@@ -11,6 +11,7 @@ import Info from "./ui/Info";
 import { filterComment } from "@/lib/wordfilter";
 import { fmtDate, termLabel } from "@/lib/format";
 import { ReviewBars, ReviewSummary, TagChips } from "./ReviewFilters";
+import ReviewDetails from "./ReviewDetails";
 import {
   ATTENDANCE,
   COURSE_TAGS,
@@ -247,6 +248,22 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
         </p>
       )}
       {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
+      {d.hours !== null && d.difficulty !== null && d.major !== null && d.attendance !== null && d.again !== null && (
+        <p className="mt-1">
+          {/* the same Details view as a posted review, with the student's own grade (#537) */}
+          <ReviewDetails
+            r={{ ...draftRun(d), subject: d.s, number: d.n, term: d.term, quality: d.quality, difficulty: d.difficulty, hours: d.hours, major: d.major, attendance: d.attendance, again: d.again, course_tags: d.courseTags, tags: d.tags, comment: d.comment, syllabus: d.syllabus }}
+            profName={d.profName}
+            grade={d.grade ? gradeLabel(d.grade) : null}
+          >
+            {onEdit && !d.posted && (
+              <button type="button" className="text-sm font-semibold text-action underline" onClick={onEdit}>
+                Edit
+              </button>
+            )}
+          </ReviewDetails>
+        </p>
+      )}
       {d.posted ? (
         <p className="mt-1 text-sm text-muted" data-testid="review-status">
           Posted {fmtDate(d.posted)}.

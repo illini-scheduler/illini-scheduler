@@ -10,6 +10,12 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- Every review has a Details button that opens everything it says: the bars, the final, midterms, assignment
+  platform, textbook, hours, attendance, what the syllabus said and the whole comment. Your own reviews also show your
+  grade there, which only you see.
+
 ## [0.29.0] - 2026-12-14
 
 ### Changed

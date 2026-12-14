@@ -5,6 +5,7 @@ import CoursePicker from "./CoursePicker";
 import ReviewForm, { DraftCard, useCourse } from "./ReviewForm";
 import { loadIndex } from "./SearchBox";
 import StudentReviews from "./course/StudentReviews";
+import ReviewDetails from "./ReviewDetails";
 import SyllabusFacts from "./course/SyllabusFacts";
 import { syllabusSummary } from "@/lib/syllabus";
 import { GradeSummary, ReviewBars, ReviewFilterBar, ReviewSummary, TagChips, useReviewFilter } from "./ReviewFilters";
@@ -327,9 +328,17 @@ export function ReturnedReport() {
  * One approved review from the public view: its quality and tags first (the course's, then the professor's), then the
  * answers and the comment. Never a grade: grades only show as totals (GradeSummary, D134).
  */
-export function PublicCard({ r, profName: named = null }: { r: PublicReview; profName?: string | null }) {
+export function PublicCard({ r, profName: named = null, title = null }: { r: PublicReview; profName?: string | null; title?: string | null }) {
   // a review taken with a teaching assistant says so where a professor's name would be (D137)
   const profName = named ?? (r.ta ? TA_LABEL : null);
+  const removal = (
+    <p className="mt-1 text-sm text-muted">
+      <a className="underline hover:text-action" href={removalMailto(r.id)} data-testid="removal-email">
+        Ask for removal
+      </a>
+      : <span className="break-all">{CONTACT_EMAIL}</span>
+    </p>
+  );
   return (
     <li className="space-y-1 rounded border border-line bg-white p-3" data-testid="public-review">
       {profName && <p className="font-semibold">{profName}</p>}
@@ -347,14 +356,15 @@ export function PublicCard({ r, profName: named = null }: { r: PublicReview; pro
       {r.comment && <p className="mt-1 border-t border-line pt-2 text-sm whitespace-pre-line">{r.comment}</p>}
       {r.term && <p className="mt-1 text-sm text-muted">Took it {termLabel(r.term)}</p>}
       <div className="flex flex-wrap items-start gap-x-4">
+        <span className="mt-1">
+          {/* everything the review says (#537) */}
+          <ReviewDetails r={r} title={title} profName={profName}>
+            {removal}
+          </ReviewDetails>
+        </span>
         <Report id={r.id} />
         {/* no sign-in or GitHub account needed: a professor can email (#394); the address shows for browsers without an email app */}
-        <p className="mt-1 text-sm text-muted">
-          <a className="underline hover:text-action" href={removalMailto(r.id)} data-testid="removal-email">
-            Ask for removal
-          </a>
-          : <span className="break-all">{CONTACT_EMAIL}</span>
-        </p>
+        {removal}
       </div>
     </li>
   );
@@ -532,7 +542,7 @@ function ProfReviews({
         {forProf.length || reviews.length ? (
           <ul className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-2" data-testid="prof-review-list">
             {forProf.map((r) => (
-              <PublicCard key={r.id} r={r} />
+              <PublicCard key={r.id} r={r} title={course.title} />
             ))}
             {shown.map((r, i) => (
               <li key={`rmp-${i}`} className="space-y-1 rounded border border-line bg-white p-3" data-testid="rmp-review">
@@ -575,7 +585,7 @@ function ProfReviews({
             {showRest && (
               <ul className="mt-1 grid grid-cols-1 gap-2 xl:grid-cols-2">
                 {rest.map((r) => (
-                  <PublicCard key={r.id} r={r} />
+                  <PublicCard key={r.id} r={r} title={course.title} />
                 ))}
               </ul>
             )}

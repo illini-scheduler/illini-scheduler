@@ -3395,3 +3395,15 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D164.1 Not from the mockup.** No posting date (the public view doesn't keep it, D101), no grade on another
   student's review (D134), no remove button on a posted review (only My reviews removes it from the browser), and the
   site's fonts and tokens.
+
+## A review's Details view (2026-12-15, #537)
+
+- **D165 Details is a dialog.** Each review card, public or your own, has Details, which opens a native `<dialog>`
+  (`web/components/ReviewDetails.tsx`) with the course's title, code and term, the professor, tags, bars and summary,
+  then Course details in two columns (`courseDetails` in `web/lib/reviews.ts`: the final, midterms, assignment
+  platform, textbook, hours, major, attendance, take again, each "Not given" when not answered), the syllabus facts and
+  the whole comment. `showModal()` keeps focus inside, Escape closes it and focus goes back to Details. At 375px it
+  fills the screen. Its contents exist only while it's open, so the page doesn't hold the card's text twice.
+- **D165.1 What it never shows.** Who wrote a posted review or when (D101), and a grade on anyone else's review (D134).
+  Your own draft shows your grade, marked "only you see this", and Edit for one not yet posted, which closes the view
+  before opening the form. A posted review keeps Report and Ask for removal on the card and Ask for removal in Details.
