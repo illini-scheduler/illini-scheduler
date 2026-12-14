@@ -3,7 +3,7 @@
 // never in localStorage. The address shown in the header is read from the token in the browser. Sign out asks the API
 // to delete the sign-in (POST /v1/me/signout), and the database deletes any sign-in older than two hours anyway.
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
-import type { DecisionResult, TeamOverview } from "./team";
+import type { DecisionResult, FactsResult, TeamOverview } from "./team";
 
 export const SESSION_KEY = "illini-scheduler:sign-in:v1";
 /** The one-time check for a sign-in this tab started (startSignIn), until Supabase sends the student back. */
@@ -147,6 +147,9 @@ export const loadTeam = (token: string, fetcher: typeof fetch = fetch) => call<T
 /** A maintainer's decision on a reported review (#458): approve, hide or delete, with a reason of 1 to 500 characters. */
 export const decideReview = (token: string, id: string, decision: string, reason: string, fetcher: typeof fetch = fetch) =>
   call<DecisionResult>("POST", `/v1/team/reviews/${encodeURIComponent(id)}/decision`, token, fetcher, [401], { decision, reason });
+/** A maintainer's decision on a review's syllabus facts (#529): approve or reject, with a reason. */
+export const decideFacts = (token: string, id: string, decision: "approve" | "reject", reason: string, fetcher: typeof fetch = fetch) =>
+  call<FactsResult>("POST", `/v1/team/reviews/${encodeURIComponent(id)}/facts`, token, fetcher, [401], { decision, reason });
 /** Delete one of the student's reviews by its id (`public_id`). */
 export const deleteMyReview = (token: string, id: string, fetcher: typeof fetch = fetch) =>
   call<{ deleted: number }>("DELETE", `/v1/me/reviews/${encodeURIComponent(id)}`, token, fetcher);

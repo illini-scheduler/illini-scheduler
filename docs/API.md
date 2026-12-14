@@ -792,6 +792,7 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | POST /v1/me/signout | Delete your sign-in at once | |
 | GET /v1/team | The contributors' page: review counts, the health checks (`health.starts`, `health.old_sign_ins`), and for a maintainer or owner the queue of reported reviews and the last 50 decisions; `role` is owner, maintainer or viewer. For a contributor's sign-in only (docs/BACKEND.md) | |
 | POST /v1/team/reviews/{id}/decision | A maintainer's or owner's decision on a reported review: body `{decision: "approve" \| "hide" \| "delete", reason}`, the reason 1 to 500 characters; answers `{result}`. 30 an hour per address (docs/BACKEND.md, Moderating reviews) | |
+| POST /v1/team/reviews/{id}/facts | A maintainer's or owner's decision on a review's syllabus facts (#529): body `{decision: "approve" \| "reject", reason}`, the reason 1 to 500 characters; answers `{result}` (`approved` or `rejected`). The review itself stays. Shares the 30 an hour with decisions (docs/BACKEND.md, Syllabus facts) | |
 | POST /mcp | The MCP server over Streamable HTTP: add `$API/mcp` to an AI app as a connector, with nothing to install. Each message of a JSON-RPC batch counts as one of the 60 requests a minute | all six |
 | GET /v1/openapi.json | The OpenAPI 3.1 description of the `/v1/` endpoints | |
 | GET /health | `{"status": "ok", "version": ...}` | |
@@ -894,7 +895,7 @@ key in the course file, like `challen|geoffrey`, or null; required when the Revi
 credit, `W` for withdrew, or null), `course_tags` (up to 5 from the page's course list), `final_format` (`in_person`, `online`, `project`,
 `presentation`, `none`, `other`, or null), `platforms` (up to 3: `Canvas`, `PrairieLearn`, `Gradescope`, `WebAssign`,
 `Blackboard`, or a typed name of 1 to 40 characters with no contact details), `textbook` (`required`, `optional`,
-`none`, or null), `tags` (up to 5 from the
+`none`, or null), `syllabus` (null, or what the syllabus said, below), `tags` (up to 5 from the
 page's professor list), `comment` (up to 1,000
 characters, with no email address or phone number, written out or not; curse words and slurs are saved starred
 out, like `sh*t`), with `Authorization: Bearer <token>` from a Supabase sign-in with an `@illinois.edu` Google account. It
@@ -904,6 +905,16 @@ one student, and 503 when reviews can't be saved. `POST /v1/reviews/{id}/report`
 reasons (`REPORT_REASONS`) and the same sign-in; reports from three different students that it's a personal attack or
 names a student or TA hide the review, and other reasons only queue it for a maintainer. It answers 429 with
 `Retry-After: 86400` past 10 reports a day from one student (D149.4).
+
+`syllabus` (#529, DECISIONS D162) holds only answers, never syllabus text or a file: `weights` (up to 12 of `{part, pct,
+drop}`: `part` from Midterm exams, Final exam, Homework, Quizzes, Labs, Projects, Papers, Participation, Attendance,
+iClicker, Discussion section, or a typed name of 1 to 40 characters; `pct` a whole percent, all of them adding up to
+100; `drop` 0 to 10 lowest scores dropped, optional), `midterms` (0 to 6), `midterm_where` (`in_class`, `evening`,
+`cbtf`, `online`, `take_home`), `cutoffs` (`fixed`, `curved`), `a_cutoff` (50 to 100, with `fixed` only), `attendance`
+(`graded`, `required`, `not_required`), `late` (`none`, `penalty`, `grace`), `late_n` (1 to 100, percent off a day or
+grace days, with `penalty` or `grace` only), `extra_credit` and `group_work` (true or false), and `link` (an `https`
+address anyone can open; Canvas, Box, Google Drive, OneDrive and other sign-in hosts are refused). Every key is
+optional but at least one must be answered; any other key makes the review a 400.
 
 `GET /v1/me` (#378) takes the same sign-in and answers `email` (the sign-in's address, which isn't stored), `reviewer`
 (the keyed hash your rows are under), `reviews` and `reports` (every column of your rows in `private.reviews` and
@@ -926,7 +937,8 @@ Approved reviews are read from Supabase's REST API with the publishable key: `GE
 https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.CS&number=eq.124` with the header
 `apikey: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v`. It lists every approved review with its term,
 `professor` (null when the student picked none), `ta` (true when a teaching assistant taught it), `quality` (null for reviews posted before it was asked),
-`course_tags`, and `final_format`, `platforms` and `textbook` (null or empty when not answered), and never who wrote it or their grade (BACKEND.md, The database). `course_review_grades` (same filters)
+`course_tags`, and `final_format`, `platforms` and `textbook` (null or empty when not answered), `syllabus` (null until a
+contributor approves the facts or another student's grade split matches, D162), and never who wrote it or their grade (BACKEND.md, The database). `course_review_grades` (same filters)
 has a row for the course (`professor` null) and for each professor once 5 approved reviews give a grade: `graded`, and
 counts `a`, `b`, `c`, `d`, `f` (each letter with its plus and minus), `pass` and `withdrew`.
 

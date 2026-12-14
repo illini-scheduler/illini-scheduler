@@ -12,6 +12,10 @@ history).
 
 ### Added
 
+- Reviews have an optional "From the syllabus" step: how the grade is split (it checks the parts add up to 100%, and
+  converts points), the midterms, dropped scores, the curve, attendance, late work, extra credit, group work and a
+  public syllabus link. No syllabus file or text is ever taken. Course pages and the Reviews page show each
+  professor's facts once a contributor checks them or a second student's grade split matches.
 - The schedule builder's term menu offers every term you can plan once Course Explorer publishes it, winter and summer
   included, and drops a term after its last day of classes. A shared link to a term that has ended opens in the next
   term with your courses.

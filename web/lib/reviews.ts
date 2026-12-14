@@ -13,6 +13,7 @@ import { normCourse } from "./sections";
 import type { Course, Rmp, SearchCourse, SearchIndex } from "./types";
 import type { ReviewStats } from "./score";
 import type { CourseReviews } from "./rank";
+import { cleanFacts, syllabusProblems, type SyllabusFacts } from "./syllabus";
 
 export type ReviewDraft = {
   /** subject and number, "CS" and "124" */
@@ -45,6 +46,8 @@ export type ReviewDraft = {
   finalFormat: FinalFormat | null;
   platforms: string[];
   textbook: Textbook | null;
+  /** what the syllabus said (#529): grading weights, exams and policies; null or missing when not given */
+  syllabus?: SyllabusFacts | null;
   comment: string;
   /** when it was last saved, an ISO date */
   saved: string;
@@ -279,8 +282,13 @@ export function contactProblem(comment: string, where = "your comment"): string 
 const PLATFORM_WHERE = "the platform you typed";
 
 /** The first contact-details problem in a review's free text: its comment, then its typed platforms; null when none. */
-export function reviewContactProblem(r: { comment: string; platforms?: readonly string[] }): string | null {
-  return contactProblem(r.comment) ?? (r.platforms ?? []).map((p) => contactProblem(p, PLATFORM_WHERE)).find(Boolean) ?? null;
+export function reviewContactProblem(r: { comment: string; platforms?: readonly string[]; syllabus?: SyllabusFacts | null }): string | null {
+  return (
+    contactProblem(r.comment) ??
+    (r.platforms ?? []).map((p) => contactProblem(p, PLATFORM_WHERE)).find(Boolean) ??
+    (r.syllabus?.weights ?? []).map((w) => contactProblem(w.part, "the grade part you typed")).find(Boolean) ??
+    null
+  );
 }
 
 /** What `missing` says when there's no quality rating. */
@@ -305,6 +313,7 @@ export function missing(
     finalFormat?: FinalFormat | null;
     platforms?: string[];
     textbook?: Textbook | null;
+    syllabus?: SyllabusFacts | null;
   },
   profsListed = 0,
 ): string[] {
@@ -327,6 +336,8 @@ export function missing(
   if (!Array.isArray(ps) || ps.length > MAX_PLATFORMS || !ps.every(platformOk) || new Set(ps).size !== ps.length)
     out.push(`at most ${MAX_PLATFORMS} platforms, a typed one up to ${MAX_PLATFORM_TEXT} characters`);
   if (d.textbook != null && !TEXTBOOK_SET.has(d.textbook)) out.push("whether the textbook was needed, from the list, or none");
+  // what the syllabus said (#529): optional too
+  if (d.syllabus != null) out.push(...syllabusProblems(d.syllabus));
   if (d.comment.length > MAX_COMMENT) out.push(`a comment under ${MAX_COMMENT} characters`);
   return out;
 }
@@ -352,6 +363,7 @@ const valid = (d: unknown): d is ReviewDraft => {
     (r.finalFormat === null || typeof r.finalFormat === "string") &&
     Array.isArray(r.platforms) &&
     (r.textbook === null || typeof r.textbook === "string") &&
+    (r.syllabus == null || (typeof r.syllabus === "object" && syllabusProblems(r.syllabus).length === 0)) &&
     (r.major === null || typeof r.major === "boolean") &&
     (r.attendance === null || typeof r.attendance === "string") &&
     (r.posted === undefined || typeof r.posted === "string") &&
@@ -530,6 +542,8 @@ export type ReviewPost = {
   final_format: FinalFormat | null;
   platforms: string[];
   textbook: Textbook | null;
+  /** what the syllabus said (#529), or null; shown only once approved (D162) */
+  syllabus: SyllabusFacts | null;
   tags: string[];
   comment: string;
 };
@@ -556,6 +570,7 @@ export function toPost(d: ReviewDraft): ReviewPost {
     final_format: d.finalFormat ?? null,
     platforms: sortPlatforms(d.platforms ?? []),
     textbook: d.textbook ?? null,
+    syllabus: cleanFacts(d.syllabus),
     tags: sortTags(d.tags),
     comment: d.comment.trim(),
   };
@@ -601,6 +616,7 @@ export function postProblems(x: unknown): string[] {
     finalFormat: (r.final_format ?? null) as FinalFormat | null,
     platforms: (r.platforms ?? []) as string[],
     textbook: (r.textbook ?? null) as Textbook | null,
+    syllabus: (r.syllabus ?? null) as SyllabusFacts | null,
     tags: r.tags as string[],
     comment: r.comment as string,
   });
@@ -783,6 +799,8 @@ export type PublicReview = {
   final_format?: FinalFormat | null;
   platforms?: string[];
   textbook?: Textbook | null;
+  /** what the syllabus said (#529), only once approved (D162); null otherwise, and missing from older reads */
+  syllabus?: SyllabusFacts | null;
 };
 
 /** How long a read of the public review views is reused. A review deleted from another tab or device is gone here within this. */

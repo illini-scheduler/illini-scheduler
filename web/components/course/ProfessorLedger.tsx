@@ -4,6 +4,8 @@ import type { Course, ExamProfile, Section } from "@/lib/types";
 import { cisUrl, daysStr, fmtDate, fmtGpa, fmtInt, fmtPct, fmtTime, RMP_HOSTS, rmpRateUrl, termLabel, termRange, treLabel } from "@/lib/format";
 import DataLink from "../ui/DataLink";
 import { isGoodTag, profSummary, rmpReviewsFor } from "@/lib/reviews";
+import { syllabusSummary } from "@/lib/syllabus";
+import SyllabusFacts from "./SyllabusFacts";
 import { usePublicReviews } from "../ReviewsHome";
 import { profDomId, type ProfEntry } from "@/lib/sections";
 import type { Scored } from "@/lib/rank";
@@ -315,6 +317,7 @@ function Reviews({ p, course }: { p: ProfEntry; course: Course }) {
 function HereSummary({ p, course }: { p: ProfEntry; course: Course }) {
   const list = usePublicReviews(course.subject, course.number);
   const sum = useMemo(() => (list ? profSummary(list, p.key) : null), [list, p.key]);
+  const facts = useMemo(() => (list ? syllabusSummary(list, p.key) : null), [list, p.key]);
   if (!sum) return null;
   const href = `/reviews/?course=${course.subject}${course.number}&prof=${encodeURIComponent(p.key)}`;
   return (
@@ -337,6 +340,12 @@ function HereSummary({ p, course }: { p: ProfEntry; course: Course }) {
       <Link href={href} className="mt-1 inline-block text-sm font-semibold text-action underline">
         Read them
       </Link>
+      {facts && (
+        <div className="mt-3">
+          <h4 className="font-semibold text-heading">From the syllabus</h4>
+          <SyllabusFacts sum={facts} />
+        </div>
+      )}
     </div>
   );
 }

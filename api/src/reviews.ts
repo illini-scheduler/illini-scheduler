@@ -5,8 +5,9 @@
 // out or for two hours at most (D105), so one sign-in can post, report and see Your data. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
 // which needs the same sign-in, so one person can't hide a review alone).
 import { postProblems, REPORT_REASONS, reviewContactProblem, sortPlatforms, type ReviewPost } from "../../web/lib/reviews";
+import { cleanFacts } from "../../web/lib/syllabus";
 import { filterComment } from "../../web/lib/wordfilter";
-import type { Decision, NightlyStart, QueuedReview } from "../../web/lib/team";
+import type { Decision, NightlyStart, QueuedReview, WaitingFacts } from "../../web/lib/team";
 import type { Contributors } from "./team";
 import type { Snapshot } from "../../web/lib/saved";
 
@@ -27,6 +28,7 @@ export type StoreResult = "posted" | "duplicate" | "too_many" | "invalid";
 export type ReportResult = "reported" | "hidden" | "not_found" | "too_many";
 /** What public.decide_review answers (#458). */
 type DecideResult = "approved" | "hidden" | "deleted" | "not_found" | "invalid";
+type FactsDecideResult = "approved" | "rejected" | "not_found" | "invalid";
 
 /** The signed-in student, from their access token: Supabase Auth's user id and their verified address. */
 export type Student = { id: string; email: string };
@@ -63,6 +65,8 @@ export type ReviewConfig = {
   team?: (moderate: boolean) => Promise<TeamDb>;
   /** a maintainer's decision on a reported review (public.decide_review, #458); 503 when left out */
   decide?: (id: string, decision: string, reason: string, moderator: string) => Promise<DecideResult>;
+  /** a contributor's decision on a review's syllabus facts (#529): public.decide_syllabus */
+  decideFacts?: (id: string, decision: string, reason: string, moderator: string) => Promise<FactsDecideResult>;
   /** false when this address has made too many decisions (30 an hour, #458); no limit when left out */
   decideLimit?: (key: string) => boolean;
   /** how many reviews have a report nobody has checked (GET /v1/reviews/waiting, #476); 503 when left out */
@@ -86,7 +90,7 @@ export type ReviewConfig = {
  * What the database tells the contributors' page: counts, the queue and the last decisions (empty for a viewer), the
  * nightly starter's last starts and how many sign-ins the cleanup missed. Never a reviewer's or reporter's hash.
  */
-export type TeamDb = { approved: number; courses: number; waiting: number; queue: QueuedReview[]; decisions: Decision[]; starts: NightlyStart[]; old_sign_ins: number };
+export type TeamDb = { approved: number; courses: number; waiting: number; queue: QueuedReview[]; decisions: Decision[]; starts: NightlyStart[]; old_sign_ins: number; facts: WaitingFacts[]; facts_waiting: number };
 
 /** Only addresses at the university count. */
 export const ILLINOIS = /^[^@\s]+@illinois\.edu$/i;
@@ -116,6 +120,7 @@ function serviceHeaders(serviceKey: string): Record<string, string> {
 const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid"]);
 const REPORT = new Set<string>(["reported", "hidden", "not_found", "too_many"]);
 const DECIDE = new Set<string>(["approved", "hidden", "deleted", "not_found", "invalid"]);
+const DECIDE_FACTS = new Set<string>(["approved", "rejected", "not_found", "invalid"]);
 
 const isRows = (x: unknown): x is MyRows => {
   const r = x as MyRows | null;
@@ -162,7 +167,7 @@ export function supabaseReviews(
   projectUrl: string,
   serviceKey: string,
   fetcher: typeof fetch = fetch,
-): Omit<ReviewConfig, "hashKey" | "limit"> & { team: (moderate: boolean) => Promise<TeamDb>; waiting: () => Promise<number>; decide: NonNullable<ReviewConfig["decide"]>; saved: NonNullable<ReviewConfig["saved"]> } {
+): Omit<ReviewConfig, "hashKey" | "limit"> & { team: (moderate: boolean) => Promise<TeamDb>; waiting: () => Promise<number>; decide: NonNullable<ReviewConfig["decide"]>; decideFacts: NonNullable<ReviewConfig["decideFacts"]>; saved: NonNullable<ReviewConfig["saved"]> } {
   const base = projectUrl.replace(/\/+$/, "");
   const call = async (fn: string, args: unknown): Promise<unknown> => {
     const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
@@ -197,7 +202,7 @@ export function supabaseReviews(
     },
     team: async (moderate) => {
       // a viewer's answer never reads a review's text: only the count of those waiting
-      const [queue, decisions, waiting, starts, old, rows] = await Promise.all([
+      const [queue, decisions, waiting, starts, old, rows, facts, factsWaiting] = await Promise.all([
         moderate ? call("reported_reviews", {}) : [],
         moderate ? call("recent_decisions", { n: 50 }) : [],
         moderate ? null : call("unchecked_report_count", {}),
@@ -207,10 +212,13 @@ export function supabaseReviews(
           if (!res.ok) throw new Error(`course_review_summaries answered ${res.status}`);
           return (await res.json()) as { reviews?: unknown }[];
         }),
+        // a viewer gets only how many syllabus facts wait (#529), never the answers
+        moderate ? call("waiting_syllabus_facts", {}) : [],
+        call("waiting_syllabus_count", {}),
       ]);
-      if (!Array.isArray(queue) || !Array.isArray(decisions) || !Array.isArray(starts) || !Array.isArray(rows)) throw new Error("the team overview gave an unexpected answer");
+      if (!Array.isArray(queue) || !Array.isArray(decisions) || !Array.isArray(starts) || !Array.isArray(rows) || !Array.isArray(facts)) throw new Error("the team overview gave an unexpected answer");
       const n = moderate ? queue.length : waiting;
-      if (typeof n !== "number" || !Number.isInteger(n) || typeof old !== "number" || !Number.isInteger(old)) throw new Error("the team overview gave an unexpected answer");
+      if (typeof n !== "number" || !Number.isInteger(n) || typeof old !== "number" || !Number.isInteger(old) || typeof factsWaiting !== "number" || !Number.isInteger(factsWaiting)) throw new Error("the team overview gave an unexpected answer");
       return {
         approved: rows.reduce((t, r) => t + (Number(r.reviews) || 0), 0),
         courses: rows.length,
@@ -219,9 +227,12 @@ export function supabaseReviews(
         decisions: decisions as Decision[],
         starts: starts as NightlyStart[],
         old_sign_ins: old,
+        facts: facts as WaitingFacts[],
+        facts_waiting: factsWaiting,
       };
     },
     decide: async (id, decision, reason, moderator) => (await rpc("decide_review", { review_id: id, decision, reason, moderator }, DECIDE)) as DecideResult,
+    decideFacts: async (id, decision, reason, moderator) => (await rpc("decide_syllabus", { review_id: id, decision, reason, moderator }, DECIDE_FACTS)) as FactsDecideResult,
     waiting: async () => {
       const out = await call("unchecked_report_count", {});
       if (typeof out === "number" && Number.isInteger(out) && out >= 0) return out;
@@ -283,9 +294,13 @@ export function checkReview(body: unknown): Checked {
   const filtered = filterComment(r.comment.trim());
   // a typed platform (#456) is starred like the comment; its slurs count toward the maintainers' queue too
   const platforms = (r.platforms ?? []).map((p) => filterComment(p));
+  // a typed grade part (#529) likewise
+  const facts = cleanFacts(r.syllabus);
+  const parts = (facts?.weights ?? []).map((w) => filterComment(w.part));
+  const syllabus = facts && { ...facts, weights: facts.weights.map((w, i) => ({ ...w, part: parts[i].text })) };
   return {
     ok: true,
-    slurs: filtered.slurs + platforms.reduce((n, p) => n + p.slurs, 0),
+    slurs: filtered.slurs + platforms.reduce((n, p) => n + p.slurs, 0) + parts.reduce((n, p) => n + p.slurs, 0),
     value: {
       subject: r.subject,
       number: r.number,
@@ -303,6 +318,7 @@ export function checkReview(body: unknown): Checked {
       final_format: r.final_format ?? null,
       platforms: sortPlatforms(platforms.map((p) => p.text)),
       textbook: r.textbook ?? null,
+      syllabus,
       tags: r.tags,
       comment: filtered.text,
     },

@@ -174,6 +174,11 @@ export function openApi(version: string, origin: string) {
                       description: "Where assignments were turned in: names from the Reviews page's list (Canvas, PrairieLearn, Gradescope, WebAssign, Blackboard) or a typed one, with no contact details",
                     },
                     textbook: { enum: ["required", "optional", "none", null], description: "Whether the textbook was needed, or null when not answered" },
+                    syllabus: {
+                      type: ["object", "null"],
+                      description:
+                        "What the syllabus said (#529), or null: `weights` ([{part, pct, drop?}], whole percents adding up to 100), `midterms` (0 to 6), `midterm_where` (in_class, evening, cbtf, online, take_home), `cutoffs` (fixed, curved), `a_cutoff` (50 to 100, fixed only), `attendance` (graded, required, not_required), `late` (none, penalty, grace), `late_n`, `extra_credit`, `group_work` and `link` (a public https address, never Canvas, Box, Google Drive or another sign-in page). Never syllabus text. Shown only once a contributor approves it or another student's weights match",
+                    },
                     tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "About the professor, from the Reviews page's list" },
                     comment: { type: "string", maxLength: 1000 },
                   },
@@ -283,7 +288,7 @@ export function openApi(version: string, origin: string) {
           summary:
             "The contributors' page (D127): how many reviews show, on how many courses and how many wait, the health checks, and for a maintainer or owner the queue of reported reviews and the last 50 decisions (never who wrote or reported them). Needs a contributor's sign-in (Authorization: Bearer)",
           responses: {
-            "200": { description: "`email`, `handle`, `role` (owner, maintainer or viewer), `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`, `decisions`; a viewer's `queue` and `decisions` are empty), `health` (`starts`, `old_sign_ins`)" },
+            "200": { description: "`email`, `handle`, `role` (owner, maintainer or viewer), `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`, `decisions`, `facts_waiting`, `facts`; a viewer's `queue`, `decisions` and `facts` are empty), `health` (`starts`, `old_sign_ins`)" },
             "401": { description: "No sign-in, or it expired" },
             "403": { description: "Not a contributor's address" },
           },
@@ -313,6 +318,34 @@ export function openApi(version: string, origin: string) {
             "401": { description: "No sign-in, or it expired" },
             "403": { description: "Not a contributor's address, or a viewer's" },
             "404": { description: "No such review" },
+            "429": { description: "More than 30 decisions in an hour from this address" },
+          },
+        },
+      },
+      "/v1/team/reviews/{id}/facts": {
+        post: {
+          operationId: "decideSyllabusFacts",
+          summary:
+            "A maintainer's or owner's decision on a review's syllabus facts (#529): approve shows them on the course page, reject keeps them hidden with the reason. The review itself stays. 30 decisions an hour per address, shared with decideReview",
+          parameters: [{ name: "id", in: "path", required: true, description: "The review's id, as `reviews.facts` gives it", schema: { type: "string", format: "uuid" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["decision", "reason"],
+                  properties: { decision: { type: "string", enum: ["approve", "reject"] }, reason: { type: "string", minLength: 1, maxLength: 500 } },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": { description: "`result`: approved or rejected" },
+            "400": { description: "No decision, or a reason that's empty or over 500 characters" },
+            "401": { description: "No sign-in, or it expired" },
+            "403": { description: "Not a contributor's address, or a viewer's" },
+            "404": { description: "No such review, or it has no syllabus facts" },
             "429": { description: "More than 30 decisions in an hour from this address" },
           },
         },

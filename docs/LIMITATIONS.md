@@ -42,6 +42,9 @@ update this page in the same pull request.
   How the course is run (the final, the platforms and the textbook) is one student's report of their term, not the
   syllabus, and courses change these between terms and professors; a course's summary shows once 3 reviews answer
   (D148).
+  Syllabus facts (#529) are what students report from the syllabus, not the syllabus itself, and only the latest term's
+  show for a professor; a syllabus can change during a term. Facts show once a contributor approves them or a second
+  student's grade split matches within 2 points, so two students giving the same wrong split would show (D162.2).
   The sign-in that holds the address stays in Supabase until Sign out, or two hours at most (D105.1). The
   questions may still change (D84, #131). A comment with an email address or phone number is refused, including ten
   digits in a row and addresses spelled out ("netid at illinois dot edu"), and curse words and slurs are starred out

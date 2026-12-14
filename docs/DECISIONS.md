@@ -3346,3 +3346,30 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   with no professor says neither. The row moves left to right at about 1 card per 7 seconds, stops on hover, on focus
   and with Pause, and doesn't move for `prefers-reduced-motion`. When the view can't be read or has no such review,
   the row isn't shown. Nothing a student enters is sent: the page only reads.
+
+## Syllabus facts on reviews (2026-12-14, #529)
+
+- **D162 Facts, never the syllabus.** Instructors own the copyright of their syllabi (Senate statement GP.18.04,
+  2019-04-22), and the Student Code, § 1-302(t), bars a student from distributing "copyrighted lecture notes or other
+  course materials without the express permission of the copyright holder". So the site takes no file and no pasted
+  text. A review may carry `syllabus`: answers to fixed questions (the grade split, midterms, dropped scores, cutoffs,
+  attendance, late work, extra credit, group work) that a student who took the class reports, like the rest of a
+  review. The one link it keeps is an `https` address anyone can open; sign-in hosts (Canvas, Box, Google Drive,
+  OneDrive, SharePoint, PrairieLearn, Gradescope and others in `LOGIN_HOSTS`, `web/lib/syllabus.ts`) are refused, and
+  nothing is copied from it.
+- **D162.1 Part of a review, so signed in.** The facts are a step of the review form (folded until opened, like D148.3),
+  not a separate form: they need the same @illinois.edu sign-in, keep only the keyed hash, and are covered by reports,
+  Your data and deletes already. About 300 bytes a review, a `jsonb` column on `private.reviews`; 40,000 sets take
+  about 12 MB of the free plan's 500 MB, so nothing is compressed and no Storage bucket is used.
+- **D162.2 Shown once checked or matched.** A review's rating and comment show at once, as before; its facts wait
+  (`facts_status`). They show once a maintainer or the owner approves them, or once another approved review of the same
+  course, term and professor (or both by a TA) gives weights that name the same parts, each within 2 points; then
+  every waiting set that matches is approved. Made-up answers are very unlikely to match another student's. A set with
+  a link always waits for a person, who opens it to check it needs no sign-in.
+- **D162.3 Contributors decide.** The contributors page's Syllabus facts card lists waiting sets, oldest first, with
+  Approve and Reject and a reason (`POST /v1/team/reviews/{id}/facts`, `public.decide_syllabus`), kept in
+  `review_decisions` as `approve_facts` or `reject_facts`. A rejection hides only the facts; the review stays. A viewer
+  sees only how many wait.
+- **D162.4 What pages show.** For each professor, only the latest term with approved facts: the split most students
+  gave (with how many gave it when they differ), and the most common answer to each other question, "from N students",
+  with "What students report, not the syllabus itself."

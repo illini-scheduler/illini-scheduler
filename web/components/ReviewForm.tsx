@@ -4,6 +4,9 @@ import { useEffect, useId, useMemo, useState } from "react";
 import CoursePicker from "./CoursePicker";
 import { loadIndex } from "./SearchBox";
 import Icon from "./ui/Icon";
+import { Choices, choice } from "./Choices";
+import SyllabusStep, { factsFromForm, NO_SYLLABUS_FORM, syllabusFormFrom, type SyllabusForm } from "./SyllabusStep";
+import { factLines, syllabusProblems, weightLabel, type SyllabusFacts } from "@/lib/syllabus";
 import Info from "./ui/Info";
 import { filterComment } from "@/lib/wordfilter";
 import { fmtDate, termLabel } from "@/lib/format";
@@ -82,6 +85,8 @@ type Form = {
   other: boolean;
   otherText: string;
   textbook: Textbook | null;
+  /** what the syllabus said (#529), as typed */
+  syllabus: SyllabusForm;
   tags: string[];
   comment: string;
 };
@@ -102,63 +107,20 @@ const EMPTY: Form = {
   other: false,
   otherText: "",
   textbook: null,
+  syllabus: NO_SYLLABUS_FORM,
   tags: [],
   comment: "",
 };
 
 /** The platforms a form's answers give: the listed ones picked, then Other's text when its box is open and filled. */
+/** Facts with each typed grade part starred like the comment (#529), so the draft matches what the API stores. */
+const starParts = (f: SyllabusFacts | null): SyllabusFacts | null => f && { ...f, weights: f.weights.map((w) => ({ ...w, part: filterComment(w.part).text })) };
+
 const formPlatforms = (f: Pick<Form, "platforms" | "other" | "otherText">) => sortPlatforms([...f.platforms, ...(f.other && f.otherText.trim() ? [f.otherText.trim()] : [])]);
 
 const good = "border-up/40 bg-up/10 text-up hover:border-up";
 const bad = "border-down/40 bg-down/10 text-down hover:border-down";
 const tagClass = (t: string) => `inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 text-sm font-semibold ${isGoodTag(t) ? good : bad}`;
-const choice =
-  "inline-flex min-h-9 cursor-pointer items-center justify-center rounded border border-line bg-white px-3 text-sm font-semibold text-action has-[:checked]:border-action has-[:checked]:bg-action-tint has-[:checked]:text-heading has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action";
-
-/**
- * A few one-tap answers (radio buttons styled as buttons), in one row. With `onClear` the question is optional: tapping
- * the picked answer again clears it.
- */
-function Choices<T>({
-  legend,
-  name,
-  options,
-  value,
-  onChange,
-  onClear,
-  className = "",
-}: {
-  legend: React.ReactNode;
-  name: string;
-  options: readonly (readonly [T, string, string?])[];
-  value: T | null;
-  onChange: (v: T) => void;
-  onClear?: () => void;
-  className?: string;
-}) {
-  return (
-    <fieldset className={className}>
-      <legend className="text-sm font-semibold">{legend}</legend>
-      <div className="mt-1 flex flex-wrap gap-1.5">
-        {options.map(([v, label, aria]) => (
-          <label key={label} className={choice}>
-            <input
-              type="radio"
-              name={name}
-              className="sr-only"
-              checked={value === v}
-              onChange={() => onChange(v)}
-              onClick={() => value === v && onClear?.()}
-              aria-label={aria}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 /**
  * A numbered step of the form; its number turns into a tick once the step's answers are in. With `onToggle` it's
  * optional and folds away: its title is a button that shows or hides the questions (#456, D148.3).
@@ -259,6 +221,11 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
       {courseRunLine({ final_format: d.finalFormat, platforms: d.platforms, textbook: d.textbook }) && (
         <p className="mt-1 text-sm">{courseRunLine({ final_format: d.finalFormat, platforms: d.platforms, textbook: d.textbook })}</p>
       )}
+      {d.syllabus && (
+        <p className="mt-1 text-sm" data-testid="draft-syllabus">
+          From the syllabus: {[d.syllabus.weights.map(weightLabel).join(", "), ...factLines(d.syllabus)].filter(Boolean).join(". ")}.
+        </p>
+      )}
       {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
       {d.posted ? (
         <p className="mt-1 text-sm text-muted" data-testid="review-status">
@@ -291,11 +258,14 @@ export default function ReviewForm({
   initialCode = "",
   initialProf = "",
   mine = false,
+  openSyllabus = false,
 }: {
   currentTerm: string;
   initialCode?: string;
   initialProf?: string;
   mine?: boolean;
+  /** open at the syllabus step: the Resources tab's "Add what's in the syllabus" (#529) */
+  openSyllabus?: boolean;
 }) {
   const id = useId();
   const [editing, setEditing] = useState(false);
@@ -303,6 +273,8 @@ export default function ReviewForm({
   const [form, setForm] = useState<Form>({ ...EMPTY, code: initialCode, prof: initialProf });
   // how the course is run (#456) starts folded, so the form still fits one screen at 1280 by 800 (D148.3)
   const [runOpen, setRunOpen] = useState(false);
+  // and so does the syllabus step (#529), unless the student came to add one
+  const [syllabusOpen, setSyllabusOpen] = useState(openSyllabus);
   const starred = useMemo(() => {
     const f = filterComment(form.comment);
     return f.curses + f.slurs;
@@ -409,6 +381,8 @@ export default function ReviewForm({
       // a typed platform is starred like the comment (#456)
       platforms: formPlatforms(form).map((p) => filterComment(p).text),
       textbook: form.textbook,
+      // a typed grade part is starred like the comment (#529)
+      syllabus: starParts(factsFromForm(form.syllabus)),
       tags: sortTags(form.tags),
       // curse words and slurs are starred out here and again by the API (#376), so the draft matches what's posted
       comment: filterComment(form.comment.trim()).text,
@@ -441,9 +415,11 @@ export default function ReviewForm({
       other: d.platforms.some((p) => !(PLATFORMS as readonly string[]).includes(p)),
       otherText: d.platforms.find((p) => !(PLATFORMS as readonly string[]).includes(p)) ?? "",
       textbook: d.textbook,
+      syllabus: syllabusFormFrom(d.syllabus),
       tags: d.tags,
       comment: d.comment,
     });
+    setSyllabusOpen(Boolean(d.syllabus));
     setRunOpen(d.finalFormat !== null || d.platforms.length > 0 || d.textbook !== null);
     setMsg(null);
     setSaved(null);
@@ -454,6 +430,8 @@ export default function ReviewForm({
   const unpicked = (list: readonly string[]) => list.filter((t) => !form.tags.includes(t));
   // what's still unanswered as the student fills it in, so Post review doesn't come back with a list of gaps
   const code = parseCode(form.code);
+  const facts = factsFromForm(form.syllabus);
+  const syllabusGaps = facts ? syllabusProblems(facts) : [];
   const todo = missing({
     s: code?.[0] ?? "",
     n: code?.[1] ?? "",
@@ -470,14 +448,16 @@ export default function ReviewForm({
     finalFormat: form.finalFormat,
     platforms: formPlatforms(form),
     textbook: form.textbook,
+    syllabus: facts,
     tags: form.tags,
     comment: form.comment,
   }, profs.length);
   const required = REQUIRED + (profs.length ? 1 : 0);
   const answered = required - Math.min(todo.length, required);
   const step1 = Boolean(code) && Boolean(form.term) && (Boolean(form.prof) || !profs.length);
-  const step2 = !todo.some((t) => /hours|major|attendance|difficulty|again|how good/.test(t));
+  const step2 = !todo.some((t) => !syllabusGaps.includes(t) && /hours|major|attendance|difficulty|again|how good/.test(t));
   const step3 = form.finalFormat !== null || formPlatforms(form).length > 0 || form.textbook !== null;
+  const stepSyllabus = facts !== null && syllabusGaps.length === 0;
 
   return (
     <div className="space-y-6">
@@ -711,10 +691,13 @@ export default function ReviewForm({
               onClear={() => set({ textbook: null })}
             />
           </Step>
+          <Step n={4} title="From the syllabus" done={stepSyllabus} open={syllabusOpen} onToggle={() => setSyllabusOpen((o) => !o)}>
+            <SyllabusStep value={form.syllabus} onChange={(syllabus) => set({ syllabus })} />
+          </Step>
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <Step n={4} title="Tags and your words" done={form.courseTags.length > 0 || form.tags.length > 0 || form.comment.trim() !== ""}>
+          <Step n={5} title="Tags and your words" done={form.courseTags.length > 0 || form.tags.length > 0 || form.comment.trim() !== ""}>
             <fieldset>
               <legend className="text-sm font-semibold">
                 The course <span className="font-normal text-muted">(up to {MAX_TAGS}, optional)</span>

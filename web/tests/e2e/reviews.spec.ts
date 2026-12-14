@@ -310,7 +310,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   // what was sent: the answers and the professor's key, with the sign-in; nothing about who the student is in the body
   expect(b.posted).toHaveLength(1);
   const sent = b.posted[0];
-  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "final_format", "grade", "hours", "major", "number", "platforms", "professor", "quality", "subject", "ta", "tags", "term", "textbook"]);
+  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "final_format", "grade", "hours", "major", "number", "platforms", "professor", "quality", "subject", "syllabus", "ta", "tags", "term", "textbook"]);
   expect(sent).toMatchObject({
     subject: "CS",
     number: "124",
@@ -324,6 +324,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
     quality: 4,
     grade: null,
     course_tags: [],
+    syllabus: null,
     tags: ["Engaging"],
   });
   expect(b.tokens).toEqual(["Bearer test-token"]);
@@ -781,4 +782,69 @@ test("375px, signed out: every review has an Ask for removal email with its id, 
   await page.goto("./course/CS/124/");
   await check(page.getByTestId("student-reviews").getByTestId("public-review").first());
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("syllabus facts: the grade split must reach 100%, points convert, and no file is taken (#529)", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL);
+  await page.goto("./reviews/?write=1&course=CS124");
+  const form = page.getByRole("form", { name: "Write a review" });
+  const step = form.getByRole("button", { name: /From the syllabus/ });
+  // folded to start, like how the course is run (D148.3)
+  await expect(step).toHaveAttribute("aria-expanded", "false");
+  await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
+  await form.getByLabel("Hours a week on this class").fill("9");
+  await form.getByText("Major", { exact: true }).click();
+  await form.getByRole("group", { name: "Attendance", exact: true }).getByText("Required", { exact: true }).click();
+  await form.getByRole("radio", { name: "3, average" }).check({ force: true });
+  await form.getByText("Yes", { exact: true }).click();
+
+  await step.click();
+  await expect(form.locator('input[type="file"]')).toHaveCount(0);
+  const weights = form.getByTestId("syllabus-weights");
+  await weights.getByRole("button", { name: "Add a part" }).click();
+  await weights.getByLabel("Part 1 of the grade").fill("Final exam");
+  await weights.getByLabel("Final exam: percent").fill("40");
+  await weights.getByRole("button", { name: "Add a part" }).click();
+  await weights.getByLabel("Part 2 of the grade").fill("Homework");
+  await weights.getByLabel("Homework: percent").fill("50");
+  await expect(form.getByTestId("syllabus-total")).toHaveText("Total 90%, needs to be 100%");
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("alert")).toContainText("100");
+  expect(b.posted).toHaveLength(0);
+
+  // in points: 300 and 450 of 750 are 40% and 60%
+  await weights.getByText("Graded in points").click();
+  await weights.getByLabel("Final exam: points").fill("300");
+  await weights.getByLabel("Homework: points").fill("450");
+  await weights.getByLabel("Homework: how many of the lowest scores are dropped (0 to 10)").fill("2");
+  await expect(form.getByTestId("syllabus-total")).toHaveText("Total 100%");
+  await form.getByRole("group", { name: "Letter grades" }).getByText("Curved", { exact: true }).click();
+  const link = form.getByLabel(/Public syllabus link/);
+  await link.fill("https://canvas.illinois.edu/courses/1/assignments/syllabus");
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("alert")).toContainText("Canvas");
+  expect(b.posted).toHaveLength(0);
+  await link.fill("");
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  expect(b.posted[0].syllabus).toMatchObject({
+    weights: [
+      { part: "Final exam", pct: 40 },
+      { part: "Homework", pct: 60, drop: 2 },
+    ],
+    cutoffs: "curved",
+    link: null,
+  });
+});
+
+test("approved syllabus facts show by professor, the split most students gave (#529)", async ({ page, baseURL }) => {
+  const facts = (pct: number) => ({ ...approved("challen|geoffrey", ""), term: "2026-sp", syllabus: { weights: [{ part: "Final exam", pct }, { part: "Homework", pct: 100 - pct }], midterms: 2, midterm_where: "cbtf", cutoffs: null, a_cutoff: null, attendance: null, late: null, late_n: null, extra_credit: null, group_work: null, link: null } });
+  await backend(page, baseURL, [facts(40), facts(40), facts(30), approved("challen|geoffrey", "")]);
+  await page.goto("./reviews/?course=CS124&prof=challen|geoffrey");
+  const box = page.getByTestId("prof-syllabus");
+  await expect(box).toContainText("Final exam 40%");
+  await expect(box).toContainText("2 midterms, at the CBTF");
+  await expect(box).toContainText("From 3 students, Spring 2026; 2 gave this split.");
 });

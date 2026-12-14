@@ -3,6 +3,7 @@
 // GET /v1/team/access whether to show the page's link, and GET /v1/team checks the sign-in itself.
 import { API_URL } from "./backend";
 import { GITHUB_HOSTS, safeHref } from "./format";
+import type { SyllabusFacts } from "./syllabus";
 
 /** What GET /v1/team/access answers for a signed-in Illinois student. */
 export type TeamAccess = { contributor: boolean };
@@ -57,13 +58,20 @@ export type Decision = {
   subject: string;
   number: string;
   term: string;
-  decision: "approve" | "hide" | "delete";
+  /** approve_facts and reject_facts are decisions on a review's syllabus facts (#529) */
+  decision: "approve" | "hide" | "delete" | "approve_facts" | "reject_facts";
   reason: string;
   moderator: string;
   reports: number;
   decided_at: string;
 };
 export const DECISIONS = ["approve", "hide", "delete"] as const;
+
+/** A review's syllabus facts waiting for a contributor (#529, D162.3), as public.waiting_syllabus_facts answers it. */
+export type WaitingFacts = { id: string; subject: string; number: string; term: string; professor: string | null; ta: boolean; syllabus: SyllabusFacts; posted_at: string };
+export const FACTS_DECISIONS = ["approve", "reject"] as const;
+/** What POST /v1/team/reviews/{id}/facts answers. */
+export type FactsResult = { result: "approved" | "rejected" };
 
 /** One time the database started a workflow, as public.nightly_starts answers it. */
 export type NightlyStart = { started_at: string; repo: string; workflow: string; outcome: "started" | "no_token"; status: number | null };
@@ -77,7 +85,7 @@ export type TeamOverview = {
   /** the API's own version (mcp/package.json) */
   version: string;
   /** a viewer's queue and decisions are empty: the API sends them only to a maintainer or an owner */
-  reviews: { approved: number; courses: number; waiting: number; queue: QueuedReview[]; decisions: Decision[] };
+  reviews: { approved: number; courses: number; waiting: number; queue: QueuedReview[]; decisions: Decision[]; facts_waiting?: number; facts?: WaitingFacts[] };
   health: { starts: NightlyStart[]; old_sign_ins: number };
 };
 

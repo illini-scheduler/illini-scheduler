@@ -307,6 +307,21 @@ select * from private.review_decisions order by decided_at desc limit 20;
 To delete a review a student asks about, find it by course, term and what it said, and `delete` it. Only the keyed
 hash links a review to an address.
 
+**Syllabus facts** (#529, DECISIONS D162). A review can carry `syllabus` (answers only, never a file or text), kept in
+`private.reviews.syllabus` and checked by `private.syllabus_ok` (the same shapes as `syllabusProblems` in
+`web/lib/syllabus.ts`). New facts are `waiting` in `facts_status`; `public.post_review` approves them, and every waiting
+set that matches, once another approved review of the same course, term and professor gives weights within 2 points
+(`private.weights_match`). A set with a link always waits. `public.course_reviews` shows `syllabus` only when approved.
+The contributors page's Syllabus facts card lists `public.waiting_syllabus_facts()` (oldest first, no hash) with
+Approve and Reject; it sends `POST /v1/team/reviews/{id}/facts`, which calls `public.decide_syllabus` and keeps the
+decision in `review_decisions` as `approve_facts` or `reject_facts`. Rejecting hides only the facts. From the SQL
+editor:
+
+```sql
+select * from public.waiting_syllabus_facts();
+select public.decide_syllabus('6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11', 'reject', 'Weights made up', 'ishaan');
+```
+
 **Emailed requests** (#394). Every review has an "Ask for removal" link to the project address,
 `illinischeduler@gmail.com` (`CONTACT_EMAIL` in `web/lib/contact.ts`), with `Removal request: review <id>` as the
 subject; the terms page gives the same address. The contributors who check reports read the mailbox, with the same

@@ -5,6 +5,8 @@ import CoursePicker from "./CoursePicker";
 import ReviewForm, { DraftCard, useCourse } from "./ReviewForm";
 import { loadIndex } from "./SearchBox";
 import StudentReviews from "./course/StudentReviews";
+import SyllabusFacts from "./course/SyllabusFacts";
+import { syllabusSummary } from "@/lib/syllabus";
 import { GradeSummary, ReviewFilterBar, Stars, TagChips, useReviewFilter } from "./ReviewFilters";
 import Icon from "./ui/Icon";
 import { courseHref, fmtDate, RMP_HOSTS, termLabel } from "@/lib/format";
@@ -38,18 +40,23 @@ import { readSession, saveSession } from "@/lib/session";
 import { CONTACT_EMAIL, removalMailto } from "@/lib/contact";
 import type { Course, SearchIndex } from "@/lib/types";
 
-type View = { write: boolean; code: string; prof: string };
+type View = { write: boolean; code: string; prof: string; syllabus?: boolean };
 
-/** The page's state lives in its link: /reviews/?course=CS124&prof=challen|geoffrey, and &write=1 for the form. */
+/**
+ * The page's state lives in its link: /reviews/?course=CS124&prof=challen|geoffrey, &write=1 for the form, and
+ * &syllabus=1 with it to open the form at "From the syllabus" (#529).
+ */
 function readView(): View {
   const q = new URLSearchParams(window.location.search);
   const c = parseCode(q.get("course") ?? "");
-  return { write: q.get("write") === "1", code: c ? `${c[0]} ${c[1]}` : "", prof: q.get("prof") ?? "" };
+  const write = q.get("write") === "1";
+  return { write, code: c ? `${c[0]} ${c[1]}` : "", prof: q.get("prof") ?? "", syllabus: write && q.get("syllabus") === "1" };
 }
 
 function viewHref(v: View): string {
   const q = new URLSearchParams();
   if (v.write) q.set("write", "1");
+  if (v.write && v.syllabus) q.set("syllabus", "1");
   const c = parseCode(v.code);
   if (c) q.set("course", `${c[0]}${c[1]}`);
   if (c && v.prof) q.set("prof", v.prof);
@@ -113,7 +120,7 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
         <button type="button" className="mb-3 inline-flex items-center gap-1 font-semibold text-action hover:underline" onClick={() => go({ ...view, write: false }, true)}>
           Back to reviews
         </button>
-        <ReviewForm key={`${view.code}|${view.prof}`} currentTerm={currentTerm} initialCode={view.code} initialProf={view.prof} />
+        <ReviewForm key={`${view.code}|${view.prof}`} currentTerm={currentTerm} initialCode={view.code} initialProf={view.prof} openSyllabus={view.syllabus} />
       </div>
     );
   }
@@ -132,6 +139,7 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
           <p className="mt-1 mb-2 text-sm text-muted">Search a class to see what students say, then pick a professor to narrow it down.</p>
           <CoursePicker id={`${id}-search`} index={index} label="Class" value={view.code} onChange={(c) => go({ write: false, code: c, prof: "" }, false)} />
         </section>
+        <div className="flex flex-col gap-4">
         <section aria-labelledby={`${id}-write`} className="flex flex-col rounded bg-panel p-4">
           <h2 id={`${id}-write`} className="font-display text-xl font-bold text-heading">
             Write a review
@@ -146,6 +154,24 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
             Write a review
           </button>
         </section>
+        <section aria-labelledby={`${id}-syllabus`} className="flex flex-col rounded bg-panel p-4" data-testid="syllabus-card">
+          <h2 id={`${id}-syllabus`} className="font-display text-xl font-bold text-heading">
+            Syllabus facts
+          </h2>
+          <p className="mt-1 mb-3 text-sm text-muted">
+            How each professor splits the grade, the exams, drops and late work, from students who took the class. Pick a class to see them. No syllabus files
+            are taken.
+          </p>
+          <button
+            type="button"
+            className="mt-auto inline-flex min-h-10 items-center justify-center gap-1.5 self-start rounded border border-action px-4 font-semibold text-action hover:bg-action-tint"
+            onClick={() => go({ write: true, code: exact ? view.code : "", prof: exact ? view.prof : "", syllabus: true }, true)}
+          >
+            <Icon name="plus" />
+            Add what&apos;s in the syllabus
+          </button>
+        </section>
+        </div>
       </div>
 
       {exact && course && (
@@ -241,9 +267,13 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
                   drafts={drafts.filter((d) => d.s === course.subject && d.n === course.number && d.prof === prof.key)}
                   onDelete={(k) => setDrafts(deleteDraft(drafts, k))}
                   onWrite={() => go({ write: true, code: view.code, prof: prof.key }, true)}
+                  onSyllabus={() => go({ write: true, code: view.code, prof: prof.key, syllabus: true }, true)}
                 />
               ) : (
-                <StudentReviews course={course} className="min-w-0" onWrite={() => go({ write: true, code: view.code, prof: "" }, true)} />
+                <div className="min-w-0 space-y-5">
+                  <CourseSyllabi profs={profs} course={course} onPick={(key) => go({ ...view, prof: key }, true)} />
+                  <StudentReviews course={course} className="min-w-0" onWrite={() => go({ write: true, code: view.code, prof: "" }, true)} />
+                </div>
               )}
             </div>
           )}
@@ -417,7 +447,43 @@ export function usePublicReviews(s: string, n: string): PublicReview[] | null | 
 }
 
 /** One professor's reviews for a course, by source: students' reviews here, your own, then Rate My Professors. */
-function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Course; prof: CourseProf; drafts: ReviewDraft[]; onDelete: (key: string) => void; onWrite: () => void }) {
+/** Every professor's syllabus facts for the class (#529), one short block each, for the All professors view. */
+function CourseSyllabi({ profs, course, onPick }: { profs: CourseProf[]; course: Course; onPick: (key: string) => void }) {
+  const ours = usePublicReviews(course.subject, course.number);
+  const rows = useMemo(() => profs.map((p) => ({ p, sum: ours ? syllabusSummary(ours, p.key) : null })).filter((r) => r.sum), [profs, ours]);
+  if (!rows.length) return null;
+  return (
+    <section aria-label="Syllabus facts by professor" data-testid="course-syllabi">
+      <h3 className="font-semibold">From the syllabus</h3>
+      <ul className="mt-1 space-y-3">
+        {rows.map(({ p, sum }) => (
+          <li key={p.key}>
+            <button type="button" className="font-semibold text-action underline" onClick={() => onPick(p.key)}>
+              {p.name}
+            </button>
+            <SyllabusFacts sum={sum!} testId="course-syllabus" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ProfReviews({
+  course,
+  prof,
+  drafts,
+  onDelete,
+  onWrite,
+  onSyllabus,
+}: {
+  course: Course;
+  prof: CourseProf;
+  drafts: ReviewDraft[];
+  onDelete: (key: string) => void;
+  onWrite: () => void;
+  onSyllabus: () => void;
+}) {
   const here = `${course.subject} ${course.number}`;
   const { reviews, others } = useMemo(() => rmpReviewsFor(prof.rmp, course), [prof.rmp, course]);
   const [all, setAll] = useState(false);
@@ -427,6 +493,7 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
   const forProfAll = (ours ?? []).filter((r) => r.professor === prof.key);
   const forProf = sortFilterReviews(forProfAll, { ...filter, prof: "" });
   const rest = (ours ?? []).filter((r) => r.professor !== prof.key);
+  const facts = useMemo(() => (ours ? syllabusSummary(ours, prof.key) : null), [ours, prof.key]);
   const [showRest, setShowRest] = useState(false);
   return (
     <section aria-label={`Reviews of ${prof.name}`} className="min-w-0 space-y-5" data-testid="prof-reviews">
@@ -457,6 +524,16 @@ function ProfReviews({ course, prof, drafts, onDelete, onWrite }: { course: Cour
             ))}
             <p className="text-muted">Other sections of {here} have no such restriction, so reviews of {prof.name} may come mostly from those students.</p>
           </div>
+        </div>
+      )}
+
+      {ours && (
+        <div data-testid="prof-syllabus">
+          <h4 className="font-semibold">From the syllabus</h4>
+          {facts ? <SyllabusFacts sum={facts} /> : <p className="text-sm text-muted">No student has added {prof.name}&apos;s syllabus facts for {here} yet.</p>}
+          <button type="button" className="mt-1 text-sm font-semibold text-action underline" onClick={onSyllabus}>
+            Add what&apos;s in the syllabus
+          </button>
         </div>
       )}
 

@@ -52,6 +52,7 @@ const SAMPLES: Record<string, { path: string; body?: unknown; access: Access }> 
   "GET ^\\/v1\\/team\\/access$": { path: "/v1/team/access", access: "student" },
   "GET ^\\/v1\\/team$": { path: "/v1/team", access: "contributor" },
   "POST ^\\/v1\\/team\\/reviews\\/([0-9a-f-]{36})\\/decision$": { path: `/v1/team/reviews/${ID}/decision`, body: { decision: "approve", reason: "Fine" }, access: "contributor" },
+  "POST ^\\/v1\\/team\\/reviews\\/([0-9a-f-]{36})\\/facts$": { path: `/v1/team/reviews/${ID}/facts`, body: { decision: "approve", reason: "Fine" }, access: "contributor" },
   "POST ^\\/mcp$": { path: "/mcp", body: { jsonrpc: "2.0", id: 1, method: "tools/list" }, access: "public" },
 };
 
@@ -66,8 +67,9 @@ async function setup(who: Student | null) {
     mine: vi.fn(async () => ({ reviews: [], reports: [], deletions: [], columns: { reviews: [], review_reports: [], review_deletions: [] } })),
     deleteMine: vi.fn(async () => 0),
     saved: { read: vi.fn(async () => ({ data: null, packed: null, updated_at: null, bytes: 0 })), save: vi.fn(async () => "2026-12-11T00:00:00Z"), remove: vi.fn(async () => 0) },
-    team: vi.fn(async () => ({ approved: 0, courses: 0, waiting: 0, queue: [], decisions: [], starts: [], old_sign_ins: 0 })),
+    team: vi.fn(async () => ({ approved: 0, courses: 0, waiting: 0, queue: [], decisions: [], starts: [], old_sign_ins: 0, facts: [], facts_waiting: 0 })),
     decide: vi.fn(async () => "approved" as const),
+    decideFacts: vi.fn(async () => "approved" as const),
     hashKey: "k",
     contributors: { key: "ck", list: [{ hash: await contributorHash("ck", "boss@illinois.edu"), handle: "boss", role: "maintainer" }] },
   };
