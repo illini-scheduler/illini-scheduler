@@ -1,4 +1,4 @@
-// Syllabus facts on reviews (#529, DECISIONS D162): how the grade is split, the midterms, dropped scores, the letter
+// Syllabus facts on reviews (#529, DECISIONS D162): how the grade is split, dropped scores, the letter
 // grade cutoffs, attendance, late work, extra credit and group work, as a student who took the class reports them.
 // No syllabus file or text is ever taken: instructors own their syllabi's copyright (Senate GP.18.04) and the Student
 // Code (§ 1-302(t)) bars students from distributing course materials. Only a link to a syllabus the instructor posted
@@ -22,18 +22,7 @@ export const GRADE_PARTS = [
 export const MAX_WEIGHTS = 12;
 export const MAX_PART_TEXT = 40;
 export const MAX_DROP = 10;
-export const MAX_MIDTERMS = 6;
 export const MAX_LINK = 300;
-
-/** Where the midterms were given: value, the form's label, and how the facts say it. */
-export const MIDTERM_WHERE = [
-  ["in_class", "In class", "in class"],
-  ["evening", "Evening exam", "as evening exams"],
-  ["cbtf", "CBTF", "at the CBTF"],
-  ["online", "Online", "online"],
-  ["take_home", "Take-home", "take-home"],
-] as const;
-export type MidtermWhere = (typeof MIDTERM_WHERE)[number][0];
 
 export const CUTOFFS = [
   ["fixed", "Fixed cutoffs"],
@@ -62,8 +51,6 @@ export type Weight = { part: string; pct: number; drop?: number | null };
 export type SyllabusFacts = {
   /** empty, or parts whose percents add up to 100 */
   weights: Weight[];
-  midterms: number | null;
-  midterm_where: MidtermWhere | null;
   cutoffs: Cutoffs | null;
   /** the lowest score for an A, only with fixed cutoffs */
   a_cutoff: number | null;
@@ -79,8 +66,6 @@ export type SyllabusFacts = {
 
 export const NO_FACTS: SyllabusFacts = {
   weights: [],
-  midterms: null,
-  midterm_where: null,
   cutoffs: null,
   a_cutoff: null,
   attendance: null,
@@ -145,8 +130,6 @@ const nullOr = (x: unknown, ok: (x: unknown) => boolean) => x === null || x === 
 function isEmptyFacts(f: SyllabusFacts): boolean {
   return (
     f.weights.length === 0 &&
-    f.midterms === null &&
-    f.midterm_where === null &&
     f.cutoffs === null &&
     f.attendance === null &&
     f.late === null &&
@@ -184,8 +167,6 @@ export function syllabusProblems(x: unknown): string[] {
     if (bad) out.push(`each part of the grade once, named in up to ${MAX_PART_TEXT} characters, with a whole percent from 1 to 100 and at most ${MAX_DROP} dropped scores`);
     else if (ws.length && weightTotal(ws as Weight[]) !== 100) out.push(`grade parts that add up to 100% (they add up to ${weightTotal(ws as Weight[])}%)`);
   }
-  if (!nullOr(f.midterms, (n) => int(n, 0, MAX_MIDTERMS))) out.push(`how many midterms, 0 to ${MAX_MIDTERMS}`);
-  if (!nullOr(f.midterm_where, (w) => oneOf(MIDTERM_WHERE, w))) out.push("where the midterms were given, from the list");
   if (!nullOr(f.cutoffs, (c) => oneOf(CUTOFFS, c))) out.push("fixed cutoffs or a curve");
   if (!nullOr(f.a_cutoff, (n) => int(n, 50, 100)) || (f.a_cutoff != null && f.cutoffs !== "fixed")) out.push("the A cutoff, 50 to 100, only with fixed cutoffs");
   if (!nullOr(f.attendance, (a) => oneOf(SYLLABUS_ATTENDANCE, a))) out.push("the attendance policy, from the list");
@@ -222,10 +203,6 @@ export const weightLabel = (w: Weight) => `${w.part} ${w.pct}%${w.drop ? ` (lowe
 /** One line per answered question other than the weights, the way a course page says them. */
 export function factLines(f: SyllabusFacts): string[] {
   const out: string[] = [];
-  if (f.midterms !== null) {
-    const where = MIDTERM_WHERE.find(([k]) => k === f.midterm_where)?.[2];
-    out.push(f.midterms === 0 ? "No midterms" : `${f.midterms} ${f.midterms === 1 ? "midterm" : "midterms"}${where ? `, ${where}` : ""}`);
-  } else if (f.midterm_where) out.push(`Midterms ${MIDTERM_WHERE.find(([k]) => k === f.midterm_where)?.[2]}`);
   if (f.cutoffs === "curved") out.push("Curved");
   else if (f.cutoffs === "fixed") out.push(f.a_cutoff ? `Fixed cutoffs, an A from ${f.a_cutoff}%` : "Fixed cutoffs");
   const a = SYLLABUS_ATTENDANCE.find(([k]) => k === f.attendance);
@@ -302,8 +279,6 @@ export function syllabusSummary(list: readonly { professor?: string | null; term
   const late = pick("late");
   const facts: SyllabusFacts = {
     weights: top?.ws ?? [],
-    midterms: pick("midterms"),
-    midterm_where: pick("midterm_where"),
     cutoffs,
     a_cutoff: cutoffs === "fixed" ? mode(rows.filter((f) => f.cutoffs === "fixed").map((f) => f.a_cutoff)) : null,
     attendance: pick("attendance"),

@@ -15,6 +15,7 @@ export function Choices<T>({
   onChange,
   onClear,
   className = "",
+  children,
 }: {
   legend: React.ReactNode;
   name: string;
@@ -23,6 +24,8 @@ export function Choices<T>({
   onChange: (v: T) => void;
   onClear?: () => void;
   className?: string;
+  /** shown at the end of the row, like the final's typed Other (#535) */
+  children?: React.ReactNode;
 }) {
   return (
     <fieldset className={className}>
@@ -42,6 +45,7 @@ export function Choices<T>({
             {label}
           </label>
         ))}
+        {children}
       </div>
     </fieldset>
   );

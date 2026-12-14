@@ -24,7 +24,7 @@ set local role service_role;
 select is(pg_temp.post('s1', 'smith|ann', null), 'posted', 'facts are optional');
 select is(pg_temp.facts('s1'), null, 'a review without facts has no facts status');
 select is(
-  pg_temp.post('s2', 'smith|ann', '{"weights": [{"part": "Homework", "pct": 30, "drop": 2}, {"part": "Final exam", "pct": 70}], "midterms": 2, "midterm_where": "evening"}'),
+  pg_temp.post('s2', 'smith|ann', '{"weights": [{"part": "Homework", "pct": 30, "drop": 2}, {"part": "Final exam", "pct": 70}], "attendance": "graded"}'),
   'posted', 'weights that add to 100 are kept'
 );
 select is(pg_temp.facts('s2'), 'waiting', 'new facts wait for a check');

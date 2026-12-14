@@ -33,6 +33,9 @@ const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   platforms: [],
   textbook: null,
   syllabus: null,
+  final_other: null,
+  midterms: null,
+  midterm_where: null,
   tags: ["Clear lectures", "Hard exams"],
   comment: "  Weekly quizzes keep you on track.  ",
   ...p,
@@ -95,7 +98,7 @@ describe("POST /v1/reviews", () => {
 
   it("stores syllabus facts, filters a typed grade part and refuses weights that don't add up to 100 (#529)", async () => {
     const { saved, post } = setup();
-    const syllabus = { ...NO_FACTS, weights: [{ part: "Final exam", pct: 40 }, { part: "Homework", pct: 60, drop: 2 }], midterms: 0, attendance: "required" as const };
+    const syllabus = { ...NO_FACTS, weights: [{ part: "Final exam", pct: 40 }, { part: "Homework", pct: 60, drop: 2 }], attendance: "required" as const };
     expect((await post(review({ syllabus }))).status).toBe(201);
     expect(saved[0].syllabus).toMatchObject({ weights: syllabus.weights, attendance: "required" });
     const bad = await post(review({ syllabus: { ...syllabus, weights: [{ part: "Final exam", pct: 40 }] } }));
@@ -103,6 +106,16 @@ describe("POST /v1/reviews", () => {
     expect(await message(bad)).toMatch(/100/);
     const canvas = await post(review({ syllabus: { ...syllabus, link: "https://canvas.illinois.edu/courses/1/assignments/syllabus" } }));
     expect(canvas.status).toBe(400);
+  });
+
+  it("keeps the final's typed Other, starred, and the midterms; refuses Other text without Other (#535)", async () => {
+    const { saved, post } = setup();
+    expect((await post(review({ final_format: "other", final_other: "Group poster", midterms: 2, midterm_where: "cbtf" }))).status).toBe(201);
+    expect(saved[0]).toMatchObject({ final_other: "Group poster", midterms: 2, midterm_where: "cbtf" });
+    expect((await post(review({ final_format: "in_person", final_other: "Group poster" }))).status).toBe(400);
+    expect((await post(review({ midterms: 0, midterm_where: "cbtf" }))).status).toBe(400);
+    const contact = await post(review({ final_format: "other", final_other: "ask me at 217-555-0123" }));
+    expect(contact.status).toBe(400);
   });
 
   it("keeps only the fields the database has", async () => {
@@ -115,10 +128,13 @@ describe("POST /v1/reviews", () => {
       "course_tags",
       "difficulty",
       "final_format",
+      "final_other",
       "flagged",
       "grade",
       "hours",
       "major",
+      "midterm_where",
+      "midterms",
       "number",
       "platforms",
       "professor",

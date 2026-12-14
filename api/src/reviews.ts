@@ -298,9 +298,11 @@ export function checkReview(body: unknown): Checked {
   const facts = cleanFacts(r.syllabus);
   const parts = (facts?.weights ?? []).map((w) => filterComment(w.part));
   const syllabus = facts && { ...facts, weights: facts.weights.map((w, i) => ({ ...w, part: parts[i].text })) };
+  // and the final's typed Other (#535)
+  const finalOther = r.final_format === "other" && r.final_other ? filterComment(r.final_other) : null;
   return {
     ok: true,
-    slurs: filtered.slurs + platforms.reduce((n, p) => n + p.slurs, 0) + parts.reduce((n, p) => n + p.slurs, 0),
+    slurs: filtered.slurs + platforms.reduce((n, p) => n + p.slurs, 0) + parts.reduce((n, p) => n + p.slurs, 0) + (finalOther?.slurs ?? 0),
     value: {
       subject: r.subject,
       number: r.number,
@@ -316,6 +318,9 @@ export function checkReview(body: unknown): Checked {
       grade: r.grade ?? null,
       course_tags: r.course_tags ?? [],
       final_format: r.final_format ?? null,
+      final_other: finalOther?.text ?? null,
+      midterms: r.midterms ?? null,
+      midterm_where: r.midterms ? (r.midterm_where ?? null) : null,
       platforms: sortPlatforms(platforms.map((p) => p.text)),
       textbook: r.textbook ?? null,
       syllabus,

@@ -10,6 +10,13 @@ history).
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-14
+
+### Changed
+
+- How the course is run asks about the midterms (how many, and where), and when you pick Other for the final you can
+  type what it was. "Assignments turned in on" is now "Assignment platform".
+
 ## [0.27.1] - 2026-12-14
 
 ### Changed
@@ -930,7 +937,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.1...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.1...v0.28.0
 [0.27.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.0...v0.27.1
 [0.27.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.1...v0.26.0

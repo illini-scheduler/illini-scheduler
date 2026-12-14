@@ -11,16 +11,13 @@ import {
   LATE,
   MAX_DROP,
   MAX_LINK,
-  MAX_MIDTERMS,
   MAX_PART_TEXT,
   MAX_WEIGHTS,
-  MIDTERM_WHERE,
   NO_FACTS,
   pointsToPercents,
   SYLLABUS_ATTENDANCE,
   type Cutoffs,
   type Late,
-  type MidtermWhere,
   type SyllabusAttendance,
   type SyllabusFacts,
 } from "@/lib/syllabus";
@@ -32,8 +29,6 @@ export type SyllabusForm = {
   rows: Row[];
   /** the course counts points, so each row's amount is points and the percents are worked out */
   points: boolean;
-  midterms: string;
-  midtermWhere: MidtermWhere | null;
   cutoffs: Cutoffs | null;
   aCutoff: string;
   attendance: SyllabusAttendance | null;
@@ -47,8 +42,6 @@ export type SyllabusForm = {
 export const NO_SYLLABUS_FORM: SyllabusForm = {
   rows: [],
   points: false,
-  midterms: "",
-  midtermWhere: null,
   cutoffs: null,
   aCutoff: "",
   attendance: null,
@@ -81,8 +74,6 @@ export function factsFromForm(f: SyllabusForm): SyllabusFacts | null {
   return cleanFacts({
     ...NO_FACTS,
     weights: filled(f.rows).map((r, i) => ({ part: r.part.trim(), pct: pct[i] ?? Number.NaN, drop: n(r.drop) })),
-    midterms: n(f.midterms),
-    midterm_where: f.midtermWhere,
     cutoffs: f.cutoffs,
     a_cutoff: n(f.aCutoff),
     attendance: f.attendance,
@@ -100,8 +91,6 @@ export function syllabusFormFrom(x: SyllabusFacts | null | undefined): SyllabusF
   return {
     rows: x.weights.map((w) => ({ part: w.part, amount: String(w.pct), drop: w.drop ? String(w.drop) : "" })),
     points: false,
-    midterms: x.midterms === null ? "" : String(x.midterms),
-    midtermWhere: x.midterm_where,
     cutoffs: x.cutoffs,
     aCutoff: x.a_cutoff === null ? "" : String(x.a_cutoff),
     attendance: x.attendance,
@@ -228,27 +217,6 @@ export default function SyllabusStep({ value, onChange }: { value: SyllabusForm;
           )}
         </div>
       </fieldset>
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <label className="text-sm font-semibold">
-          Midterms{" "}
-          <input
-            type="text"
-            inputMode="numeric"
-            aria-label={`How many midterms, 0 to ${MAX_MIDTERMS}`}
-            className={`${box} ml-1 w-12 font-normal`}
-            value={value.midterms}
-            onChange={(e) => set({ midterms: e.target.value })}
-          />
-        </label>
-        <Choices
-          legend="Given"
-          name={`${id}-where`}
-          options={MIDTERM_WHERE.map(([v, label]) => [v, label] as const)}
-          value={value.midtermWhere}
-          onChange={(midtermWhere) => set({ midtermWhere })}
-          onClear={() => set({ midtermWhere: null })}
-        />
-      </div>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <Choices
           legend="Letter grades"

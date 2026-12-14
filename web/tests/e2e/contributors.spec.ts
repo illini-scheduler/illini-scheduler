@@ -34,7 +34,7 @@ const FACTS = {
   term: "2026-fa",
   professor: "challen|geoffrey",
   ta: false,
-  syllabus: { weights: [{ part: "Final exam", pct: 40 }, { part: "Homework", pct: 60, drop: 2 }], midterms: 2, midterm_where: "cbtf", link: "https://cs124.org/syllabus" },
+  syllabus: { weights: [{ part: "Final exam", pct: 40 }, { part: "Homework", pct: 60, drop: 2 }], cutoffs: "curved", link: "https://cs124.org/syllabus" },
   posted_at: "2026-12-05T12:00:00Z",
 };
 const ISSUE = { number: 7, title: "The site is down", html_url: "https://github.com/illini-scheduler/illini-scheduler/issues/7", created_at: "2026-12-01T00:00:00Z" };
@@ -251,7 +251,7 @@ test("a maintainer checks syllabus facts, and a viewer sees only how many wait (
   await page.goto("./contributors/");
   const item = page.getByTestId("facts-item");
   await expect(item).toContainText("Final exam 40%, Homework 60% (lowest 2 dropped) (100%)");
-  await expect(item).toContainText("2 midterms, at the CBTF");
+  await expect(item).toContainText("Curved");
   await expect(item.getByRole("link", { name: "https://cs124.org/syllabus" })).toHaveAttribute("rel", /nofollow/);
   await expect(item.getByRole("button", { name: "Reject" })).toBeDisabled();
   await item.getByLabel("Reason").fill("Weights made up");

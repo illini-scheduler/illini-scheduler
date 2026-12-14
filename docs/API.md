@@ -893,7 +893,9 @@ key in the course file, like `challen|geoffrey`, or null; required when the Revi
 `hours` (0 to 40), `major`, `attendance` (`required` or
 `optional`), `difficulty` (1 to 5), `again`, `quality` (1 to 5, required), `grade` (`A+` to `F`, `P` for pass or
 credit, `W` for withdrew, or null), `course_tags` (up to 5 from the page's course list), `final_format` (`in_person`, `online`, `project`,
-`presentation`, `none`, `other`, or null), `platforms` (up to 3: `Canvas`, `PrairieLearn`, `Gradescope`, `WebAssign`,
+`presentation`, `none`, `other`, or null), `final_other` (with `other` only: the final as typed, 1 to 40 characters
+with no contact details, or null), `midterms` (0 to 4, 4 meaning 4 or more, or null), `midterm_where` (`in_class`,
+`evening`, `cbtf`, `online`, `take_home`, only when `midterms` is 1 or more, or null), `platforms` (up to 3: `Canvas`, `PrairieLearn`, `Gradescope`, `WebAssign`,
 `Blackboard`, or a typed name of 1 to 40 characters with no contact details), `textbook` (`required`, `optional`,
 `none`, or null), `syllabus` (null, or what the syllabus said, below), `tags` (up to 5 from the
 page's professor list), `comment` (up to 1,000
@@ -909,8 +911,7 @@ names a student or TA hide the review, and other reasons only queue it for a mai
 `syllabus` (#529, DECISIONS D162) holds only answers, never syllabus text or a file: `weights` (up to 12 of `{part, pct,
 drop}`: `part` from Midterm exams, Final exam, Homework, Quizzes, Labs, Projects, Papers, Participation, Attendance,
 iClicker, Discussion section, or a typed name of 1 to 40 characters; `pct` a whole percent, all of them adding up to
-100; `drop` 0 to 10 lowest scores dropped, optional), `midterms` (0 to 6), `midterm_where` (`in_class`, `evening`,
-`cbtf`, `online`, `take_home`), `cutoffs` (`fixed`, `curved`), `a_cutoff` (50 to 100, with `fixed` only), `attendance`
+100; `drop` 0 to 10 lowest scores dropped, optional), `cutoffs` (`fixed`, `curved`), `a_cutoff` (50 to 100, with `fixed` only), `attendance`
 (`graded`, `required`, `not_required`), `late` (`none`, `penalty`, `grace`), `late_n` (1 to 100, percent off a day or
 grace days, with `penalty` or `grace` only), `extra_credit` and `group_work` (true or false), and `link` (an `https`
 address anyone can open; Canvas, Box, Google Drive, OneDrive and other sign-in hosts are refused). Every key is
@@ -937,7 +938,8 @@ Approved reviews are read from Supabase's REST API with the publishable key: `GE
 https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.CS&number=eq.124` with the header
 `apikey: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v`. It lists every approved review with its term,
 `professor` (null when the student picked none), `ta` (true when a teaching assistant taught it), `quality` (null for reviews posted before it was asked),
-`course_tags`, and `final_format`, `platforms` and `textbook` (null or empty when not answered), `syllabus` (null until a
+`course_tags`, and `final_format`, `final_other`, `midterms`, `midterm_where`, `platforms` and `textbook` (null or
+empty when not answered), `syllabus` (null until a
 contributor approves the facts or another student's grade split matches, D162), and never who wrote it or their grade (BACKEND.md, The database). `course_review_grades` (same filters)
 has a row for the course (`professor` null) and for each professor once 5 approved reviews give a grade: `graded`, and
 counts `a`, `b`, `c`, `d`, `f` (each letter with its plus and minus), `pass` and `withdrew`.

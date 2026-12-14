@@ -310,7 +310,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   // what was sent: the answers and the professor's key, with the sign-in; nothing about who the student is in the body
   expect(b.posted).toHaveLength(1);
   const sent = b.posted[0];
-  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "final_format", "grade", "hours", "major", "number", "platforms", "professor", "quality", "subject", "syllabus", "ta", "tags", "term", "textbook"]);
+  expect(Object.keys(sent).sort()).toEqual(["again", "attendance", "comment", "course_tags", "difficulty", "final_format", "final_other", "grade", "hours", "major", "midterm_where", "midterms", "number", "platforms", "professor", "quality", "subject", "syllabus", "ta", "tags", "term", "textbook"]);
   expect(sent).toMatchObject({
     subject: "CS",
     number: "124",
@@ -325,6 +325,9 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
     grade: null,
     course_tags: [],
     syllabus: null,
+    final_other: null,
+    midterms: null,
+    midterm_where: null,
     tags: ["Engaging"],
   });
   expect(b.tokens).toEqual(["Bearer test-token"]);
@@ -584,8 +587,18 @@ test("how the course is run: the final, platforms and the textbook are optional,
   await final.getByText("Final project", { exact: true }).click();
   await final.getByText("Final project", { exact: true }).click(); // tapped again: cleared
   await expect(final.getByRole("radio", { checked: true })).toHaveCount(0);
-  await final.getByText("In-person exam", { exact: true }).click();
-  const platforms = form.getByRole("group", { name: /Assignments turned in on/ });
+  // Other opens a box for what it was (#535)
+  await final.getByText("Other", { exact: true }).click();
+  await final.getByRole("textbox", { name: "The final, as you'd describe it" }).fill("Group poster");
+  const mids = form.getByRole("group", { name: /^Midterms/ });
+  await mids.getByText("2", { exact: true }).click();
+  await form.getByRole("group", { name: "Where they were" }).getByText("CBTF", { exact: true }).click();
+  // None hides where
+  await mids.getByText("None", { exact: true }).click();
+  await expect(form.getByRole("group", { name: "Where they were" })).toHaveCount(0);
+  await mids.getByText("2", { exact: true }).click();
+  await form.getByRole("group", { name: "Where they were" }).getByText("CBTF", { exact: true }).click();
+  const platforms = form.getByRole("group", { name: /Assignment platform/ });
   await platforms.getByText("Canvas", { exact: true }).click();
   await platforms.getByText("PrairieLearn", { exact: true }).click();
   await platforms.getByText("Other platform", { exact: true }).click();
@@ -597,8 +610,8 @@ test("how the course is run: the final, platforms and the textbook are optional,
 
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
-  expect(b.posted[0]).toMatchObject({ final_format: "in_person", platforms: ["Canvas", "PrairieLearn", "Smartphysics"], textbook: "required" });
-  await expect(page.getByTestId("review-drafts")).toContainText("Final: in-person exam. Assignments on Canvas, PrairieLearn and Smartphysics. Textbook required.");
+  expect(b.posted[0]).toMatchObject({ final_format: "other", final_other: "Group poster", midterms: 2, midterm_where: "cbtf", platforms: ["Canvas", "PrairieLearn", "Smartphysics"], textbook: "required" });
+  await expect(page.getByTestId("review-drafts")).toContainText("Final: Group poster. 2 midterms, at the CBTF. Assignment platform: Canvas, PrairieLearn and Smartphysics. Textbook required.");
 });
 
 test("a typed platform with contact details isn't posted (#456)", async ({ page, baseURL }) => {
@@ -614,7 +627,7 @@ test("a typed platform with contact details isn't posted (#456)", async ({ page,
   await form.getByRole("radio", { name: "3, average" }).check({ force: true });
   await form.getByText("Yes", { exact: true }).click();
   await form.getByRole("button", { name: /How the course is run/ }).click();
-  const platforms = form.getByRole("group", { name: /Assignments turned in on/ });
+  const platforms = form.getByRole("group", { name: /Assignment platform/ });
   await platforms.getByText("Other platform", { exact: true }).click();
   await platforms.getByRole("textbox", { name: "The platform's name" }).fill("text 217-555-0123");
   await form.getByRole("button", { name: "Post review" }).click();
@@ -634,7 +647,7 @@ test("review cards say how the course is run, and the class sums it up once 3 an
   const box = page.getByTestId("review-course-results").getByTestId("student-reviews");
   await expect(box.getByTestId("course-run")).toHaveCount(3);
   await expect(box.getByTestId("course-run").first()).toBeVisible();
-  await expect(box.getByTestId("course-run-summary")).toHaveText("Final: in-person exam, 2 of 3 who answered. Assignments on PrairieLearn, 3 of 3 who answered.");
+  await expect(box.getByTestId("course-run-summary")).toHaveText("Final: in-person exam, 2 of 3 who answered. Assignment platform: PrairieLearn, 3 of 3 who answered.");
   // with the term filter, Spring 2026 has only 2 answers: no summary
   await box.getByTestId("review-term").selectOption("2026-sp");
   await expect(box.getByTestId("course-run-summary")).toHaveCount(0);
@@ -840,11 +853,11 @@ test("syllabus facts: the grade split must reach 100%, points convert, and no fi
 });
 
 test("approved syllabus facts show by professor, the split most students gave (#529)", async ({ page, baseURL }) => {
-  const facts = (pct: number) => ({ ...approved("challen|geoffrey", ""), term: "2026-sp", syllabus: { weights: [{ part: "Final exam", pct }, { part: "Homework", pct: 100 - pct }], midterms: 2, midterm_where: "cbtf", cutoffs: null, a_cutoff: null, attendance: null, late: null, late_n: null, extra_credit: null, group_work: null, link: null } });
+  const facts = (pct: number) => ({ ...approved("challen|geoffrey", ""), term: "2026-sp", syllabus: { weights: [{ part: "Final exam", pct }, { part: "Homework", pct: 100 - pct }], cutoffs: "curved", a_cutoff: null, attendance: null, late: null, late_n: null, extra_credit: null, group_work: null, link: null } });
   await backend(page, baseURL, [facts(40), facts(40), facts(30), approved("challen|geoffrey", "")]);
   await page.goto("./reviews/?course=CS124&prof=challen|geoffrey");
   const box = page.getByTestId("prof-syllabus");
   await expect(box).toContainText("Final exam 40%");
-  await expect(box).toContainText("2 midterms, at the CBTF");
+  await expect(box).toContainText("Curved");
   await expect(box).toContainText("From 3 students, Spring 2026; 2 gave this split.");
 });
