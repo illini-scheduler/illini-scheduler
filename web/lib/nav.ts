@@ -8,12 +8,13 @@ export const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Course search", icon: "search" },
   { href: "/geneds/", label: "Gen-ed finder", icon: "layers" },
   { href: "/degree/", label: "Degree checklist", icon: "cap" },
+  { href: "/plan/", label: "Four-year plan", icon: "table" },
   { href: "/schedule/", label: "Schedule builder", icon: "calendar" },
   { href: "/reviews/", label: "Reviews", icon: "award" },
 ];
 
-/** The header's Plan menu (D127.1): the degree checklist and the schedule builder share one tab on wide screens. */
-export const PLAN_MENU: { label: string; icon: IconName; hrefs: string[] } = { label: "Plan", icon: "calendar", hrefs: ["/degree/", "/schedule/"] };
+/** The header's Plan menu (D127.1): the degree checklist, the four-year plan (#526) and the schedule builder share one tab on wide screens. */
+export const PLAN_MENU: { label: string; icon: IconName; hrefs: string[] } = { label: "Plan", icon: "calendar", hrefs: ["/degree/", "/plan/", "/schedule/"] };
 
 /** The footer's link groups. External links start with https. */
 export const FOOTER: { title: string; links: { href: string; label: string }[] }[] = [

@@ -130,6 +130,7 @@ export function encodeState(st: MyState): string {
     d: encodeCodes(st.declined),
     g: st.plan.grad,
     gs: st.plan.summers,
+    gw: st.plan.winters,
     pl: encodePlanTerms(st.plan),
   });
 }
@@ -137,7 +138,7 @@ export function encodeState(st: MyState): string {
 export function decodeState(raw: string | null): MyState {
   if (!raw) return EMPTY;
   try {
-    const o = JSON.parse(raw) as { c?: string; p?: string; p2?: string; n?: string; x?: unknown; a?: unknown; i?: unknown; t?: unknown; tr?: unknown; y?: unknown; d?: unknown; g?: unknown; gs?: unknown; pl?: unknown };
+    const o = JSON.parse(raw) as { c?: string; p?: string; p2?: string; n?: string; x?: unknown; a?: unknown; i?: unknown; t?: unknown; tr?: unknown; y?: unknown; d?: unknown; g?: unknown; gs?: unknown; gw?: unknown; pl?: unknown };
     const minors = decodeMinors(o.n);
     const program = typeof o.p === "string" && SLUG.test(o.p) ? o.p : "";
     const major2 = cleanMajor2(o.p2, program);
@@ -153,7 +154,7 @@ export function decodeState(raw: string | null): MyState {
       tracks: decodeTracks(typeof o.tr === "string" ? o.tr : ""),
       year: cleanYear(o.y),
       declined: decodeCodes(typeof o.d === "string" ? o.d : ""),
-      plan: decodePlan(o.g, o.gs, o.pl),
+      plan: decodePlan(o.g, o.gs, o.gw, o.pl),
     };
   } catch {
     return EMPTY;
@@ -188,7 +189,7 @@ export function onMineChange(fn: () => void): () => void {
 
 /**
  * URL params for a shareable checklist: ?p=<major>&p2=<second major>&mn=<minor>,<minor>&m=<courses>&x=<ticked groups>&a=<AP scores>
- * &i=<IB scores>&t=<ACT and SAT scores>&tr=<program:track picked>&y=<entering year>&d=<declined AP or IB credit>&g=<graduation term>&gs=1 (summers)&pl=<planned terms>.
+ * &i=<IB scores>&t=<ACT and SAT scores>&tr=<program:track picked>&y=<entering year>&d=<declined AP or IB credit>&g=<graduation term>&gs=1 (summers)&gw=1 (winters)&pl=<planned terms>.
  */
 export function stateToParams(st: MyState, params: URLSearchParams): void {
   const put = (k: string, v: string) => (v ? params.set(k, v) : params.delete(k));
@@ -206,6 +207,7 @@ export function stateToParams(st: MyState, params: URLSearchParams): void {
   put("d", exams ? encodeCodes(st.declined) : "");
   put("g", st.plan.grad);
   put("gs", st.plan.summers ? "1" : "");
+  put("gw", st.plan.winters ? "1" : "");
   put("pl", encodePlanTerms(st.plan));
 }
 
@@ -229,7 +231,7 @@ export function stateFromParams(params: URLSearchParams): MyState | null {
     tracks: decodeTracks(params.get("tr")),
     year: cleanYear(params.get("y")),
     declined: decodeCodes(params.get("d")),
-    plan: decodePlan(params.get("g"), params.get("gs"), params.get("pl")),
+    plan: decodePlan(params.get("g"), params.get("gs"), params.get("gw"), params.get("pl")),
   };
 }
 

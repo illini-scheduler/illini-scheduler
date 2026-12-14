@@ -65,8 +65,8 @@ describe("lastRun", () => {
 });
 
 describe("the Plan menu", () => {
-  it("holds the degree checklist and the schedule builder, both main pages", () => {
-    expect(PLAN_MENU.hrefs).toEqual(["/degree/", "/schedule/"]);
+  it("holds the degree checklist, the four-year plan (#526) and the schedule builder, all main pages", () => {
+    expect(PLAN_MENU.hrefs).toEqual(["/degree/", "/plan/", "/schedule/"]);
     for (const h of PLAN_MENU.hrefs) expect(NAV.some((n) => n.href === h)).toBe(true);
   });
 });

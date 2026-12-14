@@ -4,7 +4,7 @@ import { useState } from "react";
 import { hourWarnings, totalHours } from "@/lib/credits";
 import { courseHref, termLabel } from "@/lib/format";
 import type { MyCourse, MyState } from "@/lib/mycourses";
-import { COURSE_DRAG, gradOptions, moveToTerm, offeringWarning, plannedIn, planTerms, prereqWarning, removeFromPlan, termHours, termIndex } from "@/lib/plan";
+import { byAcademicYear, COURSE_DRAG, gradOptions, moveToTerm, offeringWarning, plannedIn, planTerms, prereqWarning, removeFromPlan, termHours, termIndex } from "@/lib/plan";
 import Icon from "./ui/Icon";
 
 type Props = {
@@ -22,16 +22,18 @@ type Props = {
   /** A course's catalog prerequisite sentence, when the program's data has it, for the prerequisite warnings (#21). */
   preOf: (code: string) => string | undefined;
   totalHours: number | null;
+  intro?: React.ReactNode;
 };
 
 const fmtHours = (h: number, variable: boolean) => `${h}${variable ? "+" : ""} hour${h === 1 && !variable ? "" : "s"}`;
 
 /**
- * Four-year plan: the terms ahead with their courses and hours (#114). Courses go into a term by typing a code, by
- * dragging one from the checklist's options or from another term, or with a course's "Move to" menu (#115). The
- * checklist below says when each requirement gets finished.
+ * Four-year plan: the terms ahead with their courses and hours (#114), one row per academic year (#526). Courses go
+ * into a term by typing a code, by dragging one from the checklist's options or from another term, with a course's
+ * "Move to" menu (#115), or with Add to plan on course pages and the checklist. The checklist says when each
+ * requirement gets finished. `intro` replaces the first paragraph (the plan page says it its own way).
  */
-export default function FourYearPlan({ st, update, nextTerm, mine, lookup, titleOf, patternOf, preOf, totalHours }: Props) {
+export default function FourYearPlan({ st, update, nextTerm, mine, lookup, titleOf, patternOf, preOf, totalHours, intro }: Props) {
   const plan = st.plan;
   const setPlan = (next: MyState["plan"]) => update({ ...st, plan: next });
   const terms = planTerms(plan, nextTerm);
@@ -61,10 +63,12 @@ export default function FourYearPlan({ st, update, nextTerm, mine, lookup, title
 
   return (
     <div data-testid="plan">
-      <p className="max-w-3xl">
-        Put the courses you still need into the terms ahead: type a code, drag a course from the requirements below, or use a course&apos;s Move to menu. Each
-        requirement then says the term it&apos;s finished in. Courses in My courses count as already done.
-      </p>
+      {intro ?? (
+        <p className="max-w-3xl">
+          Put the courses you still need into the terms ahead: type a code, drag a course from the requirements below, or use a course&apos;s Move to menu. Each
+          requirement then says the term it&apos;s finished in. Courses in My courses count as already done.
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <label className="inline-flex items-center gap-2">
           <span className="font-semibold text-heading">Expected graduation</span>
@@ -81,6 +85,10 @@ export default function FourYearPlan({ st, update, nextTerm, mine, lookup, title
           <input type="checkbox" className="size-4 accent-action" checked={plan.summers} onChange={(e) => setPlan({ ...plan, summers: e.target.checked })} />
           Summer terms
         </label>
+        <label className="inline-flex items-center gap-2">
+          <input type="checkbox" className="size-4 accent-action" checked={plan.winters} onChange={(e) => setPlan({ ...plan, winters: e.target.checked })} />
+          Winter terms
+        </label>
       </div>
 
       {terms.length > 0 && (
@@ -95,23 +103,32 @@ export default function FourYearPlan({ st, update, nextTerm, mine, lookup, title
             ) : null}
             .{(done.unknown.length > 0 || planned.unknown.length > 0) && <> Hours unknown for {[...done.unknown, ...planned.unknown].join(", ")}.</>}
           </p>
-          <ol className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {terms.map((t) => (
-              <Term
-                key={t}
-                term={t}
-                terms={terms}
-                plan={plan}
-                setPlan={setPlan}
-                place={place}
-                nextTerm={nextTerm}
-                hoursOf={hoursOf}
-                titleOf={titleOf}
-                patternOf={patternOf}
-                prereqNote={prereqNote}
-              />
+          <div className="mt-3 space-y-4">
+            {byAcademicYear(terms).map(([year, yearTerms]) => (
+              <section key={year} aria-label={`${year}-${String(year + 1).slice(2)} academic year`} data-testid="plan-year">
+                <h3 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">
+                  {year}-{String(year + 1).slice(2)}
+                </h3>
+                <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {yearTerms.map((t) => (
+                    <Term
+                      key={t}
+                      term={t}
+                      terms={terms}
+                      plan={plan}
+                      setPlan={setPlan}
+                      place={place}
+                      nextTerm={nextTerm}
+                      hoursOf={hoursOf}
+                      titleOf={titleOf}
+                      patternOf={patternOf}
+                      prereqNote={prereqNote}
+                    />
+                  ))}
+                </ol>
+              </section>
             ))}
-          </ol>
+          </div>
         </>
       )}
       <p className="sr-only" aria-live="polite" data-testid="plan-said">
@@ -190,12 +207,12 @@ function Term({
         setMsg(place(code, term));
       }}
     >
-      <h3 className="flex flex-wrap items-baseline justify-between gap-x-2">
+      <h4 className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="font-semibold text-heading">{name}</span>
         <span className="text-sm text-muted tnum" data-testid="term-hours">
           {codes.length ? fmtHours(h.hours, h.variable) : "No courses yet"}
         </span>
-      </h3>
+      </h4>
       {(past || late) && (
         <p className="mt-1 text-sm">
           {past ? "This term has started or passed: add what you took to My courses and remove it here." : "After your expected graduation."}

@@ -8,6 +8,7 @@ import { COURSE_DRAG, type FinishAt, planTerms } from "@/lib/plan";
 import type { ScorePriors } from "@/lib/score";
 import { useWeights } from "@/lib/weights";
 import AddToCart from "../AddToCart";
+import { PlanPicker } from "../AddToPlan";
 import { PrereqLine } from "../Prereq";
 import ScoreBreakdown from "../course/ScoreBreakdown";
 import { Badge } from "../ui/Badge";
@@ -154,7 +155,7 @@ export function Requirement({
                 />
                 <ul role="rowgroup">
                   {shown.map((x) => (
-                    <OptionRow key={x.code} x={x} r={r} results={results} deg={deg} taken={taken} nextTerm={meta.next_term} plannable={plannable} priors={meta.score_priors} weights={weights} />
+                    <OptionRow key={x.code} x={x} r={r} results={results} deg={deg} taken={taken} nextTerm={meta.next_term} plannable={plannable} priors={meta.score_priors} weights={weights} st={st} update={update} />
                   ))}
                 </ul>
               </div>
@@ -199,6 +200,8 @@ function OptionRow({
   plannable,
   priors,
   weights,
+  st,
+  update,
 }: {
   x: Ranked<DegreeCourse>;
   r: GroupResult;
@@ -209,6 +212,8 @@ function OptionRow({
   plannable: boolean;
   priors: ScorePriors | null;
   weights: ReturnType<typeof useWeights>;
+  st: MyState;
+  update: (s: MyState) => void;
 }) {
   const [s, n] = x.code.split(" ");
   const c = x.course;
@@ -319,7 +324,12 @@ function OptionRow({
           ),
         },
       }}
-      action={c.nx ? <AddToCart subject={s} number={n} small /> : null}
+      action={
+        <span className="flex flex-col items-start gap-1">
+          {c.nx ? <AddToCart subject={s} number={n} small /> : null}
+          <PlanPicker code={x.code} plan={st.plan} nextTerm={nextTerm} done={taken.has(x.code)} onPlace={(plan) => update({ ...st, plan })} compact />
+        </span>
+      }
     />
   );
 }

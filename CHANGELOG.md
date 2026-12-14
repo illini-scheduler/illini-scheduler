@@ -19,6 +19,9 @@ history).
   calendar names each class's session, and the calendar export dates each class from its own session.
 - Course pages have a tab for every term you can plan, summer and winter included, and the gen-ed finder's Summer and
   Winter views add a class and open the schedule builder on that term. The AI apps answer for any open term.
+- A Four-year plan page in the Plan menu: a box for each term, a row for each school year, with winter and summer terms
+  when you want them, and the term your plan finishes each requirement in. Add a course to it from its course page,
+  from the degree checklist's course options, or put the schedule builder's courses into the term it's building.
 
 ### Changed
 
