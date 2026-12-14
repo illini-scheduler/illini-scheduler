@@ -10,6 +10,8 @@ history).
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-14
+
 ### Changed
 
 - Your data and the contributors page use the full width of the screen instead of stopping two thirds across.
@@ -928,7 +930,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.1...HEAD
+[0.27.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.0...v0.27.1
 [0.27.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.0...v0.25.1
