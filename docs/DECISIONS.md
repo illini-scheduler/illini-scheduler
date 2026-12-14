@@ -3373,3 +3373,14 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D162.4 What pages show.** For each professor, only the latest term with approved facts: the split most students
   gave (with how many gave it when they differ), and the most common answer to each other question, "from N students",
   with "What students report, not the syllabus itself."
+
+## Step 3 of the review form (2026-12-15, #535)
+
+- **D163 Midterms are how the course is run.** Step 3 asks how many midterms (None, 1, 2, 3, 4 or more) and, when
+  there were some, where (in class, evening exam, CBTF, online, take-home), as one-tap answers like the final. They
+  leave the syllabus facts (D162), which keep only what's in the syllabus: the grade split, drops, cutoffs and
+  policies. No posted review had syllabus facts when this changed, so nothing moved.
+- **D163.1 The final's Other is typed.** Picking Other opens a box for what it was, 1 to 40 characters, checked for
+  contact details and starred like the comment (`final_other`); cards say "Final: <what they typed>". Text without
+  Other is refused. The course summary still counts Other as one answer, not by what was typed.
+- **D163.2 "Assignment platform".** The form and cards call it that, which says what it is in two words.

@@ -10,6 +10,11 @@ history).
 
 ## [Unreleased]
 
+### Changed
+
+- How the course is run asks about the midterms (how many, and where), and when you pick Other for the final you can
+  type what it was. "Assignments turned in on" is now "Assignment platform".
+
 ## [0.27.1] - 2026-12-14
 
 ### Changed

@@ -406,6 +406,9 @@ describe("posting a review (#132, D100)", () => {
       platforms: [],
       textbook: null,
       syllabus: null,
+      final_other: null,
+      midterms: null,
+      midterm_where: null,
       tags: ["Clear lectures", "Hard exams"],
       comment: "ok",
     });
@@ -712,11 +715,18 @@ describe("how the course is run (#456)", () => {
     expect(reviewContactProblem({ comment: "a@b.co", platforms: ["Canvas"] })).toMatch(/out of your comment/);
     expect(reviewContactProblem({ comment: "", platforms: ["Smartphysics"] })).toBeNull();
   });
+  it("says the final's typed Other and the midterms (#535)", () => {
+    expect(courseRunLine({ final_format: "other", final_other: "Group poster", midterms: 2, midterm_where: "cbtf" })).toBe("Final: Group poster. 2 midterms, at the CBTF.");
+    expect(courseRunLine({ midterms: 0 })).toBe("No midterms.");
+    expect(courseRunLine({ midterms: 4 })).toBe("4 or more midterms.");
+    expect(courseRunSummary([{ midterms: 2 }, { midterms: 2 }, { midterms: 1 }])).toEqual(["2 midterms, 2 of 3 who answered"]);
+  });
+
   it("says a review's answers in one line, only those given", () => {
     expect(courseRunLine({ final_format: "in_person", platforms: ["PrairieLearn", "Canvas"], textbook: "required" })).toBe(
-      "Final: in-person exam. Assignments on Canvas and PrairieLearn. Textbook required.",
+      "Final: in-person exam. Assignment platform: Canvas and PrairieLearn. Textbook required.",
     );
-    expect(courseRunLine({ platforms: ["Smartphysics", "Canvas", "Gradescope"] })).toBe("Assignments on Canvas, Gradescope and Smartphysics.");
+    expect(courseRunLine({ platforms: ["Smartphysics", "Canvas", "Gradescope"] })).toBe("Assignment platform: Canvas, Gradescope and Smartphysics.");
     expect(courseRunLine({ final_format: "none", textbook: "none" })).toBe("No final. No textbook used.");
     expect(courseRunLine({ final_format: null, platforms: [], textbook: null })).toBe("");
     expect(courseRunLine({})).toBe("");
@@ -734,7 +744,7 @@ describe("how the course is run (#456)", () => {
         r(null, ["PrairieLearn"]),
         r("in_person"),
       ]),
-    ).toEqual(["Final: in-person exam, 3 of 4 who answered", "Assignments on PrairieLearn, 3 of 4 who answered", "Textbook required, 2 of 3 who answered"]);
+    ).toEqual(["Final: in-person exam, 3 of 4 who answered", "Assignment platform: PrairieLearn, 3 of 4 who answered", "Textbook required, 2 of 3 who answered"]);
     // a tie goes to the earlier answer in the form's list
     expect(courseRunSummary([r("online"), r("in_person"), r("project"), r("none")])).toEqual(["Final: in-person exam, 1 of 4 who answered"]);
   });

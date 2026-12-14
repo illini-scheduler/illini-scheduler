@@ -167,17 +167,20 @@ export function openApi(version: string, origin: string) {
                       enum: ["in_person", "online", "project", "presentation", "none", "other", null],
                       description: "How the final was given, or null when not answered",
                     },
+                    final_other: { type: ["string", "null"], maxLength: 40, description: "The final as typed, only when final_format is other (#535); no contact details" },
+                    midterms: { type: ["integer", "null"], minimum: 0, maximum: 4, description: "How many midterms, 4 meaning 4 or more (#535), or null" },
+                    midterm_where: { enum: ["in_class", "evening", "cbtf", "online", "take_home", null], description: "Where the midterms were given, only when there were some (#535)" },
                     platforms: {
                       type: "array",
                       items: { type: "string", minLength: 1, maxLength: 40 },
                       maxItems: 3,
-                      description: "Where assignments were turned in: names from the Reviews page's list (Canvas, PrairieLearn, Gradescope, WebAssign, Blackboard) or a typed one, with no contact details",
+                      description: "The assignment platform: names from the Reviews page's list (Canvas, PrairieLearn, Gradescope, WebAssign, Blackboard) or a typed one, with no contact details",
                     },
                     textbook: { enum: ["required", "optional", "none", null], description: "Whether the textbook was needed, or null when not answered" },
                     syllabus: {
                       type: ["object", "null"],
                       description:
-                        "What the syllabus said (#529), or null: `weights` ([{part, pct, drop?}], whole percents adding up to 100), `midterms` (0 to 6), `midterm_where` (in_class, evening, cbtf, online, take_home), `cutoffs` (fixed, curved), `a_cutoff` (50 to 100, fixed only), `attendance` (graded, required, not_required), `late` (none, penalty, grace), `late_n`, `extra_credit`, `group_work` and `link` (a public https address, never Canvas, Box, Google Drive or another sign-in page). Never syllabus text. Shown only once a contributor approves it or another student's weights match",
+                        "What the syllabus said (#529), or null: `weights` ([{part, pct, drop?}], whole percents adding up to 100), `cutoffs` (fixed, curved), `a_cutoff` (50 to 100, fixed only), `attendance` (graded, required, not_required), `late` (none, penalty, grace), `late_n`, `extra_credit`, `group_work` and `link` (a public https address, never Canvas, Box, Google Drive or another sign-in page). Never syllabus text. Shown only once a contributor approves it or another student's weights match",
                     },
                     tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "About the professor, from the Reviews page's list" },
                     comment: { type: "string", maxLength: 1000 },

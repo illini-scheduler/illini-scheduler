@@ -19,6 +19,9 @@ import {
   deleteDraft,
   draftKey,
   FINAL_FORMATS,
+  MAX_FINAL_TEXT,
+  MIDTERM_COUNTS,
+  MIDTERM_WHERE,
   gradeLabel,
   GRADES,
   isGoodTag,
@@ -50,6 +53,7 @@ import {
   TEXTBOOKS,
   type Attendance,
   type FinalFormat,
+  type MidtermWhere,
   type Grade,
   type ReviewDraft,
   type Textbook,
@@ -81,6 +85,10 @@ type Form = {
   courseTags: string[];
   /** how the course is run (#456): the final, the listed platforms picked, Other's box and its text, the textbook */
   finalFormat: FinalFormat | null;
+  /** the final as typed when it's Other, and the midterms (#535) */
+  finalOther: string;
+  midterms: number | null;
+  midtermWhere: MidtermWhere | null;
   platforms: string[];
   other: boolean;
   otherText: string;
@@ -103,6 +111,9 @@ const EMPTY: Form = {
   grade: "",
   courseTags: [],
   finalFormat: null,
+  finalOther: "",
+  midterms: null,
+  midtermWhere: null,
   platforms: [],
   other: false,
   otherText: "",
@@ -115,6 +126,16 @@ const EMPTY: Form = {
 /** The platforms a form's answers give: the listed ones picked, then Other's text when its box is open and filled. */
 /** Facts with each typed grade part starred like the comment (#529), so the draft matches what the API stores. */
 const starParts = (f: SyllabusFacts | null): SyllabusFacts | null => f && { ...f, weights: f.weights.map((w) => ({ ...w, part: filterComment(w.part).text })) };
+
+/** A draft's step 3 answers as a posted review names them (#535). */
+const draftRun = (d: ReviewDraft) => ({
+  final_format: d.finalFormat,
+  final_other: d.finalOther,
+  midterms: d.midterms,
+  midterm_where: d.midtermWhere,
+  platforms: d.platforms,
+  textbook: d.textbook,
+});
 
 const formPlatforms = (f: Pick<Form, "platforms" | "other" | "otherText">) => sortPlatforms([...f.platforms, ...(f.other && f.otherText.trim() ? [f.otherText.trim()] : [])]);
 
@@ -218,9 +239,7 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
         {d.attendance === "required" ? "required" : "not required"}.
         {d.grade && <> Your grade: {gradeLabel(d.grade)} (shown only in totals).</>}
       </p>
-      {courseRunLine({ final_format: d.finalFormat, platforms: d.platforms, textbook: d.textbook }) && (
-        <p className="mt-1 text-sm">{courseRunLine({ final_format: d.finalFormat, platforms: d.platforms, textbook: d.textbook })}</p>
-      )}
+      {courseRunLine(draftRun(d)) && <p className="mt-1 text-sm">{courseRunLine(draftRun(d))}</p>}
       {d.syllabus && (
         <p className="mt-1 text-sm" data-testid="draft-syllabus">
           From the syllabus: {[d.syllabus.weights.map(weightLabel).join(", "), ...factLines(d.syllabus)].filter(Boolean).join(". ")}.
@@ -378,6 +397,10 @@ export default function ReviewForm({
       grade: form.grade || null,
       courseTags: sortCourseTags(form.courseTags),
       finalFormat: form.finalFormat,
+      // the final's typed Other is starred like the comment too (#535)
+      finalOther: form.finalFormat === "other" && form.finalOther.trim() ? filterComment(form.finalOther.trim()).text : null,
+      midterms: form.midterms,
+      midtermWhere: form.midterms ? form.midtermWhere : null,
       // a typed platform is starred like the comment (#456)
       platforms: formPlatforms(form).map((p) => filterComment(p).text),
       textbook: form.textbook,
@@ -390,7 +413,7 @@ export default function ReviewForm({
     };
     const gaps = missing(d, profs.length);
     if (gaps.length) return setMsg(`Add ${gaps.join(", ")}.`);
-    const contact = reviewContactProblem(d);
+    const contact = reviewContactProblem({ ...d, final_other: d.finalOther });
     if (contact) return setMsg(contact);
     if (drafts.some((x) => x.posted && draftKey(x) === draftKey(d))) return setMsg(`You already posted a review of ${d.s} ${d.n} for ${termLabel(d.term)}. Pick another term.`);
     await send(d, drafts);
@@ -411,6 +434,9 @@ export default function ReviewForm({
       grade: d.grade ?? "",
       courseTags: d.courseTags,
       finalFormat: d.finalFormat,
+      finalOther: d.finalOther ?? "",
+      midterms: d.midterms ?? null,
+      midtermWhere: d.midtermWhere ?? null,
       platforms: d.platforms.filter((p) => (PLATFORMS as readonly string[]).includes(p)),
       other: d.platforms.some((p) => !(PLATFORMS as readonly string[]).includes(p)),
       otherText: d.platforms.find((p) => !(PLATFORMS as readonly string[]).includes(p)) ?? "",
@@ -420,7 +446,7 @@ export default function ReviewForm({
       comment: d.comment,
     });
     setSyllabusOpen(Boolean(d.syllabus));
-    setRunOpen(d.finalFormat !== null || d.platforms.length > 0 || d.textbook !== null);
+    setRunOpen(d.finalFormat !== null || d.midterms != null || d.platforms.length > 0 || d.textbook !== null);
     setMsg(null);
     setSaved(null);
     setEditing(true);
@@ -446,6 +472,9 @@ export default function ReviewForm({
     grade: form.grade || null,
     courseTags: form.courseTags,
     finalFormat: form.finalFormat,
+    finalOther: form.finalFormat === "other" && form.finalOther.trim() ? form.finalOther.trim() : null,
+    midterms: form.midterms,
+    midtermWhere: form.midterms ? form.midtermWhere : null,
     platforms: formPlatforms(form),
     textbook: form.textbook,
     syllabus: facts,
@@ -456,7 +485,7 @@ export default function ReviewForm({
   const answered = required - Math.min(todo.length, required);
   const step1 = Boolean(code) && Boolean(form.term) && (Boolean(form.prof) || !profs.length);
   const step2 = !todo.some((t) => !syllabusGaps.includes(t) && /hours|major|attendance|difficulty|again|how good/.test(t));
-  const step3 = form.finalFormat !== null || formPlatforms(form).length > 0 || form.textbook !== null;
+  const step3 = form.finalFormat !== null || form.midterms !== null || formPlatforms(form).length > 0 || form.textbook !== null;
   const stepSyllabus = facts !== null && syllabusGaps.length === 0;
 
   return (
@@ -635,10 +664,46 @@ export default function ReviewForm({
               value={form.finalFormat}
               onChange={(finalFormat) => set({ finalFormat })}
               onClear={() => set({ finalFormat: null })}
-            />
+            >
+              {form.finalFormat === "other" && (
+                <input
+                  type="text"
+                  maxLength={MAX_FINAL_TEXT}
+                  aria-label="The final, as you'd describe it"
+                  placeholder="What was it?"
+                  className="min-h-9 w-44 rounded border border-line bg-white px-2 placeholder:text-muted"
+                  value={form.finalOther}
+                  onChange={(e) => set({ finalOther: e.target.value })}
+                />
+              )}
+            </Choices>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <Choices
+                legend={
+                  <>
+                    Midterms <span className="font-normal text-muted">(optional)</span>
+                  </>
+                }
+                name={`${id}-midterms`}
+                options={MIDTERM_COUNTS}
+                value={form.midterms}
+                onChange={(midterms) => set({ midterms, midtermWhere: midterms ? form.midtermWhere : null })}
+                onClear={() => set({ midterms: null, midtermWhere: null })}
+              />
+              {Boolean(form.midterms) && (
+                <Choices
+                  legend="Where they were"
+                  name={`${id}-midterm-where`}
+                  options={MIDTERM_WHERE.map(([v, label]) => [v, label] as const)}
+                  value={form.midtermWhere}
+                  onChange={(midtermWhere) => set({ midtermWhere })}
+                  onClear={() => set({ midtermWhere: null })}
+                />
+              )}
+            </div>
             <fieldset>
               <legend className="text-sm font-semibold">
-                Assignments turned in on <span className="font-normal text-muted">(up to {MAX_PLATFORMS}, optional)</span>
+                Assignment platform <span className="font-normal text-muted">(up to {MAX_PLATFORMS}, optional)</span>
               </legend>
               <div className="mt-1 flex flex-wrap items-center gap-1.5" data-testid="platform-options">
                 {PLATFORMS.map((p) => (

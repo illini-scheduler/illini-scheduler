@@ -44,6 +44,11 @@ export type ReviewDraft = {
   courseTags: string[];
   /** how the course is run (#456), each optional: the final, where assignments go (up to MAX_PLATFORMS) and the textbook */
   finalFormat: FinalFormat | null;
+  /** the final as typed when it's Other (#535); missing on older drafts */
+  finalOther?: string | null;
+  /** how many midterms, 0 to 4 (4 or more), and where (#535); missing on older drafts */
+  midterms?: number | null;
+  midtermWhere?: MidtermWhere | null;
   platforms: string[];
   textbook: Textbook | null;
   /** what the syllabus said (#529): grading weights, exams and policies; null or missing when not given */
@@ -106,6 +111,27 @@ export const FINAL_FORMATS = [
   ["other", "Other", "Final: another format"],
 ] as const;
 export type FinalFormat = (typeof FINAL_FORMATS)[number][0];
+export const MAX_FINAL_TEXT = 40;
+
+/** How many midterms (#535, D163): the value, the form's button. 4 means 4 or more. */
+export const MIDTERM_COUNTS = [
+  [0, "None"],
+  [1, "1"],
+  [2, "2"],
+  [3, "3"],
+  [4, "4 or more"],
+] as const;
+
+/** Where the midterms were given (#535): value, the form's button, and how a review says it. */
+export const MIDTERM_WHERE = [
+  ["in_class", "In class", "in class"],
+  ["evening", "Evening exam", "as evening exams"],
+  ["cbtf", "CBTF", "at the CBTF"],
+  ["online", "Online", "online"],
+  ["take_home", "Take-home", "take-home"],
+] as const;
+export type MidtermWhere = (typeof MIDTERM_WHERE)[number][0];
+const WHERE_SET = new Set<string>(MIDTERM_WHERE.map(([k]) => k));
 
 /**
  * Where assignments are turned in (#456, D148): only platforms UIUC's course pages name. A course's own platform goes
@@ -135,15 +161,41 @@ const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${x
 /** Listed platforms first, in PLATFORMS order, then typed ones as given. */
 export const sortPlatforms = (ps: readonly string[]) => [...PLATFORMS.filter((p) => ps.includes(p)), ...ps.filter((p) => !(PLATFORMS as readonly string[]).includes(p))];
 
+/** A review's answers about how the course is run, as the public view and the API name them (#456, #535). */
+export type CourseRun = {
+  final_format?: FinalFormat | null;
+  final_other?: string | null;
+  midterms?: number | null;
+  midterm_where?: MidtermWhere | null;
+  platforms?: readonly string[];
+  textbook?: Textbook | null;
+};
+
+/** "Final: in-person exam", or what the student typed for Other (#535); null when not answered. */
+function finalLabel(r: Pick<CourseRun, "final_format" | "final_other">): string | null {
+  if (r.final_format === "other" && r.final_other) return `Final: ${r.final_other}`;
+  return FINAL_FORMATS.find(([k]) => k === r.final_format)?.[2] ?? null;
+}
+
+/** "No midterms", "2 midterms, at the CBTF", "4 or more midterms" (#535); null when not answered. */
+function midtermsLabel(r: Pick<CourseRun, "midterms" | "midterm_where">): string | null {
+  if (r.midterms == null) return null;
+  if (r.midterms === 0) return "No midterms";
+  const where = MIDTERM_WHERE.find(([k]) => k === r.midterm_where)?.[2];
+  const n = r.midterms >= 4 ? "4 or more midterms" : `${r.midterms} ${r.midterms === 1 ? "midterm" : "midterms"}`;
+  return where ? `${n}, ${where}` : n;
+}
+
+/** "Assignment platform: Canvas and PrairieLearn" (#535); null when not answered. */
+const platformLabel = (ps: readonly string[] | undefined) => (ps?.length ? `Assignment platform: ${andList(sortPlatforms(ps))}` : null);
+
 /**
- * A review's answers about how the course is run, as one line, only for the answers given (#456):
- * "Final: in-person exam. Assignments on Canvas and PrairieLearn. Textbook required." "" when none were given.
+ * A review's answers about how the course is run, as one line, only for the answers given (#456, #535):
+ * "Final: in-person exam. 2 midterms, at the CBTF. Assignment platform: Canvas. Textbook required." "" when none.
  */
-export function courseRunLine(r: { final_format?: FinalFormat | null; platforms?: readonly string[]; textbook?: Textbook | null }): string {
+export function courseRunLine(r: CourseRun): string {
   const out: string[] = [];
-  const f = FINAL_FORMATS.find(([k]) => k === r.final_format);
-  if (f) out.push(`${f[2]}.`);
-  if (r.platforms?.length) out.push(`Assignments on ${andList(sortPlatforms(r.platforms))}.`);
+  for (const l of [finalLabel(r), midtermsLabel(r), platformLabel(r.platforms)]) if (l) out.push(`${l}.`);
   const t = TEXTBOOKS.find(([k]) => k === r.textbook);
   if (t) out.push(`${t[2]}.`);
   return out.join(" ");
@@ -157,7 +209,7 @@ export const MIN_RUN_ANSWERS = 3;
  * reviews, the most common answer and how many gave it, like "Final: in-person exam, 6 of 8 who answered". For the
  * platforms, the one picked most. Ties go to the earlier answer in the form's list.
  */
-export function courseRunSummary(list: readonly { final_format?: FinalFormat | null; platforms?: readonly string[]; textbook?: Textbook | null }[]): string[] {
+export function courseRunSummary(list: readonly CourseRun[]): string[] {
   const top = (answers: string[], order: readonly string[]) => {
     const count = new Map<string, number>();
     for (const a of answers) count.set(a, (count.get(a) ?? 0) + 1);
@@ -170,10 +222,16 @@ export function courseRunSummary(list: readonly { final_format?: FinalFormat | n
     const [k, n] = top(finals, FINAL_FORMATS.map(([x]) => x));
     out.push(`${FINAL_FORMATS.find(([x]) => x === k)![2]}, ${n} of ${finals.length} who answered`);
   }
+  // how many midterms (#535): the count most gave, without where
+  const mids = list.flatMap((r) => (typeof r.midterms === "number" && r.midterms >= 0 && r.midterms <= 4 ? [String(r.midterms)] : []));
+  if (mids.length >= MIN_RUN_ANSWERS) {
+    const [k, n] = top(mids, ["0", "1", "2", "3", "4"]);
+    out.push(`${midtermsLabel({ midterms: Number(k) })}, ${n} of ${mids.length} who answered`);
+  }
   const answered = list.filter((r) => r.platforms?.length);
   if (answered.length >= MIN_RUN_ANSWERS) {
     const [p, n] = top(answered.flatMap((r) => [...new Set(r.platforms)]), PLATFORMS);
-    out.push(`Assignments on ${p}, ${n} of ${answered.length} who answered`);
+    out.push(`Assignment platform: ${p}, ${n} of ${answered.length} who answered`);
   }
   const books = list.flatMap((r) => (r.textbook && TEXTBOOK_SET.has(r.textbook) ? [r.textbook] : []));
   if (books.length >= MIN_RUN_ANSWERS) {
@@ -282,10 +340,11 @@ export function contactProblem(comment: string, where = "your comment"): string 
 const PLATFORM_WHERE = "the platform you typed";
 
 /** The first contact-details problem in a review's free text: its comment, then its typed platforms; null when none. */
-export function reviewContactProblem(r: { comment: string; platforms?: readonly string[]; syllabus?: SyllabusFacts | null }): string | null {
+export function reviewContactProblem(r: { comment: string; platforms?: readonly string[]; final_other?: string | null; syllabus?: SyllabusFacts | null }): string | null {
   return (
     contactProblem(r.comment) ??
     (r.platforms ?? []).map((p) => contactProblem(p, PLATFORM_WHERE)).find(Boolean) ??
+    (r.final_other ? contactProblem(r.final_other, "the final you typed") : null) ??
     (r.syllabus?.weights ?? []).map((w) => contactProblem(w.part, "the grade part you typed")).find(Boolean) ??
     null
   );
@@ -311,6 +370,9 @@ export function missing(
     prof?: string | null;
     ta?: boolean;
     finalFormat?: FinalFormat | null;
+    finalOther?: string | null;
+    midterms?: number | null;
+    midtermWhere?: MidtermWhere | null;
     platforms?: string[];
     textbook?: Textbook | null;
     syllabus?: SyllabusFacts | null;
@@ -332,6 +394,10 @@ export function missing(
   if (!Array.isArray(d.tags) || d.tags.length > MAX_TAGS || d.tags.some((t) => !TAG_SET.has(t))) out.push(`at most ${MAX_TAGS} of the listed tags`);
   // how the course is run (#456): optional, so only a wrong answer is a gap
   if (d.finalFormat != null && !FINAL_SET.has(d.finalFormat)) out.push("the final's format from the list, or none");
+  if (d.finalOther != null && (d.finalFormat !== "other" || !platformOk(d.finalOther) || d.finalOther.length > MAX_FINAL_TEXT))
+    out.push(`the final as typed, up to ${MAX_FINAL_TEXT} characters, only with Other`);
+  if (d.midterms != null && (!Number.isInteger(d.midterms) || d.midterms < 0 || d.midterms > 4)) out.push("how many midterms, from the list");
+  if (d.midtermWhere != null && (!WHERE_SET.has(d.midtermWhere) || !d.midterms)) out.push("where the midterms were, only when there were some");
   const ps = d.platforms ?? [];
   if (!Array.isArray(ps) || ps.length > MAX_PLATFORMS || !ps.every(platformOk) || new Set(ps).size !== ps.length)
     out.push(`at most ${MAX_PLATFORMS} platforms, a typed one up to ${MAX_PLATFORM_TEXT} characters`);
@@ -361,6 +427,9 @@ const valid = (d: unknown): d is ReviewDraft => {
     (r.grade === null || typeof r.grade === "string") &&
     Array.isArray(r.courseTags) &&
     (r.finalFormat === null || typeof r.finalFormat === "string") &&
+    (r.finalOther == null || typeof r.finalOther === "string") &&
+    (r.midterms == null || typeof r.midterms === "number") &&
+    (r.midtermWhere == null || typeof r.midtermWhere === "string") &&
     Array.isArray(r.platforms) &&
     (r.textbook === null || typeof r.textbook === "string") &&
     (r.syllabus == null || (typeof r.syllabus === "object" && syllabusProblems(r.syllabus).length === 0)) &&
@@ -540,6 +609,10 @@ export type ReviewPost = {
   course_tags: string[];
   /** how the course is run (#456), each optional: null or [] when not answered */
   final_format: FinalFormat | null;
+  /** the final as typed with Other, the midterms and where (#535), each null when not answered */
+  final_other: string | null;
+  midterms: number | null;
+  midterm_where: MidtermWhere | null;
   platforms: string[];
   textbook: Textbook | null;
   /** what the syllabus said (#529), or null; shown only once approved (D162) */
@@ -568,6 +641,9 @@ export function toPost(d: ReviewDraft): ReviewPost {
     grade: d.grade,
     course_tags: sortCourseTags(d.courseTags),
     final_format: d.finalFormat ?? null,
+    final_other: d.finalFormat === "other" ? d.finalOther?.trim() || null : null,
+    midterms: d.midterms ?? null,
+    midterm_where: d.midterms ? (d.midtermWhere ?? null) : null,
     platforms: sortPlatforms(d.platforms ?? []),
     textbook: d.textbook ?? null,
     syllabus: cleanFacts(d.syllabus),
@@ -597,6 +673,9 @@ export function postProblems(x: unknown): string[] {
   if (r.grade != null && typeof r.grade !== "string") out.push("a grade from the list, or none");
   if (r.course_tags !== undefined && (!Array.isArray(r.course_tags) || r.course_tags.some((t) => typeof t !== "string"))) out.push("course tags, as a list");
   if (r.final_format != null && typeof r.final_format !== "string") out.push("the final's format from the list, or none");
+  if (r.final_other != null && typeof r.final_other !== "string") out.push("the final as typed, as text, or none");
+  if (r.midterms != null && typeof r.midterms !== "number") out.push("how many midterms, as a number, or none");
+  if (r.midterm_where != null && typeof r.midterm_where !== "string") out.push("where the midterms were, from the list, or none");
   if (r.platforms != null && (!Array.isArray(r.platforms) || r.platforms.some((t) => typeof t !== "string"))) out.push("platforms, as a list");
   if (r.textbook != null && typeof r.textbook !== "string") out.push("whether the textbook was needed, from the list, or none");
   if (!Array.isArray(r.tags) || r.tags.some((t) => typeof t !== "string")) out.push("tags, as a list");
@@ -614,6 +693,9 @@ export function postProblems(x: unknown): string[] {
     grade: (r.grade ?? null) as Grade | null,
     courseTags: (r.course_tags ?? []) as string[],
     finalFormat: (r.final_format ?? null) as FinalFormat | null,
+    finalOther: (r.final_other ?? null) as string | null,
+    midterms: (r.midterms ?? null) as number | null,
+    midtermWhere: (r.midterm_where ?? null) as MidtermWhere | null,
     platforms: (r.platforms ?? []) as string[],
     textbook: (r.textbook ?? null) as Textbook | null,
     syllabus: (r.syllabus ?? null) as SyllabusFacts | null,
@@ -797,6 +879,9 @@ export type PublicReview = {
   course_tags?: string[];
   /** how the course is run (#456); null or [] when not answered, and missing from older reads */
   final_format?: FinalFormat | null;
+  final_other?: string | null;
+  midterms?: number | null;
+  midterm_where?: MidtermWhere | null;
   platforms?: string[];
   textbook?: Textbook | null;
   /** what the syllabus said (#529), only once approved (D162); null otherwise, and missing from older reads */

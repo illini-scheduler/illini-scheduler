@@ -8,7 +8,7 @@ const facts = (over: Partial<SyllabusFacts> = {}): SyllabusFacts => ({ ...NO_FAC
 
 describe("syllabusProblems", () => {
   it("takes weights that add up to 100 and the other answers", () => {
-    expect(syllabusProblems(facts({ midterms: 2, midterm_where: "evening", cutoffs: "fixed", a_cutoff: 93, attendance: "graded", late: "grace", late_n: 3, extra_credit: true, group_work: false }))).toEqual([]);
+    expect(syllabusProblems(facts({ cutoffs: "fixed", a_cutoff: 93, attendance: "graded", late: "grace", late_n: 3, extra_credit: true, group_work: false }))).toEqual([]);
     expect(syllabusProblems({ ...NO_FACTS, attendance: "required" })).toEqual([]);
   });
 
@@ -17,7 +17,7 @@ describe("syllabusProblems", () => {
     expect(syllabusProblems(facts({ weights: [{ part: "Quizzes", pct: 50 }, { part: "Quizzes", pct: 50 }] }))).toHaveLength(1);
     expect(syllabusProblems(facts({ weights: [{ part: "Quizzes", pct: 50.5 }, { part: "Labs", pct: 49.5 }] }))).toHaveLength(1);
     expect(syllabusProblems(facts({ weights: [{ part: "Quizzes", pct: 100, drop: 11 }] }))).toHaveLength(1);
-    expect(syllabusProblems(facts({ midterms: 7 }))).toHaveLength(1);
+    expect(syllabusProblems({ ...facts(), midterms: 2 })).toHaveLength(1); // midterms are in step 3 now (#535)
     expect(syllabusProblems(facts({ a_cutoff: 90 }))).toHaveLength(1); // without fixed cutoffs
     expect(syllabusProblems(facts({ late_n: 5 }))).toHaveLength(1); // without a late policy
   });
@@ -90,21 +90,20 @@ describe("syllabusSummary", () => {
   const r = (term: string, professor: string | null, syllabus: SyllabusFacts | null) => ({ term, professor, syllabus });
 
   it("uses the latest term with facts, and the answer most students gave", () => {
-    const a = facts({ midterms: 2 });
-    const b = facts({ weights: [{ part: "Final exam", pct: 50 }, { part: "Homework", pct: 50 }], midterms: 2 });
-    const list = [r("2025-fa", "p|q", facts({ midterms: 0 })), r("2026-sp", "p|q", a), r("2026-sp", "p|q", a), r("2026-sp", "p|q", b), r("2026-sp", "x|y", b), r("2026-sp", "p|q", null)];
+    const a = facts({ cutoffs: "curved" });
+    const b = facts({ weights: [{ part: "Final exam", pct: 50 }, { part: "Homework", pct: 50 }], cutoffs: "curved" });
+    const list = [r("2025-fa", "p|q", facts({ cutoffs: "fixed" })), r("2026-sp", "p|q", a), r("2026-sp", "p|q", a), r("2026-sp", "p|q", b), r("2026-sp", "x|y", b), r("2026-sp", "p|q", null)];
     const s = syllabusSummary(list, "p|q")!;
     expect(s.term).toBe("2026-sp");
     expect(s.students).toBe(3);
     expect(s.weights).toEqual(a.weights);
     expect(s.weightsCount).toBe(2);
-    expect(s.facts.midterms).toBe(2);
+    expect(s.facts.cutoffs).toBe("curved");
     expect(syllabusSummary(list, "none|here")).toBeNull();
   });
 
   it("says the facts the way a course page does", () => {
-    expect(factLines(facts({ midterms: 2, midterm_where: "cbtf", cutoffs: "curved", late: "none", extra_credit: false }))).toEqual([
-      "2 midterms, at the CBTF",
+    expect(factLines(facts({ cutoffs: "curved", late: "none", extra_credit: false }))).toEqual([
       "Curved",
       "Late work not accepted",
       "No extra credit",
