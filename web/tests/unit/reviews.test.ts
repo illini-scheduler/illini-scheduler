@@ -10,6 +10,10 @@ import {
   draftKey,
   forgetPublicReviews,
   loadPublicReviews,
+  loadStripReviews,
+  pickStripReviews,
+  STRIP_SHOWN,
+  type StripReview,
   REVIEWS_CACHE_MS,
   loadReviewSummaries,
   profSummary,
@@ -732,5 +736,28 @@ describe("how the course is run (#456)", () => {
     ).toEqual(["Final: in-person exam, 3 of 4 who answered", "Assignments on PrairieLearn, 3 of 4 who answered", "Textbook required, 2 of 3 who answered"]);
     // a tie goes to the earlier answer in the form's list
     expect(courseRunSummary([r("online"), r("in_person"), r("project"), r("none")])).toEqual(["Final: in-person exam, 1 of 4 who answered"]);
+  });
+});
+
+describe("the home page's review strip (D161)", () => {
+  const long = "Lectures were clear and the homework matched the exams well.";
+  const row = (subject: string, number: string, i: number, comment = long): StripReview => ({ id: `${subject}${number}-${i}`, subject, number, professor: null, ta: false, quality: 4, comment });
+  it("shows reviews with something to say, at most 2 per course, STRIP_SHOWN in all", () => {
+    const rows = [...Array.from({ length: 5 }, (_, i) => row("CS", "124", i)), row("MATH", "231", 0, "Good."), ...Array.from({ length: 20 }, (_, i) => row("STAT", String(100 + i), 0))];
+    const out = pickStripReviews(rows, () => 0.5);
+    expect(out).toHaveLength(STRIP_SHOWN);
+    expect(out.filter((r) => r.subject === "CS").length).toBeLessThanOrEqual(2);
+    expect(out.some((r) => r.subject === "MATH")).toBe(false);
+    expect(pickStripReviews([], Math.random)).toEqual([]);
+  });
+  it("reads only the fields it shows from the public view, and gives null when it can't", async () => {
+    forgetPublicReviews();
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify([row("CS", "124", 0)]), { status: 200 }));
+    expect(await loadStripReviews(fetcher as unknown as typeof fetch)).toHaveLength(1);
+    const url = String(fetcher.mock.calls[0][0]);
+    expect(url).toContain("/rest/v1/course_reviews?");
+    expect(decodeURIComponent(url)).toContain("select=id,subject,number,professor,ta,quality,comment");
+    forgetPublicReviews();
+    expect(await loadStripReviews((async () => new Response("", { status: 500 })) as unknown as typeof fetch)).toBeNull();
   });
 });

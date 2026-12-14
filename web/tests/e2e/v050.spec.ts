@@ -23,7 +23,7 @@ test("the footer thanks every contributor with their avatar, a hover card and a 
   const box = page.getByTestId("contributors");
   await expect(box).toContainText("Thanks to our contributors");
   const items = box.locator("li");
-  await expect(items).toHaveCount(7);
+  await expect(items).toHaveCount(8);
   const first = items.first();
   await expect(first.getByRole("link")).toHaveAttribute("href", "https://github.com/ishaanmanoor");
   // every avatar is served by the site itself, and loads

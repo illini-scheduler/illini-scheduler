@@ -22,6 +22,8 @@ history).
 - A Four-year plan page in the Plan menu: a box for each term, a row for each school year, with winter and summer terms
   when you want them, and the term your plan finishes each requirement in. Add a course to it from its course page,
   from the degree checklist's course options, or put the schedule builder's courses into the term it's building.
+- The home page shows what students say: their reviews slide past under the search, each with its class and
+  professor, and open the course's page. Pause stops them.
 
 ### Changed
 

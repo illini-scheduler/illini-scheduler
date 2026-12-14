@@ -818,6 +818,46 @@ export function loadPublicReviews(s: string, n: string, fetcher: typeof fetch = 
   });
 }
 
+/** What the home page's review strip reads of each approved review (D161). */
+export type StripReview = Pick<PublicReview, "id" | "subject" | "number" | "professor" | "ta" | "quality" | "comment">;
+/** How many approved reviews the home page reads to pick from, and how many it shows. */
+const STRIP_READ = 200;
+export const STRIP_SHOWN = 12;
+/** A comment shorter than this says too little to show on its own. */
+const STRIP_MIN_COMMENT = 30;
+
+/** Approved reviews for the home page's strip, the first STRIP_READ the view lists; null when they can't be read. */
+export function loadStripReviews(fetcher: typeof fetch = fetch): Promise<StripReview[] | null> {
+  return cachedRead("strip", () => {
+    const q = new URLSearchParams({ select: "id,subject,number,professor,ta,quality,comment", limit: String(STRIP_READ) });
+    return readView(`course_reviews?${q}`, fetcher)
+      .then((r) => (r.ok ? (r.json() as Promise<StripReview[]>) : null))
+      .catch(() => null);
+  });
+}
+
+/**
+ * The reviews the strip shows (D161): ones with a comment of at least STRIP_MIN_COMMENT characters, in a random order
+ * (the view lists them by course, so the first rows would all be one subject), at most 2 per course, STRIP_SHOWN in all.
+ */
+export function pickStripReviews(rows: StripReview[], random: () => number = Math.random): StripReview[] {
+  const pool = rows.filter((r) => r.comment.trim().length >= STRIP_MIN_COMMENT);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const per = new Map<string, number>();
+  const out: StripReview[] = [];
+  for (const r of pool) {
+    const code = `${r.subject} ${r.number}`;
+    if ((per.get(code) ?? 0) >= 2) continue;
+    per.set(code, (per.get(code) ?? 0) + 1);
+    out.push(r);
+    if (out.length === STRIP_SHOWN) break;
+  }
+  return out;
+}
+
 /** One course's averages over its approved reviews (the public.course_review_summaries view, D101). */
 export type ReviewSummary = {
   subject: string;
