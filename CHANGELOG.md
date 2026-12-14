@@ -10,6 +10,17 @@ history).
 
 ## [Unreleased]
 
+### Changed
+
+- Every review looks the same on a course page, the Reviews page, the home page and My reviews: the class and term,
+  the professor, the quality, difficulty and hours bars (a dash for one not given), would take it again, major and
+  attendance on one line, the comment, then Details and Ask for removal on one row. Details shows a dash for anything
+  not answered.
+
+### Removed
+
+- The Report button on reviews, and the email address under Ask for removal (the link opens your mail app).
+
 ## [0.30.1] - 2026-12-14
 
 ### Fixed

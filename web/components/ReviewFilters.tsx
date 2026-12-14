@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { termLabel } from "@/lib/format";
 import {
   filterOptions,
@@ -38,33 +38,63 @@ function Bar({ label, value, max, level, text, testId }: { label: string; value:
   );
 }
 
-/** A review's quality, difficulty and hours a week as bars (#536); quality is left out on reviews from before it was asked. */
-export function ReviewBars({ r }: { r: { quality?: number | null; difficulty: number; hours: number } }) {
+/** A bar for an answer the review doesn't give: an empty track and a hyphen (#544). */
+function NoBar({ label, testId }: { label: string; testId: string }) {
   return (
-    <div className="space-y-1.5" data-testid="review-bars">
-      {typeof r.quality === "number" && <Bar label="Quality" value={r.quality} max={5} level={levelOf.quality(r.quality)} text={`${r.quality} / 5`} testId="review-quality" />}
-      <Bar label="Difficulty" value={r.difficulty} max={5} level={levelOf.difficulty(r.difficulty)} text={`${r.difficulty} / 5`} testId="review-difficulty" />
-      <Bar label="Hours a week" value={r.hours} max={HOURS_FULL} level={levelOf.hours(r.hours)} text={`${r.hours} hrs`} testId="review-hours" />
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.75rem] items-center gap-2 text-sm" data-testid={testId}>
+      <span>{label}</span>
+      <div className="h-2.5 rounded-full bg-panel" aria-hidden />
+      <span className="text-right font-semibold">
+        <span aria-hidden>-</span>
+        <span className="sr-only">not given</span>
+      </span>
     </div>
   );
 }
 
-/** "Would take it again · For their major · Attendance required" (#536), each part kept on one line. */
-export function ReviewSummary({ r }: { r: { again: boolean; major: boolean; attendance: string } }) {
-  const parts = [r.again ? "Would take it again" : "Wouldn't take it again", r.major ? "For their major" : "Not for their major", r.attendance === "required" ? "Attendance required" : "Attendance not required"];
+/** A review's quality, difficulty and hours a week as bars (#536), always all three: a hyphen where it isn't given (#544). */
+export function ReviewBars({ r }: { r: { quality?: number | null; difficulty: number | null; hours: number | null } }) {
   return (
-    <p className="text-sm" data-testid="review-summary">
-      {parts.map((p, i) => (
-        // the space after each part sits outside its no-wrap span, so the line can break there at 375px
-        <Fragment key={p}>
-          <span className="whitespace-nowrap">
+    <div className="space-y-1.5" data-testid="review-bars">
+      {typeof r.quality === "number" ? (
+        <Bar label="Quality" value={r.quality} max={5} level={levelOf.quality(r.quality)} text={`${r.quality} / 5`} testId="review-quality" />
+      ) : (
+        <NoBar label="Quality" testId="review-quality" />
+      )}
+      {r.difficulty !== null ? (
+        <Bar label="Difficulty" value={r.difficulty} max={5} level={levelOf.difficulty(r.difficulty)} text={`${r.difficulty} / 5`} testId="review-difficulty" />
+      ) : (
+        <NoBar label="Difficulty" testId="review-difficulty" />
+      )}
+      {r.hours !== null ? (
+        <Bar label="Hours a week" value={r.hours} max={HOURS_FULL} level={levelOf.hours(r.hours)} text={`${r.hours} hrs`} testId="review-hours" />
+      ) : (
+        <NoBar label="Hours a week" testId="review-hours" />
+      )}
+    </div>
+  );
+}
+
+/** "Would take it again | For their major | Attendance required" (#536, #544): one row with dividers, the answers given. */
+export function ReviewSummary({ r }: { r: { again: boolean | null; major: boolean | null; attendance: string | null } }) {
+  const parts = [
+    r.again === null ? null : r.again ? "Would take it again" : "Wouldn't take it again",
+    r.major === null ? null : r.major ? "For their major" : "Not for their major",
+    r.attendance === null ? null : r.attendance === "required" ? "Attendance required" : "Attendance not required",
+  ].filter((p): p is string => p !== null);
+  if (!parts.length) return null;
+  // one line with a divider before each answer; the list clips its left edge, so when a narrow card wraps the line, the
+  // answer that starts the new line shows no divider
+  return (
+    <div className="overflow-hidden" data-testid="review-summary">
+      <ul className="-ml-[calc(0.5rem+1px)] flex flex-wrap text-sm font-semibold">
+        {parts.map((p) => (
+          <li key={p} className="border-l border-line px-2 whitespace-nowrap">
             {p}
-            {i < parts.length - 1 && <span aria-hidden className="text-muted"> ·</span>}
-          </span>
-          {i < parts.length - 1 && " "}
-        </Fragment>
-      ))}
-    </p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

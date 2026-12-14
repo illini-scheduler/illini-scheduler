@@ -6,8 +6,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "./ui/Icon";
 import { ReviewBars, ReviewSummary, TagChips } from "./ReviewFilters";
-import { termLabel } from "@/lib/format";
-import { courseDetails, sortCourseTags, sortTags, type CourseRun, type Attendance } from "@/lib/reviews";
+import { courseDetails, reviewHeading, sortCourseTags, sortTags, type CourseRun, type Attendance } from "@/lib/reviews";
 import { factLines, weightLabel, type SyllabusFacts } from "@/lib/syllabus";
 
 export type DetailsReview = CourseRun & {
@@ -15,11 +14,11 @@ export type DetailsReview = CourseRun & {
   number: string;
   term: string | null;
   quality?: number | null;
-  difficulty: number;
-  hours: number;
-  major: boolean;
-  attendance: Attendance;
-  again: boolean;
+  difficulty: number | null;
+  hours: number | null;
+  major: boolean | null;
+  attendance: Attendance | null;
+  again: boolean | null;
   course_tags?: string[];
   tags: string[];
   comment: string;
@@ -28,14 +27,11 @@ export type DetailsReview = CourseRun & {
 
 export default function ReviewDetails({
   r,
-  title = null,
   profName = null,
   grade = null,
   children,
 }: {
   r: DetailsReview;
-  /** the course's title, when the page has it */
-  title?: string | null;
   profName?: string | null;
   /** the student's own grade, on their draft only */
   grade?: string | null;
@@ -49,7 +45,6 @@ export default function ReviewDetails({
   useEffect(() => {
     if (open && ref.current && !ref.current.open) ref.current.showModal();
   }, [open]);
-  const code = `${r.subject} ${r.number}`;
   const facts = r.syllabus ? [r.syllabus.weights.map(weightLabel).join(", "), ...factLines(r.syllabus)].filter(Boolean) : [];
   return (
     <>
@@ -75,13 +70,9 @@ export default function ReviewDetails({
               <Icon name="x" />
             </button>
             <h2 id={heading} className="mr-10 font-display text-xl font-bold text-heading">
-              {title ?? code}
+              {reviewHeading(r)}
             </h2>
-            <p className="text-sm text-muted">
-              {title ? `${code} · ` : ""}
-              {r.term ? termLabel(r.term) : "Term not given"}
-            </p>
-            {profName && <p className="mt-1 font-semibold">{profName}</p>}
+            {profName && <p className="text-muted">{profName}</p>}
             <div className="mt-2 space-y-1">
               <TagChips tags={sortCourseTags(r.course_tags ?? [])} label="The course" />
               <TagChips tags={sortTags(r.tags)} label="The professor" />

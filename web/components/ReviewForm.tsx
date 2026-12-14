@@ -6,17 +6,15 @@ import { loadIndex } from "./SearchBox";
 import Icon from "./ui/Icon";
 import { Choices, choice } from "./Choices";
 import SyllabusStep, { factsFromForm, NO_SYLLABUS_FORM, syllabusFormFrom, type SyllabusForm } from "./SyllabusStep";
-import { factLines, syllabusProblems, weightLabel, type SyllabusFacts } from "@/lib/syllabus";
+import { syllabusProblems, type SyllabusFacts } from "@/lib/syllabus";
 import Info from "./ui/Info";
 import { filterComment } from "@/lib/wordfilter";
 import { fmtDate, termLabel } from "@/lib/format";
-import { ReviewBars, ReviewSummary, TagChips } from "./ReviewFilters";
-import ReviewDetails from "./ReviewDetails";
+import ReviewCard from "./ReviewCard";
 import {
   ATTENDANCE,
   COURSE_TAGS,
   courseProfs,
-  courseRunLine,
   deleteDraft,
   draftKey,
   FINAL_FORMATS,
@@ -202,82 +200,51 @@ export function useCourse(code: string): Course | null {
 
 /** One of your reviews: the course, term and professor, then its tags first so the gist comes before the details. */
 export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d: ReviewDraft; onEdit?: () => void; onDelete: () => void; onPost?: () => void; posting?: boolean }) {
+  const edit = onEdit && !d.posted && (
+    <button type="button" className="font-semibold text-action underline" onClick={onEdit}>
+      Edit
+    </button>
+  );
   return (
-    <li className="rounded border border-line bg-white p-3">
-      <div className="flex items-start justify-between gap-2">
-        <span className="font-semibold">
-          {d.s} {d.n}, {termLabel(d.term)}
-          {d.profName && <span className="block font-normal">{d.profName}</span>}
-        </span>
-        <span className="flex shrink-0 gap-1">
-          {onEdit && !d.posted && (
-            <button type="button" className="rounded px-2 text-sm font-semibold text-action hover:underline" onClick={onEdit}>
-              Edit
-            </button>
-          )}
+    <li className="flex">
+      {/* the same card as everyone's reviews (#544), with the student's own grade in Details */}
+      <ReviewCard
+        className="w-full"
+        r={{ ...draftRun(d), subject: d.s, number: d.n, term: d.term, quality: d.quality, difficulty: d.difficulty, hours: d.hours, major: d.major, attendance: d.attendance, again: d.again, course_tags: d.courseTags, tags: d.tags, comment: d.comment, syllabus: d.syllabus }}
+        profName={d.profName}
+        grade={d.grade ? gradeLabel(d.grade) : null}
+        top={
           <button
             type="button"
-            className="inline-flex size-8 items-center justify-center rounded text-muted hover:text-action"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
             aria-label={d.posted ? `Remove your review of ${d.s} ${d.n}, ${termLabel(d.term)}, from this browser` : `Delete the draft for ${d.s} ${d.n}, ${termLabel(d.term)}`}
             title={d.posted ? "Removes it from this browser only. The posted review stays." : undefined}
             onClick={onDelete}
           >
             <Icon name="x" />
           </button>
-        </span>
-      </div>
-      <div className="mt-1 space-y-1">
-        <TagChips tags={sortCourseTags(d.courseTags)} label="The course" />
-        <TagChips tags={d.tags} label="The professor" testId="draft-tags" />
-      </div>
-      {d.hours !== null && d.difficulty !== null && (
-        <div className="mt-2 max-w-md">
-          <ReviewBars r={{ quality: d.quality, difficulty: d.difficulty, hours: d.hours }} />
-        </div>
-      )}
-      {d.again !== null && d.major !== null && d.attendance !== null && (
-        <div className="mt-1">
-          <ReviewSummary r={{ again: d.again, major: d.major, attendance: d.attendance }} />
-        </div>
-      )}
-      {d.grade && <p className="mt-1 text-sm">Your grade: {gradeLabel(d.grade)} (shown only in totals).</p>}
-      {courseRunLine(draftRun(d)) && <p className="mt-1 text-sm">{courseRunLine(draftRun(d))}</p>}
-      {d.syllabus && (
-        <p className="mt-1 text-sm" data-testid="draft-syllabus">
-          From the syllabus: {[d.syllabus.weights.map(weightLabel).join(", "), ...factLines(d.syllabus)].filter(Boolean).join(". ")}.
-        </p>
-      )}
-      {d.comment && <p className="mt-1 text-sm whitespace-pre-line">{d.comment}</p>}
-      {d.hours !== null && d.difficulty !== null && d.major !== null && d.attendance !== null && d.again !== null && (
-        <p className="mt-1">
-          {/* the same Details view as a posted review, with the student's own grade (#537) */}
-          <ReviewDetails
-            r={{ ...draftRun(d), subject: d.s, number: d.n, term: d.term, quality: d.quality, difficulty: d.difficulty, hours: d.hours, major: d.major, attendance: d.attendance, again: d.again, course_tags: d.courseTags, tags: d.tags, comment: d.comment, syllabus: d.syllabus }}
-            profName={d.profName}
-            grade={d.grade ? gradeLabel(d.grade) : null}
-          >
-            {onEdit && !d.posted && (
-              <button type="button" className="text-sm font-semibold text-action underline" onClick={onEdit}>
-                Edit
-              </button>
+        }
+        detailsFooter={edit}
+        footer={
+          <>
+            {edit}
+            {d.posted ? (
+              <span className="text-muted" data-testid="review-status">
+                Posted {fmtDate(d.posted)}
+              </span>
+            ) : (
+              <span className="flex flex-wrap items-baseline gap-x-2 text-muted" data-testid="review-status">
+                Saved {fmtDate(d.saved)}, not posted.
+                {onPost && (
+                  <button type="button" className="font-semibold text-action underline disabled:opacity-60" onClick={onPost} disabled={posting}>
+                    {posting ? "Posting..." : "Post it"}
+                  </button>
+                )}
+              </span>
             )}
-          </ReviewDetails>
-        </p>
-      )}
-      {d.posted ? (
-        <p className="mt-1 text-sm text-muted" data-testid="review-status">
-          Posted {fmtDate(d.posted)}.
-        </p>
-      ) : (
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted" data-testid="review-status">
-          Saved {fmtDate(d.saved)}, not posted.
-          {onPost && (
-            <button type="button" className="font-semibold text-action underline disabled:opacity-60" onClick={onPost} disabled={posting}>
-              {posting ? "Posting..." : "Post it"}
-            </button>
-          )}
-        </p>
-      )}
+          </>
+        }
+      />
     </li>
   );
 }

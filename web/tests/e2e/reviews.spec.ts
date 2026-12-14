@@ -185,8 +185,8 @@ test("a class with many professors has a box to find one by name", async ({ page
   await expect(profs).toHaveCount(13);
 });
 
-test("reviews show under their professor, the course's others behind a button, and each can be reported", async ({ page, baseURL }) => {
-  const b = await backend(page, baseURL, [
+test("reviews show under their professor, the course's others behind a button, with no Report button (#544)", async ({ page, baseURL }) => {
+  await backend(page, baseURL, [
     ...[1, 2, 3, 4, 5].map((i) => approved("challen|geoffrey", `Challen review ${i}`)),
     approved(null, "A review that names no professor shown."),
   ]);
@@ -201,36 +201,7 @@ test("reviews show under their professor, the course's others behind a button, a
   await ours.getByRole("button", { name: "Show 1 other review of CS 124" }).click();
   await expect(ours.getByTestId("public-review")).toHaveCount(6);
   await expect(ours).toContainText("A review that names no professor shown.");
-  // a reader can report one, with a reason
-  const first = ours.getByTestId("public-review").first();
-  await first.getByRole("button", { name: "Report" }).click();
-  await first.getByRole("button", { name: "Spam or fake" }).click();
-  // it signs in with Google, comes back, asks to confirm, and sends the report
-  const confirm = page.getByTestId("review-confirm");
-  await expect(confirm).toContainText("Report this review as \u201cSpam or fake\u201d?");
-  expect(b.reports).toEqual([]);
-  await confirm.getByRole("button", { name: "Report it" }).click();
-  await expect(page.getByTestId("review-notice")).toHaveText("Reported. Thanks.");
-  expect(b.reports).toEqual(["Spam or fake Bearer test-token"]);
-  expect(page.url()).not.toMatch(/report=|access_token/);
-});
-
-test("a review on a course page can be reported, and signing in comes back to that course page (#383)", async ({ page, baseURL }) => {
-  const b = await backend(page, baseURL, [1, 2, 3, 4, 5].map((i) => approved(null, `Course page review ${i}`)));
-  await page.goto("./course/CS/124/");
-  const box = page.getByTestId("student-reviews");
-  const first = box.getByTestId("public-review").first();
-  await first.getByRole("button", { name: "Report" }).click();
-  await first.getByRole("button", { name: "Personal attack" }).click();
-  const confirm = page.getByTestId("review-confirm");
-  await expect(confirm).toContainText("Report this review as “Personal attack”?");
-  await expect(page).toHaveURL(/\/course\/CS\/124\/$/);
-  expect(b.reports).toEqual([]);
-  await confirm.getByRole("button", { name: "Report it" }).click();
-  await expect(box.getByTestId("review-notice")).toHaveText("Reported. Thanks.");
-  expect(b.reports).toEqual(["Personal attack Bearer test-token"]);
-  expect(page.url()).not.toMatch(/report=|access_token|signin=/);
-  expect(b.other).toEqual([]);
+  await expect(ours.getByRole("button", { name: "Report" })).toHaveCount(0);
 });
 
 test("a professor's details on a course page sum up the reviews here that name them, apart from RMP (#155)", async ({ page, baseURL }) => {
@@ -340,7 +311,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   await expect(page.getByTestId("review-profs").getByRole("button", { name: /Geoffrey Challen/ })).toContainText("1 of yours");
   const mine = page.getByTestId("prof-drafts");
   await expect(mine).toContainText("Geoffrey Challen");
-  await expect(mine.getByTestId("draft-tags")).toHaveText("Engaging");
+  await expect(mine.getByRole("list", { name: "The professor" })).toHaveText("Engaging");
   await expect(mine.getByTestId("review-status")).toContainText("Posted");
 });
 
@@ -461,10 +432,10 @@ test("write a review of a course, post it, and keep it in this browser through a
 
   const drafts = page.getByTestId("review-drafts");
   await expect(drafts.locator(":scope > ul > li")).toHaveCount(1);
-  await expect(drafts.getByTestId("draft-tags").getByRole("listitem")).toHaveText(["Clear lectures", "Hard exams"]);
+  await expect(drafts.getByRole("list", { name: "The professor" }).getByRole("listitem")).toHaveText(["Clear lectures", "Hard exams"]);
   await expect(drafts.getByTestId("review-hours").first()).toContainText("8 hrs");
   await expect(drafts.getByTestId("review-difficulty").first()).toContainText("4 / 5");
-  await expect(drafts.getByTestId("review-summary").first()).toHaveText(/Would take it again · +Not for their major · +Attendance not required/);
+  await expect(drafts.getByTestId("review-summary").first()).toHaveText("Would take it againNot for their majorAttendance not required");
   await expect(drafts).toContainText("Start the MPs early.");
 
   await page.reload();
@@ -562,7 +533,10 @@ test("quality, an optional grade and course tags are asked and posted; the form 
   const mine = page.getByTestId("review-drafts");
   await expect(mine.getByRole("meter", { name: "Quality" })).toHaveAttribute("aria-valuetext", "5 / 5");
   await expect(mine.getByRole("list", { name: "The course" }).getByRole("listitem")).toHaveText(["Curved exams", "Weekly homework"]);
-  await expect(mine).toContainText("Your grade: A- (shown only in totals).");
+  // the grade is in Details, marked as only theirs (#544)
+  await mine.getByRole("button", { name: "Details" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Your gradeA- (only you see this)");
+  await page.keyboard.press("Escape");
 });
 
 test("how the course is run: the final, platforms and the textbook are optional, posted and shown (#456)", async ({ page, baseURL }) => {
@@ -616,7 +590,14 @@ test("how the course is run: the final, platforms and the textbook are optional,
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
   expect(b.posted[0]).toMatchObject({ final_format: "other", final_other: "Group poster", midterms: 2, midterm_where: "cbtf", platforms: ["Canvas", "PrairieLearn", "Smartphysics"], textbook: "required" });
-  await expect(page.getByTestId("review-drafts")).toContainText("Final: Group poster. 2 midterms, at the CBTF. Assignment platform: Canvas, PrairieLearn and Smartphysics. Textbook required.");
+  // the card keeps it short; Details has how the course is run (#544)
+  await page.getByTestId("review-drafts").getByRole("button", { name: "Details" }).click();
+  const grid = page.getByRole("dialog").getByTestId("review-details-grid");
+  await expect(grid).toContainText("The finalGroup poster");
+  await expect(grid).toContainText("Midterms2 midterms, at the CBTF");
+  await expect(grid).toContainText("Assignment platformCanvas, PrairieLearn and Smartphysics");
+  await expect(grid).toContainText("The textbookRequired");
+  await page.keyboard.press("Escape");
 });
 
 test("a typed platform with contact details isn't posted (#456)", async ({ page, baseURL }) => {
@@ -640,7 +621,7 @@ test("a typed platform with contact details isn't posted (#456)", async ({ page,
   expect(b.posted).toHaveLength(0);
 });
 
-test("review cards say how the course is run, and the class sums it up once 3 answer (#456)", async ({ page, baseURL }) => {
+test("the class sums up how the course is run once 3 answer (#456)", async ({ page, baseURL }) => {
   const run = (final_format: string | null, platforms: string[], textbook: string | null, term: string) => ({ ...approved("challen|geoffrey", ""), final_format, platforms, textbook, term });
   await backend(page, baseURL, [
     run("in_person", ["Canvas", "PrairieLearn"], "required", "2026-sp"),
@@ -650,8 +631,6 @@ test("review cards say how the course is run, and the class sums it up once 3 an
   ]);
   await page.goto("./reviews/?course=CS124");
   const box = page.getByTestId("review-course-results").getByTestId("student-reviews");
-  await expect(box.getByTestId("course-run")).toHaveCount(3);
-  await expect(box.getByTestId("course-run").first()).toBeVisible();
   await expect(box.getByTestId("course-run-summary")).toHaveText("Final: in-person exam, 2 of 3 who answered. Assignment platform: PrairieLearn, 3 of 3 who answered.");
   // with the term filter, Spring 2026 has only 2 answers: no summary
   await box.getByTestId("review-term").selectOption("2026-sp");
@@ -737,7 +716,9 @@ test("a course page's reviews sort and filter, the choices stay in the link, and
   await box.getByRole("button", { name: "Show all 5 reviews" }).click();
   // newest term first by default
   expect(await comments(box)).toEqual(["From before stars", "Hard and poor", "Good with homework", "Old and great", "Fine"]);
-  await expect(box.getByTestId("public-review").first().getByTestId("review-quality")).toHaveCount(0);
+  // from before stars: the Quality bar is empty with a hyphen (#544)
+  await expect(box.getByTestId("public-review").first().getByTestId("review-quality")).toContainText("-");
+  await expect(box.getByTestId("public-review").first().getByRole("meter", { name: "Quality" })).toHaveCount(0);
   await expect(box.getByTestId("public-review").nth(1).getByRole("meter", { name: "Quality" })).toHaveAttribute("aria-valuetext", "1 / 5");
   // no review shows a grade
   for (const card of await box.getByTestId("public-review").all()) await expect(card).not.toContainText(/grade/i);
@@ -783,7 +764,7 @@ test("on the Reviews page, a professor's reviews sort and filter, with their gra
   await expect(ours.getByTestId("review-grades")).toHaveCount(0);
 });
 
-test("375px, signed out: every review has an Ask for removal email with its id, on the Reviews page and a course page (#394)", async ({ page, baseURL }) => {
+test("375px, signed out: every review has Ask for removal with its id beside Details, on the Reviews page and a course page (#394)", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   const reviews = [approved("challen|geoffrey", "Removal link review")];
   await backend(page, baseURL, reviews);
@@ -792,7 +773,10 @@ test("375px, signed out: every review has an Ask for removal email with its id, 
     const link = card.getByTestId("removal-email");
     await expect(link).toHaveText("Ask for removal");
     await expect(link).toHaveAttribute("href", `mailto:illinischeduler@gmail.com?subject=${encodeURIComponent(`Removal request: review ${id}`)}`);
-    await expect(card).toContainText("illinischeduler@gmail.com"); // readable without an email app
+    // just the link, on one row with Details (#544)
+    await expect(card).not.toContainText("illinischeduler@gmail.com");
+    const [a, d] = [await link.boundingBox(), await card.getByRole("button", { name: "Details" }).boundingBox()];
+    expect(Math.abs(a!.y + a!.height - (d!.y + d!.height))).toBeLessThan(4);
   };
   await page.goto("./reviews/?course=CS124&prof=challen%7Cgeoffrey");
   await check(page.getByTestId("our-reviews").getByTestId("public-review").first());
@@ -877,8 +861,7 @@ test("a review's Details view shows every answer, and opens and closes by keyboa
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("heading", { level: 2 })).toContainText("Intro");
-  await expect(dialog).toContainText("CS 124 · Fall 2026");
+  await expect(dialog.getByRole("heading", { level: 2 })).toHaveText("CS 124, Fall 2026");
   const grid = dialog.getByTestId("review-details-grid");
   await expect(grid).toContainText("The finalGroup poster");
   await expect(grid).toContainText("Midterms2 midterms, at the CBTF");

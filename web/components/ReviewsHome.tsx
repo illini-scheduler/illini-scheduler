@@ -5,10 +5,10 @@ import CoursePicker from "./CoursePicker";
 import ReviewForm, { DraftCard, useCourse } from "./ReviewForm";
 import { loadIndex } from "./SearchBox";
 import StudentReviews from "./course/StudentReviews";
-import ReviewDetails from "./ReviewDetails";
+import ReviewCard from "./ReviewCard";
 import SyllabusFacts from "./course/SyllabusFacts";
 import { syllabusSummary } from "@/lib/syllabus";
-import { GradeSummary, ReviewBars, ReviewFilterBar, ReviewSummary, TagChips, useReviewFilter } from "./ReviewFilters";
+import { GradeSummary, ReviewFilterBar, useReviewFilter } from "./ReviewFilters";
 import Icon from "./ui/Icon";
 import { courseHref, fmtDate, RMP_HOSTS, termLabel } from "@/lib/format";
 import DataLink from "./ui/DataLink";
@@ -22,23 +22,17 @@ import {
   PROF_SEARCH_MIN,
   readDrafts,
   recentSince,
-  beginSignIn,
-  REPORT_REASONS,
-  reportBackUrl,
   reportReview,
   takeSignIn,
   rmpReviewsFor,
-  sortCourseTags,
-  courseRunLine,
   sortFilterReviews,
-  sortTags,
   type CourseProf,
   type PublicReview,
   type ReviewDraft,
   TA_LABEL,
 } from "@/lib/reviews";
-import { readSession, saveSession } from "@/lib/session";
-import { CONTACT_EMAIL, removalMailto } from "@/lib/contact";
+import { saveSession } from "@/lib/session";
+import { removalMailto } from "@/lib/contact";
 import type { Course, SearchIndex } from "@/lib/types";
 
 type View = { write: boolean; code: string; prof: string; syllabus?: boolean };
@@ -325,96 +319,25 @@ export function ReturnedReport() {
 }
 
 /**
- * One approved review from the public view: its quality and tags first (the course's, then the professor's), then the
- * answers and the comment. Never a grade: grades only show as totals (GradeSummary, D134).
+ * One approved review from the public view, as the shared ReviewCard (#544): never a grade, which only shows as totals
+ * (GradeSummary, D134), and Ask for removal opens the student's mail app with the review's id (#394).
  */
-export function PublicCard({ r, profName: named = null, title = null }: { r: PublicReview; profName?: string | null; title?: string | null }) {
+export function PublicCard({ r, profName: named = null }: { r: PublicReview; profName?: string | null }) {
   // a review taken with a teaching assistant says so where a professor's name would be (D137)
   const profName = named ?? (r.ta ? TA_LABEL : null);
-  const removal = (
-    <p className="mt-1 text-sm text-muted">
-      <a className="underline hover:text-action" href={removalMailto(r.id)} data-testid="removal-email">
-        Ask for removal
-      </a>
-      : <span className="break-all">{CONTACT_EMAIL}</span>
-    </p>
-  );
   return (
-    <li className="space-y-1 rounded border border-line bg-white p-3" data-testid="public-review">
-      {profName && <p className="font-semibold">{profName}</p>}
-      <TagChips tags={sortCourseTags(r.course_tags ?? [])} label="The course" />
-      <TagChips tags={sortTags(r.tags)} label="The professor" />
-      <div className="max-w-md pt-1">
-        <ReviewBars r={r} />
-      </div>
-      <ReviewSummary r={r} />
-      {courseRunLine(r) && (
-        <p className="text-sm" data-testid="course-run">
-          {courseRunLine(r)}
-        </p>
-      )}
-      {r.comment && <p className="mt-1 border-t border-line pt-2 text-sm whitespace-pre-line">{r.comment}</p>}
-      {r.term && <p className="mt-1 text-sm text-muted">Took it {termLabel(r.term)}</p>}
-      <div className="flex flex-wrap items-start gap-x-4">
-        <span className="mt-1">
-          {/* everything the review says (#537) */}
-          <ReviewDetails r={r} title={title} profName={profName}>
-            {removal}
-          </ReviewDetails>
-        </span>
-        <Report id={r.id} />
-        {/* no sign-in or GitHub account needed: a professor can email (#394); the address shows for browsers without an email app */}
-        {removal}
-      </div>
+    <li className="flex" data-testid="public-review">
+      <ReviewCard
+        r={r}
+        profName={profName}
+        className="w-full"
+        footer={
+          <a className="text-muted underline hover:text-action" href={removalMailto(r.id)} data-testid="removal-email">
+            Ask for removal
+          </a>
+        }
+      />
     </li>
-  );
-}
-
-/**
- * Report a review: pick a reason, sign in with an Illinois account, and the report is sent on the way back.
- * Every report goes to a maintainer's queue; reports from three students also hide it until then (D100, D107).
- */
-function Report({ id }: { id: string }) {
-  const [state, setState] = useState<"closed" | "open" | "sending" | "off" | "failed" | "sent">("closed");
-  if (state === "off") return <p className="mt-1 text-sm text-muted">Reporting opens once sign-in is set up.</p>;
-  if (state === "sent")
-    return (
-      <p className="mt-1 text-sm text-muted" role="status">
-        Reported. Thanks.
-      </p>
-    );
-  if (state === "closed")
-    return (
-      <button type="button" className="mt-1 text-sm text-muted underline hover:text-action" onClick={() => setState("open")}>
-        Report
-      </button>
-    );
-  return (
-    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm" role="group" aria-label="Why report it?">
-      <span className="text-muted">{readSession() ? "Why?" : "Why? You'll sign in with your Illinois account."}</span>
-      {REPORT_REASONS.map((reason) => (
-        <button
-          key={reason}
-          type="button"
-          disabled={state === "sending"}
-          className="rounded border border-line px-2 py-0.5 font-semibold text-action hover:bg-action-tint disabled:opacity-60"
-          onClick={async () => {
-            setState("sending");
-            // signed in already in this tab: the reader picked the reason here, so it's sent without the confirm step (D100.5)
-            const s = readSession();
-            if (s) return setState((await reportReview(id, reason, s.token)) ? "sent" : "failed");
-            const r = await beginSignIn(reportBackUrl(window.location, id, reason));
-            if (r !== "left") setState(r);
-          }}
-        >
-          {reason}
-        </button>
-      ))}
-      <button type="button" className="text-muted underline" onClick={() => setState("closed")}>
-        Cancel
-      </button>
-      {state === "failed" && <span role="alert">Couldn&apos;t send it. Try again.</span>}
-    </div>
   );
 }
 
@@ -542,7 +465,7 @@ function ProfReviews({
         {forProf.length || reviews.length ? (
           <ul className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-2" data-testid="prof-review-list">
             {forProf.map((r) => (
-              <PublicCard key={r.id} r={r} title={course.title} />
+              <PublicCard key={r.id} r={r} />
             ))}
             {shown.map((r, i) => (
               <li key={`rmp-${i}`} className="space-y-1 rounded border border-line bg-white p-3" data-testid="rmp-review">
@@ -585,7 +508,7 @@ function ProfReviews({
             {showRest && (
               <ul className="mt-1 grid grid-cols-1 gap-2 xl:grid-cols-2">
                 {rest.map((r) => (
-                  <PublicCard key={r.id} r={r} title={course.title} />
+                  <PublicCard key={r.id} r={r} />
                 ))}
               </ul>
             )}
