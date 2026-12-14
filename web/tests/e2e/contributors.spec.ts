@@ -27,6 +27,16 @@ const QUEUED = {
 };
 const BURST = { ...QUEUED, id: "7a2c9b63-69d5-4b18-8a54-2c1e6c9b3e22", subject: "MATH", number: "221", comment: "Reported three times at once.", reports: 3, last_reported: "2026-12-05T12:20:00Z" };
 const DECIDED = { subject: "STAT", number: "107", term: "2026-fa", decision: "approve", reason: "Not spam", moderator: "someone", reports: 1, decided_at: "2026-12-04T12:00:00Z" };
+const FACTS = {
+  id: "7a1b8a52-58c4-4a07-9f43-1b0d5b8a2d11",
+  subject: "CS",
+  number: "124",
+  term: "2026-fa",
+  professor: "challen|geoffrey",
+  ta: false,
+  syllabus: { weights: [{ part: "Final exam", pct: 40 }, { part: "Homework", pct: 60, drop: 2 }], midterms: 2, midterm_where: "cbtf", link: "https://cs124.org/syllabus" },
+  posted_at: "2026-12-05T12:00:00Z",
+};
 const ISSUE = { number: 7, title: "The site is down", html_url: "https://github.com/illini-scheduler/illini-scheduler/issues/7", created_at: "2026-12-01T00:00:00Z" };
 const PULL = { number: 9, title: "Fix the thing", html_url: "https://github.com/illini-scheduler/illini-scheduler/pull/9", created_at: "2026-12-02T00:00:00Z", draft: false, head: { sha: "abc" } };
 const RUNS = { workflow_runs: [{ status: "completed", conclusion: "success", html_url: "https://github.com/x/runs/1", created_at: "2026-12-05T10:00:00Z", event: "schedule" }] };
@@ -39,7 +49,7 @@ async function mock(page: Page, { status = 200, role = "maintainer", version, gi
     handle: "netid2",
     role,
     version: version ?? SITE_VERSION,
-    reviews: { approved: 12, courses: 4, waiting: 2, queue: moderate ? [QUEUED, BURST] : [], decisions: moderate ? [DECIDED] : [] },
+    reviews: { approved: 12, courses: 4, waiting: 2, queue: moderate ? [QUEUED, BURST] : [], decisions: moderate ? [DECIDED] : [], facts: moderate ? [FACTS] : [], facts_waiting: 1 },
     // the nightly starter got a 204 an hour ago: green; one sign-in the cleanup missed: red
     health: { starts: [{ started_at: new Date(Date.now() - 3_600_000).toISOString(), repo: "illini-scheduler/data", workflow: "nightly.yml", outcome: "started", status: 204 }], old_sign_ins: 1 },
   };
@@ -49,6 +59,9 @@ async function mock(page: Page, { status = 200, role = "maintainer", version, gi
       : status === 200
         ? route.fulfill({ json: body, headers: CORS })
         : route.fulfill({ status: 403, json: { error: { status: 403, message: "This page is for Illini Scheduler's contributors." } }, headers: CORS }),
+  );
+  await page.route("**/functions/v1/api/v1/team/reviews/*/facts", (route) =>
+    route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: { result: "rejected" }, headers: CORS }),
   );
   await page.route("**/functions/v1/api/v1/team/reviews/*/decision", (route) =>
     route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: { result: "hidden" }, headers: CORS }),
@@ -228,4 +241,30 @@ test("the Work card says GitHub refused when it does", async ({ page }) => {
   await page.goto("./contributors/");
   await expect(page.getByTestId("work-refused")).toContainText("60 an hour");
   await expect(page.getByTestId("team-work")).toContainText("No open critical or high priority issues.");
+});
+
+test("a maintainer checks syllabus facts, and a viewer sees only how many wait (#529)", async ({ page }) => {
+  await mock(page);
+  await signIn(page);
+  const sent: unknown[] = [];
+  page.on("request", (r) => r.url().endsWith("/facts") && r.method() === "POST" && sent.push(r.postDataJSON()));
+  await page.goto("./contributors/");
+  const item = page.getByTestId("facts-item");
+  await expect(item).toContainText("Final exam 40%, Homework 60% (lowest 2 dropped) (100%)");
+  await expect(item).toContainText("2 midterms, at the CBTF");
+  await expect(item.getByRole("link", { name: "https://cs124.org/syllabus" })).toHaveAttribute("rel", /nofollow/);
+  await expect(item.getByRole("button", { name: "Reject" })).toBeDisabled();
+  await item.getByLabel("Reason").fill("Weights made up");
+  await item.getByRole("button", { name: "Reject" }).click();
+  await expect(page.getByTestId("facts-decided")).toHaveText("Rejected: the syllabus facts on CS 124, Fall 2026.");
+  await expect(item).toHaveCount(0);
+  expect(sent).toEqual([{ decision: "reject", reason: "Weights made up" }]);
+});
+
+test("a viewer sees how many syllabus facts wait, but not the answers (#529)", async ({ page }) => {
+  await mock(page, { role: "viewer" });
+  await signIn(page);
+  await page.goto("./contributors/");
+  await expect(page.getByTestId("team-syllabus")).toContainText("1 set of syllabus facts waits for a check.");
+  await expect(page.getByTestId("facts-item")).toHaveCount(0);
 });

@@ -405,6 +405,7 @@ describe("posting a review (#132, D100)", () => {
       final_format: null,
       platforms: [],
       textbook: null,
+      syllabus: null,
       tags: ["Clear lectures", "Hard exams"],
       comment: "ok",
     });

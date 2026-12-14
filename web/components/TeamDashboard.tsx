@@ -5,7 +5,8 @@ import Icon from "./ui/Icon";
 import useSession from "./useSession";
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/backend";
 import { fmtAgo, termLabel } from "@/lib/format";
-import { decideReview, loadTeam, type Answer } from "@/lib/session";
+import { decideFacts, decideReview, loadTeam, type Answer } from "@/lib/session";
+import { factLines, syllabusHref, weightLabel } from "@/lib/syllabus";
 import { API_SOURCE, openIncidents, overall, parseStatus, STATUS_URL, type State, type Status } from "@/lib/status";
 import {
   apiCheck,
@@ -30,6 +31,7 @@ import {
   type Decision,
   type LastRun,
   type QueuedReview,
+  type WaitingFacts,
   type TeamOverview,
   type UrgentIssue,
   type WaitingPull,
@@ -240,7 +242,7 @@ function Workflows() {
 }
 
 const CHECK: Record<Check["state"], string> = { ok: "bg-up", bad: "bg-down", unknown: "bg-muted" };
-const PAST: Record<Decision["decision"], string> = { approve: "Approved", hide: "Hidden", delete: "Deleted" };
+const PAST: Record<Decision["decision"], string> = { approve: "Approved", hide: "Hidden", delete: "Deleted", approve_facts: "Approved syllabus facts", reject_facts: "Rejected syllabus facts" };
 const BUTTON = "inline-flex min-h-10 items-center rounded border px-3 font-semibold disabled:opacity-50";
 
 /** What fails without noise (#459): the nightly starter, the sign-in cleanup, Supabase Auth's settings and the API. */
@@ -403,6 +405,101 @@ function Reviews({ team, token, owner }: { team: TeamOverview; token: string; ow
             , Moderating reviews).
           </p>
         </>
+      )}
+    </div>
+  );
+}
+
+/** One review's syllabus facts waiting for a check (#529, D162.3), with Approve and Reject. */
+function FactsItem({ f, decide }: { f: WaitingFacts; decide: (f: WaitingFacts, decision: "approve" | "reject", reason: string) => Promise<string | null> }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const go = async (d: "approve" | "reject") => {
+    setBusy(true);
+    setProblem(await decide(f, d, reason.trim()));
+    setBusy(false);
+  };
+  const id = `facts-reason-${f.id}`;
+  const total = f.syllabus.weights.reduce((t, w) => t + w.pct, 0);
+  return (
+    <li className="rounded border border-line p-3 text-sm" data-testid="facts-item">
+      <p className="font-semibold">
+        {f.subject} {f.number}, {termLabel(f.term)}
+        {f.ta ? ", a teaching assistant" : f.professor ? `, ${f.professor}` : ""} · posted {when(f.posted_at)}
+      </p>
+      {f.syllabus.weights.length > 0 && (
+        <p className="mt-1">
+          Grade: {f.syllabus.weights.map(weightLabel).join(", ")} ({total}%)
+        </p>
+      )}
+      {factLines(f.syllabus).map((l) => (
+        <p key={l} className="mt-1">
+          {l}
+        </p>
+      ))}
+      {f.syllabus.link && (
+        <p className="mt-1">
+          Link, check it opens without a sign-in:{" "}
+          <a className={`${LINK} break-all`} href={syllabusHref(f.syllabus.link) ?? "#"} rel="noopener noreferrer nofollow" target="_blank">
+            {f.syllabus.link}
+          </a>
+        </p>
+      )}
+      <label htmlFor={id} className="mt-2 block font-semibold">
+        Reason
+      </label>
+      <textarea id={id} className="mt-1 w-full rounded border border-line p-2" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className={`${BUTTON} border-line`} disabled={busy || !reason.trim()} onClick={() => go("approve")}>
+          Approve
+        </button>
+        <button type="button" className={`${BUTTON} border-down text-down`} disabled={busy || !reason.trim()} onClick={() => go("reject")}>
+          Reject
+        </button>
+      </div>
+      {problem && (
+        <p role="alert" className="mt-1 text-down">
+          {problem}
+        </p>
+      )}
+      <p className="mt-1 font-mono text-xs text-muted">{f.id}</p>
+    </li>
+  );
+}
+
+/**
+ * Syllabus facts waiting for a check (#529, D162.3): most show without one, once a second student's grade split
+ * matches; the rest, and every public link, wait here. A viewer sees only how many.
+ */
+function SyllabusFactsCard({ team, token }: { team: TeamOverview; token: string }) {
+  const moderate = canModerate(team.role);
+  // an API from before #529 sends neither field
+  const [list, setList] = useState(team.reviews.facts ?? []);
+  const [done, setDone] = useState<string | null>(null);
+  const waiting = moderate ? list.length : (team.reviews.facts_waiting ?? 0);
+  const decide = async (f: WaitingFacts, decision: "approve" | "reject", reason: string) => {
+    const a = await decideFacts(token, f.id, decision, reason);
+    if (!a.ok) return a.message;
+    setList((v) => v.filter((x) => x.id !== f.id));
+    setDone(`${decision === "approve" ? "Approved" : "Rejected"}: the syllabus facts on ${f.subject} ${f.number}, ${termLabel(f.term)}.`);
+    return null;
+  };
+  return (
+    <div data-testid="team-syllabus">
+      <p>
+        <strong>{waiting}</strong> {waiting === 1 ? "set of syllabus facts waits" : "sets of syllabus facts wait"} for a check. Facts show without one when
+        another student&apos;s grade split for the same course, term and professor matches within 2 points; a link always waits.
+      </p>
+      <p role="status" className="mt-2 font-semibold" data-testid="facts-decided">
+        {done}
+      </p>
+      {moderate && list.length > 0 && (
+        <ol className="mt-3 space-y-3" data-testid="facts-queue">
+          {list.map((f) => (
+            <FactsItem key={f.id} f={f} decide={decide} />
+          ))}
+        </ol>
       )}
     </div>
   );
@@ -594,6 +691,10 @@ export default function TeamDashboard({ status, meta, siteVersion }: { status: S
       <section className={CARD}>
         <h2 className={H2}>Reviews</h2>
         <Reviews team={team.value} token={token!} owner={owner} />
+      </section>
+      <section className={CARD}>
+        <h2 className={H2}>Syllabus facts</h2>
+        <SyllabusFactsCard team={team.value} token={token!} />
       </section>
       <section className={CARD}>
         <h2 className={H2}>Health</h2>

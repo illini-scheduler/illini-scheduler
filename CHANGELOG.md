@@ -10,8 +10,14 @@ history).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-14
+
 ### Added
 
+- Reviews have an optional "From the syllabus" step: how the grade is split (it checks the parts add up to 100%, and
+  converts points), the midterms, dropped scores, the curve, attendance, late work, extra credit, group work and a
+  public syllabus link. No syllabus file or text is ever taken. Course pages and the Reviews page show each
+  professor's facts once a contributor checks them or a second student's grade split matches.
 - The schedule builder's term menu offers every term you can plan once Course Explorer publishes it, winter and summer
   included, and drops a term after its last day of classes. A shared link to a term that has ended opens in the next
   term with your courses.
@@ -917,7 +923,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.24.0...v0.25.0

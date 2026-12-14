@@ -8,6 +8,7 @@ import type { ReviewPost } from "../../web/lib/reviews";
 import { rot13 } from "../../web/lib/wordfilter";
 import type { QueuedReview } from "../../web/lib/team";
 import { contributorFor, contributorHash, parseContributors } from "../src/team";
+import { NO_FACTS } from "../../web/lib/syllabus";
 
 // POST /v1/reviews (#132, D100) on the MCP server's test data: CS 124 is taught by challen|geoffrey and lewis|colleen.
 const DATA = path.join(import.meta.dirname, "..", "..", "mcp", "test", "fixtures", "data");
@@ -31,6 +32,7 @@ const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   final_format: null,
   platforms: [],
   textbook: null,
+  syllabus: null,
   tags: ["Clear lectures", "Hard exams"],
   comment: "  Weekly quizzes keep you on track.  ",
   ...p,
@@ -91,6 +93,18 @@ describe("POST /v1/reviews", () => {
     expect(forgot).toEqual([]);
   });
 
+  it("stores syllabus facts, filters a typed grade part and refuses weights that don't add up to 100 (#529)", async () => {
+    const { saved, post } = setup();
+    const syllabus = { ...NO_FACTS, weights: [{ part: "Final exam", pct: 40 }, { part: "Homework", pct: 60, drop: 2 }], midterms: 0, attendance: "required" as const };
+    expect((await post(review({ syllabus }))).status).toBe(201);
+    expect(saved[0].syllabus).toMatchObject({ weights: syllabus.weights, attendance: "required" });
+    const bad = await post(review({ syllabus: { ...syllabus, weights: [{ part: "Final exam", pct: 40 }] } }));
+    expect(bad.status).toBe(400);
+    expect(await message(bad)).toMatch(/100/);
+    const canvas = await post(review({ syllabus: { ...syllabus, link: "https://canvas.illinois.edu/courses/1/assignments/syllabus" } }));
+    expect(canvas.status).toBe(400);
+  });
+
   it("keeps only the fields the database has", async () => {
     const { saved, post } = setup();
     await post({ ...review(), email: "someone@illinois.edu", status: "hidden", reviewer: "f".repeat(64), flagged: true });
@@ -111,6 +125,7 @@ describe("POST /v1/reviews", () => {
       "quality",
       "reviewer",
       "subject",
+      "syllabus",
       "ta",
       "tags",
       "term",
@@ -382,6 +397,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
     first_reported: "2026-12-05T12:00:00Z",
   };
   const DECIDED = { subject: "CS", number: "124", term: "2026-fa", decision: "hide", reason: "Spam", moderator: "netid2", reports: 2, decided_at: "2026-12-06T12:00:00Z" };
+  const FACTS = { id: ID, subject: "CS", number: "124", term: "2026-fa", professor: "challen|geoffrey", ta: false, syllabus: { weights: [{ part: "Final exam", pct: 100 }] }, posted_at: "2026-12-05T12:00:00Z" };
   const START = { started_at: "2026-12-07T09:05:00Z", repo: "illini-scheduler/data", workflow: "nightly.yml", outcome: "started", status: 204 };
   async function team({ who = STUDENT as Student | null, fails = false, on = true, list = true, role = "maintainer" } = {}) {
     const cfg = {
@@ -396,10 +412,11 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
       team: on
         ? vi.fn(async (moderate: boolean) => {
             if (fails) throw new Error("down");
-            return { approved: 12, courses: 4, waiting: 1, queue: moderate ? [QUEUED] : [], decisions: moderate ? [DECIDED] : [], starts: [START], old_sign_ins: 0 };
+            return { approved: 12, courses: 4, waiting: 1, queue: moderate ? [QUEUED] : [], decisions: moderate ? [DECIDED] : [], starts: [START], old_sign_ins: 0, facts: moderate ? [FACTS] : [], facts_waiting: 1 };
           })
         : undefined,
       decide: vi.fn(async (id: string) => (id === ID ? ("hidden" as const) : ("not_found" as const))),
+      decideFacts: vi.fn(async (id: string) => (id === ID ? ("approved" as const) : ("not_found" as const))),
       decideLimit: vi.fn(() => true),
     };
     const api = createApi(() => dataSource(DATA), { reviews: cfg as never });
@@ -412,7 +429,15 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
           body: JSON.stringify(body),
         }),
       );
-    return { cfg, get, decide };
+    const facts = (body: unknown, token: string | null = "good", id = ID) =>
+      api.fetch(
+        new Request(`https://api.test/v1/team/reviews/${id}/facts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify(body),
+        }),
+      );
+    return { cfg, get, decide, facts };
   }
 
   it("answers a contributor's sign-in with the counts and the queue, and keeps the sign-in", async () => {
@@ -425,7 +450,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
       email: STUDENT.email,
       handle: "netid2",
       role: "maintainer",
-      reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED], decisions: [DECIDED] },
+      reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED], decisions: [DECIDED], facts: [FACTS], facts_waiting: 1 },
       health: { starts: [START], old_sign_ins: 0 },
     });
     expect(cfg.team).toHaveBeenCalledWith(true);
@@ -436,8 +461,9 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
   it("gives a viewer the counts and health but no queue, no review text and no decisions (#460)", async () => {
     const { cfg, get } = await team({ role: "viewer" });
     const body = await (await get()).json();
-    expect(body).toMatchObject({ role: "viewer", reviews: { waiting: 1, queue: [], decisions: [] }, health: { starts: [START] } });
+    expect(body).toMatchObject({ role: "viewer", reviews: { waiting: 1, queue: [], decisions: [], facts: [], facts_waiting: 1 }, health: { starts: [START] } });
     expect(JSON.stringify(body)).not.toContain("comment");
+    expect(JSON.stringify(body)).not.toContain("weights");
     expect(cfg.team).toHaveBeenCalledWith(false);
     // an unknown role is a viewer, and "moderator" is a maintainer
     expect((await (await (await team({ role: "admin" })).get()).json()).role).toBe("viewer");
@@ -479,6 +505,31 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
     expect(r.status).toBe(429);
     expect(r.headers.get("Retry-After")).toBe("3600");
     expect(busy.cfg.decide).not.toHaveBeenCalled();
+  });
+
+  it("POST /v1/team/reviews/{id}/facts decides on syllabus facts with the contributor's handle (#529)", async () => {
+    const { cfg, facts } = await team();
+    const res = await facts({ decision: "approve", reason: "  Matches the posted syllabus  " });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({ result: "approved" });
+    expect(cfg.decideFacts).toHaveBeenCalledWith(ID, "approve", "Matches the posted syllabus", "netid2");
+    expect((await facts({ decision: "reject", reason: "x" }, "good", "00000000-0000-4000-8000-000000000000")).status).toBe(404);
+  });
+
+  it("the facts route refuses no sign-in, a viewer, a bad decision or reason, and too many", async () => {
+    const t = await team();
+    expect((await t.facts({ decision: "approve", reason: "x" }, null)).status).toBe(401);
+    expect((await t.facts({ decision: "hide", reason: "x" })).status).toBe(400);
+    expect((await t.facts({ decision: "reject", reason: " " })).status).toBe(400);
+    expect(t.cfg.decideFacts).not.toHaveBeenCalled();
+    const viewer = await team({ role: "viewer" });
+    expect((await viewer.facts({ decision: "approve", reason: "x" })).status).toBe(403);
+    expect(viewer.cfg.decideFacts).not.toHaveBeenCalled();
+    const busy = await team();
+    busy.cfg.decideLimit.mockReturnValue(false);
+    expect((await busy.facts({ decision: "approve", reason: "x" })).status).toBe(429);
+    expect(busy.cfg.decideFacts).not.toHaveBeenCalled();
   });
 
   it("refuses no sign-in, an expired one and anyone who isn't a contributor, without reading the database", async () => {
@@ -548,17 +599,37 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
       if (fn === "unchecked_report_count") return new Response("4");
       if (fn === "nightly_starts") return new Response(JSON.stringify([START]));
       if (fn === "old_sign_in_count") return new Response("1");
+      if (fn === "waiting_syllabus_facts") return new Response(JSON.stringify([FACTS]));
+      if (fn === "waiting_syllabus_count") return new Response("2");
       return new Response(JSON.stringify([{ reviews: 3 }, { reviews: 2 }]));
     });
     const s = supabaseReviews("https://x.supabase.co", "k", fetcher as unknown as typeof fetch);
-    expect(await s.team(true)).toEqual({ approved: 5, courses: 2, waiting: 1, queue: [QUEUED], decisions: [DECIDED], starts: [START], old_sign_ins: 1 });
-    expect(calls.sort()).toEqual(["GET course_review_summaries?select=reviews", "POST rpc/nightly_starts", "POST rpc/old_sign_in_count", "POST rpc/recent_decisions", "POST rpc/reported_reviews"]);
+    expect(await s.team(true)).toEqual({ approved: 5, courses: 2, waiting: 1, queue: [QUEUED], decisions: [DECIDED], starts: [START], old_sign_ins: 1, facts: [FACTS], facts_waiting: 2 });
+    expect(calls.sort()).toEqual([
+      "GET course_review_summaries?select=reviews",
+      "POST rpc/nightly_starts",
+      "POST rpc/old_sign_in_count",
+      "POST rpc/recent_decisions",
+      "POST rpc/reported_reviews",
+      "POST rpc/waiting_syllabus_count",
+      "POST rpc/waiting_syllabus_facts",
+    ]);
     expect(bodies.recent_decisions).toEqual({ n: 50 });
     calls.length = 0;
-    expect(await s.team(false)).toEqual({ approved: 5, courses: 2, waiting: 4, queue: [], decisions: [], starts: [START], old_sign_ins: 1 });
+    expect(await s.team(false)).toEqual({ approved: 5, courses: 2, waiting: 4, queue: [], decisions: [], starts: [START], old_sign_ins: 1, facts: [], facts_waiting: 2 });
     // a viewer's answer never reads the queue, which holds the reviews' text
     expect(calls).not.toContain("POST rpc/reported_reviews");
     expect(calls).not.toContain("POST rpc/recent_decisions");
+    expect(calls).not.toContain("POST rpc/waiting_syllabus_facts");
+  });
+
+  it("supabaseReviews.decideFacts calls decide_syllabus and accepts only its answers (#529)", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify("rejected")));
+    const s = supabaseReviews("https://x.supabase.co", "k", fetcher as unknown as typeof fetch);
+    expect(await s.decideFacts(ID, "reject", "Made up", "netid2")).toBe("rejected");
+    expect(fetcher).toHaveBeenCalledWith("https://x.supabase.co/rest/v1/rpc/decide_syllabus", expect.objectContaining({ body: JSON.stringify({ review_id: ID, decision: "reject", reason: "Made up", moderator: "netid2" }) }));
+    const odd = supabaseReviews("https://x.supabase.co", "k", (async () => new Response(JSON.stringify("hidden"))) as unknown as typeof fetch);
+    await expect(odd.decideFacts(ID, "reject", "x", "netid2")).rejects.toThrow();
   });
 
   it("supabaseReviews.decide calls decide_review and accepts only its answers", async () => {
