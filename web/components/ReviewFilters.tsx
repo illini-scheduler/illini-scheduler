@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useId, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useState } from "react";
 import { termLabel } from "@/lib/format";
 import {
   filterOptions,
@@ -55,11 +55,14 @@ export function ReviewSummary({ r }: { r: { again: boolean; major: boolean; atte
   return (
     <p className="text-sm" data-testid="review-summary">
       {parts.map((p, i) => (
-        <span key={p} className="whitespace-nowrap">
-          {p}
-          {i < parts.length - 1 && <span aria-hidden className="text-muted"> · </span>}
+        // the space after each part sits outside its no-wrap span, so the line can break there at 375px
+        <Fragment key={p}>
+          <span className="whitespace-nowrap">
+            {p}
+            {i < parts.length - 1 && <span aria-hidden className="text-muted"> ·</span>}
+          </span>
           {i < parts.length - 1 && " "}
-        </span>
+        </Fragment>
       ))}
     </p>
   );
