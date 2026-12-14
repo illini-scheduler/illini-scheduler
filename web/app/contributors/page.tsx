@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 /** The contributors' page (D127): for contributors signed in with their Illinois account. */
 export default function ContributorsPage() {
   return (
-    <div className="max-w-4xl">
+    <div>
       <h1 className="font-display text-2xl font-bold text-heading">Contributors</h1>
       <p className="mt-1 mb-4 max-w-prose">The backend in one place: status, health, course data, reviews, workflows, open work and links.</p>
       <FrameGuard>

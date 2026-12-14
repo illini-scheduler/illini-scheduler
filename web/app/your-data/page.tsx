@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 /** Your data (#377, #379): what the site holds about a student, as stored, with a Delete for each. */
 export default function YourDataPage() {
   return (
-    <div className="max-w-4xl space-y-8">
+    <div className="space-y-8">
       <header>
         <h1 className="font-display text-2xl font-bold text-heading">Your data</h1>
-        <p className="mt-2">
+        <p className="mt-2 max-w-prose">
           Everything Illini Scheduler holds about you is in two places: this browser, and, if you posted or reported a review, the review
           database. This page shows both exactly as they&apos;re stored, so you can check for yourself that your reviews don&apos;t carry your
           name or address, and deletes any of it. The{" "}

@@ -139,7 +139,6 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
           <p className="mt-1 mb-2 text-sm text-muted">Search a class to see what students say, then pick a professor to narrow it down.</p>
           <CoursePicker id={`${id}-search`} index={index} label="Class" value={view.code} onChange={(c) => go({ write: false, code: c, prof: "" }, false)} />
         </section>
-        <div className="flex flex-col gap-4">
         <section aria-labelledby={`${id}-write`} className="flex flex-col rounded bg-panel p-4">
           <h2 id={`${id}-write`} className="font-display text-xl font-bold text-heading">
             Write a review
@@ -154,24 +153,6 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
             Write a review
           </button>
         </section>
-        <section aria-labelledby={`${id}-syllabus`} className="flex flex-col rounded bg-panel p-4" data-testid="syllabus-card">
-          <h2 id={`${id}-syllabus`} className="font-display text-xl font-bold text-heading">
-            Syllabus facts
-          </h2>
-          <p className="mt-1 mb-3 text-sm text-muted">
-            How each professor splits the grade, the exams, drops and late work, from students who took the class. Pick a class to see them. No syllabus files
-            are taken.
-          </p>
-          <button
-            type="button"
-            className="mt-auto inline-flex min-h-10 items-center justify-center gap-1.5 self-start rounded border border-action px-4 font-semibold text-action hover:bg-action-tint"
-            onClick={() => go({ write: true, code: exact ? view.code : "", prof: exact ? view.prof : "", syllabus: true }, true)}
-          >
-            <Icon name="plus" />
-            Add what&apos;s in the syllabus
-          </button>
-        </section>
-        </div>
       </div>
 
       {exact && course && (
