@@ -911,19 +911,6 @@ export function forgetPublicReviews(): void {
 // no-store: the views change whenever a review is posted or deleted, so the browser's own cache must not answer
 const readView = (path: string, fetcher: typeof fetch) => fetcher(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: PUBLISHABLE_KEY }, cache: "no-store" });
 
-/** Hours a week where the hours bar is full (#536); more still shows the number. */
-export const HOURS_FULL = 20;
-
-/**
- * How good each number on a review card is, 1 (worst, red) to 5 (best, green) (#536): quality as given, difficulty
- * turned around (harder is redder), and hours a week in bands, 3 or less best and over 15 worst.
- */
-export const levelOf = {
-  quality: (q: number) => Math.min(5, Math.max(1, Math.round(q))),
-  difficulty: (d: number) => Math.min(5, Math.max(1, 6 - Math.round(d))),
-  hours: (h: number) => (h <= 3 ? 5 : h <= 6 ? 4 : h <= 10 ? 3 : h <= 15 ? 2 : 1),
-};
-
 /** A course's approved reviews; null when they can't be read. Reused for REVIEWS_CACHE_MS, and forgotten when the student deletes or posts one. */
 export function loadPublicReviews(s: string, n: string, fetcher: typeof fetch = fetch): Promise<PublicReview[] | null> {
   return cachedRead(`reviews ${s} ${n}`, () => {
