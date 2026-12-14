@@ -10,6 +10,14 @@ history).
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-14
+
+### Added
+
+- Every review has a Details button that opens everything it says: the bars, the final, midterms, assignment
+  platform, textbook, hours, attendance, what the syllabus said and the whole comment. Your own reviews also show your
+  grade there, which only you see.
+
 ## [0.29.0] - 2026-12-14
 
 ### Changed
@@ -944,7 +952,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.1...v0.28.0
 [0.27.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.0...v0.27.1

@@ -84,7 +84,7 @@ export default function StudentReviews({ course, onWrite, className = "mt-6 max-
           {kept.length ? (
             <ul className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
               {shown.map((r) => (
-                <PublicCard key={r.id} r={r} profName={r.professor ? (course.instructors[r.professor]?.name ?? null) : null} />
+                <PublicCard key={r.id} r={r} title={course.title} profName={r.professor ? (course.instructors[r.professor]?.name ?? null) : null} />
               ))}
             </ul>
           ) : (

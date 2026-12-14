@@ -189,6 +189,23 @@ function midtermsLabel(r: Pick<CourseRun, "midterms" | "midterm_where">): string
 /** "Assignment platform: Canvas and PrairieLearn" (#535); null when not answered. */
 const platformLabel = (ps: readonly string[] | undefined) => (ps?.length ? `Assignment platform: ${andList(sortPlatforms(ps))}` : null);
 
+/** What a review's Details view lists (#537): every course answer as [label, value], "Not given" when not answered. */
+export function courseDetails(r: CourseRun & { hours: number | null; major: boolean | null; attendance: Attendance | null; again: boolean | null }): [string, string][] {
+  const NO = "Not given";
+  const strip = (l: string | null, prefix: string) => (l ? l.slice(prefix.length) : NO);
+  const book = TEXTBOOKS.find(([k]) => k === r.textbook)?.[1];
+  return [
+    ["The final", r.final_format === "other" && r.final_other ? r.final_other : (FINAL_FORMATS.find(([k]) => k === r.final_format)?.[1] ?? NO)],
+    ["Midterms", midtermsLabel(r) ?? NO],
+    ["Assignment platform", strip(platformLabel(r.platforms), "Assignment platform: ")],
+    ["The textbook", book ?? NO],
+    ["Hours a week", r.hours == null ? NO : `${r.hours} ${r.hours === 1 ? "hour" : "hours"}`],
+    ["For their major", r.major == null ? NO : r.major ? "Yes" : "No"],
+    ["Attendance", r.attendance == null ? NO : r.attendance === "required" ? "Required" : "Not required"],
+    ["Would take it again", r.again == null ? NO : r.again ? "Yes" : "No"],
+  ];
+}
+
 /**
  * A review's answers about how the course is run, as one line, only for the answers given (#456, #535):
  * "Final: in-person exam. 2 midterms, at the CBTF. Assignment platform: Canvas. Textbook required." "" when none.

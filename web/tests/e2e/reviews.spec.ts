@@ -866,3 +866,29 @@ test("approved syllabus facts show by professor, the split most students gave (#
   await expect(box).toContainText("Curved");
   await expect(box).toContainText("From 3 students, Spring 2026; 2 gave this split.");
 });
+
+test("a review's Details view shows every answer, and opens and closes by keyboard (#537)", async ({ page, baseURL }) => {
+  const r = { ...approved("challen|geoffrey", "Start the MPs early."), term: "2026-fa", final_format: "other", final_other: "Group poster", midterms: 2, midterm_where: "cbtf", platforms: ["PrairieLearn"], textbook: "optional" };
+  await backend(page, baseURL, [r]);
+  await page.goto("./reviews/?course=CS124&prof=challen%7Cgeoffrey");
+  const card = page.getByTestId("our-reviews").getByTestId("public-review");
+  const open = card.getByRole("button", { name: "Details" });
+  await open.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { level: 2 })).toContainText("Intro");
+  await expect(dialog).toContainText("CS 124 · Fall 2026");
+  const grid = dialog.getByTestId("review-details-grid");
+  await expect(grid).toContainText("The finalGroup poster");
+  await expect(grid).toContainText("Midterms2 midterms, at the CBTF");
+  await expect(grid).toContainText("Assignment platformPrairieLearn");
+  await expect(grid).toContainText("The textbookOptional");
+  await expect(dialog).toContainText("Start the MPs early.");
+  await expect(dialog.getByTestId("removal-email")).toBeVisible();
+  // never a grade on another student's review
+  await expect(dialog).not.toContainText(/grade/i);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+});

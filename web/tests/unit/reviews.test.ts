@@ -53,6 +53,7 @@ import {
   topCourseTags,
   writeFilter,
   toPost,
+  courseDetails,
   courseRunLine,
   courseRunSummary,
   MAX_PLATFORM_TEXT,
@@ -715,6 +716,21 @@ describe("how the course is run (#456)", () => {
     expect(reviewContactProblem({ comment: "a@b.co", platforms: ["Canvas"] })).toMatch(/out of your comment/);
     expect(reviewContactProblem({ comment: "", platforms: ["Smartphysics"] })).toBeNull();
   });
+  it("lists every course answer for the Details view, Not given when unanswered (#537)", () => {
+    const base = { hours: 1, major: true, attendance: "required" as const, again: false };
+    expect(courseDetails({ ...base, final_format: "other", final_other: "Group poster", midterms: 4, platforms: ["Canvas"], textbook: "none" })).toEqual([
+      ["The final", "Group poster"],
+      ["Midterms", "4 or more midterms"],
+      ["Assignment platform", "Canvas"],
+      ["The textbook", "None used"],
+      ["Hours a week", "1 hour"],
+      ["For their major", "Yes"],
+      ["Attendance", "Required"],
+      ["Would take it again", "No"],
+    ]);
+    expect(courseDetails({ ...base }).slice(0, 4).map(([, v]) => v)).toEqual(["Not given", "Not given", "Not given", "Not given"]);
+  });
+
   it("says the final's typed Other and the midterms (#535)", () => {
     expect(courseRunLine({ final_format: "other", final_other: "Group poster", midterms: 2, midterm_where: "cbtf" })).toBe("Final: Group poster. 2 midterms, at the CBTF.");
     expect(courseRunLine({ midterms: 0 })).toBe("No midterms.");
