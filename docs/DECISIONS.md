@@ -3336,3 +3336,13 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   is picked. A course already planned moves; one in My courses has no button. The schedule builder's Add to four-year
   plan puts the cart's courses into the term it's building, only for the next term or later (what a student takes now
   goes in My courses as in progress), leaves a course already planned in another term where it is, and says so.
+
+## Students' reviews on the home page (2026-12-13)
+
+- **D161 A sliding row of reviews under the search.** The home page reads the newest 200 approved reviews from the
+  public `course_reviews` view (the same view and key course pages use, D101), and shows 12: only ones with a comment of
+  30 or more characters, at most 2 per course, picked at random on each visit. Each card names the class (code and
+  title) and its professor, from the course's file in `data/course/`; a TA review says "A teaching assistant" and one
+  with no professor says neither. The row moves left to right at about 1 card per 7 seconds, stops on hover, on focus
+  and with Pause, and doesn't move for `prefers-reduced-motion`. When the view can't be read or has no such review,
+  the row isn't shown. Nothing a student enters is sent: the page only reads.
