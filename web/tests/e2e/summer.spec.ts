@@ -86,7 +86,7 @@ test("the header has Course search, Gen-ed finder, a Plan menu and Reviews, and 
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link")).toHaveText(["Course search", "Gen-ed finder", "Reviews"]); // D73, D127.1
   await page.getByTestId("nav-plan").click();
-  await expect(page.getByTestId("nav-plan-panel").getByRole("link")).toHaveText(["Degree checklist", "Schedule builder"]);
+  await expect(page.getByTestId("nav-plan-panel").getByRole("link")).toHaveText(["Degree checklist", "Four-year plan", "Schedule builder"]);
   await expect(page.getByTestId("sign-in-link")).toHaveText("Sign in"); // a link, not a menu
   await expect(page.getByRole("link", { name: "Summer courses" })).toHaveCount(0);
 });
