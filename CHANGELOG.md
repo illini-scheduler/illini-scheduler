@@ -10,6 +10,10 @@ history).
 
 ## [Unreleased]
 
+### Fixed
+
+- A review's Details view on a wide screen is only as tall as what it shows.
+
 ## [0.30.0] - 2026-12-14
 
 ### Added

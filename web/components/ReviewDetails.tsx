@@ -59,7 +59,7 @@ export default function ReviewDetails({
       <dialog
         ref={ref}
         aria-labelledby={heading}
-        className="m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-white p-5 text-ink backdrop:bg-black/45 sm:m-auto sm:h-auto sm:max-h-[90vh] sm:max-w-xl sm:rounded-lg"
+        className="m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-white p-5 text-ink backdrop:bg-black/45 sm:m-auto sm:h-fit sm:max-h-[90vh] sm:max-w-xl sm:rounded-lg"
         onClick={(e) => e.target === ref.current && ref.current.close()}
         onClose={() => setOpen(false)}
         data-testid="review-details"
