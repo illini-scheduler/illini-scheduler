@@ -194,7 +194,10 @@ test("reviews show under their professor, the course's others behind a button, a
   const ours = page.getByTestId("our-reviews");
   await expect(ours.getByTestId("public-review")).toHaveCount(5);
   await expect(ours).toContainText("Challen review 1");
-  await expect(ours).toContainText("10 hours a week, difficulty 3 of 5, would take it again.");
+  // the numbers as bars, each with its value as text (#536)
+  await expect(ours.getByRole("meter", { name: "Difficulty" }).first()).toHaveAttribute("aria-valuetext", "3 / 5");
+  await expect(ours.getByRole("meter", { name: "Hours a week" }).first()).toHaveAttribute("aria-valuetext", "10 hrs");
+  await expect(ours.getByTestId("review-summary").first()).toContainText("Would take it again");
   await ours.getByRole("button", { name: "Show 1 other review of CS 124" }).click();
   await expect(ours.getByTestId("public-review")).toHaveCount(6);
   await expect(ours).toContainText("A review that names no professor shown.");
@@ -459,7 +462,9 @@ test("write a review of a course, post it, and keep it in this browser through a
   const drafts = page.getByTestId("review-drafts");
   await expect(drafts.locator(":scope > ul > li")).toHaveCount(1);
   await expect(drafts.getByTestId("draft-tags").getByRole("listitem")).toHaveText(["Clear lectures", "Hard exams"]);
-  await expect(drafts).toContainText("8 hours a week, difficulty 4 of 5, would take it again. Not for their major, attendance not required.");
+  await expect(drafts.getByTestId("review-hours").first()).toContainText("8 hrs");
+  await expect(drafts.getByTestId("review-difficulty").first()).toContainText("4 / 5");
+  await expect(drafts.getByTestId("review-summary").first()).toHaveText("Would take it again · Not for their major · Attendance not required");
   await expect(drafts).toContainText("Start the MPs early.");
 
   await page.reload();
@@ -555,7 +560,7 @@ test("quality, an optional grade and course tags are asked and posted; the form 
 
   // your own copy shows the grade to you, and says it's only shown in totals
   const mine = page.getByTestId("review-drafts");
-  await expect(mine.getByTestId("review-quality")).toContainText("Quality 5 of 5");
+  await expect(mine.getByRole("meter", { name: "Quality" })).toHaveAttribute("aria-valuetext", "5 / 5");
   await expect(mine.getByRole("list", { name: "The course" }).getByRole("listitem")).toHaveText(["Curved exams", "Weekly homework"]);
   await expect(mine).toContainText("Your grade: A- (shown only in totals).");
 });
@@ -733,7 +738,7 @@ test("a course page's reviews sort and filter, the choices stay in the link, and
   // newest term first by default
   expect(await comments(box)).toEqual(["From before stars", "Hard and poor", "Good with homework", "Old and great", "Fine"]);
   await expect(box.getByTestId("public-review").first().getByTestId("review-quality")).toHaveCount(0);
-  await expect(box.getByTestId("public-review").nth(1).getByTestId("review-quality")).toContainText("Quality 1 of 5");
+  await expect(box.getByTestId("public-review").nth(1).getByRole("meter", { name: "Quality" })).toHaveAttribute("aria-valuetext", "1 / 5");
   // no review shows a grade
   for (const card of await box.getByTestId("public-review").all()) await expect(card).not.toContainText(/grade/i);
 

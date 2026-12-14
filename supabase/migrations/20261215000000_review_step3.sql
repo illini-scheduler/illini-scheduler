@@ -21,15 +21,17 @@ language sql
 immutable
 set search_path = pg_catalog
 as $$
-  select
+  -- coalesce(..., false) throughout: a missing key makes a comparison null, and null must count as not ok
+  select coalesce(
     (coalesce(jsonb_typeof(r -> 'final_other'), 'null') = 'null'
       or (jsonb_typeof(r -> 'final_other') = 'string' and r ->> 'final_format' = 'other'
           and char_length(r ->> 'final_other') between 1 and 40 and r ->> 'final_other' = btrim(r ->> 'final_other')))
     and (coalesce(jsonb_typeof(r -> 'midterms'), 'null') = 'null'
-      or (jsonb_typeof(r -> 'midterms') = 'number' and (r ->> 'midterms') ~ '^[0-4]$'))
+      or (jsonb_typeof(r -> 'midterms') = 'number' and coalesce((r ->> 'midterms') ~ '^[0-4]$', false)))
     and (coalesce(jsonb_typeof(r -> 'midterm_where'), 'null') = 'null'
-      or (r ->> 'midterm_where' in ('in_class', 'evening', 'cbtf', 'online', 'take_home')
-          and (r ->> 'midterms') ~ '^[1-4]$'))
+      or (coalesce(r ->> 'midterm_where' in ('in_class', 'evening', 'cbtf', 'online', 'take_home'), false)
+          and coalesce((r ->> 'midterms') ~ '^[1-4]$', false))),
+    false)
 $$;
 
 revoke all on function private.course_run_ok(jsonb) from public, anon, authenticated;

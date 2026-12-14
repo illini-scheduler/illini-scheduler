@@ -32,6 +32,12 @@
   --color-grade-b: #1d58a7;
   --color-grade-c: #7ba4db;
   --color-grade-df: #b9bbbb;
+  /* review bars (#536), 1 worst to 5 best: from data red through amber to il-prairie; the value is always printed too */
+  --color-level-1: #b42318;
+  --color-level-2: #d9622b;
+  --color-level-3: #d9a400;
+  --color-level-4: #6f9f2c;
+  --color-level-5: #006230;
 
   /* type: Source Sans 3 for everything; headings and headline numbers use its heavier weights */
   --font-sans: var(--font-source-sans), "Source Sans Pro", Arial, sans-serif;
