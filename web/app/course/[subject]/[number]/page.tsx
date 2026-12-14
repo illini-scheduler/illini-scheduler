@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
+import AddToPlan from "@/components/AddToPlan";
 import BestPick from "@/components/course/BestPick";
 import CourseView from "@/components/course/CourseView";
 import { Badge } from "@/components/ui/Badge";
@@ -80,6 +81,7 @@ export default async function CoursePage({ params }: Props) {
               <Icon name="external" />
             </a>
             {next?.sections.length ? <AddToCart subject={course.subject} number={course.number} builderLink /> : null}
+            <AddToPlan subject={course.subject} number={course.number} nextTerm={meta.next_term} />
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">

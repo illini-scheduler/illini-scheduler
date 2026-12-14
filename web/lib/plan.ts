@@ -1,28 +1,32 @@
 // Four-year plan (#22, this part #114): the courses a student means to take in each term from the next one to their
 // expected graduation. My courses has no terms (D17.3), so what's in it counts as already done; the plan holds only
-// future terms. Saved and shared with My courses (lib/mycourses.ts): ?g=<graduation term>&gs=1 (summers)&pl=<terms>.
+// future terms. Saved and shared with My courses (lib/mycourses.ts): ?g=<graduation term>&gs=1 (summers)&gw=1 (winters)
+// &pl=<terms>. Winter "2028-wi" is the January session before spring 2028 (#526).
 import { evaluate, type Degree } from "./degree";
 import type { MyCourse } from "./mycourses";
 import { checkPrereq, prereqOf } from "./prereq";
 
 /** `terms`: term id ("2027-fa") -> course codes ("CS 225"), in the order they were added. */
-export type Plan = { grad: string; summers: boolean; terms: Record<string, string[]> };
-export const EMPTY_PLAN: Plan = { grad: "", summers: false, terms: {} };
+export type Plan = { grad: string; summers: boolean; winters: boolean; terms: Record<string, string[]> };
+export const EMPTY_PLAN: Plan = { grad: "", summers: false, winters: false, terms: {} };
 
 /** How far ahead a plan goes, and how much one term or the whole link can hold. */
 const MAX_YEARS = 6;
 const MAX_PER_TERM = 12;
-const MAX_TERMS = 3 * MAX_YEARS + 3;
+const MAX_TERMS = 4 * MAX_YEARS + 4;
 
-const SEASONS = ["sp", "su", "fa"] as const;
-const TERM = /^(\d{4})-(sp|su|fa)$/;
+const SEASONS = ["wi", "sp", "su", "fa"] as const;
+const TERM = /^(\d{4})-(wi|sp|su|fa)$/;
 
-/** Terms as consecutive numbers (spring, summer, fall of each year); NaN for anything else. */
+/** Terms as consecutive numbers (winter, spring, summer, fall of each year); NaN for anything else. */
 export function termIndex(t: string): number {
   const m = TERM.exec(t);
-  return m ? Number(m[1]) * 3 + SEASONS.indexOf(m[2] as (typeof SEASONS)[number]) : NaN;
+  return m ? Number(m[1]) * 4 + SEASONS.indexOf(m[2] as (typeof SEASONS)[number]) : NaN;
 }
-const termAt = (i: number) => `${Math.floor(i / 3)}-${SEASONS[i % 3]}`;
+const termAt = (i: number) => `${Math.floor(i / 4)}-${SEASONS[i % 4]}`;
+const regular = (t: string) => t.endsWith("-fa") || t.endsWith("-sp");
+/** Is a term shown when empty: fall and spring always, summer and winter when the plan asks for them. */
+const wanted = (plan: Plan, t: string) => regular(t) || (plan.summers && t.endsWith("-su")) || (plan.winters && t.endsWith("-wi"));
 const byTerm = (a: string, b: string) => termIndex(a) - termIndex(b);
 
 /** Graduation terms to pick from: each spring and fall from the next term on, plus the plan's own if it's elsewhere. */
@@ -30,7 +34,7 @@ export function gradOptions(next: string, current = ""): string[] {
   const start = termIndex(next);
   if (Number.isNaN(start)) return current ? [current] : [];
   const out = new Set<string>();
-  for (let i = start; i < start + 3 * MAX_YEARS; i++) if (SEASONS[i % 3] !== "su") out.add(termAt(i));
+  for (let i = start; i < start + 4 * MAX_YEARS; i++) if (regular(termAt(i))) out.add(termAt(i));
   if (TERM.test(current)) out.add(current);
   return [...out].sort(byTerm);
 }
@@ -44,8 +48,32 @@ export function planTerms(plan: Plan, next: string): string[] {
   const start = termIndex(next);
   const end = termIndex(plan.grad);
   if (!Number.isNaN(start) && !Number.isNaN(end))
-    for (let i = start; i <= end && i < start + 3 * MAX_YEARS; i++) if (plan.summers || SEASONS[i % 3] !== "su") out.add(termAt(i));
+    for (let i = start; i <= end && i < start + 4 * MAX_YEARS; i++) if (wanted(plan, termAt(i))) out.add(termAt(i));
   return [...out].sort(byTerm);
+}
+
+/**
+ * The terms an Add to plan menu offers (#526): the plan's terms when it has a graduation term; before that, the next
+ * four years, so a course can go into a plan that isn't set up yet.
+ */
+export function addableTerms(plan: Plan, next: string): string[] {
+  const out = new Set(planTerms(plan, next));
+  const start = termIndex(next);
+  if (!plan.grad && !Number.isNaN(start)) for (let i = start; i < start + 16; i++) if (wanted(plan, termAt(i))) out.add(termAt(i));
+  return [...out].sort(byTerm);
+}
+
+/** The academic year a term belongs to, by the year its fall starts in: fall 2027, winter, spring and summer 2028 are 2027. */
+export function academicYear(t: string): number {
+  const [y, s] = t.split("-");
+  return s === "fa" ? Number(y) : Number(y) - 1;
+}
+
+/** Terms grouped by academic year, in order: the plan page's rows (#526). */
+export function byAcademicYear(terms: string[]): [number, string[]][] {
+  const out = new Map<number, string[]>();
+  for (const t of [...terms].sort(byTerm)) out.set(academicYear(t), [...(out.get(academicYear(t)) ?? []), t]);
+  return [...out];
 }
 
 /** The term a course is planned in, if any. */
@@ -76,7 +104,33 @@ export function moveToTerm(plan: Plan, code: string, term: string): Plan {
 /** The drag-and-drop type for a course code (#115): course options and planned courses carry it, terms accept it. */
 export const COURSE_DRAG = "application/x-illini-course";
 
-export const isEmptyPlan =(plan: Plan) => !plan.grad && !Object.keys(plan.terms).length;
+export const isEmptyPlan = (plan: Plan) => !plan.grad && !Object.keys(plan.terms).length;
+
+export type Added = {
+  plan: Plan;
+  added: string[];
+  elsewhere: [string, string][];
+  done: string[];
+};
+
+/**
+ * Put several courses into one term (the schedule builder's courses, #526). A course already planned in another term
+ * stays there, and one in My courses (`done`) isn't added; both are reported so the page can say so.
+ */
+export function addCourses(plan: Plan, term: string, codes: string[], done: Set<string>): Added {
+  const out: Added = { plan, added: [], elsewhere: [], done: [] };
+  for (const code of codes) {
+    const at = plannedIn(out.plan, code);
+    if (done.has(code)) out.done.push(code);
+    else if (at === term) continue;
+    else if (at) out.elsewhere.push([code, at]);
+    else if ((out.plan.terms[term]?.length ?? 0) < MAX_PER_TERM) {
+      out.plan = addToTerm(out.plan, term, code);
+      out.added.push(code);
+    }
+  }
+  return out;
+}
 
 /** "2027-fa.CS225.MATH231_2028-sp.CS233": terms in order, then their courses ("-", "." and "_" need no escaping in a URL). */
 export function encodePlanTerms(plan: Plan): string {
@@ -87,7 +141,7 @@ export function encodePlanTerms(plan: Plan): string {
     .join("_");
 }
 
-export function decodePlan(grad: unknown, summers: unknown, terms: unknown): Plan {
+export function decodePlan(grad: unknown, summers: unknown, winters: unknown, terms: unknown): Plan {
   const out: Record<string, string[]> = {};
   const seen = new Set<string>();
   for (const part of (typeof terms === "string" ? terms : "").split("_")) {
@@ -103,7 +157,7 @@ export function decodePlan(grad: unknown, summers: unknown, terms: unknown): Pla
     }
     if (list.length) out[t] = list;
   }
-  return { grad: typeof grad === "string" && TERM.test(grad) ? grad : "", summers: summers === true || summers === "1", terms: out };
+  return { grad: typeof grad === "string" && TERM.test(grad) ? grad : "", summers: summers === true || summers === "1", winters: winters === true || winters === "1", terms: out };
 }
 
 export type TermHours = { hours: number; variable: boolean; unknown: string[] };

@@ -3318,3 +3318,21 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   either is open, and fails when a security definer function doesn't fix its `search_path`. After each deploy,
   `api/scripts/access-check.mjs` calls every function the migrations make in `public` with the public key, read from
   the migrations rather than a list that had fallen 7 functions behind.
+
+## The four-year plan gets a page of its own (2026-12-13, issue #526)
+
+- **D160 One plan, two places to see it.** `/plan/` shows the same plan as the degree checklist's "Plan by term" box:
+  both read My courses' `plan` (lib/plan.ts) through `useChecklist`, so My courses, AP and IB credit and the program
+  count the same way, and a share link from either page opens the same plan. A second copy would have let the two
+  drift apart. The page is in the Plan menu between the degree checklist and the schedule builder, the order a
+  student goes from what's left, to when, to which sections.
+- **D160.1 Terms in rows by school year.** A row is fall, winter, spring and summer of one school year, the way
+  students and the catalog's sample sequences count years, so "2027-28" holds Fall 2027 to Summer 2028.
+- **D160.2 Winter terms.** `2028-wi` is the January session before spring 2028. Winter terms show when the student
+  switches them on (`gw=1` in the link, `gw` in the saved list) or when one holds a course, as summers already do.
+  Old links and lists have no `gw` and open as before. A graduation term is still a fall or a spring.
+- **D160.3 Adding from elsewhere.** Add to plan on a course page and on each degree checklist option offers the plan's
+  terms, or the next 4 years of falls and springs (and summers and winters when switched on) before a graduation term
+  is picked. A course already planned moves; one in My courses has no button. The schedule builder's Add to four-year
+  plan puts the cart's courses into the term it's building, only for the next term or later (what a student takes now
+  goes in My courses as in progress), leaves a course already planned in another term where it is, and says so.

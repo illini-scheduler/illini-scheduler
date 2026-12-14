@@ -225,7 +225,7 @@ describe("my courses encoding", () => {
       tracks: [],
       year: "",
       declined: [],
-      plan: { grad: "", summers: false, terms: {} },
+      plan: { grad: "", summers: false, winters: false, terms: {} },
     });
     expect(stateFromParams(new URLSearchParams("q=1"))).toBeNull();
   });

@@ -6,6 +6,7 @@ import { courseHref, termLabel, termOrder } from "@/lib/format";
 import { tabTerms } from "@/lib/terms";
 import SearchBox from "../SearchBox";
 import Icon from "../ui/Icon";
+import { PlanFromCart } from "./PlanFromCart";
 import { COMPONENT_NAMES, sectionLabel } from "./shared";
 import type { Builder } from "./useBuilder";
 
@@ -166,6 +167,7 @@ export function CoursesPanel({ b }: { b: Builder }) {
             Total: <span className="font-semibold text-heading tnum">{fmtCredits(cartHours)}</span> credit hours in {termLabel(term)}
           </p>
         )}
+        <PlanFromCart codes={cart.map((c) => `${c.s} ${c.n}`)} term={term} nextTerm={meta.next_term} />
       </section>
 
     </>

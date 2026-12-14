@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Degree, DegreeCourse, DegreeGroup } from "@/lib/degree";
 import { decodeCourses, decodeState, EMPTY, encodeState, stateFromParams, stateToParams } from "@/lib/mycourses";
-import { addToTerm, decodePlan, EMPTY_PLAN, encodePlanTerms, finishTerms, gradOptions, moveToTerm, offeringWarning, planTerms, plannedIn, prereqWarning, removeFromPlan, termHours, termIndex, usuallyOffered, type Plan } from "@/lib/plan";
+import { academicYear, addableTerms, addCourses, addToTerm, byAcademicYear, decodePlan, EMPTY_PLAN, encodePlanTerms, finishTerms, gradOptions, moveToTerm, offeringWarning, planTerms, plannedIn, prereqWarning, removeFromPlan, termHours, termIndex, usuallyOffered, type Plan } from "@/lib/plan";
 
-const PLAN: Plan = { grad: "2029-sp", summers: false, terms: { "2027-fa": ["CS 225", "MATH 231"], "2027-sp": ["CS 124"], "2028-sp": ["CS 233"] } };
+const PLAN: Plan = { grad: "2029-sp", summers: false, winters: false, terms: { "2027-fa": ["CS 225", "MATH 231"], "2027-sp": ["CS 124"], "2028-sp": ["CS 233"] } };
 
 describe("terms", () => {
   it("orders spring, summer and fall", () => {
     expect(termIndex("2027-sp") < termIndex("2027-su") && termIndex("2027-su") < termIndex("2027-fa") && termIndex("2027-fa") < termIndex("2028-sp")).toBe(true);
-    expect(termIndex("2027-wi")).toBeNaN();
+    expect(termIndex("2027-xx")).toBeNaN();
   });
   it("offers each spring and fall for six years as a graduation term", () => {
     const opts = gradOptions("2027-sp");
@@ -41,14 +41,28 @@ describe("the plan in the link", () => {
     // a link with only a plan opens it
     expect(stateFromParams(new URLSearchParams("g=2029-sp&pl=2027-fa.CS225"))?.plan.terms).toEqual({ "2027-fa": ["CS 225"] });
   });
+  it("carries winter terms (#526)", () => {
+    const winter: Plan = {
+      ...PLAN,
+      winters: true,
+      terms: { ...PLAN.terms, "2028-wi": ["CHEM 102"] },
+    };
+    const params = new URLSearchParams();
+    stateToParams({ ...EMPTY, plan: winter }, params);
+    expect(params.get("gw")).toBe("1");
+    expect(params.get("pl")).toBe("2027-sp.CS124_2027-fa.CS225.MATH231_2028-wi.CHEM102_2028-sp.CS233");
+    expect(stateFromParams(new URLSearchParams(params.toString()))!.plan).toEqual(winter);
+    expect(decodeState(encodeState({ ...EMPTY, plan: winter })).plan).toEqual(winter);
+  });
   it("opens old links and saved lists without a plan", () => {
     expect(stateFromParams(new URLSearchParams("m=CS124&p=computer-science-bs"))!.plan).toEqual(EMPTY_PLAN);
     expect(decodeState(JSON.stringify({ c: "CS124", p: "x" })).plan).toEqual(EMPTY_PLAN);
   });
   it("drops what it can't read and a course planned twice", () => {
-    expect(decodePlan("2029-xx", "0", "2027-fa.CS225.cs225.junk_bad.CS100_2028-sp.CS225.math231")).toEqual({
+    expect(decodePlan("2029-xx", "0", undefined, "2027-fa.CS225.cs225.junk_bad.CS100_2028-sp.CS225.math231")).toEqual({
       grad: "",
       summers: false,
+      winters: false,
       terms: { "2027-fa": ["CS 225"], "2028-sp": ["MATH 231"] },
     });
   });
@@ -100,7 +114,7 @@ describe("the term each requirement is finished in", () => {
     courses: { "CS 124": c(3), "CS 128": c(3), "CS 225": c(4), "CS 233": c(4), "MATH 221": c(4, ["QR1"]), "STAT 107": c(4, ["QR1"]), "STAT 200": c(3), "CS 494": c(3) },
   };
   it("is now for what My courses already meets, else the first term that finishes it, else none", () => {
-    const plan: Plan = { grad: "2029-sp", summers: false, terms: { "2027-fa": ["CS 128", "CS 225", "STAT 107"], "2028-sp": ["CS 233"], "2028-fa": ["STAT 200"] } };
+    const plan: Plan = { grad: "2029-sp", summers: false, winters: false, terms: { "2027-fa": ["CS 128", "CS 225", "STAT 107"], "2028-sp": ["CS 233"], "2028-fa": ["STAT 200"] } };
     const at = finishTerms(DEG, decodeCourses("CS124,MATH221~p"), [], plan, planTerms(plan, "2027-sp"));
     expect(Object.fromEntries(at)).toEqual({
       calc: "now", // in progress counts
@@ -113,7 +127,7 @@ describe("the term each requirement is finished in", () => {
     expect(finishTerms(DEG, [], ["lang"], EMPTY_PLAN, []).get("lang")).toBe("now");
   });
   it("ignores a planned course that's already in My courses", () => {
-    const plan: Plan = { grad: "2028-sp", summers: false, terms: { "2027-fa": ["CS 124"] } };
+    const plan: Plan = { grad: "2028-sp", summers: false, winters: false, terms: { "2027-fa": ["CS 124"] } };
     expect(finishTerms(DEG, decodeCourses("CS124"), [], plan, ["2027-fa"]).get("intro")).toBeNull();
   });
 });
@@ -162,5 +176,46 @@ describe("prerequisites in the plan (#21)", () => {
   it("says nothing when the site can't check it", () => {
     expect(prereqWarning("Junior standing or consent of instructor.", "2027-fa", PLAN, [], "Fall 2027")).toBeNull();
     expect(prereqWarning(undefined, "2027-fa", PLAN, [], "Fall 2027")).toBeNull();
+  });
+});
+
+describe("winter terms and the plan page (#526)", () => {
+  it("orders winter between fall and spring, and shows it only when asked or planned", () => {
+    expect(termIndex("2027-fa")).toBeLessThan(termIndex("2028-wi"));
+    expect(termIndex("2028-wi")).toBeLessThan(termIndex("2028-sp"));
+    const p: Plan = {
+      grad: "2028-sp",
+      summers: false,
+      winters: false,
+      terms: {},
+    };
+    expect(planTerms(p, "2027-fa")).toEqual(["2027-fa", "2028-sp"]);
+    expect(planTerms({ ...p, winters: true }, "2027-fa")).toEqual(["2027-fa", "2028-wi", "2028-sp"]);
+    expect(planTerms({ ...p, terms: { "2028-wi": ["CHEM 102"] } }, "2027-fa")).toEqual(["2027-fa", "2028-wi", "2028-sp"]);
+    expect(gradOptions("2027-fa").every((t) => /-(fa|sp)$/.test(t))).toBe(true);
+  });
+  it("groups terms by academic year", () => {
+    expect(academicYear("2027-fa")).toBe(2027);
+    expect(academicYear("2028-su")).toBe(2027);
+    expect(byAcademicYear(["2028-sp", "2027-fa", "2028-fa", "2028-wi"])).toEqual([
+      [2027, ["2027-fa", "2028-wi", "2028-sp"]],
+      [2028, ["2028-fa"]],
+    ]);
+  });
+  it("offers four years of terms before a graduation term is picked", () => {
+    expect(addableTerms(EMPTY_PLAN, "2027-fa")).toEqual(["2027-fa", "2028-sp", "2028-fa", "2029-sp", "2029-fa", "2030-sp", "2030-fa", "2031-sp"]);
+    expect(addableTerms(PLAN, "2027-sp")).toEqual(planTerms(PLAN, "2027-sp"));
+  });
+  it("adds a schedule's courses to one term, leaving ones planned elsewhere or already done", () => {
+    const r = addCourses(PLAN, "2027-fa", ["CS 225", "CS 233", "STAT 107", "CS 124"], new Set(["STAT 107"]));
+    expect(r.added).toEqual([]);
+    expect(r.elsewhere).toEqual([
+      ["CS 233", "2028-sp"],
+      ["CS 124", "2027-sp"],
+    ]);
+    expect(r.done).toEqual(["STAT 107"]);
+    const r2 = addCourses(EMPTY_PLAN, "2028-wi", ["CHEM 102", "CHEM 102"], new Set());
+    expect(r2.added).toEqual(["CHEM 102"]);
+    expect(r2.plan.terms).toEqual({ "2028-wi": ["CHEM 102"] });
   });
 });
