@@ -10,6 +10,15 @@ const row = (i: number, subject: string, number: string, professor: string | nul
   professor,
   ta,
   quality: 4,
+  term: "2026-sp",
+  hours: 6,
+  difficulty: 3,
+  again: true,
+  major: true,
+  attendance: "required",
+  tags: [],
+  course_tags: [],
+  platforms: [],
   comment: `Review ${i}: the lectures were clear and the homework matched the exams.`,
 });
 
@@ -24,13 +33,15 @@ test("the home page slides students' reviews with their class and professor, and
   await expect(strip.getByRole("heading", { name: "What students say" })).toBeVisible();
   await expect(strip.getByTestId("strip-review")).toHaveCount(4);
   const cs = strip.getByTestId("strip-review").filter({ hasText: "Colleen Lewis" });
-  await expect(cs).toContainText("CS 124");
-  await expect(cs).toContainText("Introduction to Computer Science I");
+  // the same card as the course pages (#544)
+  await expect(cs.getByRole("heading", { level: 3 })).toHaveText("CS 124, Spring 2026");
+  await expect(cs.getByRole("meter", { name: "Quality" })).toHaveAttribute("aria-valuetext", "4 / 5");
+  await expect(cs.getByRole("button", { name: "Details" })).toBeVisible();
   await expect(strip.getByTestId("strip-review").filter({ hasText: "MATH 231" })).toContainText("A teaching assistant");
   await expect(strip).toHaveAttribute("data-moving", "true");
   await strip.getByRole("button", { name: "Pause" }).click();
   await expect(strip).toHaveAttribute("data-moving", "false");
-  await expect(cs.getByRole("link")).toHaveAttribute("href", /\/course\/CS\/124\/$/);
+  await expect(cs.getByRole("link", { name: "CS 124, Spring 2026" })).toHaveAttribute("href", /\/course\/CS\/124\/$/);
   // it sits under the search and Top gen-eds
   const top = await page.getByTestId("home-top-geneds").boundingBox();
   const box = await strip.boundingBox();

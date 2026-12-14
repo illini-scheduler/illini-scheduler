@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { courseHref } from "@/lib/format";
 import { loadCourse, loadStripReviews, pickStripReviews, TA_LABEL, type StripReview } from "@/lib/reviews";
 import Icon from "../ui/Icon";
+import ReviewCard from "../ReviewCard";
+import { removalMailto } from "@/lib/contact";
 
 /** Seconds each card takes to pass, so the strip moves at the same speed however many cards it has. */
 const SECONDS_PER_CARD = 6;
 
-type Card = StripReview & { title: string; prof: string | null };
+type Card = StripReview & { prof: string | null };
 
 /**
  * The home page's student reviews (D161): approved reviews from the Reviews page, each with its class and the professor
@@ -35,7 +37,7 @@ export default function ReviewStrip() {
       const out = picks.map((r) => {
         const c = courses.get(`${r.subject} ${r.number}`);
         const prof = r.ta ? TA_LABEL : r.professor ? (c?.instructors[r.professor]?.name ?? "A former professor") : null;
-        return { ...r, title: c?.title ?? "", prof };
+        return { ...r, prof };
       });
       if (live) setCards(out);
     });
@@ -45,23 +47,21 @@ export default function ReviewStrip() {
   }, []);
   if (!cards?.length) return null;
   const moving = !paused && cards.length > 2;
+  // the same card as the course and Reviews pages (#544); the moving copy is inert so it isn't read or tabbed to twice
   const card = (r: Card, copy: boolean) => (
-    <li key={copy ? `${r.id}-copy` : r.id} className="w-75 shrink-0 pr-3" data-testid={copy ? undefined : "strip-review"}>
-      <Link
+    <li key={copy ? `${r.id}-copy` : r.id} className="flex w-80 shrink-0 pr-3" data-testid={copy ? undefined : "strip-review"} inert={copy || undefined}>
+      <ReviewCard
+        r={r}
+        profName={r.prof}
         href={courseHref(r.subject, r.number)}
-        tabIndex={copy ? -1 : undefined}
-        className="flex h-full flex-col rounded border border-line bg-white p-3 hover:border-action focus-visible:border-action"
-      >
-        <span className="truncate">
-          <span className="font-semibold text-action">
-            {r.subject} {r.number}
-          </span>{" "}
-          <span className="text-sm">{r.title}</span>
-        </span>
-        {r.prof && <span className="truncate text-sm text-muted">{r.prof}</span>}
-        <span className="mt-2 line-clamp-3 text-sm">&ldquo;{r.comment.trim()}&rdquo;</span>
-        {r.quality ? <span className="mt-auto pt-2 text-sm text-muted tnum">Quality {r.quality} of 5</span> : null}
-      </Link>
+        clamp
+        className="w-full"
+        footer={
+          <a className="text-muted underline hover:text-action" href={removalMailto(r.id)}>
+            Ask for removal
+          </a>
+        }
+      />
     </li>
   );
   return (

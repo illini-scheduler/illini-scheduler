@@ -716,7 +716,7 @@ describe("how the course is run (#456)", () => {
     expect(reviewContactProblem({ comment: "a@b.co", platforms: ["Canvas"] })).toMatch(/out of your comment/);
     expect(reviewContactProblem({ comment: "", platforms: ["Smartphysics"] })).toBeNull();
   });
-  it("lists every course answer for the Details view, Not given when unanswered (#537)", () => {
+  it("lists every course answer for the Details view, a hyphen when unanswered (#537, #544)", () => {
     const base = { hours: 1, major: true, attendance: "required" as const, again: false };
     expect(courseDetails({ ...base, final_format: "other", final_other: "Group poster", midterms: 4, platforms: ["Canvas"], textbook: "none" })).toEqual([
       ["The final", "Group poster"],
@@ -728,7 +728,7 @@ describe("how the course is run (#456)", () => {
       ["Attendance", "Required"],
       ["Would take it again", "No"],
     ]);
-    expect(courseDetails({ ...base }).slice(0, 4).map(([, v]) => v)).toEqual(["Not given", "Not given", "Not given", "Not given"]);
+    expect(courseDetails({ ...base }).slice(0, 4).map(([, v]) => v)).toEqual(["-", "-", "-", "-"]);
   });
 
   it("says the final's typed Other and the midterms (#535)", () => {
@@ -768,7 +768,7 @@ describe("how the course is run (#456)", () => {
 
 describe("the home page's review strip (D161)", () => {
   const long = "Lectures were clear and the homework matched the exams well.";
-  const row = (subject: string, number: string, i: number, comment = long): StripReview => ({ id: `${subject}${number}-${i}`, subject, number, professor: null, ta: false, quality: 4, comment });
+  const row = (subject: string, number: string, i: number, comment = long): StripReview => ({ id: `${subject}${number}-${i}`, subject, number, professor: null, ta: false, quality: 4, comment }) as StripReview;
   it("shows reviews with something to say, at most 2 per course, STRIP_SHOWN in all", () => {
     const rows = [...Array.from({ length: 5 }, (_, i) => row("CS", "124", i)), row("MATH", "231", 0, "Good."), ...Array.from({ length: 20 }, (_, i) => row("STAT", String(100 + i), 0))];
     const out = pickStripReviews(rows, () => 0.5);
@@ -777,13 +777,13 @@ describe("the home page's review strip (D161)", () => {
     expect(out.some((r) => r.subject === "MATH")).toBe(false);
     expect(pickStripReviews([], Math.random)).toEqual([]);
   });
-  it("reads only the fields it shows from the public view, and gives null when it can't", async () => {
+  it("reads the whole public view row for the shared card (#544), and gives null when it can't", async () => {
     forgetPublicReviews();
     const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify([row("CS", "124", 0)]), { status: 200 }));
     expect(await loadStripReviews(fetcher as unknown as typeof fetch)).toHaveLength(1);
     const url = String(fetcher.mock.calls[0][0]);
     expect(url).toContain("/rest/v1/course_reviews?");
-    expect(decodeURIComponent(url)).toContain("select=id,subject,number,professor,ta,quality,comment");
+    expect(decodeURIComponent(url)).toContain("select=*");
     forgetPublicReviews();
     expect(await loadStripReviews((async () => new Response("", { status: 500 })) as unknown as typeof fetch)).toBeNull();
   });

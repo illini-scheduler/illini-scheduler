@@ -5,7 +5,7 @@
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "./backend";
 import { noticeHidden } from "./saved";
 import { finishSignIn, SIGN_IN_PARAM, startSignIn } from "./session";
-import { basePath } from "./format";
+import { basePath, termLabel } from "./format";
 import { loadData } from "./load";
 import { search } from "./search";
 import { parseRestrictions } from "./restrictions";
@@ -189,9 +189,15 @@ function midtermsLabel(r: Pick<CourseRun, "midterms" | "midterm_where">): string
 /** "Assignment platform: Canvas and PrairieLearn" (#535); null when not answered. */
 const platformLabel = (ps: readonly string[] | undefined) => (ps?.length ? `Assignment platform: ${andList(sortPlatforms(ps))}` : null);
 
-/** What a review's Details view lists (#537): every course answer as [label, value], "Not given" when not answered. */
+/** A review card's heading (#544): "ATMS 120, Fall 2026", or just the class when the term isn't known. */
+export const reviewHeading = (r: { subject: string; number: string; term: string | null }) => `${r.subject} ${r.number}${r.term ? `, ${termLabel(r.term)}` : ""}`;
+
+/** What a review shows for an answer it doesn't give (#544). */
+const NOT_GIVEN = "-";
+
+/** What a review's Details view lists (#537): every course answer as [label, value], NOT_GIVEN when not answered. */
 export function courseDetails(r: CourseRun & { hours: number | null; major: boolean | null; attendance: Attendance | null; again: boolean | null }): [string, string][] {
-  const NO = "Not given";
+  const NO = NOT_GIVEN;
   const strip = (l: string | null, prefix: string) => (l ? l.slice(prefix.length) : NO);
   const book = TEXTBOOKS.find(([k]) => k === r.textbook)?.[1];
   return [
@@ -850,14 +856,6 @@ export async function postReview(d: ReviewDraft, token: string, fetcher: typeof 
 /** Why a reader reports a review (D100). */
 export const REPORT_REASONS = ["Personal attack", "Names a student or TA", "Spam or fake", "Not about this course"] as const;
 
-/** The address to come back to after signing in to report a review: this page and its view, and the report. */
-export function reportBackUrl(here: Location, id: string, reason: string): string {
-  const q = new URLSearchParams(here.search);
-  q.set("report", id);
-  q.set("reason", reason);
-  return `${here.origin}${here.pathname}?${q}`;
-}
-
 /** Reports a review with a sign-in token; reports from three students hide it until a maintainer looks. */
 export async function reportReview(id: string, reason: string, token: string, fetcher: typeof fetch = fetch): Promise<boolean> {
   try {
@@ -951,8 +949,8 @@ export function loadPublicReviews(s: string, n: string, fetcher: typeof fetch = 
   });
 }
 
-/** What the home page's review strip reads of each approved review (D161). */
-export type StripReview = Pick<PublicReview, "id" | "subject" | "number" | "professor" | "ta" | "quality" | "comment">;
+/** What the home page's review strip reads of each approved review (D161): all of it, for the shared card (#544). */
+export type StripReview = PublicReview;
 /** How many approved reviews the home page reads to pick from, and how many it shows. */
 const STRIP_READ = 200;
 export const STRIP_SHOWN = 12;
@@ -962,7 +960,7 @@ const STRIP_MIN_COMMENT = 30;
 /** Approved reviews for the home page's strip, the first STRIP_READ the view lists; null when they can't be read. */
 export function loadStripReviews(fetcher: typeof fetch = fetch): Promise<StripReview[] | null> {
   return cachedRead("strip", () => {
-    const q = new URLSearchParams({ select: "id,subject,number,professor,ta,quality,comment", limit: String(STRIP_READ) });
+    const q = new URLSearchParams({ select: "*", limit: String(STRIP_READ) });
     return readView(`course_reviews?${q}`, fetcher)
       .then((r) => (r.ok ? (r.json() as Promise<StripReview[]>) : null))
       .catch(() => null);

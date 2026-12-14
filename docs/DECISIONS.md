@@ -3401,9 +3401,22 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D165 Details is a dialog.** Each review card, public or your own, has Details, which opens a native `<dialog>`
   (`web/components/ReviewDetails.tsx`) with the course's title, code and term, the professor, tags, bars and summary,
   then Course details in two columns (`courseDetails` in `web/lib/reviews.ts`: the final, midterms, assignment
-  platform, textbook, hours, major, attendance, take again, each "Not given" when not answered), the syllabus facts and
+  platform, textbook, hours, major, attendance, take again, each "-" when not answered, D166), the syllabus facts and
   the whole comment. `showModal()` keeps focus inside, Escape closes it and focus goes back to Details. At 375px it
   fills the screen. Its contents exist only while it's open, so the page doesn't hold the card's text twice.
 - **D165.1 What it never shows.** Who wrote a posted review or when (D101), and a grade on anyone else's review (D134).
   Your own draft shows your grade, marked "only you see this", and Edit for one not yet posted, which closes the view
-  before opening the form. A posted review keeps Report and Ask for removal on the card and Ask for removal in Details.
+  before opening the form. A posted review has Ask for removal on the card and in Details (D166).
+
+## One review card (2026-12-15, #544)
+
+- **D166 Every page uses `ReviewCard`.** A course page, the Reviews page, the home page's strip and My reviews show a
+  review the same way (`web/components/ReviewCard.tsx`): "ATMS 120, Fall 2026" with the professor under it, tags,
+  the Quality, Difficulty and Hours a week bars (all three; an empty bar and "-" for one not given, like quality on
+  reviews from before it was asked), take again, major and attendance on one line with dividers, a rule, the comment,
+  and a row with Details and the page's own links. How the course is run, the syllabus and your grade are in Details.
+  The home page reads the whole row of `course_reviews` for this, and cuts the comment to 4 lines.
+- **D166.1 No Report button, and Ask for removal is only the link.** The owner asked for fewer links on each card.
+  Ask for removal opens the mail app with the review's id; the address is on the Privacy and Terms pages. `POST
+  /v1/reviews/{id}/report` and the three-report rule stay for links already sent, and a contributor can still hide a
+  review.

@@ -10,6 +10,19 @@ history).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-14
+
+### Changed
+
+- Every review looks the same on a course page, the Reviews page, the home page and My reviews: the class and term,
+  the professor, the quality, difficulty and hours bars (a dash for one not given), would take it again, major and
+  attendance on one line, the comment, then Details and Ask for removal on one row. Details shows a dash for anything
+  not answered.
+
+### Removed
+
+- The Report button on reviews, and the email address under Ask for removal (the link opens your mail app).
+
 ## [0.30.1] - 2026-12-14
 
 ### Fixed
@@ -958,7 +971,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.1...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.1...v0.31.0
 [0.30.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.28.0...v0.29.0
