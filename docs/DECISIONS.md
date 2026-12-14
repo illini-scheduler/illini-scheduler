@@ -3388,7 +3388,7 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 ## Review cards (2026-12-15, #536)
 
 - **D164 Numbers as bars.** A review card shows quality and difficulty (out of 5) and hours a week (full at 20,
-  `HOURS_FULL`) as bars, from the mockup in #539. Each bar is one of five colors, `--color-level-1` (data red) to
+  `HOURS_FULL`) as bars, from the mockup for #539 (`review_mockup.html`, not in the repository). Each bar is one of five colors, `--color-level-1` (data red) to
   `--color-level-5` (Prairie green): quality as given, difficulty turned around, hours in bands (3 or less, 6, 10, 15,
   more), `levelOf` in `web/lib/reviews.ts`. The value is printed beside every bar and each is a `meter` with a label,
   so color is never the only cue. Reviews from before quality was asked show no quality bar.
