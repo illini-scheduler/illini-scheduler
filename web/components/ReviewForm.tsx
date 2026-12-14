@@ -10,7 +10,7 @@ import { factLines, syllabusProblems, weightLabel, type SyllabusFacts } from "@/
 import Info from "./ui/Info";
 import { filterComment } from "@/lib/wordfilter";
 import { fmtDate, termLabel } from "@/lib/format";
-import { Stars, TagChips } from "./ReviewFilters";
+import { ReviewBars, ReviewSummary, TagChips } from "./ReviewFilters";
 import {
   ATTENDANCE,
   COURSE_TAGS,
@@ -225,20 +225,21 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
           </button>
         </span>
       </div>
-      {d.quality !== null && (
-        <p className="mt-1">
-          <Stars n={d.quality} />
-        </p>
-      )}
       <div className="mt-1 space-y-1">
         <TagChips tags={sortCourseTags(d.courseTags)} label="The course" />
         <TagChips tags={d.tags} label="The professor" testId="draft-tags" />
       </div>
-      <p className="mt-1 text-sm">
-        {d.hours} hours a week, difficulty {d.difficulty} of 5, {d.again ? "would take it again" : "wouldn't take it again"}. {d.major ? "For their major" : "Not for their major"}, attendance{" "}
-        {d.attendance === "required" ? "required" : "not required"}.
-        {d.grade && <> Your grade: {gradeLabel(d.grade)} (shown only in totals).</>}
-      </p>
+      {d.hours !== null && d.difficulty !== null && (
+        <div className="mt-2 max-w-md">
+          <ReviewBars r={{ quality: d.quality, difficulty: d.difficulty, hours: d.hours }} />
+        </div>
+      )}
+      {d.again !== null && d.major !== null && d.attendance !== null && (
+        <div className="mt-1">
+          <ReviewSummary r={{ again: d.again, major: d.major, attendance: d.attendance }} />
+        </div>
+      )}
+      {d.grade && <p className="mt-1 text-sm">Your grade: {gradeLabel(d.grade)} (shown only in totals).</p>}
       {courseRunLine(draftRun(d)) && <p className="mt-1 text-sm">{courseRunLine(draftRun(d))}</p>}
       {d.syllabus && (
         <p className="mt-1 text-sm" data-testid="draft-syllabus">

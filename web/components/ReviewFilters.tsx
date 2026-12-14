@@ -1,11 +1,13 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useState } from "react";
 import { termLabel } from "@/lib/format";
 import {
   filterOptions,
   gradeShares,
+  HOURS_FULL,
   isFiltered,
   isGoodTag,
+  levelOf,
   loadReviewGrades,
   NO_FILTER,
   readFilter,
@@ -19,16 +21,50 @@ import {
   TA_LABEL,
 } from "@/lib/reviews";
 
-/** A quality rating as 5 stars, filled up to `n`, read out as "Quality 4 of 5". */
-export function Stars({ n }: { n: number }) {
+const LEVEL_BG = ["bg-level-1", "bg-level-2", "bg-level-3", "bg-level-4", "bg-level-5"];
+
+/** One bar of a review card (#536): a label, a meter filled to `value` of `max` in its level's color, and the value as text. */
+function Bar({ label, value, max, level, text, testId }: { label: string; value: number; max: number; level: number; text: string; testId: string }) {
+  const id = useId();
+  const pct = Math.max(4, Math.min(100, (value / max) * 100));
   return (
-    <span className="inline-flex items-center gap-1 text-sm font-semibold" data-testid="review-quality">
-      <span aria-hidden className="tracking-tight">
-        <span className="text-heading">{"★".repeat(n)}</span>
-        <span className="text-line">{"★".repeat(5 - n)}</span>
-      </span>
-      <span className="sr-only">Quality {n} of 5</span>
-    </span>
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.75rem] items-center gap-2 text-sm" data-testid={testId}>
+      <span id={id}>{label}</span>
+      <div role="meter" aria-labelledby={id} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(value, max)} aria-valuetext={text} className="h-2.5 overflow-hidden rounded-full bg-panel">
+        <div className={`h-full rounded-full ${LEVEL_BG[level - 1]}`} style={{ width: `${pct}%` }} />
+      </div>
+      <span className="tnum text-right font-semibold">{text}</span>
+    </div>
+  );
+}
+
+/** A review's quality, difficulty and hours a week as bars (#536); quality is left out on reviews from before it was asked. */
+export function ReviewBars({ r }: { r: { quality?: number | null; difficulty: number; hours: number } }) {
+  return (
+    <div className="space-y-1.5" data-testid="review-bars">
+      {typeof r.quality === "number" && <Bar label="Quality" value={r.quality} max={5} level={levelOf.quality(r.quality)} text={`${r.quality} / 5`} testId="review-quality" />}
+      <Bar label="Difficulty" value={r.difficulty} max={5} level={levelOf.difficulty(r.difficulty)} text={`${r.difficulty} / 5`} testId="review-difficulty" />
+      <Bar label="Hours a week" value={r.hours} max={HOURS_FULL} level={levelOf.hours(r.hours)} text={`${r.hours} hrs`} testId="review-hours" />
+    </div>
+  );
+}
+
+/** "Would take it again · For their major · Attendance required" (#536), each part kept on one line. */
+export function ReviewSummary({ r }: { r: { again: boolean; major: boolean; attendance: string } }) {
+  const parts = [r.again ? "Would take it again" : "Wouldn't take it again", r.major ? "For their major" : "Not for their major", r.attendance === "required" ? "Attendance required" : "Attendance not required"];
+  return (
+    <p className="text-sm" data-testid="review-summary">
+      {parts.map((p, i) => (
+        // the space after each part sits outside its no-wrap span, so the line can break there at 375px
+        <Fragment key={p}>
+          <span className="whitespace-nowrap">
+            {p}
+            {i < parts.length - 1 && <span aria-hidden className="text-muted"> ·</span>}
+          </span>
+          {i < parts.length - 1 && " "}
+        </Fragment>
+      ))}
+    </p>
   );
 }
 

@@ -7,7 +7,7 @@ import { loadIndex } from "./SearchBox";
 import StudentReviews from "./course/StudentReviews";
 import SyllabusFacts from "./course/SyllabusFacts";
 import { syllabusSummary } from "@/lib/syllabus";
-import { GradeSummary, ReviewFilterBar, Stars, TagChips, useReviewFilter } from "./ReviewFilters";
+import { GradeSummary, ReviewBars, ReviewFilterBar, ReviewSummary, TagChips, useReviewFilter } from "./ReviewFilters";
 import Icon from "./ui/Icon";
 import { courseHref, fmtDate, RMP_HOSTS, termLabel } from "@/lib/format";
 import DataLink from "./ui/DataLink";
@@ -332,24 +332,19 @@ export function PublicCard({ r, profName: named = null }: { r: PublicReview; pro
   const profName = named ?? (r.ta ? TA_LABEL : null);
   return (
     <li className="space-y-1 rounded border border-line bg-white p-3" data-testid="public-review">
-      {(profName || typeof r.quality === "number") && (
-        <p className={`flex flex-wrap items-center gap-x-3 text-sm ${profName ? "justify-between" : ""}`}>
-          {profName && <span className="font-semibold">{profName}</span>}
-          {typeof r.quality === "number" && <Stars n={r.quality} />}
-        </p>
-      )}
+      {profName && <p className="font-semibold">{profName}</p>}
       <TagChips tags={sortCourseTags(r.course_tags ?? [])} label="The course" />
       <TagChips tags={sortTags(r.tags)} label="The professor" />
+      <div className="max-w-md pt-1">
+        <ReviewBars r={r} />
+      </div>
+      <ReviewSummary r={r} />
       {courseRunLine(r) && (
         <p className="text-sm" data-testid="course-run">
           {courseRunLine(r)}
         </p>
       )}
-      <p className="text-sm">
-        {r.hours} hours a week, difficulty {r.difficulty} of 5, {r.again ? "would take it again" : "wouldn't take it again"}. {r.major ? "For their major" : "Not for their major"}, attendance{" "}
-        {r.attendance === "required" ? "required" : "not required"}.
-      </p>
-      {r.comment && <p className="mt-1 text-sm whitespace-pre-line">{r.comment}</p>}
+      {r.comment && <p className="mt-1 border-t border-line pt-2 text-sm whitespace-pre-line">{r.comment}</p>}
       {r.term && <p className="mt-1 text-sm text-muted">Took it {termLabel(r.term)}</p>}
       <div className="flex flex-wrap items-start gap-x-4">
         <Report id={r.id} />

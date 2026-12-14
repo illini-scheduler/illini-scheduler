@@ -3384,3 +3384,14 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   contact details and starred like the comment (`final_other`); cards say "Final: <what they typed>". Text without
   Other is refused. The course summary still counts Other as one answer, not by what was typed.
 - **D163.2 "Assignment platform".** The form and cards call it that, which says what it is in two words.
+
+## Review cards (2026-12-15, #536)
+
+- **D164 Numbers as bars.** A review card shows quality and difficulty (out of 5) and hours a week (full at 20,
+  `HOURS_FULL`) as bars, from the mockup for #539 (`review_mockup.html`, not in the repository). Each bar is one of five colors, `--color-level-1` (data red) to
+  `--color-level-5` (Prairie green): quality as given, difficulty turned around, hours in bands (3 or less, 6, 10, 15,
+  more), `levelOf` in `web/lib/reviews.ts`. The value is printed beside every bar and each is a `meter` with a label,
+  so color is never the only cue. Reviews from before quality was asked show no quality bar.
+- **D164.1 Not from the mockup.** No posting date (the public view doesn't keep it, D101), no grade on another
+  student's review (D134), no remove button on a posted review (only My reviews removes it from the browser), and the
+  site's fonts and tokens.

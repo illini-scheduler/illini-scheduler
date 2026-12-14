@@ -10,6 +10,13 @@ history).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-14
+
+### Changed
+
+- Review cards show quality, difficulty and hours a week as colored bars, each with its number, and a short line
+  under them: would take it again, for their major, attendance.
+
 ## [0.28.0] - 2026-12-14
 
 ### Changed
@@ -937,7 +944,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.1...v0.28.0
 [0.27.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.0...v0.27.1
 [0.27.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.26.0...v0.27.0
