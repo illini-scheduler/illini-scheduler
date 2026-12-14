@@ -10,6 +10,8 @@ history).
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-14
+
 ### Fixed
 
 - A review's Details view on a wide screen is only as tall as what it shows.
@@ -956,7 +958,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.1...HEAD
+[0.30.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.27.1...v0.28.0
