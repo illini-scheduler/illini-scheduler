@@ -228,16 +228,16 @@ export function openApi(version: string, origin: string) {
         get: {
           operationId: "myData",
           summary:
-            "Your data (#378): every row the database holds under your reviewer ID (the keyed hash of your address), as stored, and both tables' column names. Needs an @illinois.edu sign-in (Authorization: Bearer), which is kept until you sign out or for two hours",
+            "Your data (#378): every row the database holds for you (found by keyed hashes of your address, one per row, #531), as stored, and both tables' column names. Needs an @illinois.edu sign-in (Authorization: Bearer), which is kept until you sign out or for two hours",
           responses: {
-            "200": { description: "`email`, `reviewer`, `reviews`, `reports`, `account`, `saved` (your account's saved data, or null), `columns`" },
+            "200": { description: "`email`, `reviews`, `reports`, `account`, `saved` (your account's saved data, or null), `columns`" },
             "401": { description: "No sign-in, or it expired" },
             "403": { description: "Not an @illinois.edu account" },
           },
         },
         delete: {
           operationId: "deleteMyData",
-          summary: "Delete every review and report under your reviewer ID, and your account's saved data; answers `deleted`, the number of rows",
+          summary: "Delete every review and report of yours, and your account's saved data; answers `deleted`, the number of rows",
           responses: { "200": { description: "`{\"deleted\": n}`" }, "401": { description: "No sign-in, or it expired" } },
         },
       },

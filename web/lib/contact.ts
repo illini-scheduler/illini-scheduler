@@ -7,7 +7,10 @@ export function removalMailto(reviewId: string): string {
   return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Removal request: review ${reviewId}`)}`;
 }
 
-/** A mailto: link asking for every review and report under one reviewer ID to be deleted (Your data, #380). The ID is in the subject, so a maintainer can run the SQL in docs/BACKEND.md, Deleting for a student. */
-export function deletionMailto(reviewerId: string): string {
-  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Deletion request: reviewer ${reviewerId}`)}`;
+/**
+ * A mailto: link asking for reviews to be deleted (Your data, #380): each review's own keyed hash in the subject, which
+ * only the signed-in student sees, so a maintainer can delete each as in docs/BACKEND.md, Deleting for a student.
+ */
+export function deletionMailto(reviewKeys: string[]): string {
+  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(reviewKeys.length ? `Deletion request: reviews ${reviewKeys.join(" ")}` : "Deletion request")}`;
 }

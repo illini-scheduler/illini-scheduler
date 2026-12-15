@@ -74,7 +74,7 @@ describe("the sign-in check", () => {
 describe("the API calls", () => {
   it("send the token, and forget the sign-in when the API says it's no good", async () => {
     saveSession(token({ email: "netid2@illinois.edu", exp: EXP }));
-    const ok = await loadMyData("t", (async () => new Response('{"email":"a","reviewer":"b","reviews":[],"reports":[],"deletions":[],"columns":{}}')) as unknown as typeof fetch);
+    const ok = await loadMyData("t", (async () => new Response('{"email":"a","reviews":[],"reports":[],"deletions":[],"columns":{}}')) as unknown as typeof fetch);
     expect(ok.ok).toBe(true);
     const gone = await deleteMyReview("t", "id", (async () => new Response('{"error":{"message":"Your sign-in has expired."}}', { status: 401 })) as unknown as typeof fetch);
     expect(gone).toEqual({ ok: false, message: "Your sign-in has expired.", signIn: true });

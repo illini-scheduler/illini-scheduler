@@ -130,7 +130,8 @@ export default function PrivacyPage() {
             </Link>{" "}
             page ask you to sign in with your Illinois account, through Google or Microsoft (whichever you pick) and Supabase. Posting sends the course, the term, the professor if you
             picked one, your answers, your grade if you gave one, and your comment to the review server. The server reads your address from the sign-in only to check it ends in
-            @illinois.edu, and keeps a keyed hash of it so you post one review per course and term. Your address and name aren&apos;t stored with
+            @illinois.edu, and keeps keyed hashes of it, different for each review and report, so you post one review per course and term and
+            no one with the database can tell that two reviews are by the same student. Your address and name aren&apos;t stored with
             the review or shown. The sign-in itself, which holds your address, stays in Supabase until you sign out (the header&apos;s Sign out
             deletes it at once) or for two hours at most; Supabase&apos;s sign-in logs may hold the address for up to a day. Like any web host,
             Supabase sees your IP address; the review server uses it only to count posts for a limit, in memory. Your review shows at once, with
@@ -140,7 +141,7 @@ export default function PrivacyPage() {
             <a className={LINK} href={`mailto:${CONTACT_EMAIL}`}>
               {CONTACT_EMAIL}
             </a>{" "}
-            with your reviewer ID, or the course, term and what each review said, and a maintainer deletes them within 2 days (
+            with your review keys (shown on Your data), or the course, term and what each review said, and a maintainer deletes them within 2 days (
             <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/blob/main/docs/BACKEND.md#deleting-for-a-student`}>
               the steps
             </a>
@@ -164,7 +165,7 @@ export default function PrivacyPage() {
             ))}
             ), compressed, at most 50 KB, in a private table of Illini Scheduler&apos;s database on Supabase that only the site&apos;s server reads. It isn&apos;t
             public, and other students and contributors can&apos;t see it. It&apos;s filed under an account ID: a keyed hash of your address, made
-            differently from your reviewer ID so the two can&apos;t be matched. Your name and address aren&apos;t stored with it. It&apos;s never sold,
+            differently from your reviews&apos; hashes so they can&apos;t be matched. Your name and address aren&apos;t stored with it. It&apos;s never sold,
             shared, shown to anyone, or used for ads or AI. Where you live, your review drafts and the banners you hid are never saved to it.
             While you&apos;re signed in, a change is saved a few seconds after you make it, and your other devices pick it up when you open or come
             back to the site. The first time a browser syncs, what it has and what the account has are merged, never overwritten: a plan with

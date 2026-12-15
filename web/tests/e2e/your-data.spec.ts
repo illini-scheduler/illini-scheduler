@@ -53,7 +53,7 @@ async function backend(page: Page, external: Record<string, boolean> = { google:
     }
     const saved = b.saved && { account: "cd".repeat(32), ...b.saved };
     return route.fulfill({
-      json: { email: EMAIL, reviewer: HASH, reviews: b.reviews, reports: [], deletions: [], account: "cd".repeat(32), saved, columns: { ...COLUMNS, saved_data: ["account", "data", "updated_at"] } },
+      json: { email: EMAIL, reviews: b.reviews, reports: [], deletions: [], account: "cd".repeat(32), saved, columns: { ...COLUMNS, saved_data: ["account", "data", "updated_at"] } },
       headers: CORS,
     });
   });
@@ -124,12 +124,14 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await expect(page.getByTestId("account-panel")).toContainText(`Signed in as ${EMAIL}`);
   await account.click();
 
-  await expect(page.getByTestId("reviewer-id")).toContainText(HASH);
-  await expect(page.getByTestId("reviewer-id-warning")).toContainText("This is your keyed hash. Don't show it to anyone else.");
+  // a deletion request by email carries each review's own key (#531), never its public id, which everyone can see
+  await expect(page.getByTestId("review-ids")).toContainText(HASH);
+  await expect(page.getByTestId("review-keys-warning")).toContainText("Don't show these to anyone else.");
   await expect(page.getByTestId("delete-for-you").getByRole("link")).toHaveAttribute(
     "href",
-    `mailto:illinischeduler@gmail.com?subject=Deletion%20request%3A%20reviewer%20${HASH}`,
+    `mailto:illinischeduler@gmail.com?subject=Deletion%20request%3A%20reviews%20${HASH}`,
   );
+  expect(await page.getByTestId("delete-for-you").getByRole("link").getAttribute("href")).not.toContain(ID);
   await expect(page.getByTestId("personal-columns")).toHaveText("None of these is a name, an email address, a NetID or an IP address.");
   const review = page.getByTestId("my-review");
   await expect(review.getByRole("heading")).toHaveText("CS 124, Fall 2026");

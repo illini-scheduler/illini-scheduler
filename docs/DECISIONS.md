@@ -3450,3 +3450,31 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   approved, ATMS 120 to STAT 107, Fall 2026) was the team's own, posted while the flow was built. The owner asked for
   all of them to go. `20261215040000_delete_team_test_reviews.sql` deletes them by `created_at`, so a review posted
   after the cutoff stays. There is no undo beyond Supabase's own backups.
+
+## One hash per review (2026-12-15, #531)
+
+- **D171 No two of a student's rows share a hash.** This replaces D100's one hash per student. A review's `reviewer`
+  is HMAC(key, `review:` address | subject | number | term), a report's `reporter` is HMAC(key, `report:` address |
+  review id), so one review per course and term and three different reporters still hold. Before, anyone with a copy
+  of the database could see that one ID wrote 6 reviews and 2 reports; now they see 8 unrelated values.
+- **D171.1 Your data and My reviews find rows by numbered slots.** Each review, report and deletion note takes one
+  of the student's 300 slots, `owner` = HMAC(key, `owner:` address | n). The API sends all 300 and the database gives a
+  new row the first free one. Chosen over keeping the list in `private.saved_data` (the issue's option 1) because the
+  list can't fall out of step with the rows: a delete or a moderator's decision needs no second write. 300 covers 10
+  a day for a month; at 300 posting answers `full` (409) until the student deletes some. A deletion note keeps its
+  review's slot, so it still shows on Your data.
+- **D171.2 The daily caps count under a day's hash.** `private.daily_counts` keeps HMAC(key, `day:` address | UTC
+  date) and two counts; rows go once the day is over. Deleting a review doesn't give its count back.
+- **D171.3 Old rows are rehashed when their student next looks.** The address isn't stored, so rows from before #531
+  keep the old per-student hash until the student opens Your data or My reviews; the API then sends each its new hash
+  and a slot (`public.adopt_mine`). Until then they still list, delete, count as posted for their course and term and
+  as reported for their review. Nothing is dropped.
+- **D171.4 The old functions stay one release.** `my_rows`, `delete_my_rows`, the three-argument `report_review` and
+  a `post_review` without `today` work as before, so the API deployed before the migration keeps working until the
+  new one is. A later migration drops them.
+- **D171.5 Emailed deletion requests name review keys.** There is no single reviewer ID to send; Your data lists each
+  review's own `reviewer` hash and fills them into the email. Not the public id: `course_reviews` shows it to everyone,
+  so it would let anyone ask for anyone's review to go.
+- **D171.6 Review ids are taken in one written form only.** A report's hash is made from the id in the URL, and
+  Postgres reads one uuid written several ways, so the routes take only the lower-case 8-4-4-4-12 form; otherwise one
+  student could report a review as three.

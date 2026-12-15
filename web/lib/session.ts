@@ -108,14 +108,13 @@ export async function signOut(fetcher: typeof fetch = fetch): Promise<boolean> {
 }
 
 export type Row = Record<string, unknown>;
-/** What GET /v1/me answers: every row stored under the student's reviewer ID, as stored. */
+/** What GET /v1/me answers: every row the database holds for the student, as stored (#378, #531). */
 export type MyData = {
   email: string;
-  reviewer: string;
   reviews: Row[];
   reports: Row[];
   deletions: Row[];
-  /** the keyed hash the account's saved data is under (#153), made differently from `reviewer` */
+  /** the keyed hash the account's saved data is under (#153), made differently from the reviews' hashes */
   account?: string;
   /** the account's saved plans and settings as stored, or null when nothing is saved (#154) */
   saved?: { account: string; data: Record<string, string>; updated_at: string; bytes?: number } | null;
@@ -140,7 +139,7 @@ async function call<T>(method: string, path: string, token: string, fetcher: typ
   }
 }
 
-/** Every row the database holds under this sign-in's reviewer ID. */
+/** Every row the database holds for this sign-in's student. */
 export const loadMyData = (token: string, fetcher: typeof fetch = fetch) => call<MyData>("GET", "/v1/me", token, fetcher);
 /** The contributors' page (GET /v1/team, D127): the database's counts and the review queue, for a contributor only. */
 export const loadTeam = (token: string, fetcher: typeof fetch = fetch) => call<TeamOverview>("GET", "/v1/team", token, fetcher, [401]);

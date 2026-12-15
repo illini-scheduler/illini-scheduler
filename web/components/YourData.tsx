@@ -30,6 +30,11 @@ const BTN = "rounded border border-action bg-white px-3 py-1.5 font-semibold tex
 const DANGER = "rounded bg-action px-3 py-1.5 font-semibold text-white hover:bg-action-dark";
 
 /** A stored value as it is in the database: text as is, null as null, lists and objects as JSON. */
+/**
+ * Each review's own keyed hash (`reviewer`), for a deletion request by email (#380, #531). Only a signed-in student sees
+ * it, so it proves the request is theirs; the public id doesn't, since course_reviews shows it to everyone.
+ */
+const reviewKeys = (data: MyData) => data.reviews.map((r) => String(r.reviewer));
 const shown = (v: unknown) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : JSON.stringify(v));
 
 /** One row, every column in the table's order, as stored. */
@@ -271,30 +276,34 @@ function ServerData() {
       )}
       {data && (
         <>
-          <div className="rounded border border-line p-4" data-testid="reviewer-id">
-            <h3 className="font-semibold text-heading">Your reviewer ID</h3>
+          <div className="rounded border border-line p-4" data-testid="review-ids">
+            <h3 className="font-semibold text-heading">How your rows are found</h3>
             <p className="mt-1 text-sm">
-              HMAC-SHA256 of your address, with a key only the review server has. It&apos;s the only thing linking these rows to you: the same address
-              always gives the same ID, but the ID can&apos;t be turned back into the address.
+              Each review, report and note below has its own keyed hashes of your address (HMAC-SHA256, with a key only the review server has), so no
+              two of them share a value and none can be turned back into the address. Signing in with the same account is the only way to find them.
             </p>
-            <p className="mt-2 flex gap-2 rounded border border-down/40 bg-down/10 p-3 text-sm" role="note" data-testid="reviewer-id-warning">
-              <Icon name="alert" className="mt-0.5 shrink-0" />
-              <span>
-                <strong>This is your keyed hash. Don&apos;t show it to anyone else.</strong> Anyone with it can ask for every review and report stored
-                under it to be deleted.
-              </span>
-            </p>
-            <p className="mt-2 flex flex-wrap items-center gap-2">
-              <code className="rounded bg-panel px-1 font-mono text-xs break-all">{data.reviewer}</code>
-              <CopyButton text={data.reviewer} label="ID" />
-            </p>
+            {data.reviews.length > 0 && (
+              <>
+                <p className="mt-2 flex flex-wrap items-center gap-2">
+                  Your review keys:
+                  <code className="rounded bg-panel px-1 font-mono text-xs break-all">{reviewKeys(data).join(" ")}</code>
+                  <CopyButton text={reviewKeys(data).join(" ")} label="keys" />
+                </p>
+                <p className="mt-2 flex gap-2 rounded border border-down/40 bg-down/10 p-3 text-sm" role="note" data-testid="review-keys-warning">
+                  <Icon name="alert" className="mt-0.5 shrink-0" />
+                  <span>
+                    <strong>Don&apos;t show these to anyone else.</strong> Anyone with a review&apos;s key can ask for it to be deleted.
+                  </span>
+                </p>
+              </>
+            )}
             <p className="mt-2 text-sm" data-testid="delete-for-you">
               Can&apos;t sign in any more, or would rather not? Email{" "}
-              <a className="font-semibold text-action underline" href={deletionMailto(data.reviewer)}>
+              <a className="font-semibold text-action underline" href={deletionMailto(reviewKeys(data))}>
                 the project address
               </a>{" "}
-              with this ID and a maintainer deletes every review and report stored under it, within 2 days. Keep a copy of the ID now: without it, name the
-              course, the term and what each review said. Requests are never posted in public.
+              with your review keys and a maintainer deletes those reviews within 2 days. Keep a copy of the keys now: without them, name the course, the
+              term and what each review said. Requests are never posted in public.
             </p>
           </div>
 
@@ -304,7 +313,7 @@ function ServerData() {
               <>
                 <p className="text-sm">
                   Last saved {new Date(data.saved.updated_at).toLocaleString()}, under your account ID{" "}
-                  <code className="font-mono text-xs break-all">{data.saved.account}</code>: a keyed hash made differently from your reviewer ID, so the
+                  <code className="font-mono text-xs break-all">{data.saved.account}</code>: a keyed hash made differently from your reviews&apos; hashes, so the
                   two can&apos;t be matched. It&apos;s stored compressed and takes{" "}
                   <strong data-testid="saved-bytes">
                     {((data.saved.bytes ?? 0) / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} KB of {MAX_SAVED_BYTES / 1000} KB
