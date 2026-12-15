@@ -447,3 +447,23 @@ test("a course planned for a term it doesn't usually run in is warned about, and
   await page.getByLabel("MATH 227 is planned for Fall 2027: move it to another term").first().selectOption({ label: "Spring 2028" });
   await expect(page.getByTestId("offering-warning")).toHaveCount(0);
 });
+
+test("40 courses taken fit in one compact box with Show all, and a course can still be removed (#548)", async ({ page }) => {
+  const codes = Array.from({ length: 40 }, (_, i) => `CS${100 + i}${i >= 30 ? "~p" : ""}`);
+  await page.goto(`./degree/?p=finance-data-science&m=${codes.join(",")}`);
+  const groups = page.getByTestId("my-course-groups");
+  await expect(groups.getByRole("listitem")).toHaveCount(40);
+  await expect(groups).toContainText("Completed (30)");
+  await expect(groups).toContainText("In progress (10)");
+  // a set height of 15rem (240px), scrolling, instead of the full length
+  const boxed = (await groups.boundingBox())!.height;
+  expect(boxed).toBeLessThanOrEqual(241);
+  expect(await groups.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  // the last course is still reachable and removable inside the box
+  await groups.getByRole("button", { name: "Remove CS 139" }).click();
+  await expect(groups.getByRole("listitem")).toHaveCount(39);
+  await page.getByRole("button", { name: "Show all 39 courses" }).click();
+  expect((await groups.boundingBox())!.height).toBeGreaterThan(boxed);
+  await page.getByRole("button", { name: "Show fewer" }).click();
+  expect((await groups.boundingBox())!.height).toBeLessThanOrEqual(241);
+});
