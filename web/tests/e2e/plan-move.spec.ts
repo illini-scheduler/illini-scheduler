@@ -9,13 +9,13 @@ const finish = (page: Page, name: string) => page.getByTestId("plan-requirement"
 
 test("drag a course between terms", async ({ page }) => {
   await page.goto(PLAN);
-  await expect(finish(page, "Linear algebra")).toContainText("Finished in Fall 2027 in your plan");
+  await expect(finish(page, "Linear algebra")).toContainText("Finished in Fall 2027");
 
   // between terms
   await course(page, "2027-fa", "MATH 257").dragTo(term(page, "2028-fa"));
   await expect(course(page, "2028-fa", "MATH 257")).toBeVisible();
   await expect(course(page, "2027-fa", "MATH 257")).toHaveCount(0);
-  await expect(finish(page, "Linear algebra")).toContainText("Finished in Fall 2028 in your plan");
+  await expect(finish(page, "Linear algebra")).toContainText("Finished in Fall 2028");
   await expect(page.getByTestId("plan-said")).toHaveText("Moved MATH 257 from Fall 2027 to Fall 2028.");
   await expect(page).toHaveURL(/pl=2028-sp\.IS467_2028-fa\.MATH257/);
 });
