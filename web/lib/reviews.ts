@@ -836,7 +836,7 @@ export function takeSignIn(here: Location, history: History, ok: (check: string 
 
 export type PostResult = { ok: true; duplicate: boolean } | { ok: false; message: string; signIn?: boolean };
 
-/** Posts a complete review with a sign-in token. One this student already posted for that course and term counts as posted. */
+/** Posts a complete review with a sign-in token. `duplicate` means the server already holds one from this student for that course and term, and did not take this one. */
 export async function postReview(d: ReviewDraft, token: string, fetcher: typeof fetch = fetch): Promise<PostResult> {
   try {
     const res = await fetcher(`${API_URL}/v1/reviews`, {
