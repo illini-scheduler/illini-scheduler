@@ -72,7 +72,12 @@ export function AddCourse({ st, update, deg, index }: MineProps) {
 
 export type ExamSums = { year: ApYear; sum: ApSummary | null; ibYear: ApYear | null; ibSum: ApSummary | null; ibLoaded: boolean; testYear: ApYear | null; testSum: ApSummary | null };
 
+/** Past this many courses the list keeps a set height and scrolls, with Show all (#548). */
+const COMPACT_AT = 20;
+
 export function MyCourseList({ st, update, deg, index, exams }: MineProps & { exams: ExamSums | null }) {
+  const [all, setAll] = useState(false);
+  const boxed = st.courses.length > COMPACT_AT && !all;
   return (
     <div aria-labelledby="mine-h" role="group">
       <h3 id="mine-h" className="font-display text-xl font-bold text-heading">
@@ -82,44 +87,60 @@ export function MyCourseList({ st, update, deg, index, exams }: MineProps & { ex
         <p className="mt-2 text-muted">None yet. Add what you&apos;ve finished, your AP, IB, ACT and SAT scores, transfer credit, and what you&apos;re taking now.</p>
       ) : (
         <div className="mt-2 space-y-3" data-testid="my-courses">
-          {STATUSES.map((s) => {
-            const list = st.courses.filter((c) => c.status === s);
-            if (!list.length) return null;
-            return (
-              <div key={s}>
-                <h3 className="text-sm text-muted">{STATUS_LABEL[s]}</h3>
-                <ul className="mt-1 flex flex-wrap gap-1.5">
-                  {list.map((c) => {
-                    const code = `${c.s} ${c.n}`;
-                    return (
-                      <li key={code} className="inline-flex items-center rounded border border-line bg-white pl-2" title={titleIn(deg, index, code)}>
-                        {s === "done" ? (
-                          <Link href={`${courseHref(c.s, c.n)}#professors`} className="font-semibold text-action hover:underline">
-                            {code}
-                          </Link>
-                        ) : (
-                          <span className="font-semibold">{code}</span>
-                        )}
-                        <button
-                          type="button"
-                          className="inline-flex size-8 items-center justify-center rounded text-muted hover:text-action"
-                          aria-label={`Remove ${code}`}
-                          onClick={() => update({ ...st, courses: st.courses.filter((x) => `${x.s} ${x.n}` !== code) })}
-                        >
-                          <Icon name="x" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {s === "done" && (
-                  <p className="mt-1 text-sm text-muted" data-testid="rate-hint">
-                    Open a finished course to rate your professor on Rate My Professors, so the next student gets better advice.
-                  </p>
-                )}
-              </div>
-            );
-          })}
+          {/* one compact section: a tidy grid of chips by status, in a box of 15rem that scrolls past 20 courses, so
+              "What's left" stays close; Show all opens it to its full length (#548) */}
+          <div
+            id="my-course-groups"
+            className={boxed ? "max-h-60 space-y-3 overflow-y-auto rounded border border-line p-2" : "space-y-3"}
+            data-testid="my-course-groups"
+            {...(boxed ? { role: "region", "aria-label": "Courses you've taken", tabIndex: 0 } : {})}
+          >
+            {STATUSES.map((s) => {
+              const list = st.courses.filter((c) => c.status === s);
+              if (!list.length) return null;
+              return (
+                <div key={s}>
+                  <h3 className="text-sm text-muted">
+                    {STATUS_LABEL[s]} ({list.length})
+                  </h3>
+                  <ul className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-1.5">
+                    {list.map((c) => {
+                      const code = `${c.s} ${c.n}`;
+                      return (
+                        <li key={code} className="inline-flex items-center justify-between rounded border border-line bg-white pl-2" title={titleIn(deg, index, code)}>
+                          {s === "done" ? (
+                            <Link href={`${courseHref(c.s, c.n)}#professors`} className="font-semibold text-action hover:underline">
+                              {code}
+                            </Link>
+                          ) : (
+                            <span className="font-semibold">{code}</span>
+                          )}
+                          <button
+                            type="button"
+                            className="inline-flex size-8 items-center justify-center rounded text-muted hover:text-action"
+                            aria-label={`Remove ${code}`}
+                            onClick={() => update({ ...st, courses: st.courses.filter((x) => `${x.s} ${x.n}` !== code) })}
+                          >
+                            <Icon name="x" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {s === "done" && (
+                    <p className="mt-1 text-sm text-muted" data-testid="rate-hint">
+                      Open a finished course to rate your professor on Rate My Professors, so the next student gets better advice.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {st.courses.length > COMPACT_AT && (
+            <button type="button" className="text-sm font-semibold text-action underline" aria-expanded={all} aria-controls="my-course-groups" onClick={() => setAll(!all)}>
+              {all ? "Show fewer" : `Show all ${st.courses.length} courses`}
+            </button>
+          )}
           {st.ap.length + st.ib.length + st.tests.length > 0 && (exams ? <ApCredits st={st} update={update} exams={exams} /> : <p className="text-muted">Loading the credit tables…</p>)}
           <ShareLink />
         </div>
