@@ -620,9 +620,11 @@ describe("posting a review (#132, D100)", () => {
     expect(profSummary(list, "c|d")).toBeNull();
   });
 
-  it("a posted review is still a valid saved review", () => {
-    const list = saveDraft([], draft({ posted: "2026-12-01" }));
-    expect(readDrafts()).toEqual(list);
+  it("a posted copy kept by an older version is dropped: posted reviews are the database's (D169)", () => {
+    const open = draft({ s: "STAT", n: "107" });
+    saveDraft(saveDraft([], draft({ posted: "2026-12-01" })), open);
+    expect(readDrafts()).toEqual([open]);
+    expect(readDrafts()).toEqual([open]); // and it stays gone
   });
 });
 

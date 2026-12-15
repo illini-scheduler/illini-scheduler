@@ -304,9 +304,8 @@ export default function ReviewForm({
     // keep the sign-in for this tab, so the header shows it and the next post doesn't ask again (#379)
     if (back && "token" in back) saveSession(back.token);
     const d = want ? list.find((x) => draftKey(x) === want) : undefined;
-    // the token may already be taken and kept by My reviews' sign-in, which reads the address first
-    const token = back && "token" in back ? back.token : readSession()?.token;
-    if (d && token) void send(d, list, token);
+    // only straight back from a sign-in this tab started: a link with ?post= alone never posts anything
+    if (back && "token" in back && d) void send(d, list, back.token);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const course = useCourse(form.code);
