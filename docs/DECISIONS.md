@@ -3439,3 +3439,9 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   pattern comes from the last four years of Course Explorer and can be wrong. The warning is under the button for as
   long as the course is planned there. The course page's menu has no pattern yet, so it doesn't warn.
 
+- **D169 My reviews reads posted reviews from the database, signed in only.** A signed-out student sees a sign-in
+  prompt and nothing else. Signed in, `MyPostedReviews` (`web/components/MyPostedReviews.tsx`) lists the rows GET
+  /v1/me returns, with the same `ReviewCard`, and Delete calls DELETE /v1/me/reviews/{id}, then reads the list again.
+  Once a review is posted the browser keeps no copy of it (`readDrafts` drops old posted copies), so no page can show
+  a review the database no longer has. Drafts never posted stay in the browser only, as before, shown under the posted
+  ones once signed in.

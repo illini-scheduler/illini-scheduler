@@ -17,13 +17,17 @@ const SUPABASE_HOST = "gdohyixadwipbmeennlt.supabase.co";
  * reports are kept too; the course_reviews view answers `reviews`. Any other request that could carry what the student
  * typed is kept in `other`.
  */
+// a sign-in token shaped like Supabase's (a JWT), so the page keeps it as the tab's sign-in
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const TOKEN = `${b64({ alg: "HS256" })}.${b64({ email: "student@illinois.edu", exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+
 async function backend(page: Page, baseURL: string | undefined, reviews: unknown[] = [], google = true, grades: unknown[] = []) {
-  const b = { status: 201, posted: [] as Record<string, unknown>[], tokens: [] as (string | null)[], reports: [] as string[], other: [] as string[] };
+  const b = { status: 201, posted: [] as Record<string, unknown>[], tokens: [] as (string | null)[], reports: [] as string[], other: [] as string[], deleted: [] as string[] };
   const preflight = (route: Route) => route.request().method() === "OPTIONS" && route.fulfill({ status: 204, headers: CORS });
   await page.route("**/auth/v1/settings", async (route) => (await preflight(route)) || route.fulfill({ json: { external: { google } }, headers: CORS }));
   await page.route("**/auth/v1/authorize?*", (route) => {
     const back = new URL(route.request().url()).searchParams.get("redirect_to")!;
-    return route.fulfill({ status: 302, headers: { Location: `${back}#access_token=test-token&token_type=bearer&expires_in=3600` } });
+    return route.fulfill({ status: 302, headers: { Location: `${back}#access_token=${TOKEN}&token_type=bearer&expires_in=3600` } });
   });
   await page.route("**/functions/v1/api/v1/reviews", async (route) => {
     if (await preflight(route)) return;
@@ -37,6 +41,19 @@ async function backend(page: Page, baseURL: string | undefined, reviews: unknown
     b.reports.push(`${route.request().postDataJSON().reason} ${route.request().headers()["authorization"]}`);
     await route.fulfill({ json: { status: "reported" }, headers: CORS });
   });
+  // the student's rows as GET /v1/me gives them: each review posted here, under an id the delete uses
+  await page.route("**/functions/v1/api/v1/me", async (route) =>
+    (await preflight(route)) ||
+    route.fulfill({
+      json: { email: "", reviewer: "r", reports: [], deletions: [], columns: { reviews: [], review_reports: [], review_deletions: [] }, reviews: b.posted.map((x, i) => ({ ...x, public_id: `00000000-0000-0000-0000-00000000000${i}` })).filter((x) => !b.deleted.includes(x.public_id)) },
+      headers: CORS,
+    }),
+  );
+  await page.route("**/functions/v1/api/v1/me/reviews/*", async (route) => {
+    if (await preflight(route)) return;
+    b.deleted.push(route.request().url().split("/").pop()!);
+    await route.fulfill({ json: { deleted: 1 }, headers: CORS });
+  });
   await page.route("**/functions/v1/api/v1/me/saved", async (route) =>
     (await preflight(route)) || route.fulfill({ json: route.request().method() === "PUT" ? { updated_at: "2026-12-10T00:00:00Z" } : { data: null, updated_at: null }, headers: CORS }),
   );
@@ -48,6 +65,17 @@ async function backend(page: Page, baseURL: string | undefined, reviews: unknown
     if (sends(r, baseURL) && new URL(r.url()).host !== SUPABASE_HOST) b.other.push(`${r.method()} ${r.url()}`);
   });
   return b;
+}
+
+/** My reviews, signed in (it reads the posted reviews from GET /v1/me): its Posted section. */
+async function myReviews(page: Page) {
+  await page.goto("./reviews/mine/");
+  const signIn = page.getByTestId("my-reviews-signin");
+  const posted = page.getByTestId("my-posted-reviews");
+  await expect(signIn.or(posted)).toBeVisible();
+  if (await signIn.isVisible()) await signIn.getByRole("button", { name: "Sign in" }).click();
+  await expect(posted).toBeVisible();
+  return posted;
 }
 
 const approved = (professor: string | null, comment: string) => ({
@@ -276,7 +304,7 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
   await form.getByText("Yes", { exact: true }).click();
   await form.getByRole("button", { name: "Add Engaging" }).click();
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and on My reviews.");
   // the sign-in token is gone from the address, and so is the review to post
   await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
   expect(page.url()).not.toMatch(/post=|access_token/);
@@ -304,15 +332,15 @@ test("post a review of a professor: sign in with Google, come back, and it's pos
     midterm_where: null,
     tags: ["Engaging"],
   });
-  expect(b.tokens).toEqual(["Bearer test-token"]);
+  expect(b.tokens).toEqual([`Bearer ${TOKEN}`]);
   expect(b.other).toEqual([]);
 
-  await page.getByRole("button", { name: "Back to reviews" }).click();
-  await expect(page.getByTestId("review-profs").getByRole("button", { name: /Geoffrey Challen/ })).toContainText("1 of yours");
-  const mine = page.getByTestId("prof-drafts");
+  // the database has it now, so this browser keeps no copy: My reviews reads it from the database
+  await expect(page.getByTestId("review-drafts")).toContainText("None yet.");
+  const mine = await myReviews(page);
+  await expect(mine.getByTestId("my-posted-review")).toHaveCount(1);
   await expect(mine).toContainText("Geoffrey Challen");
   await expect(mine.getByRole("list", { name: "The professor" })).toHaveText("Engaging");
-  await expect(mine.getByTestId("review-status")).toContainText("Posted");
 });
 
 test("a review that couldn't be posted stays here, and posts later after signing in again", async ({ page, baseURL }) => {
@@ -335,22 +363,9 @@ test("a review that couldn't be posted stays here, and posts later after signing
 
   b.status = 201;
   await mine.getByRole("button", { name: "Post it" }).click();
-  await expect(mine.getByTestId("review-status")).toContainText("Posted");
+  await expect(mine).toContainText("None yet.");
   expect(b.posted).toHaveLength(2);
-  expect(b.tokens).toEqual(["Bearer test-token", "Bearer test-token"]);
-  // a second review of the same course and term isn't offered
-  await form.getByLabel("When you took it").selectOption({ label: "Fall 2025" });
-  await form.getByLabel("Professor", { exact: true }).selectOption("lewis|colleen");
-  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
-  await form.getByLabel("Hours a week on this class").fill("6");
-  await form.getByText("Non-major", { exact: true }).click();
-  await form.getByText("Not required", { exact: true }).click();
-  await form.getByRole("radio", { name: "2, easy" }).check({ force: true });
-  await form.getByText("No", { exact: true }).click();
-  await form.getByRole("combobox", { name: "Course" }).fill("CS 124");
-  await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("alert")).toHaveText("You already posted a review of CS 124 for Fall 2025. Pick another term.");
-  expect(b.posted).toHaveLength(2);
+  expect(b.tokens).toEqual([`Bearer ${TOKEN}`, `Bearer ${TOKEN}`]);
 });
 
 test("a comment with an email address or phone number isn't posted, and the form says why (#134)", async ({ page, baseURL }) => {
@@ -427,29 +442,27 @@ test("write a review of a course, post it, and keep it in this browser through a
   await expect(form.getByRole("button", { name: "Add Disorganized" })).toBeVisible();
   await form.getByLabel(/Your review/).fill("Weekly quizzes. Start the MPs early.");
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and on My reviews.");
   expect(b.posted[0]).toMatchObject({ professor: "lewis|colleen", tags: ["Clear lectures", "Hard exams"], comment: "Weekly quizzes. Start the MPs early." });
 
-  const drafts = page.getByTestId("review-drafts");
-  await expect(drafts.locator(":scope > ul > li")).toHaveCount(1);
-  await expect(drafts.getByRole("list", { name: "The professor" }).getByRole("listitem")).toHaveText(["Clear lectures", "Hard exams"]);
-  await expect(drafts.getByTestId("review-hours").first()).toContainText("8 hrs");
-  await expect(drafts.getByTestId("review-difficulty").first()).toContainText("4 / 5");
-  await expect(drafts.getByTestId("review-summary").first()).toHaveText("Would take it againNot for their majorAttendance not required");
-  await expect(drafts).toContainText("Start the MPs early.");
-
-  await page.reload();
-  await expect(page.getByTestId("review-drafts").locator(":scope > ul > li")).toHaveCount(1);
-  // My reviews, from the account menu: the same list, without the form
-  await page.goto("./reviews/mine/");
+  // posted: gone from this browser, and on My reviews from the database, whatever the browser
+  await expect(page.getByTestId("review-drafts")).toContainText("None yet.");
+  const mine = await myReviews(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("My reviews");
   await expect(page.locator('a[aria-current="page"]', { hasText: /^Reviews$/ })).toHaveCount(0); // not the Reviews tab
   await expect(page.getByTestId("my-reviews-write")).toHaveAttribute("href", /\/reviews\/\?write=1$/);
-  await expect(page.getByTestId("review-drafts").locator(":scope > ul > li")).toHaveCount(1);
-  await expect(page.getByTestId("review-drafts")).toContainText("Start the MPs early.");
+  await expect(mine.getByTestId("my-posted-review")).toHaveCount(1);
+  await expect(mine.getByRole("list", { name: "The professor" }).getByRole("listitem")).toHaveText(["Clear lectures", "Hard exams"]);
+  await expect(mine.getByTestId("review-hours").first()).toContainText("8 hrs");
+  await expect(mine.getByTestId("review-difficulty").first()).toContainText("4 / 5");
+  await expect(mine.getByTestId("review-summary").first()).toHaveText("Would take it againNot for their majorAttendance not required");
+  await expect(mine).toContainText("Start the MPs early.");
   await expect(page.getByRole("button", { name: "Post review" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Remove your review of CS 124, Spring 2026, from this browser" }).click();
-  await expect(page.getByTestId("review-drafts")).toContainText("None yet.");
+  // deleting it deletes the row in the database (DELETE /v1/me/reviews/{id}), and the list is read again
+  await mine.getByRole("button", { name: "Delete from the site" }).click();
+  await expect(mine.getByRole("status")).toHaveText("Deleted your review of CS 124 from the site.");
+  await expect(mine).toContainText("You have no posted reviews.");
+  expect(b.deleted).toEqual(["00000000-0000-0000-0000-000000000000"]);
   expect(b.posted).toHaveLength(1);
   expect(b.other).toEqual([]);
 });
@@ -526,11 +539,11 @@ test("quality, an optional grade and course tags are asked and posted; the form 
   await form.getByRole("button", { name: "Add Engaging" }).click();
   await expect(page.getByTestId("picked-tags").getByRole("button")).toHaveText(["Curved exams", "Weekly homework", "Engaging"]);
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and on My reviews.");
   expect(b.posted[0]).toMatchObject({ quality: 5, grade: "A-", course_tags: ["Curved exams", "Weekly homework"], tags: ["Engaging"] });
 
-  // your own copy shows the grade to you, and says it's only shown in totals
-  const mine = page.getByTestId("review-drafts");
+  // your own review, read from the database, shows the grade to you, and says it's only shown in totals
+  const mine = await myReviews(page);
   await expect(mine.getByRole("meter", { name: "Quality" })).toHaveAttribute("aria-valuetext", "5 / 5");
   await expect(mine.getByRole("list", { name: "The course" }).getByRole("listitem")).toHaveText(["Curved exams", "Weekly homework"]);
   // the grade is in Details, marked as only theirs (#544)
@@ -588,10 +601,10 @@ test("how the course is run: the final, platforms and the textbook are optional,
   await expect(form.getByRole("region", { name: "Step 3: How the course is run" }).getByRole("heading")).toContainText("(done)");
 
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and on My reviews.");
   expect(b.posted[0]).toMatchObject({ final_format: "other", final_other: "Group poster", midterms: 2, midterm_where: "cbtf", platforms: ["Canvas", "PrairieLearn", "Smartphysics"], textbook: "required" });
   // the card keeps it short; Details has how the course is run (#544)
-  await page.getByTestId("review-drafts").getByRole("button", { name: "Details" }).click();
+  await (await myReviews(page)).getByRole("button", { name: "Details" }).click();
   const grid = page.getByRole("dialog").getByTestId("review-details-grid");
   await expect(grid).toContainText("The finalGroup poster");
   await expect(grid).toContainText("Midterms2 midterms, at the CBTF");
@@ -658,7 +671,7 @@ test("a draft saved before quality was asked keeps, and Post it asks for quality
   expect(b.posted).toHaveLength(0);
   await form.getByLabel("Professor", { exact: true }).selectOption("challen|geoffrey");
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and on My reviews.");
   expect(b.posted[0]).toMatchObject({ quality: 3, hours: 8, professor: "challen|geoffrey" });
 });
 
@@ -676,9 +689,9 @@ test("a class taught by a teaching assistant: pick it in the Professor list, and
   await form.getByText("Yes", { exact: true }).click();
   await expect(form.getByText("Ready to post")).toBeVisible();
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and on My reviews.");
   expect(b.posted[0]).toMatchObject({ professor: null, ta: true });
-  await expect(page.getByTestId("review-drafts")).toContainText("A teaching assistant");
+  await expect(await myReviews(page)).toContainText("A teaching assistant");
 });
 
 test("a draft with quality but no professor opens in the form, which asks for the professor (D134.7)", async ({ page }) => {
@@ -830,7 +843,7 @@ test("syllabus facts: the grade split must reach 100%, points convert, and no fi
   expect(b.posted).toHaveLength(0);
   await link.fill("");
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and here.");
+  await expect(form.getByRole("status")).toHaveText("Posted your review of CS 124, Spring 2026. It shows on the course page and on My reviews.");
   expect(b.posted[0].syllabus).toMatchObject({
     weights: [
       { part: "Final exam", pct: 40 },
@@ -892,5 +905,13 @@ test("a review the server already holds is not shown as posted, and says how to 
   await form.getByRole("button", { name: "Add Engaging" }).click();
   await form.getByRole("button", { name: "Post review" }).click();
   await expect(form.getByRole("status")).toHaveCount(0);
-  await expect(form.getByRole("alert")).toContainText("Your earlier review of CS 124, Spring 2026 is still on the site, so this one wasn't added. To replace it, delete the earlier one on Your data");
+  await expect(form.getByRole("alert")).toContainText("Your earlier review of CS 124, Spring 2026 is still on the site, so this one wasn't added. To replace it, delete the earlier one on My reviews");
+});
+
+test("My reviews asks a signed-out student to sign in, and shows nothing until then", async ({ page, baseURL }) => {
+  await backend(page, baseURL);
+  await page.goto("./reviews/mine/");
+  await expect(page.getByTestId("my-reviews-signin")).toContainText("Sign in with your Illinois account to see your reviews.");
+  await expect(page.getByTestId("my-posted-reviews")).toHaveCount(0);
+  await expect(page.getByTestId("review-drafts")).toHaveCount(0);
 });

@@ -19,10 +19,12 @@ history).
 
 - Degree checklist: general education requirements are listed once, after your majors and minors, instead of at the end of each major.
 - Degree checklist: the "Plan by term" box is gone; the four-year plan page has the plan.
-- Review cards show all their tags on one line you can drag sideways with the mouse, so cards line up.
+- Review cards show all their tags on one line you can drag sideways with the mouse, centred in its row, so cards line up.
 
 ### Fixed
 
+- My reviews needs sign-in, and shows your posted reviews from the review database, whichever browser you posted them from.
+- Deleting a posted review on My reviews deletes it from the site, not only from this browser.
 - Posting a review the site already has for that course and term no longer says "Posted"; it says the earlier one is still there and how to replace it.
 - A review's title on the home page always opens its course page.
 - Opening a review's Details on the home page no longer turns the rotating reviews into a scroll bar.

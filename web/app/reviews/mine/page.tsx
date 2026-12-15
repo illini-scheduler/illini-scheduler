@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import MyPostedReviews from "@/components/MyPostedReviews";
 import ReviewForm from "@/components/ReviewForm";
 import Icon from "@/components/ui/Icon";
 import { getMeta } from "@/lib/data";
@@ -24,14 +25,16 @@ export default function MyReviewsPage() {
         </Link>
       </div>
       <p className="mt-1 mb-3 max-w-prose">
-        The reviews you wrote in this browser. Edit or post one you haven&apos;t posted yet, or remove one from this browser. A posted review
-        can&apos;t be changed: to change one, delete it on{" "}
+        Your posted reviews, read from the review database, and the drafts you saved in this browser. A posted review can&apos;t be
+        changed: delete it and write it again. What the database holds about you is on{" "}
         <Link href="/your-data/" className="font-semibold text-action underline">
           Your data
-        </Link>{" "}
-        and write it again.
+        </Link>
+        .
       </p>
-      <ReviewForm currentTerm={meta.current_term} mine />
+      <MyPostedReviews>
+        <ReviewForm currentTerm={meta.current_term} mine />
+      </MyPostedReviews>
     </div>
   );
 }

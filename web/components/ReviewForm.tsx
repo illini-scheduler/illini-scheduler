@@ -38,6 +38,7 @@ import {
   beginSignIn,
   googleSignInOn,
   forgetPublicReviews,
+  REVIEWS_CHANGED,
   parseCode,
   postReview,
   takeSignIn,
@@ -217,8 +218,8 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
           <button
             type="button"
             className="inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
-            aria-label={d.posted ? `Remove your review of ${d.s} ${d.n}, ${termLabel(d.term)}, from this browser` : `Delete the draft for ${d.s} ${d.n}, ${termLabel(d.term)}`}
-            title={d.posted ? "Removes it from this browser only. The posted review stays." : undefined}
+            aria-label={d.posted ? `Delete your review of ${d.s} ${d.n}, ${termLabel(d.term)}, from the site` : `Delete the draft for ${d.s} ${d.n}, ${termLabel(d.term)}`}
+            title={d.posted ? "Deletes it from the site and this browser." : undefined}
             onClick={onDelete}
           >
             <Icon name="x" />
@@ -302,7 +303,8 @@ export default function ReviewForm({
     if (back && "error" in back) setMsg(`Signing in didn't work: ${back.error}. Your review is saved under Your reviews.`);
     // keep the sign-in for this tab, so the header shows it and the next post doesn't ask again (#379)
     if (back && "token" in back) saveSession(back.token);
-    const d = want ? list.find((x) => draftKey(x) === want && !x.posted) : undefined;
+    const d = want ? list.find((x) => draftKey(x) === want) : undefined;
+    // only straight back from a sign-in this tab started: a link with ?post= alone never posts anything
     if (back && "token" in back && d) void send(d, list, back.token);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -322,7 +324,8 @@ export default function ReviewForm({
     set({ platforms: form.platforms.includes(p) ? form.platforms.filter((x) => x !== p) : platformsPicked < MAX_PLATFORMS ? [...form.platforms, p] : form.platforms });
 
   /**
-   * Posts a complete review and keeps it here, marked posted, or unposted with why. It uses the sign-in this tab already
+   * Posts a complete review: once the database has it, the draft goes from this browser (My reviews reads it from the
+   * database); otherwise the draft stays, with why. It uses the sign-in this tab already
    * has (#379); without one it's saved and the student goes to sign in, coming back to post it.
    */
   const send = async (d: ReviewDraft, list: ReviewDraft[], given?: string) => {
@@ -352,12 +355,13 @@ export default function ReviewForm({
     if (r.ok && r.duplicate) {
       // the server keeps the earlier review: this one isn't on the site, so it must not say "Posted"
       setDrafts(saveDraft(list, d));
-      return setMsg(`Your earlier review of ${what} is still on the site, so this one wasn't added. To replace it, delete the earlier one on Your data, then post this again from Your reviews.`);
+      return setMsg(`Your earlier review of ${what} is still on the site, so this one wasn't added. To replace it, delete the earlier one on My reviews, then post this again.`);
     }
     if (r.ok) {
       forgetPublicReviews(); // the course page opened next reads the list again, with this review in it
-      setDrafts(saveDraft(list, { ...d, posted: new Date().toISOString().slice(0, 10) }));
-      setSaved(`Posted your review of ${what}. It shows on the course page and here.`);
+      setDrafts(deleteDraft(list, draftKey(d)));
+      window.dispatchEvent(new Event(REVIEWS_CHANGED));
+      setSaved(`Posted your review of ${what}. It shows on the course page and on My reviews.`);
       return;
     }
     setDrafts(saveDraft(list, d));
@@ -405,7 +409,6 @@ export default function ReviewForm({
     if (gaps.length) return setMsg(`Add ${gaps.join(", ")}.`);
     const contact = reviewContactProblem({ ...d, final_other: d.finalOther });
     if (contact) return setMsg(contact);
-    if (drafts.some((x) => x.posted && draftKey(x) === draftKey(d))) return setMsg(`You already posted a review of ${d.s} ${d.n} for ${termLabel(d.term)}. Pick another term.`);
     await send(d, drafts);
     setForm(EMPTY);
   };
@@ -871,14 +874,19 @@ export default function ReviewForm({
           {msg}
         </p>
       )}
+      {mine && saved && !editing && (
+        <p className="text-sm" role="status">
+          {saved}
+        </p>
+      )}
 
       <section aria-labelledby={`${id}-drafts`} data-testid="review-drafts">
-        <h2 id={`${id}-drafts`} className={mine ? "sr-only" : "font-display text-xl font-bold text-heading"}>
-          Your reviews
+        <h2 id={`${id}-drafts`} className="font-display text-xl font-bold text-heading">
+          {mine ? "Not posted yet" : "Your drafts"}
         </h2>
         {!drafts.length ? (
           <p className="mt-2 text-muted">
-            None yet. A review you post shows here, in this browser only.
+            None yet. A review you save without posting stays here, in this browser only; posted ones are on My reviews.
             {mine && (
               <>
                 {" "}

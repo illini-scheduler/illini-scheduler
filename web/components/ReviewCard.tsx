@@ -16,7 +16,7 @@ function TagRow({ course, prof }: { course: string[]; prof: string[] }) {
     <div
       ref={row}
       data-testid="tag-row"
-      className="flex h-8 cursor-grab touch-pan-x gap-1 overflow-x-auto pb-1 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex h-7 cursor-grab touch-pan-x items-center gap-1 overflow-x-auto select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       onPointerDown={(e) => {
         if (e.pointerType !== "mouse" || e.button !== 0 || !row.current) return;
         drag.current = { x: e.clientX, left: row.current.scrollLeft };
