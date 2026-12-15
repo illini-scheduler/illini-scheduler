@@ -47,6 +47,7 @@ export function Checklist({
   tickPrefix,
   finish,
   second = false,
+  geneds = false,
 }: {
   deg: Degree;
   results: GroupResult[];
@@ -60,12 +61,14 @@ export function Checklist({
   tickPrefix: string; // "" for the major, minorTick(id) for a minor
   finish: Map<string, FinishAt> | null; // the term the four-year plan finishes each requirement in
   second?: boolean; // the second major: its own header and progress, without the weights box that the first major's checklist already has
+  geneds?: boolean; // list the gen-ed requirements here; they're otherwise left to the one GenedSection after every program
 }) {
   const minor = deg.type === "minor" || deg.type === "certificate";
   const kind = deg.type === "certificate" ? "certificate" : "minor";
   const counts = (s: GroupStatus) => results.filter((r) => r.status === s).length;
   const total = results.length;
-  const sections = [...new Set(results.map((r) => r.group.section || "Requirements"))];
+  const listed = geneds ? results : results.filter((r) => r.group.kind !== "gened");
+  const sections = [...new Set(listed.map((r) => r.group.section || "Requirements"))];
   const plan = planLinks(deg);
   return (
     <div>
@@ -162,7 +165,7 @@ export function Checklist({
             {sec}
           </h4>
           <ul className="mt-2" data-testid="requirements">
-            {results
+            {listed
               .filter((r) => (r.group.section || "Requirements") === sec)
               // what's left first, in catalog order; finished requirements follow as one line each (#243)
               .sort((a, b) => Number(isFinished(a)) - Number(isFinished(b)))
@@ -173,5 +176,27 @@ export function Checklist({
         </section>
       ))}
     </div>
+  );
+}
+
+/** The gen-ed requirements, once for every program the student has: each is the same for all of them. */
+export function GenedSection(props: Omit<Parameters<typeof Checklist>[0], "second" | "geneds" | "hours" | "apHours" | "finish"> & { finish: Map<string, FinishAt> | null }) {
+  const { deg, results, st, update, taken, meta, weights, tickPrefix, finish } = props;
+  const list = results.filter((r) => r.group.kind === "gened");
+  if (!list.length) return null;
+  return (
+    <section aria-labelledby="sec-gened" className="min-w-0 border-t-4 border-heading pt-6" data-testid="gened-checklist">
+      <h3 id="sec-gened" className="font-display text-xl font-bold text-heading">
+        General education
+      </h3>
+      <p className="mt-1 text-sm text-muted">Every student needs these, so they are listed once, whatever majors and minors you pick.</p>
+      <ul className="mt-2" data-testid="requirements">
+        {list
+          .sort((a, b) => Number(isFinished(a)) - Number(isFinished(b)))
+          .map((r) => (
+            <Requirement key={r.group.id} r={r} results={results} deg={deg} st={st} update={update} taken={taken} meta={meta} weights={weights} tickPrefix={tickPrefix} finishAt={finish?.get(r.group.id)} />
+          ))}
+      </ul>
+    </section>
   );
 }

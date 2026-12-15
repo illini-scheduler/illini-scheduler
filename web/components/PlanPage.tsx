@@ -7,11 +7,12 @@ import type { ScorePriors } from "@/lib/score";
 import FourYearPlan from "./FourYearPlan";
 import { titleIn } from "./degree/MyCourses";
 import { SharedBanner } from "./degree/SharedBanner";
+import { TakenPanel } from "./degree/TakenStep";
 import { isFinished } from "./degree/shared";
 import { useChecklist } from "./degree/useChecklist";
 
 /**
- * The four-year plan page (#526): the same plan as the degree checklist's "Plan by term" box, on its own, with a
+ * The four-year plan page (#526): the four-year plan on its own page, with the courses the student has taken (the checklist's My courses, one list) and a
  * short list of the program's requirements and the term the plan finishes each one in. It shares the checklist's state
  * (degree/useChecklist.tsx), so My courses, AP credit and the program all count here too.
  */
@@ -23,6 +24,14 @@ export default function PlanPage(props: { programs: DegreeIndex; meta: { next_te
   return (
     <div className="space-y-8">
       <SharedBanner c={c} />
+      <section aria-labelledby="taken-h" data-testid="plan-taken">
+        <h2 id="taken-h" className="font-display text-xl font-bold text-heading">
+          What you&apos;ve taken
+        </h2>
+        <p className="mt-1 mb-3 max-w-3xl text-sm text-muted">The same list as on the degree checklist: add a course here and it counts there too.</p>
+        <TakenPanel c={c} />
+      </section>
+
       <section aria-label="Plan by term" data-testid="plan-page">
         <FourYearPlan
           st={st}

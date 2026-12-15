@@ -33,7 +33,7 @@ test("prerequisites in the checklist and the courses you can take next", async (
 
 test("the four-year plan warns when a planned course's prerequisites won't be met by then", async ({ page }) => {
   // CS 374 planned before CS 225
-  await page.goto("./degree/?p=computer-science-bs&m=CS124,CS128,CS173&g=2029-sp&pl=2027-fa.CS374_2028-sp.CS225");
+  await page.goto("./plan/?p=computer-science-bs&m=CS124,CS128,CS173&g=2029-sp&pl=2027-fa.CS374_2028-sp.CS225");
   const course = page.getByTestId("plan-course").filter({ hasText: "CS 374" });
   await expect(course.getByTestId("prereq-warning")).toHaveText("Prerequisites not met by Fall 2027: needs CS 225.");
   // move CS 225 earlier and the warning goes

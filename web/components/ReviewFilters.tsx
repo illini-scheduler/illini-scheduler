@@ -99,12 +99,12 @@ export function ReviewSummary({ r }: { r: { again: boolean | null; major: boolea
 }
 
 /** Tags as green or red chips, under a label read out to screen readers ("The course", "The professor"). */
-export function TagChips({ tags, label, testId }: { tags: string[]; label: string; testId?: string }) {
+export function TagChips({ tags, label, testId, nowrap = false }: { tags: string[]; label: string; testId?: string; nowrap?: boolean }) {
   if (!tags.length) return null;
   return (
-    <ul className="flex flex-wrap gap-1" aria-label={label} data-testid={testId}>
+    <ul className={nowrap ? "contents" : "flex flex-wrap gap-1"} aria-label={label} data-testid={testId}>
       {tags.map((t) => (
-        <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
+        <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${nowrap ? "whitespace-nowrap" : ""} ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
           {t}
         </li>
       ))}

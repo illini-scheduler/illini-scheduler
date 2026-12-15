@@ -4,7 +4,7 @@ import { fmtDate, ILLINOIS_HOSTS } from "@/lib/format";
 import { minorTick } from "@/lib/mycourses";
 import DataLink from "../ui/DataLink";
 import Icon from "../ui/Icon";
-import { Checklist } from "./Checklist";
+import { Checklist, GenedSection } from "./Checklist";
 import { OverlapNote } from "./OverlapNote";
 import { Step } from "./shared";
 import type { Check } from "./useChecklist";
@@ -146,6 +146,7 @@ export function LeftStep({ c }: { c: Check }) {
             </section>
           );
         })}
+        {deg && ev && <GenedSection deg={deg} results={ev.results} st={st} update={update} taken={taken} meta={meta} weights={weights} tickPrefix="" finish={finish} />}
         </Step>
   );
 }

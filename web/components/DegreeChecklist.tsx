@@ -1,9 +1,9 @@
 "use client";
 import type { DegreeIndex } from "@/lib/degree";
 import type { ScorePriors } from "@/lib/score";
+import { OfferingPatterns } from "./AddToPlan";
 import { PrereqMe } from "./Prereq";
 import { LeftStep } from "./degree/LeftStep";
-import { PlanBox } from "./degree/PlanBox";
 import { ProgramStep } from "./degree/ProgramStep";
 import { SharedBanner } from "./degree/SharedBanner";
 import { TakenStep } from "./degree/TakenStep";
@@ -16,20 +16,14 @@ export default function DegreeChecklist(props: { programs: DegreeIndex; meta: { 
   if (!ready) return <div className="min-h-screen" aria-busy="true" />;
   return (
     <PrereqMe.Provider value={me}>
-    <div className="space-y-8">
-      <SharedBanner c={c} />
-
-      <ProgramStep c={c} />
-
-
-      <TakenStep c={c} />
-
-
-      <LeftStep c={c} />
-
-
-      <PlanBox c={c} />
-    </div>
+      <OfferingPatterns.Provider value={c.patterns}>
+        <div className="space-y-8">
+          <SharedBanner c={c} />
+          <ProgramStep c={c} />
+          <TakenStep c={c} />
+          <LeftStep c={c} />
+        </div>
+      </OfferingPatterns.Provider>
     </PrereqMe.Provider>
   );
 }

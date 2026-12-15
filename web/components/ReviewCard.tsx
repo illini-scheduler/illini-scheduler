@@ -7,6 +7,9 @@ import ReviewDetails, { type DetailsReview } from "./ReviewDetails";
 import { ReviewBars, ReviewSummary, TagChips } from "./ReviewFilters";
 import { reviewHeading, sortCourseTags, sortTags } from "@/lib/reviews";
 
+/** Tags on a card; the Details view shows all of them. */
+const CARD_TAGS = 3;
+
 export default function ReviewCard({
   r,
   profName = null,
@@ -36,6 +39,8 @@ export default function ReviewCard({
   /** cut the comment to 4 lines, for the home page's strip; Details has all of it */
   clamp?: boolean;
 }) {
+  const courseTags = sortCourseTags(r.course_tags ?? []).slice(0, CARD_TAGS);
+  const profTags = sortTags(r.tags).slice(0, CARD_TAGS - courseTags.length);
   return (
     <article className={`flex flex-col gap-2 rounded-lg border border-line bg-white p-4 ${className}`} data-testid={testId}>
       <header className="flex items-start justify-between gap-2">
@@ -53,9 +58,10 @@ export default function ReviewCard({
         </div>
         {top}
       </header>
-      <div className="space-y-1">
-        <TagChips tags={sortCourseTags(r.course_tags ?? [])} label="The course" />
-        <TagChips tags={sortTags(r.tags)} label="The professor" />
+      {/* the top 3 tags on one fixed-height row so cards line up; Details lists them all */}
+      <div className="flex h-7 gap-1 overflow-hidden">
+        <TagChips tags={courseTags} label="The course" nowrap />
+        <TagChips tags={profTags} label="The professor" nowrap />
       </div>
       <ReviewBars r={r} />
       <ReviewSummary r={r} />

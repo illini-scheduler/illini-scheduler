@@ -3420,3 +3420,21 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   Ask for removal opens the mail app with the review's id; the address is on the Privacy and Terms pages. `POST
   /v1/reviews/{id}/report` and the three-report rule stay for links already sent, and a contributor can still hide a
   review.
+
+## Reviews strip, one gen-ed section, one list of courses taken (2026-12-15)
+
+- **D167 The home strip's cards always link.** The moving copy of each card was `inert`, so the link worked only while
+  the original was on screen. Neither copy is inert now (the copy is hidden from screen readers). Keyboard focus and
+  an open Details view pause the strip while they last; they no longer turn it into a scrolling row for good, only
+  the pause button and reduced motion do.
+- **D167.1 A card shows 3 tags.** The course's tags first, then the professor's, on one row of fixed height so cards line
+  up. Details lists all of them.
+- **D168 "Plan by term" is off the degree checklist.** `/plan/` is the one place for the plan (D160). The checklist keeps
+  the Add to plan menus and says when each requirement is finished.
+- **D168.1 General education is one section.** `GenedSection` lists the gen-ed groups once after every major and
+  minor, from the first program's results, because they are the same for all of them. `/plan/` shows What you've
+  taken (the checklist's `TakenPanel`, one My courses), so a course is added once.
+- **D168.2 Add to plan warns about a term the course doesn't usually run in (#116).** It still adds the course: the
+  pattern comes from the last four years of Course Explorer and can be wrong. The warning is under the button for as
+  long as the course is planned there. The course page's menu has no pattern yet, so it doesn't warn.
+

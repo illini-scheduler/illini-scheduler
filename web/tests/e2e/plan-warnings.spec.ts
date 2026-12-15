@@ -15,7 +15,7 @@ test("a course in a term it doesn't usually run in is flagged, and the warning g
     }
     await route.fulfill({ response: res, json: data });
   });
-  await page.goto("./degree/?p=finance-data-science&g=2028-fa&pl=2027-fa.ACCY201.ACCY202.FIN221.ECON102.ECON103.STAT207.CS277_2028-sp.MATH257.IS467");
+  await page.goto("./plan/?p=finance-data-science&g=2028-fa&pl=2027-fa.ACCY201.ACCY202.FIN221.ECON102.ECON103.STAT207.CS277_2028-sp.MATH257.IS467");
 
   await expect(course(page, "2028-sp", "MATH 257").getByTestId("offering-warning")).toHaveText("Usually runs in fall only, not in Spring 2028.");
   await expect(course(page, "2028-sp", "IS 467").getByTestId("offering-warning")).toHaveCount(0);

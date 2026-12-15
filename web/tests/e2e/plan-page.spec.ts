@@ -10,6 +10,15 @@ test("the plan page: Plan menu, winter terms, and Add to plan from a course page
   await expect(page).toHaveURL(/\/plan\/$/);
   await expect(page.getByRole("heading", { level: 1, name: "Four-year plan" })).toBeVisible();
 
+  // what the student has taken is added here, and is the checklist's My courses
+  const taken = page.getByTestId("plan-taken");
+  await taken.getByLabel("Course code").fill("STAT 107");
+  await taken.getByRole("button", { name: "Add" }).click();
+  await expect(taken.getByTestId("my-courses")).toContainText("STAT 107");
+  await page.goto("./degree/");
+  await expect(page.getByTestId("my-courses")).toContainText("STAT 107");
+  await page.goto("./plan/");
+
   const plan = page.getByTestId("plan");
   await plan.getByLabel("Expected graduation").selectOption({ label: "Spring 2029" });
   await expect(plan.getByTestId("plan-year").first().getByTestId("plan-term")).not.toHaveCount(0);
