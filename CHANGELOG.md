@@ -17,6 +17,7 @@ history).
 
 ### Changed
 
+- Your data is shorter: your reviews are one table with a row each (Show opens what's stored), reports, deletion notes and what's in this browser are tables too, and long lists scroll in their own box. On a wide screen the server and this browser sit side by side.
 - Each review and report you post is stored under its own keyed hash, so no one with a copy of the review database can tell that two of them are by the same student. Your data lists a key for each review instead of one reviewer ID; reviews you posted before still show and delete as before.
 - Degree checklist: general education requirements are listed once, after your majors and minors, instead of at the end of each major.
 - Degree checklist: the "Plan by term" box is gone; the four-year plan page has the plan.

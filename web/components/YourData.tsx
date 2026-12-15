@@ -29,12 +29,12 @@ const H2 = "font-display text-xl font-bold text-heading";
 const BTN = "rounded border border-action bg-white px-3 py-1.5 font-semibold text-action hover:bg-action-tint disabled:opacity-60";
 const DANGER = "rounded bg-action px-3 py-1.5 font-semibold text-white hover:bg-action-dark";
 
-/** A stored value as it is in the database: text as is, null as null, lists and objects as JSON. */
 /**
  * Each review's own keyed hash (`reviewer`), for a deletion request by email (#380, #531). Only a signed-in student sees
  * it, so it proves the request is theirs; the public id doesn't, since course_reviews shows it to everyone.
  */
 const reviewKeys = (data: MyData) => data.reviews.map((r) => String(r.reviewer));
+/** A stored value as it is in the database: text as is, null as null, lists and objects as JSON. */
 const shown = (v: unknown) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : JSON.stringify(v));
 
 /** One row, every column in the table's order, as stored. */
@@ -50,6 +50,43 @@ function RowTable({ row, columns, testid }: { row: Row; columns: string[]; testi
                 {c}
               </th>
               <td className="py-1 font-mono text-xs break-all">{shown(row[c])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Past 5 rows a list scrolls inside a box of 20rem with its header fixed, so the rest of the page stays close (#533). */
+// relative, so the Show buttons' screen-reader text is clipped with the rest and can't widen the page
+const boxFor = (n: number) => `relative overflow-x-auto${n > 5 ? " max-h-80 overflow-y-auto" : ""}`;
+const TH = "sticky top-0 bg-white px-2 py-1 text-left font-semibold";
+
+/** Many rows of one table, one per line with every column in the table's order, as stored (reports, deletion notes). */
+function RowsTable({ rows, columns, testid }: { rows: Row[]; columns: string[]; testid: string }) {
+  if (!rows.length) return null;
+  const cols = columns.length ? columns : Object.keys(rows[0]);
+  return (
+    <div className={boxFor(rows.length)} data-testid={testid}>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-line">
+            {cols.map((c) => (
+              <th key={c} scope="col" className={`${TH} font-mono text-xs font-normal text-muted`}>
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={String(r.id ?? i)} className="border-b border-line align-top">
+              {cols.map((c) => (
+                <td key={c} className="px-2 py-1 font-mono text-xs break-all">
+                  {shown(r[c])}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -214,6 +251,8 @@ function ServerData() {
   const [publicRows, setPublicRows] = useState<Row[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // the one review whose two tables are open
+  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     // back from signing in: keep it for this tab
@@ -381,57 +420,98 @@ function ServerData() {
             </p>
           </div>
 
-          <section aria-labelledby={`${id}-reviews`} className="space-y-3">
+          <section aria-labelledby={`${id}-reviews`} className="space-y-2">
             <h3 id={`${id}-reviews`} className="font-semibold text-heading">
               Your reviews ({data.reviews.length})
             </h3>
-            {!data.reviews.length && <p>No reviews are stored under your ID.</p>}
-            {data.reviews.map((r) => {
-              const pub = publicRows?.find((p) => p.id === r.public_id) ?? null;
-              const hiddenCols = pub ? data.columns.reviews.filter((c) => !(c in pub) && c !== "public_id") : [];
-              return (
-                <article key={String(r.public_id)} className="space-y-3 rounded border border-line p-4" data-testid="my-review">
-                  <h4 className="font-semibold">
-                    {String(r.subject)} {String(r.number)}, {termLabel(String(r.term))}
-                  </h4>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div>
-                      <p className="text-sm font-semibold">What the database holds</p>
-                      <RowTable row={r} columns={data.columns.reviews} testid="stored-row" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold">What everyone sees (course_reviews)</p>
-                      {publicRows === null ? (
-                        <p className="text-sm">The public view couldn&apos;t be reached.</p>
-                      ) : pub ? (
-                        <>
-                          <RowTable row={pub} columns={Object.keys(pub)} testid="public-row" />
-                          <p className="mt-2 text-sm" data-testid="not-public">
-                            Not shown to anyone: {hiddenCols.join(", ")}.
-                          </p>
-                        </>
-                      ) : (
-                        <p className="text-sm">Nobody sees it: its status is {shown(r.status)}.</p>
-                      )}
-                    </div>
-                  </div>
-                  <TwoStep
-                    label="Delete this review"
-                    confirm="It's gone for good."
-                    onConfirm={() => del(() => deleteMyReview(session.token, String(r.public_id)), `your review of ${String(r.subject)} ${String(r.number)}`)}
-                  />
-                </article>
-              );
-            })}
+            {!data.reviews.length && <p>No reviews are stored for you.</p>}
+            {data.reviews.length > 0 && (
+              <div className={boxFor(data.reviews.length)} data-testid="my-reviews-table">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-line">
+                      {["Course", "Term", "Professor", "Quality", "Posted", "Status", ""].map((h, i) => (
+                        <th key={i} scope="col" className={TH}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  {data.reviews.map((r) => {
+                    const key = String(r.public_id);
+                    const pub = publicRows?.find((p) => p.id === r.public_id) ?? null;
+                    const hiddenCols = pub ? data.columns.reviews.filter((c) => !(c in pub) && c !== "public_id") : [];
+                    const course = `${String(r.subject)} ${String(r.number)}`;
+                    return (
+                      <tbody key={key} data-testid="my-review" className="border-b border-line">
+                        <tr className="align-top">
+                          <th scope="row" className="px-2 py-1 text-left font-semibold whitespace-nowrap">
+                            {course}
+                          </th>
+                          <td className="px-2 py-1 whitespace-nowrap">{termLabel(String(r.term))}</td>
+                          <td className="px-2 py-1 font-mono text-xs break-all">{r.ta ? "TA" : shown(r.professor)}</td>
+                          <td className="px-2 py-1">{shown(r.quality)}</td>
+                          <td className="px-2 py-1 whitespace-nowrap">{r.created_at ? new Date(String(r.created_at)).toLocaleDateString() : ""}</td>
+                          <td className="px-2 py-1">{shown(r.status)}</td>
+                          <td className="px-2 py-1">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                className="font-semibold text-action underline"
+                                aria-expanded={open === key}
+                                onClick={() => setOpen(open === key ? null : key)}
+                              >
+                                {open === key ? "Hide" : "Show"}
+                                <span className="sr-only"> your review of {course} as stored</span>
+                              </button>
+                              <TwoStep
+                                label="Delete this review"
+                                confirm="It's gone for good."
+                                onConfirm={() => del(() => deleteMyReview(session.token, key), `your review of ${course}`)}
+                              />
+                            </span>
+                          </td>
+                        </tr>
+                        {open === key && (
+                          <tr>
+                            <td colSpan={7} className="px-2 pb-3">
+                              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+                                <div>
+                                  <p className="text-sm font-semibold">What the database holds</p>
+                                  <RowTable row={r} columns={data.columns.reviews} testid="stored-row" />
+                                </div>
+                                <div>
+                                  <p className="text-sm font-semibold">What everyone sees (course_reviews)</p>
+                                  {publicRows === null ? (
+                                    <p className="text-sm">The public view couldn&apos;t be reached.</p>
+                                  ) : pub ? (
+                                    <>
+                                      <RowTable row={pub} columns={Object.keys(pub)} testid="public-row" />
+                                      <p className="mt-2 text-sm" data-testid="not-public">
+                                        Not shown to anyone: {hiddenCols.join(", ")}.
+                                      </p>
+                                    </>
+                                  ) : (
+                                    <p className="text-sm">Nobody sees it: its status is {shown(r.status)}.</p>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    );
+                  })}
+                </table>
+              </div>
+            )}
           </section>
 
           <section aria-labelledby={`${id}-reports`} className="space-y-2">
             <h3 id={`${id}-reports`} className="font-semibold text-heading">
               Reviews you reported ({data.reports.length})
             </h3>
-            {data.reports.map((p) => (
-              <RowTable key={String(p.id)} row={p} columns={data.columns.review_reports} />
-            ))}
+            <RowsTable rows={data.reports} columns={data.columns.review_reports} testid="my-reports" />
           </section>
 
           <section aria-labelledby={`${id}-deleted`} className="space-y-2">
@@ -442,9 +522,7 @@ function ServerData() {
               A deleted review leaves its course, term and whether reports had hidden it, never what it said, so deleting can&apos;t get around the 10
               reviews a day or bring back a hidden review. Notes go after a day, except for hidden reviews.
             </p>
-            {data.deletions.map((d) => (
-              <RowTable key={String(d.id)} row={d} columns={data.columns.review_deletions} />
-            ))}
+            <RowsTable rows={data.deletions} columns={data.columns.review_deletions} testid="my-deletions" />
           </section>
 
           {(data.reviews.length > 0 || data.reports.length > 0 || !!data.saved) && (
@@ -464,8 +542,9 @@ function ServerData() {
   );
 }
 
-/** One thing this site saved in the browser: what it is, what's there now, and Delete. */
+/** One thing this site saved in the browser, as a table row: what it is, its key, its size, Show and Delete (#533). */
 function BrowserItem({ s, value, onDelete }: { s: Stored; value: string | null; onDelete: () => void }) {
+  const [show, setShow] = useState(false);
   let pretty = value;
   try {
     if (value) pretty = JSON.stringify(JSON.parse(value), null, 2);
@@ -473,30 +552,38 @@ function BrowserItem({ s, value, onDelete }: { s: Stored; value: string | null; 
     /* not JSON: show as is */
   }
   return (
-    <li className="space-y-1 border-b border-line py-3" data-testid="browser-item" data-key={s.key}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="font-semibold">{s.what}</p>
-          <p className="text-sm text-muted">
-            {s.where} · <code className="font-mono text-xs">{s.key}</code>
+    <tbody className="border-b border-line" data-testid="browser-item" data-key={s.key}>
+      <tr className="align-top">
+        <th scope="row" className="px-2 py-1 text-left font-normal">
+          <span className="font-semibold">{s.what}</span>
+          <span className="block text-xs text-muted">
+            {s.where}
             {s.tab && " (this tab only)"}
-          </p>
-        </div>
-        {value !== null ? (
-          <button type="button" className={BTN} onClick={onDelete}>
-            Delete
-          </button>
-        ) : (
-          <span className="text-sm text-muted">Nothing saved</span>
-        )}
-      </div>
-      {value !== null && (
-        <details>
-          <summary className="cursor-pointer text-sm font-semibold text-action">Show what&apos;s saved ({value.length.toLocaleString()} characters)</summary>
-          <pre className="mt-1 max-h-64 overflow-auto rounded bg-panel p-2 text-xs">{pretty}</pre>
-        </details>
+          </span>
+        </th>
+        <td className="px-2 py-1 font-mono text-xs break-all">{s.key}</td>
+        <td className="px-2 py-1 whitespace-nowrap">{value !== null ? `${value.length.toLocaleString()} characters` : "Nothing saved"}</td>
+        <td className="px-2 py-1">
+          {value !== null && (
+            <span className="flex flex-wrap items-center gap-2">
+              <button type="button" className="font-semibold text-action underline" aria-expanded={show} onClick={() => setShow(!show)}>
+                {show ? "Hide what's saved" : "Show what's saved"}
+              </button>
+              <button type="button" className={BTN} onClick={onDelete}>
+                Delete
+              </button>
+            </span>
+          )}
+        </td>
+      </tr>
+      {show && value !== null && (
+        <tr>
+          <td colSpan={4} className="px-2 pb-3">
+            <pre className="max-h-64 overflow-auto rounded bg-panel p-2 text-xs">{pretty}</pre>
+          </td>
+        </tr>
       )}
-    </li>
+    </tbody>
   );
 }
 
@@ -507,20 +594,31 @@ function BrowserData() {
   if (!values) return null;
   return (
     <>
-      <ul>
-        {STORED.map((s) => (
-          <BrowserItem
-            key={s.key}
-            s={s}
-            value={values[s.key]}
-            onDelete={() => {
-              if (s.key === SESSION_KEY) void signOut();
-              else storageFor(s)?.removeItem(s.key);
-              read();
-            }}
-          />
-        ))}
-      </ul>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm" data-testid="browser-table">
+          <thead>
+            <tr className="border-b border-line">
+              {["What", "Key", "Size", ""].map((h, i) => (
+                <th key={i} scope="col" className={TH}>
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {STORED.map((s) => (
+            <BrowserItem
+              key={s.key}
+              s={s}
+              value={values[s.key]}
+              onDelete={() => {
+                if (s.key === SESSION_KEY) void signOut();
+                else storageFor(s)?.removeItem(s.key);
+                read();
+              }}
+            />
+          ))}
+        </table>
+      </div>
       <p className="mt-3 text-sm text-muted" data-testid="retired-keys">
         No longer saved, and deleted from this browser when you open the site: {RETIRED.map((s) => s.what.toLowerCase()).join("; ")}. They went with Just
         opened on {fmtDate(RETIRED[0].removed)}.
@@ -528,28 +626,28 @@ function BrowserData() {
       <div className="mt-4">
         <ClearData />
       </div>
-      <p className="mt-2 text-sm text-muted">Reload any other open tab of this site after deleting, so it forgets what it had loaded.</p>
     </>
   );
 }
 
 export default function YourData() {
+  // side by side at 1280px, where both fit; stacked below (#533)
   return (
-    <>
-      <section aria-labelledby="server-h" className="space-y-3" data-testid="server-data">
+    <div className="grid gap-8 xl:grid-cols-2 xl:items-start">
+      <section aria-labelledby="server-h" className="min-w-0 space-y-3" data-testid="server-data">
         <h2 id="server-h" className={H2}>
           On the server
         </h2>
         <ServerData />
       </section>
-      <section aria-labelledby="browser-h" className="space-y-3" data-testid="browser-data">
+      <section aria-labelledby="browser-h" className="min-w-0 space-y-3" data-testid="browser-data">
         <h2 id="browser-h" className={H2}>
           In this browser
         </h2>
         <p>Saved on this device. Signed out, the site has no copy; signed in, your plans and settings are also saved to your account (above).</p>
         <BrowserData />
       </section>
-    </>
+    </div>
   );
 }
 
