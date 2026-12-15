@@ -53,7 +53,7 @@ async function backend(page: Page, external: Record<string, boolean> = { google:
     }
     const saved = b.saved && { account: "cd".repeat(32), ...b.saved };
     return route.fulfill({
-      json: { email: EMAIL, reviewer: HASH, reviews: b.reviews, reports: [], deletions: [], account: "cd".repeat(32), saved, columns: { ...COLUMNS, saved_data: ["account", "data", "updated_at"] } },
+      json: { email: EMAIL, reviews: b.reviews, reports: [], deletions: [], account: "cd".repeat(32), saved, columns: { ...COLUMNS, saved_data: ["account", "data", "updated_at"] } },
       headers: CORS,
     });
   });
@@ -124,11 +124,11 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await expect(page.getByTestId("account-panel")).toContainText(`Signed in as ${EMAIL}`);
   await account.click();
 
-  await expect(page.getByTestId("reviewer-id")).toContainText(HASH);
-  await expect(page.getByTestId("reviewer-id-warning")).toContainText("This is your keyed hash. Don't show it to anyone else.");
+  // no shared reviewer ID since #531: a deletion request by email names the reviews' public ids
+  await expect(page.getByTestId("review-ids")).toContainText(ID);
   await expect(page.getByTestId("delete-for-you").getByRole("link")).toHaveAttribute(
     "href",
-    `mailto:illinischeduler@gmail.com?subject=Deletion%20request%3A%20reviewer%20${HASH}`,
+    `mailto:illinischeduler@gmail.com?subject=Deletion%20request%3A%20reviews%20${ID}`,
   );
   await expect(page.getByTestId("personal-columns")).toHaveText("None of these is a name, an email address, a NetID or an IP address.");
   const review = page.getByTestId("my-review");

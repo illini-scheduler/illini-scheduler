@@ -12,7 +12,7 @@ import type { Course, Meta } from "../../web/lib/types";
 import { openApi } from "./openapi";
 import { fromQuery } from "./query";
 import { courseProfs, REPORT_REASONS } from "../../web/lib/reviews";
-import { accountHash, checkReview, ILLINOIS, reportReason, reviewerHash, type ReviewConfig, type StoredSaved, type Student } from "./reviews";
+import { accountHash, checkReview, ILLINOIS, rehash, reportReason, SLOTS, studentKeys, type ReviewConfig, type StoredSaved, type Student, type StudentKeys } from "./reviews";
 import { checkSaved, fromBase64, MAX_SAVED_BYTES, MAX_UNPACKED_BYTES, packSaved, toBase64, unpackSaved, type SavedAnswer } from "../../web/lib/saved";
 import { DEPARTURE_CACHE_MS, MTD_CREDIT, type DepartureAnswer, type DepartureChecker } from "../../web/lib/departures";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
@@ -162,7 +162,7 @@ const queryOf = () => (query ??= { search: jsonSchema(SEARCH_ARGS), course: json
  * why not. The sign-in is kept, so one sign-in can look, delete and sign out; POST /v1/me/signout deletes it, and the
  * database deletes any older than two hours. Nothing about the student is logged, only which step failed.
  */
-async function me(request: Request, reviews: ReviewConfig | undefined): Promise<{ who: Student; reviewer: string; account: string } | Response> {
+async function me(request: Request, reviews: ReviewConfig | undefined): Promise<{ who: Student; keys: StudentKeys; account: string } | Response> {
   if (!reviews) return error(503, "Your data isn't set up on this server yet.");
   const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
   if (!token) return error(401, "Sign in with your @illinois.edu Google account to see your data.");
@@ -177,7 +177,7 @@ async function me(request: Request, reviews: ReviewConfig | undefined): Promise<
     await reviews.forget(who.id).catch(() => {});
     return error(403, "Only @illinois.edu accounts have reviews here. Sign in with your Illinois Google account.");
   }
-  return { who, reviewer: await reviewerHash(reviews.hashKey, who.email), account: await accountHash(reviews.hashKey, who.email) };
+  return { who, keys: await studentKeys(reviews.hashKey, who.email), account: await accountHash(reviews.hashKey, who.email) };
 }
 function meFailed(step: string): Response {
   console.error(JSON.stringify({ me: `${step} failed` }));
@@ -447,14 +447,23 @@ const ROUTES: Route[] = [
       }
       let saved;
       try {
+        const k = await studentKeys(reviews.hashKey, who.email);
         // a slur the filter starred out puts the review in the maintainers' queue at once (D107.4); it still shows
-        saved = await reviews.store({ ...r, reviewer: await reviewerHash(reviews.hashKey, who.email), flagged: c.slurs > 0 });
+        saved = await reviews.store({
+          ...r,
+          reviewer: await k.review(r.subject, r.number, r.term),
+          today: k.today,
+          owners: k.owners,
+          legacy: k.legacy,
+          flagged: c.slurs > 0,
+        });
       } catch {
         return failed("store");
       }
       // the sign-in stays until the student signs out (POST /v1/me/signout) or for two hours at most (D105)
       if (saved === "duplicate") return error(409, `You already posted a review of ${r.subject} ${r.number} for that term.`);
       if (saved === "too_many") return error(429, "Too many reviews from you today. Try again tomorrow.");
+      if (saved === "full") return error(409, `You have ${SLOTS} reviews and reports kept, the most one account can. Delete some on Your data to post more.`);
       if (saved === "invalid") return error(400, "The review doesn't fit what the database takes. Check the tags and the comment's length.");
       return json({ status: "posted", message: "Posted. It shows once the course has 5 reviews." }, 201, { "Cache-Control": "no-store" });
     },
@@ -490,7 +499,8 @@ const ROUTES: Route[] = [
       }
       let out;
       try {
-        out = await reviews.report(match[1], reason, await reviewerHash(reviews.hashKey, who.email));
+        const k = await studentKeys(reviews.hashKey, who.email);
+        out = await reviews.report(match[1], reason, { reporter: await k.report(match[1]), today: k.today, owners: k.owners, legacy: k.legacy });
       } catch {
         return failed("report");
       }
@@ -510,21 +520,29 @@ const ROUTES: Route[] = [
       if (m instanceof Response) return m;
       let rows, saved;
       try {
-        [rows, saved] = await Promise.all([reviews!.mine(m.reviewer), reviews!.saved ? reviews!.saved.read(m.account).then(openSaved) : null]);
+        [rows, saved] = await Promise.all([reviews!.mine(m.keys), reviews!.saved ? reviews!.saved.read(m.account).then(openSaved) : null]);
       } catch {
         return meFailed("read");
+      }
+      // rows from before #531 get their new hashes the first time the student looks (D171); if that fails they're
+      // still listed, deleted and counted under the old hash, and the next look tries again
+      if (rows.legacy.length) {
+        try {
+          if (await reviews!.adopt(m.keys, await rehash(m.keys, rows.legacy))) rows = await reviews!.mine(m.keys);
+        } catch {
+          console.error(JSON.stringify({ me: "rehash failed" }));
+        }
       }
       return json(
         {
           email: m.who.email,
-          reviewer: m.reviewer,
           reviews: rows.reviews,
           reports: rows.reports,
           deletions: rows.deletions,
           account: m.account,
           saved: saved && saved.data !== null ? { account: m.account, ...saved } : null,
           columns: { ...rows.columns, saved_data: SAVED_COLUMNS },
-          note: "Every row the database holds under your reviewer ID and your account ID, as stored. Both are keyed hashes of your address, made differently so they can't be matched; the address itself isn't stored, and course_reviews never shows the reviewer.",
+          note: "Every row the database holds for you, as stored. Each review, report and note has its own keyed hashes of your address (reviewer or reporter, and owner), and your saved data has another (account), all made differently so no two can be matched; the address itself isn't stored, and course_reviews never shows them.",
         },
         200,
         NO_STORE,
@@ -540,7 +558,7 @@ const ROUTES: Route[] = [
       const m = await me(request, reviews);
       if (m instanceof Response) return m;
       try {
-        const [n, s] = await Promise.all([reviews!.deleteMine(m.reviewer, null), reviews!.saved ? reviews!.saved.remove(m.account) : 0]);
+        const [n, s] = await Promise.all([reviews!.deleteMine(m.keys, null), reviews!.saved ? reviews!.saved.remove(m.account) : 0]);
         return json({ deleted: n + s }, 200, NO_STORE);
       } catch {
         return meFailed("delete");
@@ -617,7 +635,7 @@ const ROUTES: Route[] = [
       if (m instanceof Response) return m;
       let n;
       try {
-        n = await reviews!.deleteMine(m.reviewer, match[1]);
+        n = await reviews!.deleteMine(m.keys, match[1]);
       } catch {
         return meFailed("delete");
       }

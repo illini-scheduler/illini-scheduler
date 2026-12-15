@@ -17,6 +17,7 @@ history).
 
 ### Changed
 
+- Each review and report you post is stored under its own keyed hash, so no one with a copy of the review database can tell that two of them are by the same student. Your data lists your review IDs instead of one reviewer ID; reviews you posted before still show and delete as before.
 - Degree checklist: general education requirements are listed once, after your majors and minors, instead of at the end of each major.
 - Degree checklist: the "Plan by term" box is gone; the four-year plan page has the plan.
 - Review cards show all their tags on one line you can drag sideways with the mouse, centred in its row, so cards line up.

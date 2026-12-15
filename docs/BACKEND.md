@@ -122,8 +122,17 @@ The deploy job needs, once, from an admin of the repository (Settings, Secrets a
 2. The Actions variable `SUPABASE_PROJECT_REF` = `gdohyixadwipbmeennlt`. The deploy job is skipped until it's set.
 
 The deploy job also makes sure the function secret `REVIEWER_HASH_KEY` exists, and sets it to 32 random bytes from
-`openssl rand -hex 32` the first time. The value is never printed and never in the repository. Don't change it once
-reviews are posted: every student would then get a new hash, and could review a course and term again.
+`openssl rand -hex 32` the first time. The value is never printed and never in the repository. Who can read it: the
+Supabase project's owners and admins (Project Settings, Edge Functions, Secrets, or `supabase secrets list`, which
+shows only a digest), and the API at run time. GitHub Actions only sets it once and never reads it back. With the
+database and the key together, someone could hash a guessed address and find that student's rows (#531), so keep
+the list of project admins short.
+
+**Rotating it** (only if it may have leaked): `supabase secrets set REVIEWER_HASH_KEY=$(openssl rand -hex 32)
+--project-ref gdohyixadwipbmeennlt`, then post an incident (docs/STATUS.md). Every existing review, report and saved
+plan stays and still shows, but is no longer tied to anyone: students can't see or delete them on Your data, their
+saved plans start empty, and they could review a course and term again. So say in the incident that students should
+first download Your data and delete what they want gone, and give them a day before rotating.
 
 **Live bus times** (`GET /v1/departures`, #97) need no secret: they read MTD's public realtime feed
 (`https://gtfs-rt.mtd.org/trip-updates`) and, once a day per instance, the routes, trips and stops in its static zip
@@ -202,13 +211,20 @@ settings (#151):
 - `private.reviews` and `private.review_reports` (#318): anonymous course reviews, with the Reviews page's questions
   (`web/lib/reviews.ts`) and the same limits as check constraints, and reports for moderation (#134). The schema
   `private` isn't served by the REST API and the public key can't use it; only the service role reads or writes it.
-  A review keeps `reviewer`, an HMAC-SHA256 of the student's `@illinois.edu` address keyed with the function secret
-  `REVIEWER_HASH_KEY` (32 random bytes, set on the project), never the address, so a student gets one review per
-  course and term (D86.2, D100). `professor` is the course-file key of the professor the student picked, or null. `ta` is true when they took it with a
+  Since #531 (D171) every row has its own keyed hashes (HMAC-SHA256 keyed with the function secret
+  `REVIEWER_HASH_KEY`, 32 random bytes, set on the project), never the address, and no two of a student's rows share
+  one. A review's `reviewer` hashes `review:`, the address, the course and the term, so a student gets one review per
+  course and term (D86.2, D100); a report's `reporter` hashes `report:`, the address and the review. `owner`, on
+  reviews, reports and deletion notes, is one of the student's 300 numbered slots (`owner:`, the address and a
+  number): Your data and My reviews find a student's rows by them (`public.mine`, `public.delete_mine`). The 10 reviews
+  and 10 reports a day are counted in `private.daily_counts` under `day:`, the address and the date, and
+  `private.forget_old_counts` empties the day's rows hourly once the day is over. Rows from before #531 have `owner`
+  null and the old hash of the address alone; the API still finds them by it, and rehashes them
+  (`public.adopt_mine`) the first time the student opens Your data or My reviews. `professor` is the course-file key of the professor the student picked, or null. `ta` is true when they took it with a
   teaching assistant instead (D137); `professor` is then null.
 - `public.post_review(review jsonb)` saves one review as approved and answers `posted`, `duplicate`, `too_many` (10 in
-  a day from one student) or `invalid`. `public.report_review(review_id uuid, reason text)` records a report and hides
-  the review at the third. Only the service role may call them, so only the API writes.
+  a day from one student), `full` (all 300 slots taken) or `invalid`. `public.report_review_by(review_id, reason,
+  reporter, today, owners, legacy)` records a report and hides the review at the third report of harm (D149.4). Only the service role may call them, so only the API writes.
 - `public.course_reviews` and `public.course_review_summaries`: what anyone can read, at
   `https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews` with the publishable key. Approved reviews only,
   without the reviewer, the status, the grade or when it was posted, and `id` is random. Since D101 every approved
@@ -362,26 +378,25 @@ npx supabase db stop
 ### Deleting for a student
 
 A student who can't sign in, or would rather not, asks at `illinischeduler@gmail.com` (#380). The Your data page
-(`/your-data/`) gives a signed-in student a link that fills in `Deletion request: reviewer <id>` as the subject, and
-the privacy and terms pages say the same. The target is the one for removal requests: every email answered within 2
-days. Never copy a request, a reviewer ID or the sender's address into a public issue.
+(`/your-data/`) gives a signed-in student a link that fills in `Deletion request: reviews <ids>` as the subject (the
+reviews' public ids, shown on that page), and the privacy and terms pages say the same. The target is the one for
+removal requests: every email answered within 2 days. Never copy a request, an ID or the sender's address into a
+public issue.
 
-**With a reviewer ID** (64 hex characters). The ID only comes from signing in to Your data, so having it is enough to
-act on. In the SQL editor, as the project's owner:
+**With review IDs** (uuids). They only come from signing in to Your data, so having them is enough to act on. Since
+#531 nothing ties a student's reviews together without their sign-in, so delete each one named. In the SQL editor, as
+the project's owner:
 
 ```sql
--- what is stored under it (counts only). Saved plans are under the account ID, which Your data also shows:
--- select public.delete_saved('<account 64 hex>');
-select (select count(*) from private.reviews where reviewer = '<64 hex>') as reviews,
-       (select count(*) from private.review_reports where reporter = '<64 hex>') as reports;
-
--- delete every review and report under it; answers how many went
-select public.delete_my_rows('<64 hex>');
+-- delete one review by its id; answers deleted, or not_found
+select public.decide_review('<uuid>', 'delete', 'Deletion request by email', '<your netid>');
 ```
 
-This is what the Delete all button on Your data runs. It leaves a note per deleted review in
-`private.review_deletions` (course, term and whether reports had hidden it, never what it said), and the notes go after
-a day, except for hidden reviews. Reply that it's done, with the count.
+`decide_review` with `delete` leaves a note in `private.review_deletions` (course, term and the review's hash, never
+what it said) that stops the same course and term being posted again by that student, as for a hidden review. Saved
+plans are under the account ID, which Your data also shows: `select public.delete_saved('<account 64 hex>');`. Reply
+that it's done, with the count. Reports the student made can't be found without their sign-in; Delete all on Your
+data removes them.
 
 **Without one.** Find the review by course, term and what it said (`select * from course_reviews where ...`) and
 `delete` it with `public.decide_review`, as under Moderating reviews. Don't look up or share which ID wrote it, and

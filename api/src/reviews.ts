@@ -1,7 +1,8 @@
 // POST /v1/reviews (#132, DECISIONS D100): a course review from the Reviews page, by a student signed in with their
-// Illinois Google account. The API reads the address from the sign-in, accepts only @illinois.edu, and stores an
-// HMAC-SHA256 of it keyed with the function secret REVIEWER_HASH_KEY, never the address, so a student gets one review
-// per course and term and the review shows no name. The sign-in (Supabase Auth's user) is kept until the student signs
+// Illinois Google account. The API reads the address from the sign-in, accepts only @illinois.edu, and stores keyed
+// hashes of it (HMAC-SHA256 with the function secret REVIEWER_HASH_KEY), never the address: one per review, so a student
+// gets one review per course and term, the review shows no name, and no two of a student's rows share a value (#531,
+// D171; studentKeys below). The sign-in (Supabase Auth's user) is kept until the student signs
 // out or for two hours at most (D105), so one sign-in can post, report and see Your data. A review shows at once; reports from three students hide it (POST /v1/reviews/{id}/report,
 // which needs the same sign-in, so one person can't hide a review alone).
 import { postProblems, REPORT_REASONS, reviewContactProblem, sortPlatforms, type ReviewPost } from "../../web/lib/reviews";
@@ -18,12 +19,13 @@ import type { Snapshot } from "../../web/lib/saved";
 export type StoredSaved = { data: Snapshot | null; packed: string | null; updated_at: string | null; bytes: number };
 
 /**
- * A review as the database takes it: the answers, the keyed hash of who wrote it, and whether the comment had a slur
- * starred out, which puts it in the maintainers' queue at once (#383, D107.4).
+ * A review as the database takes it: the answers, the review's keyed hash, the student's slots and day hash
+ * (studentKeys), and whether the comment had a slur starred out, which puts it in the maintainers' queue at once (#383,
+ * D107.4).
  */
-export type ReviewRow = ReviewPost & { reviewer: string; flagged?: boolean };
-/** What public.post_review answers (supabase/migrations). */
-export type StoreResult = "posted" | "duplicate" | "too_many" | "invalid";
+export type ReviewRow = ReviewPost & { reviewer: string; today: string; owners: string[]; legacy: string; flagged?: boolean };
+/** What public.post_review answers (supabase/migrations); "full" when every one of the student's slots is taken. */
+export type StoreResult = "posted" | "duplicate" | "too_many" | "invalid" | "full";
 /** What public.report_review answers. */
 export type ReportResult = "reported" | "hidden" | "not_found" | "too_many";
 /** What public.decide_review answers (#458). */
@@ -33,26 +35,38 @@ type FactsDecideResult = "approved" | "rejected" | "not_found" | "invalid";
 /** The signed-in student, from their access token: Supabase Auth's user id and their verified address. */
 export type Student = { id: string; email: string };
 
-/** What public.my_rows answers (#378): the student's rows as stored, and both tables' column names. */
+/** A row from before #531, still under the student's old hash: what the API needs to make its new one. */
+export type LegacyRow =
+  | { kind: "review" | "deletion"; id: string | number; subject: string; number: string; term: string }
+  | { kind: "report"; id: string | number; review: string | null };
+
+/** What public.mine answers (#378, #531): the student's rows as stored, both tables' column names, and their rows from before #531. */
 export type MyRows = {
   reviews: Record<string, unknown>[];
   reports: Record<string, unknown>[];
   /** notes of deleted reviews, without their content (private.review_deletions) */
   deletions: Record<string, unknown>[];
+  legacy: LegacyRow[];
   columns: { reviews: string[]; review_reports: string[]; review_deletions: string[] };
 };
 
+/** Where a student's rows are found: their slots, and their hash from before #531. */
+export type Owner = { owners: string[]; legacy: string };
+
 export type ReviewConfig = {
   store: (row: ReviewRow) => Promise<StoreResult>;
-  report: (id: string, reason: string, reporter: string) => Promise<ReportResult>;
+  /** a report by a student: `reporter` is reportHash for this review */
+  report: (id: string, reason: string, who: Owner & { reporter: string; today: string }) => Promise<ReportResult>;
   /** the student a token belongs to, or null when it isn't a valid sign-in */
   student: (token: string) => Promise<Student | null>;
   /** delete a sign-in once it has been used */
   forget: (id: string) => Promise<void>;
-  /** the rows whose reviewer (or reporter) is this hash, as stored (Your data, #378) */
-  mine: (reviewer: string) => Promise<MyRows>;
+  /** the student's rows, as stored (Your data, #378) */
+  mine: (who: Owner) => Promise<MyRows>;
+  /** gives rows from before #531 their new hashes and slots (public.adopt_mine); how many changed */
+  adopt: (who: Owner & { today: string }, rows: { kind: string; id: string | number; hash: string }[]) => Promise<number>;
   /** delete one of them by its public id, or all of them with null; how many rows went */
-  deleteMine: (reviewer: string, id: string | null) => Promise<number>;
+  deleteMine: (who: Owner, id: string | null) => Promise<number>;
   /** REVIEWER_HASH_KEY: the key for the addresses' HMAC */
   hashKey: string;
   /** false when this address has posted or reported too often (limit.ts); no limit when left out */
@@ -96,12 +110,53 @@ export type TeamDb = { approved: number; courses: number; waiting: number; queue
 export const ILLINOIS = /^[^@\s]+@illinois\.edu$/i;
 
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
-
-/** HMAC-SHA256 of an address (lower case) with `key`, in hex: what `reviewer` holds. */
-export async function reviewerHash(key: string, email: string): Promise<string> {
-  const enc = new TextEncoder();
+const enc = new TextEncoder();
+const hmac = async (key: string) => {
   const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex(await crypto.subtle.sign("HMAC", k, enc.encode(email.trim().toLowerCase())));
+  return async (text: string) => hex(await crypto.subtle.sign("HMAC", k, enc.encode(text)));
+};
+
+/**
+ * HMAC-SHA256 of an address (lower case) with `key`, in hex. What `reviewer` held for every review of a student before
+ * #531 (studentKeys' `legacy`), and the contributors' hash (team.ts).
+ */
+export async function reviewerHash(key: string, email: string): Promise<string> {
+  return (await hmac(key))(email.trim().toLowerCase());
+}
+
+/** How many slots a student has: their reviews, reports and hidden reviews' notes together (#531). */
+export const SLOTS = 300;
+
+/**
+ * One student's keyed hashes for a request (#531, D171), none of which two of their rows share:
+ * - `review(subject, number, term)`: a review's `reviewer`, the same for the same course and term, so one review each;
+ * - `report(id)`: a report's `reporter`, one per student and review, so three reports are three students;
+ * - `owners`: the student's numbered slots; each review, report or note takes one, which is how Your data finds them;
+ * - `today`: the day's hash the 10 a day are counted under, new each day (UTC, as the database's current_date);
+ * - `legacy`: the one hash every row of theirs had before #531, to find and rehash those.
+ */
+export async function studentKeys(key: string, email: string, now = new Date()) {
+  const sign = await hmac(key);
+  const e = email.trim().toLowerCase();
+  return {
+    review: (subject: string, number: string, term: string) => sign(`review:${e}|${subject}|${number}|${term}`),
+    report: (id: string) => sign(`report:${e}|${id.toLowerCase()}`),
+    owners: await Promise.all(Array.from({ length: SLOTS }, (_, i) => sign(`owner:${e}|${i}`))),
+    today: await sign(`day:${e}|${now.toISOString().slice(0, 10)}`),
+    legacy: await sign(e),
+  };
+}
+export type StudentKeys = Awaited<ReturnType<typeof studentKeys>>;
+
+/** The new hash of each row from before #531, for public.adopt_mine. */
+export async function rehash(keys: StudentKeys, rows: LegacyRow[]): Promise<{ kind: string; id: string | number; hash: string }[]> {
+  const out = [];
+  for (const r of rows) {
+    if (r.kind === "report") {
+      if (r.review) out.push({ kind: r.kind, id: r.id, hash: await keys.report(r.review) });
+    } else out.push({ kind: r.kind, id: r.id, hash: await keys.review(r.subject, r.number, r.term) });
+  }
+  return out;
 }
 
 /**
@@ -117,7 +172,7 @@ function serviceHeaders(serviceKey: string): Record<string, string> {
   return h;
 }
 
-const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid"]);
+const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid", "full"]);
 const REPORT = new Set<string>(["reported", "hidden", "not_found", "too_many"]);
 const DECIDE = new Set<string>(["approved", "hidden", "deleted", "not_found", "invalid"]);
 const DECIDE_FACTS = new Set<string>(["approved", "rejected", "not_found", "invalid"]);
@@ -129,6 +184,7 @@ const isRows = (x: unknown): x is MyRows => {
     Array.isArray(r.reviews) &&
     Array.isArray(r.reports) &&
     Array.isArray(r.deletions) &&
+    Array.isArray(r.legacy) &&
     !!r.columns &&
     Array.isArray(r.columns.reviews) &&
     Array.isArray(r.columns.review_reports) &&
@@ -181,7 +237,8 @@ export function supabaseReviews(
   };
   return {
     store: async (row) => (await rpc("post_review", { review: row }, STORE)) as StoreResult,
-    report: async (id, reason, reporter) => (await rpc("report_review", { review_id: id, reason, reporter }, REPORT)) as ReportResult,
+    report: async (id, reason, who) =>
+      (await rpc("report_review_by", { review_id: id, reason, reporter: who.reporter, today: who.today, owners: who.owners, legacy: who.legacy }, REPORT)) as ReportResult,
     student: async (token) => {
       const res = await fetcher(`${base}/auth/v1/user`, { headers: { apikey: serviceKey, Authorization: `Bearer ${token}` } });
       if (res.status === 401 || res.status === 403 || res.status === 404) return null;
@@ -190,15 +247,20 @@ export function supabaseReviews(
       if (!fromIllinoisTenant(u)) return null;
       return typeof u.id === "string" && typeof u.email === "string" && u.email_confirmed_at ? { id: u.id, email: u.email } : null;
     },
-    mine: async (reviewer) => {
-      const out = await call("my_rows", { who: reviewer });
+    mine: async (who) => {
+      const out = await call("mine", { owners: who.owners, legacy: who.legacy });
       if (isRows(out)) return out;
-      throw new Error("my_rows gave an unexpected answer");
+      throw new Error("mine gave an unexpected answer");
     },
-    deleteMine: async (reviewer, id) => {
-      const out = await call("delete_my_rows", { who: reviewer, one: id });
+    adopt: async (who, rows) => {
+      const out = await call("adopt_mine", { today: who.today, owners: who.owners, legacy: who.legacy, items: rows });
       if (typeof out === "number" && Number.isInteger(out)) return out;
-      throw new Error("delete_my_rows gave an unexpected answer");
+      throw new Error("adopt_mine gave an unexpected answer");
+    },
+    deleteMine: async (who, id) => {
+      const out = await call("delete_mine", { owners: who.owners, legacy: who.legacy, one: id });
+      if (typeof out === "number" && Number.isInteger(out)) return out;
+      throw new Error("delete_mine gave an unexpected answer");
     },
     team: async (moderate) => {
       // a viewer's answer never reads a review's text: only the count of those waiting

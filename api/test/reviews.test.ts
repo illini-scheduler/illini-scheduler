@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { dataSource } from "../../mcp/src/data";
 import { createApi } from "../src/index";
 import { memoryLimiter } from "../src/limit";
-import { checkReview, fromIllinoisTenant, ILLINOIS_TENANT, reportReason, reviewerHash, serviceKeyFrom, supabaseReviews, type MyRows, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
+import { checkReview, fromIllinoisTenant, ILLINOIS_TENANT, rehash, reportReason, reviewerHash, serviceKeyFrom, SLOTS, studentKeys, supabaseReviews, type MyRows, type Owner, type ReportResult, type ReviewRow, type StoreResult, type Student } from "../src/reviews";
 import type { ReviewPost } from "../../web/lib/reviews";
 import { rot13 } from "../../web/lib/wordfilter";
 import type { QueuedReview } from "../../web/lib/team";
@@ -41,10 +41,11 @@ const review = (p: Partial<ReviewPost> = {}): ReviewPost => ({
   ...p,
 });
 
-function setup({ rows = [] as { reviewer: string; public_id: string; comment: string }[], answer = "posted" as StoreResult | Error, who = STUDENT as Student | null, limit = undefined as ((k: string) => boolean) | undefined, reported = "reported" as ReportResult } = {}) {
+type FakeRow = { reviewer: string; owner: string | null; public_id: string; comment: string; subject?: string; number?: string; term?: string };
+function setup({ rows = [] as FakeRow[], answer = "posted" as StoreResult | Error, who = STUDENT as Student | null, limit = undefined as ((k: string) => boolean) | undefined, reported = "reported" as ReportResult } = {}) {
   const saved: ReviewRow[] = [];
   const forgot: string[] = [];
-  const reports: [string, string, string][] = [];
+  const reports: [string, string, Owner & { reporter: string; today: string }][] = [];
   const table = [...rows];
   const cfg = {
     store: vi.fn(async (row: ReviewRow) => {
@@ -52,21 +53,34 @@ function setup({ rows = [] as { reviewer: string; public_id: string; comment: st
       saved.push(row);
       return answer;
     }),
-    report: vi.fn(async (id: string, reason: string, reporter: string) => {
-      reports.push([id, reason, reporter]);
+    report: vi.fn(async (id: string, reason: string, who: Owner & { reporter: string; today: string }) => {
+      reports.push([id, reason, who]);
       return reported;
     }),
     student: vi.fn(async (token: string) => (token === "good" ? who : null)),
     forget: vi.fn(async (id: string) => void forgot.push(id)),
-    // Your data (#378): a table of rows by reviewer hash
-    mine: vi.fn(async (reviewer: string): Promise<MyRows> => ({
-      reviews: table.filter((r) => r.reviewer === reviewer),
-      reports: [],
-      deletions: [],
-      columns: { reviews: ["id", "public_id", "comment", "reviewer"], review_reports: ["id", "review_id", "reason", "reporter"], review_deletions: ["id", "reviewer"] },
-    })),
-    deleteMine: vi.fn(async (reviewer: string, id: string | null) => {
-      const gone = table.filter((r) => r.reviewer === reviewer && (id === null || r.public_id === id));
+    // Your data (#378, #531): a table of rows found by slot, or by the old per-student hash before they're rehashed
+    mine: vi.fn(async (who: Owner): Promise<MyRows> => {
+      const theirs = table.filter((r) => (r.owner !== null && who.owners.includes(r.owner)) || (r.owner === null && r.reviewer === who.legacy));
+      return {
+        reviews: theirs,
+        reports: [],
+        deletions: [],
+        legacy: theirs.filter((r) => r.owner === null).map((r) => ({ kind: "review" as const, id: r.public_id, subject: r.subject!, number: r.number!, term: r.term! })),
+        columns: { reviews: ["id", "public_id", "comment", "reviewer", "owner"], review_reports: ["id", "review_id", "reason", "reporter", "owner"], review_deletions: ["id", "reviewer", "owner"] },
+      };
+    }),
+    adopt: vi.fn(async (who: Owner & { today: string }, done: { kind: string; id: string | number; hash: string }[]) => {
+      let n = 0;
+      for (const d of done) {
+        const r = table.find((x) => x.public_id === d.id && x.owner === null && x.reviewer === who.legacy);
+        const slot = who.owners.find((o) => !table.some((x) => x.owner === o));
+        if (r && slot) [r.reviewer, r.owner, n] = [d.hash, slot, n + 1];
+      }
+      return n;
+    }),
+    deleteMine: vi.fn(async (who: Owner, id: string | null) => {
+      const gone = table.filter((r) => ((r.owner !== null && who.owners.includes(r.owner)) || (r.owner === null && r.reviewer === who.legacy)) && (id === null || r.public_id === id));
       table.splice(0, table.length, ...table.filter((r) => !gone.includes(r)));
       return gone.length;
     }),
@@ -90,7 +104,11 @@ describe("POST /v1/reviews", () => {
     const res = await post(review());
     expect(res.status).toBe(201);
     expect(saved).toHaveLength(1);
-    expect(saved[0].reviewer).toBe(await reviewerHash(KEY, "netid2@illinois.edu"));
+    const k = await studentKeys(KEY, "netid2@illinois.edu");
+    // one hash for this review, the student's slots and today's hash, and the old per-student hash to find old rows
+    expect(saved[0].reviewer).toBe(await k.review(saved[0].subject, saved[0].number, saved[0].term));
+    expect(saved[0].reviewer).not.toBe(k.legacy);
+    expect(saved[0]).toMatchObject({ today: k.today, owners: k.owners, legacy: k.legacy });
     expect(JSON.stringify(saved[0])).not.toMatch(/illinois\.edu|netid2/i);
     expect(saved[0].comment).toBe("Weekly quizzes keep you on track.");
     expect(forgot).toEqual([]);
@@ -132,10 +150,12 @@ describe("POST /v1/reviews", () => {
       "flagged",
       "grade",
       "hours",
+      "legacy",
       "major",
       "midterm_where",
       "midterms",
       "number",
+      "owners",
       "platforms",
       "professor",
       "quality",
@@ -146,6 +166,7 @@ describe("POST /v1/reviews", () => {
       "tags",
       "term",
       "textbook",
+      "today",
     ]);
     expect(saved[0].reviewer).not.toBe("f".repeat(64));
     // only the filter sets flagged, never the client
@@ -275,6 +296,8 @@ describe("POST /v1/reviews", () => {
 
   it("says 429 past the database's daily limit and the address's hourly one", async () => {
     expect((await setup({ answer: "too_many" }).post(review())).status).toBe(429);
+    // every one of the student's slots taken (#531)
+    expect((await setup({ answer: "full" }).post(review())).status).toBe(409);
     const { post } = setup({ limit: memoryLimiter(1, 3_600_000) });
     const at = { "CF-Connecting-IP": "203.0.113.9" };
     expect((await post(review(), "good", at)).status).toBe(201);
@@ -301,7 +324,11 @@ describe("POST /v1/reviews/{id}/report", () => {
     const res = await report(ID, { reason: "Personal attack" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "reported" });
-    expect(reports).toEqual([[ID, "Personal attack", await reviewerHash(KEY, "netid2@illinois.edu")]]);
+    const k = await studentKeys(KEY, "netid2@illinois.edu");
+    expect(reports).toEqual([[ID, "Personal attack", { reporter: await k.report(ID), today: k.today, owners: k.owners, legacy: k.legacy }]]);
+    // a report's hash is this student and this review: not their reviews', nor their report of another review
+    expect(await k.report(ID)).not.toBe(await k.report("0a1b2c3d-0000-4000-8000-000000000009"));
+    expect(await k.report(ID)).not.toBe(k.legacy);
     expect(forgot).toEqual([]);
   });
 
@@ -331,31 +358,93 @@ describe("POST /v1/reviews/{id}/report", () => {
 });
 
 describe("Your data: /v1/me (#378)", () => {
+  // one review posted since #531 (its own hash, in a slot), one from before (the old per-student hash, no slot yet),
+  // and another student's
   const rowsFor = async () => {
-    const mine = await reviewerHash(KEY, STUDENT.email);
+    const k = await studentKeys(KEY, STUDENT.email);
     return {
-      mine,
+      k,
       rows: [
-        { reviewer: mine, public_id: ID, comment: "Mine." },
-        { reviewer: mine, public_id: "0a1b2c3d-0000-4000-8000-000000000001", comment: "Also mine." },
-        { reviewer: "e".repeat(64), public_id: "0a1b2c3d-0000-4000-8000-000000000002", comment: "Someone else's." },
-      ],
+        { reviewer: await k.review("CS", "124", "2026-fa"), owner: k.owners[0], public_id: ID, comment: "Mine.", subject: "CS", number: "124", term: "2026-fa" },
+        { reviewer: k.legacy, owner: null, public_id: "0a1b2c3d-0000-4000-8000-000000000001", comment: "Also mine.", subject: "CS", number: "128", term: "2026-sp" },
+        { reviewer: "e".repeat(64), owner: "d".repeat(64), public_id: "0a1b2c3d-0000-4000-8000-000000000002", comment: "Someone else's.", subject: "CS", number: "124", term: "2026-fa" },
+      ] as FakeRow[],
     };
   };
 
-  it("shows a signed-in student their rows as stored, with the hash and the column names, and keeps the sign-in", async () => {
-    const { mine, rows } = await rowsFor();
-    const { call, forgot } = setup({ rows });
+  it("shows a signed-in student their rows as stored and the column names, and keeps the sign-in", async () => {
+    const { k, rows } = await rowsFor();
+    const { call, forgot, cfg } = setup({ rows });
     const res = await call("GET", "/v1/me");
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
-    const body = (await res.json()) as { email: string; reviewer: string; reviews: { comment: string; reviewer: string }[]; columns: MyRows["columns"] };
+    const body = (await res.json()) as { email: string; reviewer?: string; reviews: FakeRow[]; columns: MyRows["columns"] };
     expect(body.email).toBe(STUDENT.email);
-    expect(body.reviewer).toBe(mine);
+    expect(body.reviewer).toBeUndefined();
     expect(body.reviews.map((r) => r.comment)).toEqual(["Mine.", "Also mine."]);
-    expect(body.reviews.every((r) => r.reviewer === mine)).toBe(true);
     expect(body.columns.reviews).not.toContain("email");
+    expect(cfg.mine).toHaveBeenCalledWith(expect.objectContaining({ owners: k.owners, legacy: k.legacy }));
     expect(forgot).toEqual([]);
+  });
+
+  it("rehashes a review from before #531 the first time, so no two of the student's rows share a value (D171)", async () => {
+    const { k, rows } = await rowsFor();
+    const { call, table, cfg } = setup({ rows });
+    const body = (await (await call("GET", "/v1/me")).json()) as { reviews: FakeRow[] };
+    expect(cfg.adopt).toHaveBeenCalledTimes(1);
+    expect(body.reviews.map((r) => r.comment)).toEqual(["Mine.", "Also mine."]);
+    const old = table.find((r) => r.comment === "Also mine.")!;
+    expect(old.reviewer).toBe(await k.review("CS", "128", "2026-sp"));
+    expect(old.owner).toBe(k.owners[1]);
+    expect(new Set(body.reviews.map((r) => r.reviewer)).size).toBe(2);
+    expect(new Set(body.reviews.map((r) => r.owner)).size).toBe(2);
+    // the next look finds nothing left to rehash, and still lists both
+    const again = (await (await call("GET", "/v1/me")).json()) as { reviews: FakeRow[] };
+    expect(cfg.adopt).toHaveBeenCalledTimes(1);
+    expect(again.reviews.map((r) => r.comment)).toEqual(["Mine.", "Also mine."]);
+  });
+
+  it("still lists a review from before #531 when rehashing fails, and logs nothing about the student", async () => {
+    const { rows } = await rowsFor();
+    const { call, cfg } = setup({ rows });
+    cfg.adopt.mockRejectedValueOnce(new Error("down"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await call("GET", "/v1/me");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { reviews: FakeRow[] }).reviews.map((r) => r.comment)).toEqual(["Mine.", "Also mine."]);
+    expect(JSON.stringify(logged.mock.calls)).not.toMatch(/illinois|netid|[0-9a-f]{64}/i);
+    logged.mockRestore();
+  });
+
+  it("rehash makes each old row's new hash, and skips a report whose review is gone", async () => {
+    const k = await studentKeys(KEY, STUDENT.email);
+    expect(
+      await rehash(k, [
+        { kind: "review", id: "r1", subject: "CS", number: "124", term: "2026-fa" },
+        { kind: "deletion", id: 7, subject: "CS", number: "128", term: "2026-sp" },
+        { kind: "report", id: 3, review: ID },
+        { kind: "report", id: 4, review: null },
+      ]),
+    ).toEqual([
+      { kind: "review", id: "r1", hash: await k.review("CS", "124", "2026-fa") },
+      { kind: "deletion", id: 7, hash: await k.review("CS", "128", "2026-sp") },
+      { kind: "report", id: 3, hash: await k.report(ID) },
+    ]);
+  });
+
+  it("studentKeys: every hash differs, the same address gives the same ones, and the day's hash changes daily", async () => {
+    const a = await studentKeys(KEY, "a@illinois.edu", new Date("2026-12-15T23:59:00Z"));
+    const b = await studentKeys(KEY, " A@Illinois.EDU ", new Date("2026-12-15T00:00:00Z"));
+    const tomorrow = await studentKeys(KEY, "a@illinois.edu", new Date("2026-12-16T00:00:00Z"));
+    expect(a.owners).toHaveLength(SLOTS);
+    expect(a.owners).toEqual(b.owners);
+    expect(a.today).toBe(b.today);
+    expect(tomorrow.today).not.toBe(a.today);
+    expect(a.legacy).toBe(await reviewerHash(KEY, "a@illinois.edu"));
+    const all = [...a.owners, a.today, a.legacy, await a.review("CS", "124", "2026-fa"), await a.review("CS", "124", "2026-sp"), await a.report(ID)];
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.every((h) => /^[0-9a-f]{64}$/.test(h))).toBe(true);
+    expect((await studentKeys(KEY, "b@illinois.edu")).owners[0]).not.toBe(a.owners[0]);
   });
 
   it("needs an Illinois sign-in", async () => {
@@ -374,6 +463,7 @@ describe("Your data: /v1/me (#378)", () => {
     const one = await call("DELETE", `/v1/me/reviews/${ID}`);
     expect(one.status).toBe(200);
     expect(await one.json()).toEqual({ deleted: 1 });
+    // the review from before #531, still under the old hash, goes with Delete all
     expect(await (await call("DELETE", "/v1/me")).json()).toEqual({ deleted: 1 });
     expect(table.map((r) => r.comment)).toEqual(["Someone else's."]);
   });
@@ -422,6 +512,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
       student: vi.fn(async (token: string) => (token === "good" ? who : null)),
       forget: vi.fn(),
       mine: vi.fn(),
+      adopt: vi.fn(),
       deleteMine: vi.fn(),
       hashKey: KEY,
       contributors: list ? { key: "contributor-key", list: [{ hash: await contributorHash("contributor-key", "netid2@illinois.edu"), handle: "netid2", role }] } : undefined,
@@ -660,7 +751,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
 
 describe("GET /v1/reviews/waiting (#476)", () => {
   const api = (waiting?: () => Promise<number>) =>
-    createApi(() => dataSource(DATA), { reviews: { store: vi.fn(), report: vi.fn(), student: vi.fn(), forget: vi.fn(), mine: vi.fn(), deleteMine: vi.fn(), hashKey: KEY, waiting } });
+    createApi(() => dataSource(DATA), { reviews: { store: vi.fn(), report: vi.fn(), student: vi.fn(), forget: vi.fn(), mine: vi.fn(), adopt: vi.fn(), deleteMine: vi.fn(), hashKey: KEY, waiting } });
   const get = (a: ReturnType<typeof api>) => a.fetch(new Request("https://api.test/v1/reviews/waiting"));
 
   it("answers only the number, with no sign-in", async () => {
@@ -712,19 +803,22 @@ describe("the review helpers", () => {
     expect(reportReason(null)).toBeNull();
   });
 
-  it("supabaseReviews reads and deletes a student's rows through my_rows and delete_my_rows", async () => {
+  it("supabaseReviews reads, rehashes and deletes a student's rows through mine, adopt_mine and delete_mine", async () => {
     const bodies: [string, unknown][] = [];
     const fetcher = vi.fn(async (url: string, init: RequestInit = {}) => {
       bodies.push([url.replace(/^.*\/rpc\//, ""), JSON.parse(String(init.body))]);
-      if (url.endsWith("/rpc/my_rows")) return new Response(JSON.stringify({ reviews: [], reports: [], deletions: [], columns: { reviews: ["id"], review_reports: ["id"], review_deletions: ["id"] } }));
+      if (url.endsWith("/rpc/mine")) return new Response(JSON.stringify({ reviews: [], reports: [], deletions: [], legacy: [], columns: { reviews: ["id"], review_reports: ["id"], review_deletions: ["id"] } }));
       return new Response("2");
     });
     const s = supabaseReviews("https://x.supabase.co", "sb_secret_x", fetcher as unknown as typeof fetch);
-    expect((await s.mine("a".repeat(64))).columns.reviews).toEqual(["id"]);
-    expect(await s.deleteMine("a".repeat(64), null)).toBe(2);
+    const who = { owners: ["a".repeat(64)], legacy: "c".repeat(64) };
+    expect((await s.mine(who)).columns.reviews).toEqual(["id"]);
+    expect(await s.adopt({ ...who, today: "d".repeat(64) }, [{ kind: "review", id: ID, hash: "e".repeat(64) }])).toBe(2);
+    expect(await s.deleteMine(who, null)).toBe(2);
     expect(bodies).toEqual([
-      ["my_rows", { who: "a".repeat(64) }],
-      ["delete_my_rows", { who: "a".repeat(64), one: null }],
+      ["mine", who],
+      ["adopt_mine", { today: "d".repeat(64), ...who, items: [{ kind: "review", id: ID, hash: "e".repeat(64) }] }],
+      ["delete_mine", { ...who, one: null }],
     ]);
   });
 
@@ -733,24 +827,25 @@ describe("the review helpers", () => {
     const fetcher = vi.fn(async (url: string, init: RequestInit = {}) => {
       calls.push([url, init]);
       if (url.endsWith("/rpc/post_review")) return new Response(JSON.stringify("posted"));
-      if (url.endsWith("/rpc/report_review")) return new Response(JSON.stringify("hidden"));
+      if (url.endsWith("/rpc/report_review_by")) return new Response(JSON.stringify("hidden"));
       if (url.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "u1", email: "a@illinois.edu", email_confirmed_at: "2026-12-01" }));
       return new Response("{}", { status: 200 });
     });
     const s = supabaseReviews("https://x.supabase.co/", "eyJ.legacy.jwt", fetcher as unknown as typeof fetch);
-    expect(await s.store({ ...review(), reviewer: "a".repeat(64) })).toBe("posted");
-    expect(await s.report(ID, "Spam or fake", "b".repeat(64))).toBe("hidden");
+    const keys = { today: "d".repeat(64), owners: ["e".repeat(64)], legacy: "f".repeat(64) };
+    expect(await s.store({ ...review(), reviewer: "a".repeat(64), ...keys })).toBe("posted");
+    expect(await s.report(ID, "Spam or fake", { reporter: "b".repeat(64), ...keys })).toBe("hidden");
     expect(await s.student("tok")).toEqual({ id: "u1", email: "a@illinois.edu" });
     await s.forget("u1");
     expect(calls.map(([u, i]) => `${i.method ?? "GET"} ${u}`)).toEqual([
       "POST https://x.supabase.co/rest/v1/rpc/post_review",
-      "POST https://x.supabase.co/rest/v1/rpc/report_review",
+      "POST https://x.supabase.co/rest/v1/rpc/report_review_by",
       "GET https://x.supabase.co/auth/v1/user",
       "DELETE https://x.supabase.co/auth/v1/admin/users/u1",
     ]);
     expect(calls[0][1].headers).toMatchObject({ apikey: "eyJ.legacy.jwt", Authorization: "Bearer eyJ.legacy.jwt" });
     expect(calls[2][1].headers).toMatchObject({ Authorization: "Bearer tok" });
-    expect(JSON.parse(calls[1][1].body as string)).toEqual({ review_id: ID, reason: "Spam or fake", reporter: "b".repeat(64) });
+    expect(JSON.parse(calls[1][1].body as string)).toEqual({ review_id: ID, reason: "Spam or fake", reporter: "b".repeat(64), ...keys });
   });
 
   it("supabaseReviews: a bad token is no student, an unconfirmed address isn't either, and errors throw", async () => {
@@ -761,8 +856,8 @@ describe("the review helpers", () => {
     expect(await supabaseReviews("https://x", "k", answer(200, azure({ custom_claims: { tid: "11111111-1111-1111-1111-111111111111" } }))).student("t")).toBeNull();
     expect(await supabaseReviews("https://x", "k", answer(200, azure({ custom_claims: { tid: ILLINOIS_TENANT } }))).student("t")).toEqual({ id: "u", email: "a@illinois.edu" });
     expect(await supabaseReviews("https://x", "k", answer(200, { id: "u", email: "a@illinois.edu" })).student("t")).toBeNull();
-    await expect(supabaseReviews("https://x", "k", answer(500, {})).store({ ...review(), reviewer: "a".repeat(64) })).rejects.toThrow(/500/);
-    await expect(supabaseReviews("https://x", "k", answer(200, "approved")).store({ ...review(), reviewer: "a".repeat(64) })).rejects.toThrow(/unexpected/);
+    await expect(supabaseReviews("https://x", "k", answer(500, {})).store({ ...review(), reviewer: "a".repeat(64), today: "d".repeat(64), owners: [], legacy: "f".repeat(64) })).rejects.toThrow(/500/);
+    await expect(supabaseReviews("https://x", "k", answer(200, "approved")).store({ ...review(), reviewer: "a".repeat(64), today: "d".repeat(64), owners: [], legacy: "f".repeat(64) })).rejects.toThrow(/unexpected/);
   });
 
   it("serviceKeyFrom prefers the legacy key, else the default secret key", () => {
