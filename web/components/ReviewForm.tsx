@@ -349,10 +349,15 @@ export default function ReviewForm({
     const q = new URLSearchParams(window.location.search);
     q.delete("post");
     window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
+    if (r.ok && r.duplicate) {
+      // the server keeps the earlier review: this one isn't on the site, so it must not say "Posted"
+      setDrafts(saveDraft(list, d));
+      return setMsg(`Your earlier review of ${what} is still on the site, so this one wasn't added. To replace it, delete the earlier one on Your data, then post this again from Your reviews.`);
+    }
     if (r.ok) {
       forgetPublicReviews(); // the course page opened next reads the list again, with this review in it
       setDrafts(saveDraft(list, { ...d, posted: new Date().toISOString().slice(0, 10) }));
-      setSaved(r.duplicate ? `You already posted a review of ${what}, so this one wasn't added.` : `Posted your review of ${what}. It shows on the course page and here.`);
+      setSaved(`Posted your review of ${what}. It shows on the course page and here.`);
       return;
     }
     setDrafts(saveDraft(list, d));

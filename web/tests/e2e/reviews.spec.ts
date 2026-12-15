@@ -875,3 +875,22 @@ test("a review's Details view shows every answer, and opens and closes by keyboa
   await expect(dialog).toBeHidden();
   await expect(open).toBeFocused();
 });
+
+test("a review the server already holds is not shown as posted, and says how to replace it", async ({ page, baseURL }) => {
+  const b = await backend(page, baseURL);
+  b.status = 409;
+  await page.goto("./reviews/?course=CS124&prof=challen%7Cgeoffrey");
+  await page.getByRole("button", { name: "Review Geoffrey Challen" }).click();
+  const form = page.getByRole("form", { name: "Write a review" });
+  await form.getByLabel("When you took it").selectOption({ label: "Spring 2026" });
+  await form.getByRole("radio", { name: "4, very good" }).check({ force: true });
+  await form.getByLabel("Hours a week on this class").fill("9");
+  await form.getByText("Major", { exact: true }).click();
+  await form.getByRole("group", { name: "Attendance" }).getByText("Required", { exact: true }).click();
+  await form.getByRole("radio", { name: "3, average" }).check({ force: true });
+  await form.getByText("Yes", { exact: true }).click();
+  await form.getByRole("button", { name: "Add Engaging" }).click();
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(form.getByRole("status")).toHaveCount(0);
+  await expect(form.getByRole("alert")).toContainText("Your earlier review of CS 124, Spring 2026 is still on the site, so this one wasn't added. To replace it, delete the earlier one on Your data");
+});
