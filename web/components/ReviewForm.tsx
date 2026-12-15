@@ -57,7 +57,7 @@ import {
   type ReviewDraft,
   type Textbook,
 } from "@/lib/reviews";
-import { clearSession, readSession, saveSession } from "@/lib/session";
+import { clearSession, deleteMyReview, loadMyData, readSession, saveSession } from "@/lib/session";
 import type { Course, SearchIndex } from "@/lib/types";
 
 const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
@@ -217,8 +217,8 @@ export function DraftCard({ d, onEdit, onDelete, onPost, posting = false }: { d:
           <button
             type="button"
             className="inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
-            aria-label={d.posted ? `Remove your review of ${d.s} ${d.n}, ${termLabel(d.term)}, from this browser` : `Delete the draft for ${d.s} ${d.n}, ${termLabel(d.term)}`}
-            title={d.posted ? "Removes it from this browser only. The posted review stays." : undefined}
+            aria-label={d.posted ? `Delete your review of ${d.s} ${d.n}, ${termLabel(d.term)}, from the site` : `Delete the draft for ${d.s} ${d.n}, ${termLabel(d.term)}`}
+            title={d.posted ? "Deletes it from the site and this browser." : undefined}
             onClick={onDelete}
           >
             <Icon name="x" />
@@ -304,6 +304,10 @@ export default function ReviewForm({
     if (back && "token" in back) saveSession(back.token);
     const d = want ? list.find((x) => draftKey(x) === want && !x.posted) : undefined;
     if (back && "token" in back && d) void send(d, list, back.token);
+    // or delete the posted review named in ?delete=: the sign-in ends after each post, so a delete usually signs in first
+    const del = new URLSearchParams(window.location.search).get("delete");
+    const dd = del ? list.find((x) => draftKey(x) === del && x.posted) : undefined;
+    if (back && "token" in back && dd) void removePosted(dd, list, back.token);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const course = useCourse(form.code);
@@ -320,6 +324,38 @@ export default function ReviewForm({
   const platformsPicked = form.platforms.length + (form.other ? 1 : 0);
   const togglePlatform = (p: string) =>
     set({ platforms: form.platforms.includes(p) ? form.platforms.filter((x) => x !== p) : platformsPicked < MAX_PLATFORMS ? [...form.platforms, p] : form.platforms });
+
+  /**
+   * Deletes a posted review from the database (DELETE /v1/me/reviews/{id}), then from this browser. The browser's copy
+   * holds no server id, so it finds the student's row by course and term in GET /v1/me. Without a sign-in it goes to
+   * sign in first; the browser's copy stays until the server has deleted it, so the two never disagree.
+   */
+  const removePosted = async (d: ReviewDraft, list: ReviewDraft[], given?: string) => {
+    const what = `${d.s} ${d.n}, ${termLabel(d.term)}`;
+    setMsg(null);
+    setSaved(null);
+    const token = given ?? readSession()?.token;
+    const q = new URLSearchParams(window.location.search);
+    if (!token) {
+      q.set("delete", draftKey(d));
+      const r = await beginSignIn(`${window.location.origin}${window.location.pathname}?${q}`);
+      if (r === "off") setMsg(`Deleting a posted review needs sign-in, which isn't set up yet. Your review of ${what} is still on the site.`);
+      if (r === "failed") setMsg(`The sign-in server couldn't be reached, so your review of ${what} is still on the site. Try again later.`);
+      return;
+    }
+    q.delete("delete");
+    window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q}` : ""}`);
+    const mine = await loadMyData(token);
+    if (!mine.ok) return setMsg(mine.signIn ? `Sign in again to delete your review of ${what}; it is still on the site.` : `Couldn't delete your review of ${what}, so it is still on the site: ${mine.message}`);
+    const rows = mine.value.reviews.filter((x) => x.subject === d.s && String(x.number) === d.n && x.term === d.term);
+    for (const x of rows) {
+      const del = await deleteMyReview(token, String(x.public_id));
+      if (!del.ok) return setMsg(`Couldn't delete your review of ${what}, so it is still on the site: ${del.message}`);
+    }
+    forgetPublicReviews(); // the next page reads the reviews again, without this one
+    setDrafts(deleteDraft(list, draftKey(d)));
+    setSaved(rows.length ? `Deleted your review of ${what} from the site.` : `Removed ${what} from this browser; the site had no review of it from this account.`);
+  };
 
   /**
    * Posts a complete review and keeps it here, marked posted, or unposted with why. It uses the sign-in this tab already
@@ -871,6 +907,11 @@ export default function ReviewForm({
           {msg}
         </p>
       )}
+      {mine && saved && !editing && (
+        <p className="text-sm" role="status">
+          {saved}
+        </p>
+      )}
 
       <section aria-labelledby={`${id}-drafts`} data-testid="review-drafts">
         <h2 id={`${id}-drafts`} className={mine ? "sr-only" : "font-display text-xl font-bold text-heading"}>
@@ -895,7 +936,7 @@ export default function ReviewForm({
                 key={draftKey(d)}
                 d={d}
                 onEdit={() => edit(d)}
-                onDelete={() => setDrafts(deleteDraft(drafts, draftKey(d)))}
+                onDelete={() => (d.posted ? void removePosted(d, drafts) : setDrafts(deleteDraft(drafts, draftKey(d))))}
                 onPost={() => {
                   // saved before quality was asked (#426), or with no professor (D134.7): the form asks first
                   if (d.quality === null || (d.prof === null && !d.ta)) {

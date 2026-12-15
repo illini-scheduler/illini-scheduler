@@ -23,6 +23,7 @@ history).
 
 ### Fixed
 
+- Deleting a posted review on My reviews now deletes it from the site, not only from this browser; you sign in first.
 - Posting a review the site already has for that course and term no longer says "Posted"; it says the earlier one is still there and how to replace it.
 - A review's title on the home page always opens its course page.
 - Opening a review's Details on the home page no longer turns the rotating reviews into a scroll bar.

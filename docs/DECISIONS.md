@@ -3439,3 +3439,7 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   pattern comes from the last four years of Course Explorer and can be wrong. The warning is under the button for as
   long as the course is planned there. The course page's menu has no pattern yet, so it doesn't warn.
 
+- **D169 Deleting a posted review on My reviews deletes it in the database.** The browser's copy holds no server id,
+  so `removePosted` (`web/components/ReviewForm.tsx`) reads GET /v1/me, finds the student's row by course and term,
+  and calls DELETE /v1/me/reviews/{id}; the browser's copy goes only after the server deleted it. Posting ends the
+  sign-in, so it usually signs in first and comes back with `?delete=` to finish, as `?post=` does for posting.

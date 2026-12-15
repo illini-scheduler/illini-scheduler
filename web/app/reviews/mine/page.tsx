@@ -24,12 +24,13 @@ export default function MyReviewsPage() {
         </Link>
       </div>
       <p className="mt-1 mb-3 max-w-prose">
-        The reviews you wrote in this browser. Edit or post one you haven&apos;t posted yet, or remove one from this browser. A posted review
-        can&apos;t be changed: to change one, delete it on{" "}
+        The reviews you wrote in this browser. Edit or post one you haven&apos;t posted yet. Deleting a posted review deletes it from the
+        site too (you sign in first). A posted review can&apos;t be changed: delete it and write it again. Every review you posted, from any
+        browser, is on{" "}
         <Link href="/your-data/" className="font-semibold text-action underline">
           Your data
-        </Link>{" "}
-        and write it again.
+        </Link>
+        .
       </p>
       <ReviewForm currentTerm={meta.current_term} mine />
     </div>

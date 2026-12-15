@@ -18,7 +18,7 @@ const SUPABASE_HOST = "gdohyixadwipbmeennlt.supabase.co";
  * typed is kept in `other`.
  */
 async function backend(page: Page, baseURL: string | undefined, reviews: unknown[] = [], google = true, grades: unknown[] = []) {
-  const b = { status: 201, posted: [] as Record<string, unknown>[], tokens: [] as (string | null)[], reports: [] as string[], other: [] as string[] };
+  const b = { status: 201, posted: [] as Record<string, unknown>[], tokens: [] as (string | null)[], reports: [] as string[], other: [] as string[], deleted: [] as string[] };
   const preflight = (route: Route) => route.request().method() === "OPTIONS" && route.fulfill({ status: 204, headers: CORS });
   await page.route("**/auth/v1/settings", async (route) => (await preflight(route)) || route.fulfill({ json: { external: { google } }, headers: CORS }));
   await page.route("**/auth/v1/authorize?*", (route) => {
@@ -36,6 +36,19 @@ async function backend(page: Page, baseURL: string | undefined, reviews: unknown
     if (await preflight(route)) return;
     b.reports.push(`${route.request().postDataJSON().reason} ${route.request().headers()["authorization"]}`);
     await route.fulfill({ json: { status: "reported" }, headers: CORS });
+  });
+  // the student's rows as GET /v1/me gives them: each review posted here, under an id the delete uses
+  await page.route("**/functions/v1/api/v1/me", async (route) =>
+    (await preflight(route)) ||
+    route.fulfill({
+      json: { email: "", reviewer: "r", reports: [], deletions: [], columns: { reviews: [], review_reports: [], review_deletions: [] }, reviews: b.posted.map((x, i) => ({ public_id: `00000000-0000-0000-0000-00000000000${i}`, subject: x.subject, number: x.number, term: x.term })).filter((x) => !b.deleted.includes(x.public_id)) },
+      headers: CORS,
+    }),
+  );
+  await page.route("**/functions/v1/api/v1/me/reviews/*", async (route) => {
+    if (await preflight(route)) return;
+    b.deleted.push(route.request().url().split("/").pop()!);
+    await route.fulfill({ json: { deleted: 1 }, headers: CORS });
   });
   await page.route("**/functions/v1/api/v1/me/saved", async (route) =>
     (await preflight(route)) || route.fulfill({ json: route.request().method() === "PUT" ? { updated_at: "2026-12-10T00:00:00Z" } : { data: null, updated_at: null }, headers: CORS }),
@@ -448,8 +461,11 @@ test("write a review of a course, post it, and keep it in this browser through a
   await expect(page.getByTestId("review-drafts").locator(":scope > ul > li")).toHaveCount(1);
   await expect(page.getByTestId("review-drafts")).toContainText("Start the MPs early.");
   await expect(page.getByRole("button", { name: "Post review" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Remove your review of CS 124, Spring 2026, from this browser" }).click();
+  // deleting a posted review deletes it in the database, not only in this browser (signing in first: posting ended the sign-in)
+  await page.getByRole("button", { name: "Delete your review of CS 124, Spring 2026, from the site" }).click();
+  await expect(page.getByRole("status")).toHaveText("Deleted your review of CS 124, Spring 2026 from the site.");
   await expect(page.getByTestId("review-drafts")).toContainText("None yet.");
+  expect(b.deleted).toEqual(["00000000-0000-0000-0000-000000000000"]);
   expect(b.posted).toHaveLength(1);
   expect(b.other).toEqual([]);
 });
