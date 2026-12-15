@@ -3445,3 +3445,8 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   Once a review is posted the browser keeps no copy of it (`readDrafts` drops old posted copies), so no page can show
   a review the database no longer has. Drafts never posted stay in the browser only, as before, shown under the posted
   ones once signed in.
+
+- **D170 The team's reviews from before 2026-12-15 04:02 UTC are deleted.** Every review then in the database (9
+  approved, ATMS 120 to STAT 107, Fall 2026) was the team's own, posted while the flow was built. The owner asked for
+  all of them to go. `20261215040000_delete_team_test_reviews.sql` deletes them by `created_at`, so a review posted
+  after the cutoff stays. There is no undo beyond Supabase's own backups.
