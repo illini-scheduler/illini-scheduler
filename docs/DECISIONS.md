@@ -3472,5 +3472,9 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D171.4 The old functions stay one release.** `my_rows`, `delete_my_rows`, the three-argument `report_review` and
   a `post_review` without `today` work as before, so the API deployed before the migration keeps working until the
   new one is. A later migration drops them.
-- **D171.5 Emailed deletion requests name review ids.** There is no single reviewer ID to send; Your data lists the
-  reviews' public ids and fills them into the email.
+- **D171.5 Emailed deletion requests name review keys.** There is no single reviewer ID to send; Your data lists each
+  review's own `reviewer` hash and fills them into the email. Not the public id: `course_reviews` shows it to everyone,
+  so it would let anyone ask for anyone's review to go.
+- **D171.6 Review ids are taken in one written form only.** A report's hash is made from the id in the URL, and
+  Postgres reads one uuid written several ways, so the routes take only the lower-case 8-4-4-4-12 form; otherwise one
+  student could report a review as three.

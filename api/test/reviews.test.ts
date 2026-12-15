@@ -353,6 +353,9 @@ describe("POST /v1/reviews/{id}/report", () => {
     const { cfg, report } = setup();
     expect((await report(ID, { reason: "I disagree" })).status).toBe(400);
     expect((await report("12", { reason: "Spam or fake" })).status).toBe(404);
+    // the same uuid spelled another way would make another reporter hash, so only the one written form is taken (#531)
+    for (const other of [ID.replace(/-/g, ""), `${ID.slice(0, 8)}${ID.slice(9, 13)}-${ID.slice(8, 9)}${ID.slice(13)}`, ID.toUpperCase()])
+      expect((await report(other, { reason: "Personal attack" })).status).toBe(404);
     expect(cfg.report).not.toHaveBeenCalled();
   });
 });

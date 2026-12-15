@@ -8,9 +8,9 @@ export function removalMailto(reviewId: string): string {
 }
 
 /**
- * A mailto: link asking for reviews to be deleted (Your data, #380): their public ids in the subject, so a maintainer
- * can delete each as in docs/BACKEND.md, Deleting for a student. Reviews have no shared reviewer ID since #531.
+ * A mailto: link asking for reviews to be deleted (Your data, #380): each review's own keyed hash in the subject, which
+ * only the signed-in student sees, so a maintainer can delete each as in docs/BACKEND.md, Deleting for a student.
  */
-export function deletionMailto(reviewIds: string[]): string {
-  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(reviewIds.length ? `Deletion request: reviews ${reviewIds.join(" ")}` : "Deletion request")}`;
+export function deletionMailto(reviewKeys: string[]): string {
+  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(reviewKeys.length ? `Deletion request: reviews ${reviewKeys.join(" ")}` : "Deletion request")}`;
 }

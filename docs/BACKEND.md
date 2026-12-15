@@ -378,18 +378,20 @@ npx supabase db stop
 ### Deleting for a student
 
 A student who can't sign in, or would rather not, asks at `illinischeduler@gmail.com` (#380). The Your data page
-(`/your-data/`) gives a signed-in student a link that fills in `Deletion request: reviews <ids>` as the subject (the
-reviews' public ids, shown on that page), and the privacy and terms pages say the same. The target is the one for
+(`/your-data/`) gives a signed-in student a link that fills in `Deletion request: reviews <keys>` as the subject (each
+review's own `reviewer` hash, shown only on that page), and the privacy and terms pages say the same. The target is the one for
 removal requests: every email answered within 2 days. Never copy a request, an ID or the sender's address into a
 public issue.
 
-**With review IDs** (uuids). They only come from signing in to Your data, so having them is enough to act on. Since
-#531 nothing ties a student's reviews together without their sign-in, so delete each one named. In the SQL editor, as
-the project's owner:
+**With review keys** (64 hex characters each). A key is a review's `reviewer`, which only comes from signing in to
+Your data, so having it is enough to act on. Never act on a review's public id alone: `course_reviews` shows it to
+everyone. Since #531 nothing ties a student's reviews together without their sign-in, so delete each one named. In the
+SQL editor, as the project's owner:
 
 ```sql
--- delete one review by its id; answers deleted, or not_found
-select public.decide_review('<uuid>', 'delete', 'Deletion request by email', '<your netid>');
+-- delete the review with this key; answers deleted, or not_found
+select public.decide_review((select public_id from private.reviews where reviewer = '<64 hex>'), 'delete',
+  'Deletion request by email', '<your netid>');
 ```
 
 `decide_review` with `delete` leaves a note in `private.review_deletions` (course, term and the review's hash, never

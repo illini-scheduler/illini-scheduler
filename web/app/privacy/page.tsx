@@ -141,7 +141,7 @@ export default function PrivacyPage() {
             <a className={LINK} href={`mailto:${CONTACT_EMAIL}`}>
               {CONTACT_EMAIL}
             </a>{" "}
-            with your review IDs (shown on Your data), or the course, term and what each review said, and a maintainer deletes them within 2 days (
+            with your review keys (shown on Your data), or the course, term and what each review said, and a maintainer deletes them within 2 days (
             <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/blob/main/docs/BACKEND.md#deleting-for-a-student`}>
               the steps
             </a>

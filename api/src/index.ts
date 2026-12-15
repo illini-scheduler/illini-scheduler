@@ -470,7 +470,7 @@ const ROUTES: Route[] = [
   },
   {
     method: "POST",
-    path: /^\/v1\/reviews\/([0-9a-f-]{36})\/report$/,
+    path: /^\/v1\/reviews\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/report$/,
     limited: true,
     access: "student",
     run: async ({ request, reviews, match }) => {
@@ -627,7 +627,7 @@ const ROUTES: Route[] = [
   },
   {
     method: "DELETE",
-    path: /^\/v1\/me\/reviews\/([0-9a-f-]{36})$/,
+    path: /^\/v1\/me\/reviews\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/,
     limited: true,
     access: "student",
     run: async ({ request, reviews, match }) => {
@@ -730,7 +730,7 @@ const ROUTES: Route[] = [
     // contributor's handle from CONTRIBUTORS as the moderator, never the address. The review's text and the reason are
     // never logged.
     method: "POST",
-    path: /^\/v1\/team\/reviews\/([0-9a-f-]{36})\/decision$/,
+    path: /^\/v1\/team\/reviews\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/decision$/,
     limited: true,
     access: "contributor",
     run: async ({ request, reviews, match }) => {
@@ -764,7 +764,7 @@ const ROUTES: Route[] = [
     // A maintainer's or owner's decision on a review's syllabus facts (#529, D162.3): public.decide_syllabus. The review
     // itself stays either way. Neither the facts nor the reason are logged.
     method: "POST",
-    path: /^\/v1\/team\/reviews\/([0-9a-f-]{36})\/facts$/,
+    path: /^\/v1\/team\/reviews\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/facts$/,
     limited: true,
     access: "contributor",
     run: async ({ request, reviews, match }) => {

@@ -140,6 +140,7 @@ export async function studentKeys(key: string, email: string, now = new Date()) 
   const e = email.trim().toLowerCase();
   return {
     review: (subject: string, number: string, term: string) => sign(`review:${e}|${subject}|${number}|${term}`),
+    // `id` in the one form the routes take (index.ts), so one student and review always give the same hash
     report: (id: string) => sign(`report:${e}|${id.toLowerCase()}`),
     owners: await Promise.all(Array.from({ length: SLOTS }, (_, i) => sign(`owner:${e}|${i}`))),
     today: await sign(`day:${e}|${now.toISOString().slice(0, 10)}`),

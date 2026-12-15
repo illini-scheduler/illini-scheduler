@@ -131,7 +131,7 @@ export default function TermsPage() {
             <Link className={LINK} href="/your-data/">
               Your data
             </Link>
-            . If you can&apos;t sign in, email the same address with your review IDs (shown on Your data) or the course, term and what each review
+            . If you can&apos;t sign in, email the same address with your review keys (shown on Your data) or the course, term and what each review
             said, and a maintainer deletes them within 2 days (
             <a target="_blank" rel="noopener noreferrer" className={LINK} href={`${repo}/blob/main/docs/BACKEND.md#deleting-for-a-student`}>
               the steps

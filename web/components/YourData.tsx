@@ -30,8 +30,11 @@ const BTN = "rounded border border-action bg-white px-3 py-1.5 font-semibold tex
 const DANGER = "rounded bg-action px-3 py-1.5 font-semibold text-white hover:bg-action-dark";
 
 /** A stored value as it is in the database: text as is, null as null, lists and objects as JSON. */
-/** The public ids of the student's reviews, for a deletion request by email (#380, #531). */
-const reviewIds = (data: MyData) => data.reviews.map((r) => String(r.public_id));
+/**
+ * Each review's own keyed hash (`reviewer`), for a deletion request by email (#380, #531). Only a signed-in student sees
+ * it, so it proves the request is theirs; the public id doesn't, since course_reviews shows it to everyone.
+ */
+const reviewKeys = (data: MyData) => data.reviews.map((r) => String(r.reviewer));
 const shown = (v: unknown) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : JSON.stringify(v));
 
 /** One row, every column in the table's order, as stored. */
@@ -280,18 +283,26 @@ function ServerData() {
               two of them share a value and none can be turned back into the address. Signing in with the same account is the only way to find them.
             </p>
             {data.reviews.length > 0 && (
-              <p className="mt-2 flex flex-wrap items-center gap-2">
-                Your review IDs:
-                <code className="rounded bg-panel px-1 font-mono text-xs break-all">{reviewIds(data).join(" ")}</code>
-                <CopyButton text={reviewIds(data).join(" ")} label="IDs" />
-              </p>
+              <>
+                <p className="mt-2 flex flex-wrap items-center gap-2">
+                  Your review keys:
+                  <code className="rounded bg-panel px-1 font-mono text-xs break-all">{reviewKeys(data).join(" ")}</code>
+                  <CopyButton text={reviewKeys(data).join(" ")} label="keys" />
+                </p>
+                <p className="mt-2 flex gap-2 rounded border border-down/40 bg-down/10 p-3 text-sm" role="note" data-testid="review-keys-warning">
+                  <Icon name="alert" className="mt-0.5 shrink-0" />
+                  <span>
+                    <strong>Don&apos;t show these to anyone else.</strong> Anyone with a review&apos;s key can ask for it to be deleted.
+                  </span>
+                </p>
+              </>
             )}
             <p className="mt-2 text-sm" data-testid="delete-for-you">
               Can&apos;t sign in any more, or would rather not? Email{" "}
-              <a className="font-semibold text-action underline" href={deletionMailto(reviewIds(data))}>
+              <a className="font-semibold text-action underline" href={deletionMailto(reviewKeys(data))}>
                 the project address
               </a>{" "}
-              with your review IDs and a maintainer deletes those reviews within 2 days. Keep a copy of the IDs now: without them, name the course, the
+              with your review keys and a maintainer deletes those reviews within 2 days. Keep a copy of the keys now: without them, name the course, the
               term and what each review said. Requests are never posted in public.
             </p>
           </div>

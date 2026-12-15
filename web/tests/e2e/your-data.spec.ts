@@ -124,12 +124,14 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await expect(page.getByTestId("account-panel")).toContainText(`Signed in as ${EMAIL}`);
   await account.click();
 
-  // no shared reviewer ID since #531: a deletion request by email names the reviews' public ids
-  await expect(page.getByTestId("review-ids")).toContainText(ID);
+  // a deletion request by email carries each review's own key (#531), never its public id, which everyone can see
+  await expect(page.getByTestId("review-ids")).toContainText(HASH);
+  await expect(page.getByTestId("review-keys-warning")).toContainText("Don't show these to anyone else.");
   await expect(page.getByTestId("delete-for-you").getByRole("link")).toHaveAttribute(
     "href",
-    `mailto:illinischeduler@gmail.com?subject=Deletion%20request%3A%20reviews%20${ID}`,
+    `mailto:illinischeduler@gmail.com?subject=Deletion%20request%3A%20reviews%20${HASH}`,
   );
+  expect(await page.getByTestId("delete-for-you").getByRole("link").getAttribute("href")).not.toContain(ID);
   await expect(page.getByTestId("personal-columns")).toHaveText("None of these is a name, an email address, a NetID or an IP address.");
   const review = page.getByTestId("my-review");
   await expect(review.getByRole("heading")).toHaveText("CS 124, Fall 2026");
