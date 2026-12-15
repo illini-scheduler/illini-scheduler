@@ -351,7 +351,7 @@ test("three steps: program, what you've taken in one tabbed box, what's left; th
   await box.getByRole("tab", { name: "Exam scores" }).click();
   await expect(box.getByRole("combobox", { name: "AP exam", exact: true })).toBeVisible();
   await expect(box.getByLabel("Course code")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Plan by term" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Plan by term" })).toHaveCount(0); // the plan lives on /plan/ only
   await expect(page.getByTestId("plan")).toHaveCount(0);
 
   // a finished requirement is one line, after the open ones in its section, with no course options
@@ -387,6 +387,8 @@ test("a second major gets its own checklist from the same course list, in the li
   const checklist = page.getByTestId("major2-checklist");
   await expect(checklist.getByRole("heading", { level: 3, name: /Computer Science/ })).toBeVisible();
   await expect(page.getByTestId("major2-progress")).toContainText("requirements done");
+  await expect(page.getByTestId("gened-checklist")).toHaveCount(1); // gen eds once, not at the end of each major
+  await expect(checklist.getByTestId("gened-checklist")).toHaveCount(0);
   await expect(page.getByTestId("step-1-summary")).toContainText("Second major - ");
   // the first major's checklist is still there, and a program can't be both majors
   await expect(page.getByTestId("degree-progress")).toBeVisible();
@@ -434,4 +436,14 @@ test("a major links its catalog page's Sample Sequence tab; a minor doesn't (D11
   await page.goto("./degree/?p=computer-science-bs&mn=history-minor");
   await expect(page.getByRole("link", { name: "Catalog page" })).toHaveCount(2); // the major's and the minor's
   await expect(page.getByTestId("sample-sequence-link")).toHaveCount(1); // the major's only
+});
+
+test("a course planned for a term it doesn't usually run in is warned about, and stays in the plan", async ({ page }) => {
+  await page.goto("./degree/?p=finance-data-science");
+  await page.getByLabel("Add MATH 227 to your four-year plan").first().selectOption({ label: "Fall 2027" }); // MATH 227 runs in spring only
+  const warning = page.getByTestId("offering-warning").first();
+  await expect(warning).toContainText("Usually runs in spring only, not in Fall 2027.");
+  await expect(page.getByLabel("MATH 227 is planned for Fall 2027: move it to another term").first()).toBeAttached();
+  await page.getByLabel("MATH 227 is planned for Fall 2027: move it to another term").first().selectOption({ label: "Spring 2028" });
+  await expect(page.getByTestId("offering-warning")).toHaveCount(0);
 });

@@ -14,7 +14,7 @@ type Card = StripReview & { prof: string | null };
 
 /**
  * The home page's student reviews (D161): approved reviews from the Reviews page, each with its class and the professor
- * who taught it, sliding from left to right in a loop. It stops while the pointer is on it; keyboard focus, the pause
+ * who taught it, sliding from left to right in a loop. It stops while the pointer is on it; keyboard focus and Details pause it while they last; the pause
  * button and a system asking for reduced motion stop it for good and turn it into a row that scrolls by hand. Nothing
  * shows until the reviews are read, and nothing at all when none can be.
  */
@@ -22,6 +22,7 @@ export default function ReviewStrip() {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [paused, setPaused] = useState(false);
   const [hover, setHover] = useState(false);
+  const [focused, setFocused] = useState(false);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPaused(true);
     let live = true;
@@ -47,9 +48,9 @@ export default function ReviewStrip() {
   }, []);
   if (!cards?.length) return null;
   const moving = !paused && cards.length > 2;
-  // the same card as the course and Reviews pages (#544); the moving copy is inert so it isn't read or tabbed to twice
+  // the same card as the course and Reviews pages (#544); the moving copy is hidden from screen readers, and stays clickable because the loop shows either copy
   const card = (r: Card, copy: boolean) => (
-    <li key={copy ? `${r.id}-copy` : r.id} className="flex w-80 shrink-0 pr-3" data-testid={copy ? undefined : "strip-review"} inert={copy || undefined}>
+    <li key={copy ? `${r.id}-copy` : r.id} className="flex w-80 shrink-0 pr-3" data-testid={copy ? undefined : "strip-review"}>
       <ReviewCard
         r={r}
         profName={r.prof}
@@ -91,11 +92,12 @@ export default function ReviewStrip() {
         className={`mt-2 ${moving ? "overflow-hidden" : "overflow-x-auto pb-2"}`}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
-        onFocus={() => setPaused(true)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
       >
         <ul
           className={`flex w-max ${moving ? "animate-[strip-right_linear_infinite]" : ""}`}
-          style={moving ? { animationDuration: `${cards.length * SECONDS_PER_CARD}s`, animationPlayState: hover ? "paused" : "running" } : undefined}
+          style={moving ? { animationDuration: `${cards.length * SECONDS_PER_CARD}s`, animationPlayState: hover || focused ? "paused" : "running" } : undefined}
         >
           {cards.map((r) => card(r, false))}
           {moving && (

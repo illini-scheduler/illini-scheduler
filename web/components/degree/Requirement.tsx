@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { alsoCounts, type Degree, type DegreeCourse, type GroupResult, needText, options, rankCourse, type Ranked, rankTeachers } from "@/lib/degree";
 import { courseHref, fmtGpa, fmtInt, termLabel } from "@/lib/format";
 import { type MyState, STATUS_LABEL } from "@/lib/mycourses";
@@ -8,7 +8,7 @@ import { COURSE_DRAG, type FinishAt, planTerms } from "@/lib/plan";
 import type { ScorePriors } from "@/lib/score";
 import { useWeights } from "@/lib/weights";
 import AddToCart from "../AddToCart";
-import { PlanPicker } from "../AddToPlan";
+import { OfferingPatterns, PlanPicker } from "../AddToPlan";
 import { PrereqLine } from "../Prereq";
 import ScoreBreakdown from "../course/ScoreBreakdown";
 import { Badge } from "../ui/Badge";
@@ -217,6 +217,7 @@ function OptionRow({
 }) {
   const [s, n] = x.code.split(" ");
   const c = x.course;
+  const patterns = useContext(OfferingPatterns);
   const marks = alsoCounts(x.code, r.group, results, deg);
   const unclear = marks.filter((m) => m.verdict.allow === "unclear");
   const no = marks.filter((m) => m.verdict.allow === false);
@@ -327,7 +328,7 @@ function OptionRow({
       action={
         <span className="flex flex-col items-start gap-1">
           {c.nx ? <AddToCart subject={s} number={n} small /> : null}
-          <PlanPicker code={x.code} plan={st.plan} nextTerm={nextTerm} done={taken.has(x.code)} onPlace={(plan) => update({ ...st, plan })} compact />
+          <PlanPicker code={x.code} plan={st.plan} nextTerm={nextTerm} done={taken.has(x.code)} onPlace={(plan) => update({ ...st, plan })} pattern={patterns.get(x.code)} compact />
         </span>
       }
     />

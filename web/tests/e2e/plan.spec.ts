@@ -12,8 +12,7 @@ async function addTo(page: Page, name: string, code: string) {
 }
 
 test("plan the terms to graduation: hours per term, when each requirement is finished, and the share link", async ({ page, browser, baseURL }) => {
-  await page.goto("./degree/?p=finance-data-science&m=MATH220~c");
-  await page.getByRole("button", { name: "Plan by term" }).click(); // closed until there's a plan (#243)
+  await page.goto("./plan/?p=finance-data-science&m=MATH220~c");
   const plan = page.getByTestId("plan");
   await expect(plan.getByTestId("plan-term")).toHaveCount(0); // nothing until a graduation term is chosen
   await plan.getByLabel("Expected graduation").selectOption({ label: "Spring 2029" });
@@ -27,10 +26,15 @@ test("plan the terms to graduation: hours per term, when each requirement is fin
   await expect(term(page, "Spring 2028").getByTestId("term-hours")).toHaveText("3+ hours"); // 3 to 4 credit hours
   await expect(term(page, "Spring 2029").getByTestId("term-hours")).toHaveText("No courses yet");
 
-  await expect(req(page, "linear-algebra").getByTestId("finish-term")).toHaveText("Finished in Fall 2027 in your plan");
-  await expect(req(page, "social-impact").getByTestId("finish-term")).toHaveText("Finished in Fall 2028 in your plan");
-  await expect(req(page, "capstone").getByTestId("finish-term")).toHaveText("Not finished in your plan");
-  await expect(req(page, "calculus").getByTestId("finish-term")).toHaveCount(0); // already met by My courses
+  // the degree checklist (the same state) says when each requirement is finished
+  const check = await browser.newPage();
+  await check.goto(new URL(page.url().replace(/^.*?\/plan\//, "degree/"), baseURL).toString());
+  await expect(req(check, "linear-algebra").getByTestId("finish-term")).toHaveText("Finished in Fall 2027 in your plan");
+  await expect(req(check, "social-impact").getByTestId("finish-term")).toHaveText("Finished in Fall 2028 in your plan");
+  await expect(req(check, "capstone").getByTestId("finish-term")).toHaveText("Not finished in your plan");
+  await expect(req(check, "calculus").getByTestId("finish-term")).toHaveCount(0); // already met by My courses
+  await expect(check.getByRole("button", { name: "Plan by term" })).toHaveCount(0);
+  await check.close();
 
   // a course can't be planned twice, or planned when it's already done
   await addTo(page, "Spring 2029", "MATH 257");
@@ -42,14 +46,12 @@ test("plan the terms to graduation: hours per term, when each requirement is fin
   await expect(page).toHaveURL(/g=2029-sp/);
   await expect(page).toHaveURL(/pl=2027-fa\.MATH257_2028-sp\.IS467_2028-fa\.IS477/);
   const other = await browser.newPage();
-  await other.goto(new URL(page.url().replace(/^.*?\/degree\//, "degree/"), baseURL).toString());
+  await other.goto(new URL(page.url().replace(/^.*?\/plan\//, "plan/"), baseURL).toString());
   await expect(other.getByTestId("plan-term")).toHaveCount(5);
-  await expect(other.locator('[data-group="social-impact"]').first().getByTestId("finish-term")).toHaveText("Finished in Fall 2028 in your plan");
   await other.close();
 
   // remove a course; summers add their terms
   await term(page, "Fall 2028").getByRole("button", { name: "Remove IS 477 from Fall 2028" }).click();
-  await expect(req(page, "social-impact").getByTestId("finish-term")).toHaveText("Not finished in your plan");
   await plan.getByLabel("Summer terms").check();
   await expect(plan.getByTestId("plan-term")).toHaveCount(7);
   await page.reload();
@@ -59,7 +61,7 @@ test("plan the terms to graduation: hours per term, when each requirement is fin
 
 test("375px: the plan doesn't scroll sideways", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto("./degree/?p=finance-data-science&g=2029-sp&pl=2027-fa.MATH257.CS277_2028-sp.IS467");
+  await page.goto("./plan/?p=finance-data-science&g=2029-sp&pl=2027-fa.MATH257.CS277_2028-sp.IS467");
   await expect(page.getByTestId("plan-term")).toHaveCount(5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

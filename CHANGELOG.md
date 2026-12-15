@@ -10,6 +10,22 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- Add to plan on the degree checklist warns when a course doesn't usually run in the term you pick; you can still add it.
+- The four-year plan page lists what you've taken and lets you add it there; it is the same list as the degree checklist.
+
+### Changed
+
+- Degree checklist: general education requirements are listed once, after your majors and minors, instead of at the end of each major.
+- Degree checklist: the "Plan by term" box is gone; the four-year plan page has the plan.
+- Review cards show the top three tags on one line, so cards line up.
+
+### Fixed
+
+- A review's title on the home page always opens its course page.
+- Opening a review's Details on the home page no longer turns the rotating reviews into a scroll bar.
+
 ## [0.31.0] - 2026-12-14
 
 ### Changed
