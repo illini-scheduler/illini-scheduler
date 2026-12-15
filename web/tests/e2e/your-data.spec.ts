@@ -232,7 +232,22 @@ test("the sign-in page won't send you to another site", async ({ page }) => {
   await page.goto("./sign-in/?next=https%3A%2F%2Fevil.test%2F");
   await page.getByTestId("notice-agree").click();
   await page.getByTestId("sign-in").getByRole("button", { name: "Sign in with Google" }).click();
-  await expect(page).toHaveURL(/\/sign-in\/$/);
+  // the bad address is dropped, so it's as if the page was opened on its own: home, signed in
+  await expect(page).toHaveURL(/\/illini-scheduler\/$|:\d+\/$/);
+  await expect(page.getByTestId("account-button")).toHaveText("netid2");
+});
+
+test("signing in from the sign-in page itself lands on the home page, signed in (#532)", async ({ page }) => {
+  await backend(page);
+  await page.goto("./geneds/");
+  await page.goto("./sign-in/");
+  await page.getByTestId("notice-agree").click();
+  await page.getByTestId("sign-in").getByRole("button", { name: "Sign in with Google" }).click();
+  await expect(page).toHaveURL(/\/illini-scheduler\/$|:\d+\/$/);
+  await expect(page.getByTestId("account-button")).toHaveText("netid2");
+  // Back goes to the sign-in page as it was opened, which now says you're signed in, not to the provider's return
+  await page.goBack();
+  await expect(page.getByTestId("signed-in")).toContainText(`Signed in as ${EMAIL}`);
 });
 
 test("an expired sign-in isn't shown as signed in", async ({ page }) => {

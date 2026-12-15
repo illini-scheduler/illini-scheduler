@@ -16,7 +16,7 @@ const BTN = "inline-flex min-h-11 items-center gap-2 rounded bg-action px-4 font
  * - `?next=` a full address on this site (Post review, Report, Your data when more than one provider is on): the
  *   provider sends the student straight back there, and that page takes the sign-in as before.
  * - `?back=` a path (the header's Sign in): the provider sends them back here, this page keeps the sign-in for the tab
- *   and returns to that path.
+ *   and returns to that path. With neither, it goes to the home page (#532).
  * Signed in already, it says so, with Your data and Sign out.
  */
 export default function SignIn() {
@@ -37,10 +37,11 @@ export default function SignIn() {
     setNext(n && !n.startsWith("/") ? n : null);
     setBack(b && b.startsWith("/") ? b : null);
     setAgreed(noticeHidden());
-    // back from the provider, after the header's Sign in: keep it for the tab and go back where the student was
+    // back from the provider: keep it for the tab and go back where the student was, or home when they opened this
+    // page itself; replace, so Back doesn't land on the sign-in page again (#532)
     const got = takeSignIn(window.location, window.history);
     if (got && "error" in got) setMsg(`Signing in didn't work: ${got.error}.`);
-    if (got && "token" in got && saveSession(got.token) && b?.startsWith("/")) router.replace(b);
+    if (got && "token" in got && saveSession(got.token)) router.replace(b?.startsWith("/") ? b : "/");
     signInProviders().then(setProviders);
   }, [router]);
 
