@@ -133,8 +133,12 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   );
   expect(await page.getByTestId("delete-for-you").getByRole("link").getAttribute("href")).not.toContain(ID);
   await expect(page.getByTestId("personal-columns")).toHaveText("None of these is a name, an email address, a NetID or an IP address.");
+  // one row per review (#533); Show opens the row as stored beside what everyone sees
   const review = page.getByTestId("my-review");
-  await expect(review.getByRole("heading")).toHaveText("CS 124, Fall 2026");
+  await expect(review.getByRole("rowheader")).toHaveText("CS 124");
+  await expect(review).toContainText("Fall 2026");
+  await expect(review.getByTestId("stored-row")).toHaveCount(0);
+  await review.getByRole("button", { name: /^Show/ }).click();
   await expect(review.getByTestId("stored-row")).toContainText(HASH);
   await expect(review.getByTestId("stored-row")).toContainText("Start the MPs early.");
   await expect(review.getByTestId("public-row")).not.toContainText(HASH);
