@@ -38,6 +38,7 @@ import {
   beginSignIn,
   googleSignInOn,
   forgetPublicReviews,
+  REVIEWS_CHANGED,
   parseCode,
   postReview,
   takeSignIn,
@@ -57,7 +58,7 @@ import {
   type ReviewDraft,
   type Textbook,
 } from "@/lib/reviews";
-import { clearSession, deleteMyReview, loadMyData, readSession, saveSession } from "@/lib/session";
+import { clearSession, readSession, saveSession } from "@/lib/session";
 import type { Course, SearchIndex } from "@/lib/types";
 
 const DIFFICULTY = ["Very easy", "Easy", "Average", "Hard", "Very hard"];
@@ -302,12 +303,10 @@ export default function ReviewForm({
     if (back && "error" in back) setMsg(`Signing in didn't work: ${back.error}. Your review is saved under Your reviews.`);
     // keep the sign-in for this tab, so the header shows it and the next post doesn't ask again (#379)
     if (back && "token" in back) saveSession(back.token);
-    const d = want ? list.find((x) => draftKey(x) === want && !x.posted) : undefined;
-    if (back && "token" in back && d) void send(d, list, back.token);
-    // or delete the posted review named in ?delete=: the sign-in ends after each post, so a delete usually signs in first
-    const del = new URLSearchParams(window.location.search).get("delete");
-    const dd = del ? list.find((x) => draftKey(x) === del && x.posted) : undefined;
-    if (back && "token" in back && dd) void removePosted(dd, list, back.token);
+    const d = want ? list.find((x) => draftKey(x) === want) : undefined;
+    // the token may already be taken and kept by My reviews' sign-in, which reads the address first
+    const token = back && "token" in back ? back.token : readSession()?.token;
+    if (d && token) void send(d, list, token);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const course = useCourse(form.code);
@@ -326,39 +325,8 @@ export default function ReviewForm({
     set({ platforms: form.platforms.includes(p) ? form.platforms.filter((x) => x !== p) : platformsPicked < MAX_PLATFORMS ? [...form.platforms, p] : form.platforms });
 
   /**
-   * Deletes a posted review from the database (DELETE /v1/me/reviews/{id}), then from this browser. The browser's copy
-   * holds no server id, so it finds the student's row by course and term in GET /v1/me. Without a sign-in it goes to
-   * sign in first; the browser's copy stays until the server has deleted it, so the two never disagree.
-   */
-  const removePosted = async (d: ReviewDraft, list: ReviewDraft[], given?: string) => {
-    const what = `${d.s} ${d.n}, ${termLabel(d.term)}`;
-    setMsg(null);
-    setSaved(null);
-    const token = given ?? readSession()?.token;
-    const q = new URLSearchParams(window.location.search);
-    if (!token) {
-      q.set("delete", draftKey(d));
-      const r = await beginSignIn(`${window.location.origin}${window.location.pathname}?${q}`);
-      if (r === "off") setMsg(`Deleting a posted review needs sign-in, which isn't set up yet. Your review of ${what} is still on the site.`);
-      if (r === "failed") setMsg(`The sign-in server couldn't be reached, so your review of ${what} is still on the site. Try again later.`);
-      return;
-    }
-    q.delete("delete");
-    window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q}` : ""}`);
-    const mine = await loadMyData(token);
-    if (!mine.ok) return setMsg(mine.signIn ? `Sign in again to delete your review of ${what}; it is still on the site.` : `Couldn't delete your review of ${what}, so it is still on the site: ${mine.message}`);
-    const rows = mine.value.reviews.filter((x) => x.subject === d.s && String(x.number) === d.n && x.term === d.term);
-    for (const x of rows) {
-      const del = await deleteMyReview(token, String(x.public_id));
-      if (!del.ok) return setMsg(`Couldn't delete your review of ${what}, so it is still on the site: ${del.message}`);
-    }
-    forgetPublicReviews(); // the next page reads the reviews again, without this one
-    setDrafts(deleteDraft(list, draftKey(d)));
-    setSaved(rows.length ? `Deleted your review of ${what} from the site.` : `Removed ${what} from this browser; the site had no review of it from this account.`);
-  };
-
-  /**
-   * Posts a complete review and keeps it here, marked posted, or unposted with why. It uses the sign-in this tab already
+   * Posts a complete review: once the database has it, the draft goes from this browser (My reviews reads it from the
+   * database); otherwise the draft stays, with why. It uses the sign-in this tab already
    * has (#379); without one it's saved and the student goes to sign in, coming back to post it.
    */
   const send = async (d: ReviewDraft, list: ReviewDraft[], given?: string) => {
@@ -388,12 +356,13 @@ export default function ReviewForm({
     if (r.ok && r.duplicate) {
       // the server keeps the earlier review: this one isn't on the site, so it must not say "Posted"
       setDrafts(saveDraft(list, d));
-      return setMsg(`Your earlier review of ${what} is still on the site, so this one wasn't added. To replace it, delete the earlier one on Your data, then post this again from Your reviews.`);
+      return setMsg(`Your earlier review of ${what} is still on the site, so this one wasn't added. To replace it, delete the earlier one on My reviews, then post this again.`);
     }
     if (r.ok) {
       forgetPublicReviews(); // the course page opened next reads the list again, with this review in it
-      setDrafts(saveDraft(list, { ...d, posted: new Date().toISOString().slice(0, 10) }));
-      setSaved(`Posted your review of ${what}. It shows on the course page and here.`);
+      setDrafts(deleteDraft(list, draftKey(d)));
+      window.dispatchEvent(new Event(REVIEWS_CHANGED));
+      setSaved(`Posted your review of ${what}. It shows on the course page and on My reviews.`);
       return;
     }
     setDrafts(saveDraft(list, d));
@@ -441,7 +410,6 @@ export default function ReviewForm({
     if (gaps.length) return setMsg(`Add ${gaps.join(", ")}.`);
     const contact = reviewContactProblem({ ...d, final_other: d.finalOther });
     if (contact) return setMsg(contact);
-    if (drafts.some((x) => x.posted && draftKey(x) === draftKey(d))) return setMsg(`You already posted a review of ${d.s} ${d.n} for ${termLabel(d.term)}. Pick another term.`);
     await send(d, drafts);
     setForm(EMPTY);
   };
@@ -914,12 +882,12 @@ export default function ReviewForm({
       )}
 
       <section aria-labelledby={`${id}-drafts`} data-testid="review-drafts">
-        <h2 id={`${id}-drafts`} className={mine ? "sr-only" : "font-display text-xl font-bold text-heading"}>
-          Your reviews
+        <h2 id={`${id}-drafts`} className="font-display text-xl font-bold text-heading">
+          {mine ? "Not posted yet" : "Your drafts"}
         </h2>
         {!drafts.length ? (
           <p className="mt-2 text-muted">
-            None yet. A review you post shows here, in this browser only.
+            None yet. A review you save without posting stays here, in this browser only; posted ones are on My reviews.
             {mine && (
               <>
                 {" "}
@@ -936,7 +904,7 @@ export default function ReviewForm({
                 key={draftKey(d)}
                 d={d}
                 onEdit={() => edit(d)}
-                onDelete={() => (d.posted ? void removePosted(d, drafts) : setDrafts(deleteDraft(drafts, draftKey(d))))}
+                onDelete={() => setDrafts(deleteDraft(drafts, draftKey(d)))}
                 onPost={() => {
                   // saved before quality was asked (#426), or with no professor (D134.7): the form asks first
                   if (d.quality === null || (d.prof === null && !d.ta)) {

@@ -473,6 +473,13 @@ const complete = (d: ReviewDraft) => {
 /** One draft per course and term, like the posted reviews will be (#132). */
 export const draftKey = (d: Pick<ReviewDraft, "s" | "n" | "term">) => `${d.s} ${d.n}|${d.term}`;
 
+/** Fired on window after a review is posted, so My reviews reads its rows from the database again. */
+export const REVIEWS_CHANGED = "illini-scheduler:reviews-changed";
+
+/**
+ * The drafts in this browser, never posted ones: once posted, a review is the database's (My reviews reads it from
+ * there, D169). Copies kept by older versions after posting are dropped here.
+ */
 export function readDrafts(): ReviewDraft[] {
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? "[]");
@@ -482,7 +489,10 @@ export function readDrafts(): ReviewDraft[] {
     const filled = parsed.map((d: unknown) =>
       d && typeof d === "object" ? { prof: null, profName: null, quality: null, grade: null, courseTags: [], finalFormat: null, platforms: [], textbook: null, ...d } : d,
     );
-    return filled.filter(valid).slice(0, MAX_DRAFTS);
+    const drafts = filled.filter(valid).slice(0, MAX_DRAFTS) as ReviewDraft[];
+    const open = drafts.filter((d) => !d.posted);
+    if (open.length !== drafts.length) writeDrafts(open);
+    return open;
   } catch {
     return [];
   }

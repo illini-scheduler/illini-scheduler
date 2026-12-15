@@ -71,6 +71,13 @@ test("a card's tags are one line you can drag sideways with the mouse, and the c
   const box = (await row1.boundingBox())!;
   expect(await row1.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   expect(await row1.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(40); // one line
+  // the chips sit in the middle of the row: as much room under them as above (it sat on the row's top before)
+  const gap = await row1.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const c = el.querySelector("li")!.getBoundingClientRect();
+    return { above: c.top - r.top, below: r.bottom - c.bottom };
+  });
+  expect(Math.abs(gap.above - gap.below)).toBeLessThanOrEqual(1);
   await page.mouse.move(box.x + box.width - 20, box.y + 12);
   await page.mouse.down();
   await page.mouse.move(box.x + 20, box.y + 12, { steps: 8 });
