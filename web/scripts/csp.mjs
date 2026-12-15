@@ -72,6 +72,8 @@ export function problems(html) {
 function pages(dir) {
   return readdirSync(dir).flatMap((f) => {
     const p = path.join(dir, f);
+    // Google Search Console's verification file (web/public/google*.html) must stay byte for byte as Google gave it
+    if (/^google[0-9a-f]+\.html$/.test(f)) return [];
     return statSync(p).isDirectory() ? pages(p) : p.endsWith(".html") ? [p] : [];
   });
 }
