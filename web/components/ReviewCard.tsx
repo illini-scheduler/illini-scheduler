@@ -3,12 +3,36 @@
 // page and My reviews. In order: the class and term, the professor, tags, the three bars (a hyphen for one not given),
 // the take again, major and attendance line, a rule, the comment, then Details and the page's own links on one row.
 import Link from "next/link";
+import { useRef } from "react";
 import ReviewDetails, { type DetailsReview } from "./ReviewDetails";
 import { ReviewBars, ReviewSummary, TagChips } from "./ReviewFilters";
 import { reviewHeading, sortCourseTags, sortTags } from "@/lib/reviews";
 
-/** Tags on a card; the Details view shows all of them. */
-const CARD_TAGS = 3;
+/** Every tag on one line, so cards line up. Drag it sideways with the mouse (touch scrolls it natively). */
+function TagRow({ course, prof }: { course: string[]; prof: string[] }) {
+  const row = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; left: number } | null>(null);
+  return (
+    <div
+      ref={row}
+      data-testid="tag-row"
+      className="flex h-8 cursor-grab touch-pan-x gap-1 overflow-x-auto pb-1 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      onPointerDown={(e) => {
+        if (e.pointerType !== "mouse" || e.button !== 0 || !row.current) return;
+        drag.current = { x: e.clientX, left: row.current.scrollLeft };
+        row.current.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (drag.current && row.current) row.current.scrollLeft = drag.current.left - (e.clientX - drag.current.x);
+      }}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+    >
+      <TagChips tags={course} label="The course" nowrap />
+      <TagChips tags={prof} label="The professor" nowrap />
+    </div>
+  );
+}
 
 export default function ReviewCard({
   r,
@@ -39,8 +63,6 @@ export default function ReviewCard({
   /** cut the comment to 4 lines, for the home page's strip; Details has all of it */
   clamp?: boolean;
 }) {
-  const courseTags = sortCourseTags(r.course_tags ?? []).slice(0, CARD_TAGS);
-  const profTags = sortTags(r.tags).slice(0, CARD_TAGS - courseTags.length);
   return (
     <article className={`flex flex-col gap-2 rounded-lg border border-line bg-white p-4 ${className}`} data-testid={testId}>
       <header className="flex items-start justify-between gap-2">
@@ -58,11 +80,7 @@ export default function ReviewCard({
         </div>
         {top}
       </header>
-      {/* the top 3 tags on one fixed-height row so cards line up; Details lists them all */}
-      <div className="flex h-7 gap-1 overflow-hidden">
-        <TagChips tags={courseTags} label="The course" nowrap />
-        <TagChips tags={profTags} label="The professor" nowrap />
-      </div>
+      <TagRow course={sortCourseTags(r.course_tags ?? [])} prof={sortTags(r.tags)} />
       <ReviewBars r={r} />
       <ReviewSummary r={r} />
       {r.comment && <p className={`border-t border-line pt-2 text-sm whitespace-pre-line ${clamp ? "line-clamp-4" : ""}`}>{r.comment}</p>}

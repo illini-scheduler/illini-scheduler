@@ -54,3 +54,30 @@ test("no reviews, no strip", async ({ page }) => {
   await expect(page.getByTestId("home-top-geneds")).toBeVisible();
   await expect(page.getByTestId("home-reviews")).toHaveCount(0);
 });
+
+test("a card's tags are one line you can drag sideways with the mouse, and the card's link still works", async ({ page }) => {
+  const tags = ["Clear lectures", "Fair grading", "Good feedback", "Engaging", "Organized", "Responds quickly", "Weekly homework", "Disorganized"];
+  await page.route("**/rest/v1/course_reviews*", (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fulfill({ status: 204, headers: CORS })
+      : route.fulfill({ json: [{ ...row(1, "CS", "124", null), tags }, row(2, "STAT", "107", null), row(3, "MATH", "231", null)], headers: CORS }),
+  );
+  await page.goto("./");
+  const strip = page.getByTestId("home-reviews");
+  await strip.getByRole("button", { name: "Pause" }).click();
+  const card = strip.getByTestId("strip-review").filter({ hasText: "CS 124" }).first();
+  const row1 = card.getByTestId("tag-row");
+  await expect(card.getByText("Disorganized").first()).toBeAttached(); // every tag is there, not the first three
+  const box = (await row1.boundingBox())!;
+  expect(await row1.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await row1.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(40); // one line
+  await page.mouse.move(box.x + box.width - 20, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20, box.y + 12, { steps: 8 });
+  await page.mouse.up();
+  expect(await row1.evaluate((el) => el.scrollLeft)).toBeGreaterThan(40);
+  // a card with no tags keeps the same row, so the cards line up
+  const other = strip.getByTestId("strip-review").filter({ hasText: "STAT 107" }).first().getByTestId("tag-row");
+  expect((await other.boundingBox())!.height).toBeCloseTo(box.height, 0);
+  await expect(card.getByRole("link", { name: "CS 124, Spring 2026" })).toHaveAttribute("href", /\/course\/CS\/124\/$/);
+});

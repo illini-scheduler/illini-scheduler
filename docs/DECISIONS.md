@@ -3427,8 +3427,9 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   the original was on screen. Neither copy is inert now (the copy is hidden from screen readers). Keyboard focus and
   an open Details view pause the strip while they last; they no longer turn it into a scrolling row for good, only
   the pause button and reduced motion do.
-- **D167.1 A card shows 3 tags.** The course's tags first, then the professor's, on one row of fixed height so cards line
-  up. Details lists all of them.
+- **D167.1 A card shows every tag on one row you can drag.** The course's tags first, then the professor's, on one
+  row of fixed height so cards line up (an empty row for a card with none). The mouse drags it sideways with a grab
+  cursor; touch scrolls it. This replaces a first cut that showed only 3 tags.
 - **D168 "Plan by term" is off the degree checklist.** `/plan/` is the one place for the plan (D160). The checklist keeps
   the Add to plan menus and says when each requirement is finished.
 - **D168.1 General education is one section.** `GenedSection` lists the gen-ed groups once after every major and

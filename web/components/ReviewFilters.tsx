@@ -104,7 +104,7 @@ export function TagChips({ tags, label, testId, nowrap = false }: { tags: string
   return (
     <ul className={nowrap ? "contents" : "flex flex-wrap gap-1"} aria-label={label} data-testid={testId}>
       {tags.map((t) => (
-        <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${nowrap ? "whitespace-nowrap" : ""} ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
+        <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${nowrap ? "shrink-0 whitespace-nowrap" : ""} ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
           {t}
         </li>
       ))}
