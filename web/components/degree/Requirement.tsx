@@ -4,7 +4,7 @@ import { useContext, useMemo, useState } from "react";
 import { alsoCounts, type Degree, type DegreeCourse, type GroupResult, needText, options, rankCourse, type Ranked, rankTeachers } from "@/lib/degree";
 import { courseHref, fmtGpa, fmtInt, termLabel } from "@/lib/format";
 import { type MyState, STATUS_LABEL } from "@/lib/mycourses";
-import { COURSE_DRAG, type FinishAt, planTerms } from "@/lib/plan";
+import type { FinishAt } from "@/lib/plan";
 import type { ScorePriors } from "@/lib/score";
 import { useWeights } from "@/lib/weights";
 import AddToCart from "../AddToCart";
@@ -43,7 +43,6 @@ export function Requirement({
 }) {
   const g = r.group;
   // course options can be dragged into the four-year plan once it has terms (#115)
-  const plannable = planTerms(st.plan, meta.next_term).length > 0;
   const tick = tickPrefix + g.id;
   const finished = isFinished(r);
   const [showAll, setShowAll] = useState(false);
@@ -155,7 +154,7 @@ export function Requirement({
                 />
                 <ul role="rowgroup">
                   {shown.map((x) => (
-                    <OptionRow key={x.code} x={x} r={r} results={results} deg={deg} taken={taken} nextTerm={meta.next_term} plannable={plannable} priors={meta.score_priors} weights={weights} st={st} update={update} />
+                    <OptionRow key={x.code} x={x} r={r} results={results} deg={deg} taken={taken} nextTerm={meta.next_term} priors={meta.score_priors} weights={weights} st={st} update={update} />
                   ))}
                 </ul>
               </div>
@@ -197,7 +196,6 @@ function OptionRow({
   deg,
   taken,
   nextTerm,
-  plannable,
   priors,
   weights,
   st,
@@ -209,7 +207,6 @@ function OptionRow({
   deg: Degree;
   taken: Set<string>;
   nextTerm: string;
-  plannable: boolean;
   priors: ScorePriors | null;
   weights: ReturnType<typeof useWeights>;
   st: MyState;
@@ -238,15 +235,6 @@ function OptionRow({
       cols={COLS}
       table
       data-code={x.code}
-      {...(plannable && {
-        draggable: true,
-        style: { cursor: "grab" },
-        onDragStart: (e: React.DragEvent) => {
-          e.dataTransfer.setData(COURSE_DRAG, x.code);
-          e.dataTransfer.setData("text/plain", x.code);
-          e.dataTransfer.effectAllowed = "copyMove";
-        },
-      })}
       note={
         unclear.length || no.length || c.pre?.trim() ? (
           <span className="block space-y-0.5">
