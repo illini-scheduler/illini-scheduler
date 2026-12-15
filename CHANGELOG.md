@@ -19,7 +19,7 @@ history).
 
 - Degree checklist: general education requirements are listed once, after your majors and minors, instead of at the end of each major.
 - Degree checklist: the "Plan by term" box is gone; the four-year plan page has the plan.
-- Review cards show the top three tags on one line, so cards line up.
+- Review cards show all their tags on one line you can drag sideways with the mouse, so cards line up.
 
 ### Fixed
 
