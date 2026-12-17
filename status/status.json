@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-17T13:00:16Z",
+  "updated_at": "2026-12-17T17:49:23Z",
   "banner": null,
   "components": [
     {
@@ -38,6 +38,11 @@
       "auto": "deploys-failing",
       "quiet": true,
       "updates": [
+        {
+          "at": "2026-12-17T17:49:23Z",
+          "status": "identified",
+          "text": "We found the cause. Course Explorer changed who teaches CS 124 in Spring 2027, and the checks that run before each deploy expected the old professor. The site still works and shows its last version. A fix for the checks is ready."
+        },
         {
           "at": "2026-12-17T13:00:16Z",
           "status": "investigating",
