@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-17T17:49:23Z",
+  "updated_at": "2026-12-17T18:04:30Z",
   "banner": null,
   "components": [
     {
@@ -34,10 +34,15 @@
         "site"
       ],
       "started_at": "2026-12-17T13:00:16Z",
-      "resolved_at": null,
+      "resolved_at": "2026-12-17T18:04:30Z",
       "auto": "deploys-failing",
       "quiet": true,
       "updates": [
+        {
+          "at": "2026-12-17T18:04:30Z",
+          "status": "resolved",
+          "text": "Site updates are back. The site deployed at 12:04pm Central with the newest course data and changes."
+        },
         {
           "at": "2026-12-17T17:49:23Z",
           "status": "identified",
@@ -49,7 +54,7 @@
           "text": "The last deploy stopped at its checks, so the site keeps its previous version, which still works. Changes and new data wait until a deploy passes."
         }
       ],
-      "report": null
+      "report": "The site kept working the whole time, but it stopped updating. Three deploys on December 16 and three on December 17 stopped at the checks that run before each deploy, so the site showed its December 17 1:58am Central version for about 10 hours. Course Explorer changed CS 124 for Spring 2027 to list Geoffrey Challen instead of Colleen Lewis, and 16 checks for the reviews pages assumed she taught it. The course data was correct. The checks now use a fixed list of CS 124 professors (pull request 568), so a change in who teaches the class can no longer stop a deploy. The next deploy passed every check at 12:04pm Central."
     },
     {
       "id": "2026-12-16-deploys-failing",
