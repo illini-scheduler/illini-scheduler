@@ -1,8 +1,12 @@
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
+import { pinCS124, pinned } from "./cs124";
 
 // The Reviews page (#128, D84): find reviews (class, then professor, then their reviews) or write one. Posting signs the
 // student in with Google (Supabase Auth) and sends the review to POST /v1/reviews with that sign-in (#132, D100); reviews
 // are read back from Supabase's course_reviews view. These tests answer all of it from a stub backend, never the real one.
+
+// CS 124 keeps the same two professors whatever the nightly data says (cs124.ts)
+test.beforeEach(({ page }) => pinCS124(page));
 
 /** A request that could carry what the student typed: one with a body (not GET or HEAD; Next.js prefetches links with
  * HEAD), or any request to another site. */
@@ -124,7 +128,7 @@ test("find reviews: search a class, see all its reviews, pick a professor, see t
   await backend(page, baseURL);
   await page.route("**/data/course/CS/124.json", async (route) => {
     const res = await route.fetch();
-    const course = await res.json();
+    const course = pinned(await res.json());
     course.instructors["challen|geoffrey"].rmp = RMP;
     // and Lewis gets none, whatever the data has (the full data matches her to a profile)
     for (const [key, prof] of Object.entries(course.instructors) as [string, { rmp?: unknown }][]) {
@@ -193,7 +197,7 @@ test("a class's All professors view lists every review, filters by professor, an
 test("a class with many professors has a box to find one by name", async ({ page }) => {
   await page.route("**/data/course/CS/124.json", async (route) => {
     const res = await route.fetch();
-    const course = await res.json();
+    const course = pinned(await res.json());
     for (let i = 1; i <= 10; i++) course.instructors[`extra${i}|p`] = { ...course.instructors["challen|geoffrey"], name: `Pat Extra${i}`, rmp: null };
     course.instructors["darienzo|a"] = { ...course.instructors["challen|geoffrey"], name: "A. D'Arienzo", rmp: null };
     await route.fulfill({ response: res, json: course });
@@ -268,7 +272,7 @@ test("the form says curse words will show starred out (#376)", async ({ page, ba
 test("a professor who teaches only restricted sections says so, quoting Course Explorer (#371)", async ({ page }) => {
   await page.route("**/data/course/CS/124.json", async (route) => {
     const res = await route.fetch();
-    const course = await res.json();
+    const course = pinned(await res.json());
     const lewis = Object.keys(course.instructors).find((k) => k.startsWith("lewis|"))!;
     const sec = (code: string, prof: string, text: string) => ({ code, component: "primary", type: "LEC", instructors: [prof], instructors_raw: [], text, meetings: [] });
     course.terms = { "2026-fa": { ...(course.terms?.["2026-fa"] ?? {}), sections: [sec("EL1", "challen|geoffrey", "Restricted to new freshmen in the College of Engineering. Add three CRNs."), sec("EL2", "challen|geoffrey", "Restricted to new freshmen in the College of Engineering."), sec("AL1", lewis, "")] } };

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pinCS124 } from "./cs124";
 
 // The home page's student reviews (D161): under the search and Top gen-eds, each card with its class and professor,
 // sliding left to right until paused. The reviews come from a stub of the course_reviews view, never the real one.
@@ -23,6 +24,7 @@ const row = (i: number, subject: string, number: string, professor: string | nul
 });
 
 test("the home page slides students' reviews with their class and professor, and stops when paused", async ({ page }) => {
+  await pinCS124(page); // Colleen Lewis must teach CS 124 for her name to show
   await page.route("**/rest/v1/course_reviews*", (route) =>
     route.request().method() === "OPTIONS"
       ? route.fulfill({ status: 204, headers: CORS })
