@@ -39,7 +39,7 @@ export default function PlanPage(props: { programs: DegreeIndex; meta: { next_te
           nextTerm={meta.next_term}
           mine={allCourses}
           lookup={lookup}
-          titleOf={(code) => titleIn(deg, index, code)}
+          titleOf={(code) => titleIn(deg, index, code) || (index ? "" : null)}
           patternOf={(code) => patterns.get(code)}
           preOf={(code) => deg?.courses[code]?.pre}
           totalHours={deg?.total_hours ?? null}

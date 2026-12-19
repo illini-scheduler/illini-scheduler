@@ -50,6 +50,8 @@ test("the finder checks courses against the schedule builder's times and hands t
 
   // must-haves set in the builder: nothing before 10am, Fridays free
   await page.goto("./schedule/");
+  // wait until the builder has read its saved rules, which it then writes into the URL: a choice before then is lost
+  await expect(page).toHaveURL(/#t=/);
   await page.getByLabel("No classes before").selectOption("600");
   await page.locator('label[title="Keep Friday free"]').click();
   await expect(page.getByLabel("Keep Friday free")).toBeChecked();

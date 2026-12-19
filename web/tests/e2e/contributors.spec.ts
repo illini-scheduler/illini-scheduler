@@ -149,6 +149,9 @@ test("the Plan menu opens with a click, marks the current page, and closes with 
   await page.goto("./schedule/");
   const plan = page.getByTestId("nav-plan");
   await expect(plan).toHaveAttribute("aria-expanded", "false");
+  // the header has started once it tells the page its height: a click before then is lost, or the menu it opens is
+  // closed again as the header starts
+  await expect(page.locator("html")).toHaveAttribute("style", /--site-header/);
   await plan.click();
   const panel = page.getByTestId("nav-plan-panel");
   await expect(panel.getByRole("link", { name: "Schedule builder" })).toHaveAttribute("aria-current", "page");
