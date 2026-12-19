@@ -89,6 +89,13 @@ async function backend(page: Page, external: Record<string, boolean> = { google:
   return b;
 }
 
+// On the server sits above In this browser at every width, never beside it (#565)
+async function expectStacked(page: Page) {
+  const server = await page.getByTestId("server-data").boundingBox();
+  const browser = await page.getByTestId("browser-data").boundingBox();
+  expect(server && browser && browser.y >= server.y + server.height).toBe(true);
+}
+
 test("sign in, see your rows as stored beside what everyone sees, delete one, then sign out", async ({ page }) => {
   const b = await backend(page);
   await page.addInitScript(() => {
@@ -158,6 +165,8 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await expect(cart).toContainText("Nothing saved");
   expect(await page.evaluate(() => localStorage.getItem("illini-scheduler:cart:v1"))).toBeNull();
 
+  await expectStacked(page); // at 1280px
+
   // sign out: the API deletes the sign-in, and the tab and header forget it
   await account.click();
   await page.getByTestId("account-panel").getByRole("button", { name: "Sign out" }).click();
@@ -184,6 +193,7 @@ test("375px: signed in, the menu shows the address, Your data and Sign out, with
   await expect(row.getByRole("link", { name: "Your data" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(page.getByTestId("my-review")).toHaveCount(1);
+  await expectStacked(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
