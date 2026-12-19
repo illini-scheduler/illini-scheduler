@@ -475,7 +475,7 @@ function ServerData() {
                         {open === key && (
                           <tr>
                             <td colSpan={7} className="px-2 pb-3">
-                              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+                              <div className="grid gap-4 md:grid-cols-2">
                                 <div>
                                   <p className="text-sm font-semibold">What the database holds</p>
                                   <RowTable row={r} columns={data.columns.reviews} testid="stored-row" />
@@ -631,9 +631,9 @@ function BrowserData() {
 }
 
 export default function YourData() {
-  // side by side at 1280px, where both fit; stacked below (#533)
+  // the server above this browser at every width (#565)
   return (
-    <div className="grid gap-8 xl:grid-cols-2 xl:items-start">
+    <div className="space-y-8">
       <section aria-labelledby="server-h" className="min-w-0 space-y-3" data-testid="server-data">
         <h2 id="server-h" className={H2}>
           On the server
