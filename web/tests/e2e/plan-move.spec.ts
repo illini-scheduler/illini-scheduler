@@ -44,9 +44,10 @@ test("375px: terms stack, the Move to menu works, nothing scrolls sideways", asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
-test("a move works before the course data has loaded", async ({ page }) => {
+test("a move or a typed code works before the course data has loaded", async ({ page }) => {
   // hold the search index and the degree file back: moving a planned course mustn't need them (it once said
-  // "isn't in the course data" until they arrived, which the pull request check's busy runner caught)
+  // "isn't in the course data" until they arrived, which the pull request check's busy runner caught), and neither
+  // must a typed code, which is checked only once they have
   let release = () => {};
   const held = new Promise<void>((r) => (release = r));
   await page.route(/\/data\/(search\.json|degrees\/finance-data-science\.json)$/, async (route) => {
@@ -56,6 +57,15 @@ test("a move works before the course data has loaded", async ({ page }) => {
   await page.goto(PLAN);
   await page.getByLabel("Move IS 467 to another term").selectOption({ label: "Spring 2027" });
   await expect(course(page, "2027-sp", "IS 467")).toBeVisible();
+  const box = page.getByLabel("Add a course to Fall 2028");
+  await box.fill("stat 107");
+  await box.press("Enter");
+  await expect(course(page, "2028-fa", "STAT 107")).toBeVisible();
   await expect(page.getByTestId("plan-term").getByRole("alert")).toHaveCount(0);
   release();
+  // once the data is in, a code it doesn't have is refused
+  await expect(course(page, "2028-fa", "STAT 107").locator("a + span")).toHaveText(/\S/); // its title, from the data
+  await box.fill("ZZZ 999");
+  await box.press("Enter");
+  await expect(term(page, "2028-fa").getByRole("alert")).toHaveText("ZZZ 999 isn't in the course data this site has. Check the code.");
 });

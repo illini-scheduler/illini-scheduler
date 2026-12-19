@@ -15,8 +15,8 @@ type Props = {
   mine: MyCourse[];
   /** A course's [min, max] credit hours, or null when this site doesn't know it. */
   lookup: (code: string) => [number, number] | null;
-  /** A course's title, or "" when it isn't in the course data (still loading, or a wrong code). */
-  titleOf: (code: string) => string;
+  /** A course's title: "" when the course data doesn't have it (a wrong code), null while that data is still loading. */
+  titleOf: (code: string) => string | null;
   /** When a course usually runs (search.json `o`), for the offering warnings (#116). */
   patternOf: (code: string) => string | undefined;
   /** A course's catalog prerequisite sentence, when the program's data has it, for the prerequisite warnings (#21). */
@@ -49,8 +49,8 @@ export default function FourYearPlan({ st, update, nextTerm, mine, lookup, title
 
   /**
    * A course into a term, from the add box, a drop or the menu. Returns why it can't go there, or null. Only a typed
-   * code is checked against the course data (Term's add): a planned or dragged course is known to exist, and a move
-   * mustn't fail while that data is still loading.
+   * code is checked against the course data (Term's add), and only once it has loaded: a planned or dragged course is
+   * known to exist, and an add or a move mustn't fail while that data is still loading.
    */
   const place = (code: string, term: string): string | null => {
     if (own.has(code)) return `${code} is already in My courses.`;
@@ -157,7 +157,7 @@ function Term({
   place: (code: string, term: string) => string | null;
   nextTerm: string;
   hoursOf: (code: string) => [number, number] | null;
-  titleOf: (code: string) => string;
+  titleOf: (code: string) => string | null;
   patternOf: (code: string) => string | undefined;
   prereqNote: (code: string, term: string) => string | null;
 }) {
@@ -173,7 +173,7 @@ function Term({
     const code = `${m[1].toUpperCase()} ${m[2]}`;
     const where = plannedIn(plan, code);
     if (where) return setMsg(`${code} is already in ${termLabel(where)}. Use its Move to menu to move it.`);
-    if (!titleOf(code)) return setMsg(`${code} isn't in the course data this site has. Check the code.`);
+    if (titleOf(code) === "") return setMsg(`${code} isn't in the course data this site has. Check the code.`);
     const err = place(code, term);
     setMsg(err);
     if (!err) setText("");

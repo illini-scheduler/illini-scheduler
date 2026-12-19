@@ -27,6 +27,7 @@ history).
 
 ### Fixed
 
+- Four-year plan: a course code typed into a term while the course list is still loading is added, instead of being refused as not in the course data.
 - My reviews needs sign-in, and shows your posted reviews from the review database, whichever browser you posted them from.
 - Deleting a posted review on My reviews deletes it from the site, not only from this browser.
 - Posting a review the site already has for that course and term no longer says "Posted"; it says the earlier one is still there and how to replace it.
