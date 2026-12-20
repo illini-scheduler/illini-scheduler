@@ -65,6 +65,9 @@ site ignores a file it can't read (parseStatus in `web/lib/status.ts`). Times ar
 `status.yml` runs `python -m tools.status check` every 30 minutes, started by the database's `start-status-check`
 pg_cron job (D153, docs/BACKEND.md) with GitHub's schedule as the backup. Each check opens an incident when it fails and
 resolves its own incident when it passes again. A failure is asked 3 times, 20 seconds apart, before it counts.
+GitHub throttles its own schedule to about one run in 3 hours, so most checks are the database's. Those start through the
+API with a token, so the Actions list says "Manually run by" the token's owner; the run's name says where it came from:
+"Status check every 30 minutes (started by the database)" or "Status check (GitHub schedule, the backup)".
 
 | Check (`auto`) | Fails when | Incident |
 | --- | --- | --- |
