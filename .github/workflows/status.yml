@@ -6,6 +6,13 @@
 # key it fails and shows the change to post in a pull request (D140). status/** doesn't redeploy the site, which reads
 # the file live from GitHub.
 name: Status
+# The database's start-status-check job (D153) starts the 30-minute check through the API with a token, so GitHub lists
+# those runs as "Manually run by" the token's owner. Name each run by where it came from instead. A check a person starts
+# by hand reads the same as the database's: both are workflow_dispatch with action=check.
+run-name: >-
+  ${{ github.event_name == 'schedule' && 'Status check (GitHub schedule, the backup)'
+  || inputs.action == 'check' && 'Status check every 30 minutes (started by the database)'
+  || format('Status: {0} {1}', inputs.action, inputs.id) }}
 
 on:
   schedule:
