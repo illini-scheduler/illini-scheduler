@@ -90,3 +90,26 @@ test("a card's tags are one line you can drag sideways with the mouse, and the c
   expect((await other.boundingBox())!.height).toBeCloseTo(box.height, 0);
   await expect(card.getByRole("link", { name: "CS 124, Spring 2026" })).toHaveAttribute("href", /\/course\/CS\/124\/$/);
 });
+
+test("the Reviews page shows the same strip below Find reviews and Write a review, until a class is picked (#562)", async ({ page }) => {
+  await page.route("**/rest/v1/course_reviews*", (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fulfill({ status: 204, headers: CORS })
+      : route.fulfill({ json: [row(1, "CS", "124", null), row(2, "STAT", "107", null), row(3, "MATH", "231", null)], headers: CORS }),
+  );
+  await page.goto("./reviews/");
+  const strip = page.getByTestId("home-reviews");
+  await expect(strip.getByTestId("strip-review")).toHaveCount(3);
+  await expect(strip).toHaveAttribute("data-moving", "true");
+  await expect(strip.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(strip.getByRole("link", { name: "All reviews" })).toHaveCount(0); // no link to the page it's on
+  const write = await page.getByRole("button", { name: "Write a review", exact: true }).boundingBox();
+  const box = await strip.boundingBox();
+  expect(box!.y).toBeGreaterThan(write!.y + write!.height);
+  const footer = await page.locator("footer").last().boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(footer!.y);
+  // a class's own reviews take its place
+  await page.goto("./reviews/?course=CS124");
+  await expect(page.getByTestId("review-course-results")).toBeVisible();
+  await expect(page.getByTestId("home-reviews")).toHaveCount(0);
+});

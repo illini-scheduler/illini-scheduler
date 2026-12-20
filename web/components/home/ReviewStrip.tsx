@@ -16,9 +16,10 @@ type Card = StripReview & { prof: string | null };
  * The home page's student reviews (D161): approved reviews from the Reviews page, each with its class and the professor
  * who taught it, sliding from left to right in a loop. It stops while the pointer is on it; keyboard focus and Details pause it while they last; the pause
  * button and a system asking for reduced motion stop it for good and turn it into a row that scrolls by hand. Nothing
- * shows until the reviews are read, and nothing at all when none can be.
+ * shows until the reviews are read, and nothing at all when none can be. The Reviews page shows it too, below Find reviews
+ * and Write a review (#562), without the All reviews link to itself.
  */
-export default function ReviewStrip() {
+export default function ReviewStrip({ allLink = true }: { allLink?: boolean }) {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [paused, setPaused] = useState(false);
   const [hover, setHover] = useState(false);
@@ -72,9 +73,11 @@ export default function ReviewStrip() {
           What students say
         </h2>
         <span className="flex items-center gap-3">
-          <Link href="/reviews/" className="font-semibold text-action hover:underline">
-            All reviews
-          </Link>
+          {allLink && (
+            <Link href="/reviews/" className="font-semibold text-action hover:underline">
+              All reviews
+            </Link>
+          )}
           {cards.length > 2 && (
             <button
               type="button"
