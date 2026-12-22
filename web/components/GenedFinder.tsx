@@ -24,7 +24,7 @@ import { rankCourse } from "@/lib/rank";
 import { loadReviewSummaries, type ReviewSummary } from "@/lib/reviews";
 import type { Prefs } from "@/lib/schedule";
 import { DEFAULT_WEIGHTS, type ScorePriors } from "@/lib/score";
-import { DEFAULT_SUMMER, summerHref, type Season } from "@/lib/summer";
+import { DEFAULT_SUMMER, seasonOf, summerHref, type Season, type SummerData } from "@/lib/summer";
 import { termAfter } from "@/lib/terms";
 import type { GenedRow } from "@/lib/types";
 import { useWeights } from "@/lib/weights";
@@ -144,7 +144,31 @@ export default function GenedFinder({
 
   // Best-pick score per course: course GPA with its best next-term professor (lib/rank.ts), with the student's weights.
   const ranked = useMemo(() => new Map((rows ?? []).map((r) => [`${r.s} ${r.n}`, rankCourse(`${r.s} ${r.n}`, genedFacts(r), priors, weights)])), [rows, priors, weights]);
-  const result = useMemo(() => (rows ? applyFilters(rows, f, sort, (r) => ranked.get(`${r.s} ${r.n}`)?.score?.score ?? null, timed) : []), [rows, f, sort, ranked, timed]);
+  // "Only courses offered in" (#566): next term comes from geneds.json; winter and summer have their own schedule files,
+  // which confirm a term only once it's published. Fall after next term has no data until its schedule arrives.
+  const offeredTerms = terms.filter((t) => termOrder(t) >= termOrder(nextTerm) || openTerms.includes(t));
+  const picked = f.term !== nextTerm && offeredTerms.includes(f.term) ? f.term : "";
+  const offeredTerm = picked || nextTerm;
+  const [schedule, setSchedule] = useState<{ term: string; keys: Set<string> | null } | null>(null);
+  useEffect(() => {
+    if (!picked) return;
+    let live = true;
+    const done = (keys: Set<string> | null) => live && setSchedule({ term: picked, keys });
+    if (picked.endsWith("-fa") || picked.endsWith("-sp")) done(null);
+    else
+      loadData<SummerData>(`${seasonOf(picked)}.json`)
+        .then((d) => done(d.upcoming && d.term === picked ? new Set(d.courses.map((c) => `${c.s} ${c.n}`)) : null))
+        .catch((e: Error) => setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [picked]);
+  const offered = picked && schedule?.term === picked ? schedule.keys : null;
+  const unconfirmed = !!picked && f.openNext && schedule?.term === picked && !schedule.keys;
+  const result = useMemo(
+    () => (rows ? applyFilters(rows, { ...f, term: picked }, sort, (r) => ranked.get(`${r.s} ${r.n}`)?.score?.score ?? null, timed, offered) : []),
+    [rows, f, picked, sort, ranked, timed, offered],
+  );
   const statusKnown = rows?.some((r) => r.statusKnown) ?? false;
   // builds before the `onl` field (docs/API.md) can't tell online courses apart, so the chip only shows once one is marked
   const onlineKnown = rows?.some((r) => r.onl === 1) ?? false;
@@ -154,7 +178,7 @@ export default function GenedFinder({
   };
   // what's on under More filters, counted against a fresh visit so a folded "More filters" still says so (#244)
   const customWeights = (Object.keys(DEFAULT_WEIGHTS) as (keyof typeof DEFAULT_WEIGHTS)[]).some((k) => weights[k] !== DEFAULT_WEIGHTS[k]);
-  const moreOn = [f.openNext !== DEFAULT_FILTERS.openNext, f.minStudents !== DEFAULT_FILTERS.minStudents, f.fits && timed !== null, f.credits !== null, f.minRmp !== null, customWeights].filter(Boolean).length;
+  const moreOn = [f.openNext !== DEFAULT_FILTERS.openNext || !!picked, f.minStudents !== DEFAULT_FILTERS.minStudents, f.fits && timed !== null, f.credits !== null, f.minRmp !== null, customWeights].filter(Boolean).length;
   const allOn = f.codes.length + (f.doubleDip ? 1 : 0) + (f.online ? 1 : 0) + moreOn;
   const toggleCode = (code: string) => set("codes", f.codes.includes(code) ? f.codes.filter((c) => c !== code) : [...f.codes, code]);
   const check = (label: React.ReactNode, checked: boolean, onChange: (v: boolean) => void) => (
@@ -283,7 +307,36 @@ export default function GenedFinder({
             <fieldset>
               <legend className="font-semibold text-heading">Show</legend>
               <div className="mt-1">
-                {check(statusKnown ? `Only courses with an open section in ${termLabel(nextTerm)}` : `Only courses offered in ${termLabel(nextTerm)}`, f.openNext, (v) => set("openNext", v))}
+                <div className="flex flex-wrap items-center gap-x-2 py-0.5">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" className="size-4 accent-action" checked={f.openNext} onChange={(e) => set("openNext", e.target.checked)} />
+                    <span>
+                      {statusKnown && !picked ? "Only courses with an open section in" : "Only courses offered in"}
+                      <span className="sr-only"> {termLabel(offeredTerm)}</span>
+                    </span>
+                  </label>
+                  <select
+                    className="rounded border border-line bg-white px-2 py-1"
+                    aria-label="Term offered"
+                    value={offeredTerm}
+                    onChange={(e) => setF((was) => ({ ...was, openNext: true, term: e.target.value === nextTerm ? "" : e.target.value }))}
+                  >
+                    {offeredTerms.map((t) => (
+                      <option key={t} value={t}>
+                        {termLabel(t)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {unconfirmed ? (
+                  <p className="my-1 flex items-start gap-2 text-sm" role="status" data-testid="term-unconfirmed">
+                    <Icon name="alert" className="mt-1" />
+                    {termLabel(picked)}&apos;s offerings aren&apos;t known until its schedule data arrives, so this list isn&apos;t limited to {termLabel(picked)}.
+                  </p>
+                ) : (
+                  picked &&
+                  f.openNext && <p className="my-1 text-sm text-muted">The table&apos;s professors, sections and scores are still {termLabel(nextTerm)}&apos;s.</p>
+                )}
                 {check("Only GPA from 200+ students", f.minStudents === 200, (v) => set("minStudents", v ? 200 : 0))}
               </div>
             </fieldset>

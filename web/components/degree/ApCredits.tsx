@@ -234,9 +234,9 @@ export function ApCredits({ st, update, exams }: { st: MyState; update: (s: MySt
   return (
     <div data-testid="ap-credit">
       <h3 className="text-sm text-muted">Expected {examKinds(st)} credit</h3>
-      <ul className="mt-1 grid grid-cols-1 items-start gap-2 xl:grid-cols-2">
+      <ul className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] items-start gap-1.5">
         {cards.map(({ r, kind, table, remove }) => (
-          <li key={`${kind}-${r.score.exam}`} className="rounded border border-line bg-white p-3" data-exam={r.score.exam} data-kind={kind}>
+          <li key={`${kind}-${r.score.exam}`} className="rounded border border-line bg-white py-1 pr-1 pb-2 pl-2 text-sm" data-exam={r.score.exam} data-kind={kind}>
             <div className="flex items-start justify-between gap-2">
               <span className="font-semibold">
                 {r.label}
@@ -254,7 +254,7 @@ export function ApCredits({ st, update, exams }: { st: MyState; update: (s: MySt
               </span>
               <button
                 type="button"
-                className="-mt-1 -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
+                className="-my-1 inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
                 aria-label={`Remove ${r.label}`}
                 onClick={remove}
               >
@@ -268,7 +268,7 @@ export function ApCredits({ st, update, exams }: { st: MyState; update: (s: MySt
             ) : !r.row?.credit.length ? (
               <p className="text-sm text-muted">No credit for this score.</p>
             ) : (
-              <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              <ul className="flex flex-wrap gap-x-3 gap-y-1">
                 {r.row.credit.map(([code, h]) => (
                   <li key={code}>
                     {own.has(code) ? (
@@ -297,14 +297,14 @@ export function ApCredits({ st, update, exams }: { st: MyState; update: (s: MySt
           </li>
         ))}
         {orphans.map((a) => (
-          <li key={`IB-${a.exam}`} className="rounded border border-line bg-white p-3" data-exam={a.exam} data-kind="IB">
+          <li key={`IB-${a.exam}`} className="rounded border border-line bg-white py-1 pr-1 pb-2 pl-2 text-sm" data-exam={a.exam} data-kind="IB">
             <div className="flex items-start justify-between gap-2">
               <span className="font-semibold">
                 IB {a.exam} {a.level}, {a.score}
               </span>
               <button
                 type="button"
-                className="-mt-1 -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
+                className="-my-1 inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
                 aria-label={`Remove IB ${a.exam}`}
                 onClick={() => update({ ...st, ib: st.ib.filter((x) => x.exam !== a.exam) })}
               >

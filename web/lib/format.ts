@@ -82,8 +82,8 @@ export const GENED_NAMES: Record<string, string> = {
 
 /** Short names for tight spots (the gen-ed finder's chips and its "Counts for" column); GENED_NAMES has the full ones. */
 export const GENED_SHORT: Record<string, string> = {
-  ACP: "Advanced Comp",
-  COMP1: "Composition I",
+  ACP: "Adv Comp",
+  COMP1: "Comp I",
   US: "US Minority",
   WCC: "Western",
   NW: "Non-Western",
@@ -91,10 +91,10 @@ export const GENED_SHORT: Record<string, string> = {
   LA: "Lit & Arts",
   PS: "Physical Sci",
   LS: "Life Sci",
-  QR1: "Quant Reasoning I",
-  QR2: "Quant Reasoning II",
+  QR1: "Quant I",
+  QR2: "Quant II",
   SS: "Social Sci",
-  BSC: "Behavioral Sci",
+  BSC: "Behavioral",
 };
 
 export function basePath(): string {

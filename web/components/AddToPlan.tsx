@@ -43,7 +43,7 @@ export function PlanPicker({
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
       <label
-        className={`relative inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 font-semibold focus-within:ring-2 focus-within:ring-action ${at ? "border-heading bg-heading text-white" : "border-action bg-white text-action hover:bg-action-tint"} ${compact ? "text-sm" : ""}`}
+        className={`relative inline-flex cursor-pointer items-center gap-1 rounded border font-semibold focus-within:ring-2 focus-within:ring-action ${at ? "border-heading bg-heading text-white" : "border-action bg-white text-action hover:bg-action-tint"} ${compact ? "px-2 py-1 text-sm" : "px-3 leading-9"}`}
         data-testid="add-to-plan"
         data-term={at ?? ""}
       >

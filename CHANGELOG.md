@@ -12,11 +12,19 @@ history).
 
 ### Added
 
+- GenEd finder: under More filters, "Only courses offered in" takes a term, such as Winter 2027. A term whose schedule isn't published yet says so and isn't used to limit the list.
+- A wide table or row you can drag sideways shows a hand pointer.
 - Add to plan on the degree checklist warns when a course doesn't usually run in the term you pick; you can still add it.
 - The four-year plan page lists what you've taken and lets you add it there; it is the same list as the degree checklist.
+- The Reviews page shows the home page's row of students' reviews below Find reviews and Write a review, until you pick a class.
 
 ### Changed
 
+- Pausing the row of students' reviews keeps it where it is, and you can drag it while it's paused.
+- Your data: your reviews are one row of cards you scroll sideways, by dragging or with the arrow keys.
+- Degree checklist and plan page: AP, IB and test credit show as smaller cards.
+- GenEd finder: shorter category names, such as Adv Comp and Quant I.
+- Course pages: Add to plan and Add to schedule are the same height.
 - Degree checklist and plan page: the courses you've taken are a tidy grid by status with a count for each, and past 20 courses they sit in a box that scrolls, with Show all, so What's left stays close.
 - Your data is shorter: your reviews are one table with a row each (Show opens what's stored), reports, deletion notes and what's in this browser are tables too, and long lists scroll in their own box.
 - Each review and report you post is stored under its own keyed hash, so no one with a copy of the review database can tell that two of them are by the same student. Your data lists a key for each review instead of one reviewer ID; reviews you posted before still show and delete as before.
