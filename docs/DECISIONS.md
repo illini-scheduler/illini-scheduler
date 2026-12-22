@@ -3478,3 +3478,14 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D171.6 Review ids are taken in one written form only.** A report's hash is made from the id in the URL, and
   Postgres reads one uuid written several ways, so the routes take only the lower-case 8-4-4-4-12 form; otherwise one
   student could report a review as three.
+
+## Panning the review strip, and courses offered in a picked term (2026-12-21, #564, #566)
+
+- **D172 The reviews strip moves by scrolling.** The CSS animation in D161 restarted from the newest card on pause.
+  The strip is now a scroll area moved a little each frame, so a pause holds it mid-card, a drag pans it and it
+  carries on from there. It holds enough copies of the cards to fill the page, and wraps by one set, which looks the
+  same. Reduced motion still starts it paused.
+- **D172.1 A term without a schedule doesn't filter.** "Only courses offered in" reads next term from `geneds.json`,
+  and winter and summer from `winter.json` and `summer.json` when they hold that term's published schedule. For any
+  other term, such as next fall, the list stays unfiltered and says why, since last year's offerings aren't a schedule.
+

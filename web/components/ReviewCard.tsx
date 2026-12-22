@@ -3,31 +3,16 @@
 // page and My reviews. In order: the class and term, the professor, tags, the three bars (a hyphen for one not given),
 // the take again, major and attendance line, a rule, the comment, then Details and the page's own links on one row.
 import Link from "next/link";
-import { useRef } from "react";
 import ReviewDetails, { type DetailsReview } from "./ReviewDetails";
 import { ReviewBars, ReviewSummary, TagChips } from "./ReviewFilters";
+import { useDragScroll } from "./useDragScroll";
 import { reviewHeading, sortCourseTags, sortTags } from "@/lib/reviews";
 
 /** Every tag on one line, so cards line up. Drag it sideways with the mouse (touch scrolls it natively). */
 function TagRow({ course, prof }: { course: string[]; prof: string[] }) {
-  const row = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; left: number } | null>(null);
+  const drag = useDragScroll<HTMLDivElement>();
   return (
-    <div
-      ref={row}
-      data-testid="tag-row"
-      className="flex h-7 cursor-grab touch-pan-x items-center gap-1 overflow-x-auto select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      onPointerDown={(e) => {
-        if (e.pointerType !== "mouse" || e.button !== 0 || !row.current) return;
-        drag.current = { x: e.clientX, left: row.current.scrollLeft };
-        row.current.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        if (drag.current && row.current) row.current.scrollLeft = drag.current.left - (e.clientX - drag.current.x);
-      }}
-      onPointerUp={() => (drag.current = null)}
-      onPointerCancel={() => (drag.current = null)}
-    >
+    <div ref={drag} data-testid="tag-row" className="flex h-7 touch-pan-x items-center gap-1 overflow-x-auto select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <TagChips tags={course} label="The course" nowrap />
       <TagChips tags={prof} label="The professor" nowrap />
     </div>

@@ -175,3 +175,29 @@ test("students' reviews posted here show as hours a week and difficulty, with th
   await expect(rows.first().getByTestId("gened-reviews")).toContainText("from 1 review");
   await expect(rows.nth(1).getByTestId("gened-reviews")).toHaveText("–");
 });
+
+test("only courses offered in a picked term, with a warning for a term with no schedule yet (#566)", async ({ page }) => {
+  await page.goto("./geneds/?min=0");
+  const rows = page.locator('[data-testid="gened-results"] > tr');
+  await expect(rows.first()).toBeVisible();
+  const count = page.getByText(/^\d+ courses?$/);
+  const spring = await count.innerText();
+  await page.getByTestId("more-filters-toggle").click();
+  const term = page.getByLabel("Term offered");
+  await term.selectOption({ label: "Winter 2027" });
+  await expect(page).toHaveURL(/of=2027-wi/);
+  await expect(count).not.toHaveText(spring);
+  await expect(page.getByTestId("term-unconfirmed")).toHaveCount(0);
+  await term.selectOption({ label: "Fall 2027" });
+  await expect(page.getByTestId("term-unconfirmed")).toContainText("Fall 2027");
+});
+
+test("the course table has a pan cursor only when it scrolls sideways (#560)", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto("./geneds/");
+  const table = page.getByTestId("gened-table-scroll");
+  await expect(table).toHaveCSS("cursor", "grab");
+  await page.setViewportSize({ width: 1800, height: 800 });
+  await table.evaluate((el) => el.querySelector("table")!.style.setProperty("zoom", "0.5")); // small enough to fit
+  await expect(table).not.toHaveCSS("cursor", "grab");
+});

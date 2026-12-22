@@ -142,8 +142,7 @@ test("sign in, see your rows as stored beside what everyone sees, delete one, th
   await expect(page.getByTestId("personal-columns")).toHaveText("None of these is a name, an email address, a NetID or an IP address.");
   // one row per review (#533); Show opens the row as stored beside what everyone sees
   const review = page.getByTestId("my-review");
-  await expect(review.getByRole("rowheader")).toHaveText("CS 124");
-  await expect(review).toContainText("Fall 2026");
+  await expect(review.getByRole("heading", { level: 4 })).toHaveText("CS 124, Fall 2026");
   await expect(review.getByTestId("stored-row")).toHaveCount(0);
   await review.getByRole("button", { name: /^Show/ }).click();
   await expect(review.getByTestId("stored-row")).toContainText(HASH);
@@ -361,4 +360,21 @@ test("two devices signed in to one account see each other's plans after a reload
   expect(await cartOf(a)).toBe("CS124,MATH231");
   await one.close();
   await two.close();
+});
+
+test("your reviews are one row that scrolls sideways, with what's below kept right under it (#561)", async ({ page }) => {
+  await backend(page, { google: true }, { reviews: [1, 2, 3, 4, 5, 6].map((i) => ({ ...STORED_ROW, id: i, public_id: `${ID.slice(0, -1)}${i}` })), deleted: [], signedOut: [], authorized: [], saved: null });
+  const session = { token: TOKEN, email: EMAIL, expires: Date.now() + 3_600_000 };
+  await page.addInitScript((s) => sessionStorage.setItem("illini-scheduler:sign-in:v1", JSON.stringify(s)), session);
+  await page.goto("./your-data/");
+  const row = page.getByTestId("my-reviews-row");
+  await expect(row.getByTestId("my-review")).toHaveCount(6);
+  const tops = await row.getByTestId("my-review").evaluateAll((els) => new Set(els.map((e) => e.getBoundingClientRect().top)).size);
+  expect(tops).toBe(1);
+  await expect(row).toHaveCSS("cursor", "grab");
+  await row.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBe(0);
 });

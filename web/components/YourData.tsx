@@ -1,4 +1,5 @@
 "use client";
+import { useDragScroll } from "./useDragScroll";
 import { useEffect, useId, useState } from "react";
 import ClearData from "./ClearData";
 import CopyButton from "./CopyButton";
@@ -60,6 +61,8 @@ function RowTable({ row, columns, testid }: { row: Row; columns: string[]; testi
 
 /** Past 5 rows a list scrolls inside a box of 20rem with its header fixed, so the rest of the page stays close (#533). */
 // relative, so the Show buttons' screen-reader text is clipped with the rest and can't widen the page
+// an opened review card is as wide as the row: bring all of it into view
+const showCard = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest", inline: "nearest" });
 const boxFor = (n: number) => `relative overflow-x-auto${n > 5 ? " max-h-80 overflow-y-auto" : ""}`;
 const TH = "sticky top-0 bg-white px-2 py-1 text-left font-semibold";
 
@@ -249,6 +252,7 @@ function ServerData() {
   const session = useSession();
   const [data, setData] = useState<MyData | null>(null);
   const [publicRows, setPublicRows] = useState<Row[] | null>(null);
+  const dragReviews = useDragScroll<HTMLDivElement>();
   const [msg, setMsg] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   // the one review whose two tables are open
@@ -426,83 +430,69 @@ function ServerData() {
             </h3>
             {!data.reviews.length && <p>No reviews are stored for you.</p>}
             {data.reviews.length > 0 && (
-              <div className={boxFor(data.reviews.length)} data-testid="my-reviews-table">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-line">
-                      {["Course", "Term", "Professor", "Quality", "Posted", "Status", ""].map((h, i) => (
-                        <th key={i} scope="col" className={TH}>
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  {data.reviews.map((r) => {
-                    const key = String(r.public_id);
-                    const pub = publicRows?.find((p) => p.id === r.public_id) ?? null;
-                    const hiddenCols = pub ? data.columns.reviews.filter((c) => !(c in pub) && c !== "public_id") : [];
-                    const course = `${String(r.subject)} ${String(r.number)}`;
-                    return (
-                      <tbody key={key} data-testid="my-review" className="border-b border-line">
-                        <tr className="align-top">
-                          <th scope="row" className="px-2 py-1 text-left font-semibold whitespace-nowrap">
-                            {course}
-                          </th>
-                          <td className="px-2 py-1 whitespace-nowrap">{termLabel(String(r.term))}</td>
-                          <td className="px-2 py-1 font-mono text-xs break-all">{r.ta ? "TA" : shown(r.professor)}</td>
-                          <td className="px-2 py-1">{shown(r.quality)}</td>
-                          <td className="px-2 py-1 whitespace-nowrap">{r.created_at ? new Date(String(r.created_at)).toLocaleDateString() : ""}</td>
-                          <td className="px-2 py-1">{shown(r.status)}</td>
-                          <td className="px-2 py-1">
-                            <span className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                className="font-semibold text-action underline"
-                                aria-expanded={open === key}
-                                onClick={() => setOpen(open === key ? null : key)}
-                              >
-                                {open === key ? "Hide" : "Show"}
-                                <span className="sr-only"> your review of {course} as stored</span>
-                              </button>
-                              <TwoStep
-                                label="Delete this review"
-                                confirm="It's gone for good."
-                                onConfirm={() => del(() => deleteMyReview(session.token, key), `your review of ${course}`)}
-                              />
-                            </span>
-                          </td>
-                        </tr>
-                        {open === key && (
-                          <tr>
-                            <td colSpan={7} className="px-2 pb-3">
-                              <div className="grid gap-4 md:grid-cols-2">
-                                <div>
-                                  <p className="text-sm font-semibold">What the database holds</p>
-                                  <RowTable row={r} columns={data.columns.reviews} testid="stored-row" />
-                                </div>
-                                <div>
-                                  <p className="text-sm font-semibold">What everyone sees (course_reviews)</p>
-                                  {publicRows === null ? (
-                                    <p className="text-sm">The public view couldn&apos;t be reached.</p>
-                                  ) : pub ? (
-                                    <>
-                                      <RowTable row={pub} columns={Object.keys(pub)} testid="public-row" />
-                                      <p className="mt-2 text-sm" data-testid="not-public">
-                                        Not shown to anyone: {hiddenCols.join(", ")}.
-                                      </p>
-                                    </>
-                                  ) : (
-                                    <p className="text-sm">Nobody sees it: its status is {shown(r.status)}.</p>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    );
-                  })}
-                </table>
+              /* one row that scrolls sideways (drag, or the arrow keys once it has focus), so more reviews never push
+                 what's below further down (#561) */
+              <div
+                ref={dragReviews}
+                role="group"
+                aria-label="Your reviews, a row that scrolls sideways"
+                tabIndex={0}
+                className="relative flex items-start gap-3 overflow-x-auto pb-2 data-[dragging]:select-none"
+                data-testid="my-reviews-row"
+              >
+                {data.reviews.map((r) => {
+                  const key = String(r.public_id);
+                  const pub = publicRows?.find((p) => p.id === r.public_id) ?? null;
+                  const hiddenCols = pub ? data.columns.reviews.filter((c) => !(c in pub) && c !== "public_id") : [];
+                  const course = `${String(r.subject)} ${String(r.number)}`;
+                  return (
+                    <article key={key} ref={open === key ? showCard : undefined} data-testid="my-review" className={`shrink-0 rounded border border-line p-3 text-sm ${open === key ? "w-full" : "w-64"}`}>
+                      <h4 className="font-semibold text-heading">
+                        {course}, {termLabel(String(r.term))}
+                      </h4>
+                      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3">
+                        <dt className="text-muted">Professor</dt>
+                        <dd className="break-all">{r.ta ? "TA" : shown(r.professor)}</dd>
+                        <dt className="text-muted">Quality</dt>
+                        <dd>{shown(r.quality)}</dd>
+                        <dt className="text-muted">Posted</dt>
+                        <dd>{r.created_at ? new Date(String(r.created_at)).toLocaleDateString() : ""}</dd>
+                        <dt className="text-muted">Status</dt>
+                        <dd>{shown(r.status)}</dd>
+                      </dl>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <button type="button" className="font-semibold text-action underline" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}>
+                          {open === key ? "Hide" : "Show"}
+                          <span className="sr-only"> your review of {course} as stored</span>
+                        </button>
+                        <TwoStep label="Delete this review" confirm="It's gone for good." onConfirm={() => del(() => deleteMyReview(session.token, key), `your review of ${course}`)} />
+                      </div>
+                      {open === key && (
+                        <div className="mt-3 grid gap-4 md:grid-cols-2">
+                          <div>
+                            <p className="text-sm font-semibold">What the database holds</p>
+                            <RowTable row={r} columns={data.columns.reviews} testid="stored-row" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold">What everyone sees (course_reviews)</p>
+                            {publicRows === null ? (
+                              <p className="text-sm">The public view couldn&apos;t be reached.</p>
+                            ) : pub ? (
+                              <>
+                                <RowTable row={pub} columns={Object.keys(pub)} testid="public-row" />
+                                <p className="mt-2 text-sm" data-testid="not-public">
+                                  Not shown to anyone: {hiddenCols.join(", ")}.
+                                </p>
+                              </>
+                            ) : (
+                              <p className="text-sm">Nobody sees it: its status is {shown(r.status)}.</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
             )}
           </section>

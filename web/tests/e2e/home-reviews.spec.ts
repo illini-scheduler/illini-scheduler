@@ -44,6 +44,30 @@ test("the home page slides students' reviews with their class and professor, and
   await strip.getByRole("button", { name: "Pause" }).click();
   await expect(strip).toHaveAttribute("data-moving", "false");
   await expect(cs.getByRole("link", { name: "CS 124, Spring 2026" })).toHaveAttribute("href", /\/course\/CS\/124\/$/);
+  // paused, it holds where it is, mid-card too, with a pan cursor, and drags (#564)
+  const scroller = strip.getByTestId("strip-scroll");
+  const at = () => scroller.evaluate((el) => el.scrollLeft);
+  const held = await at();
+  await page.waitForTimeout(500);
+  expect(await at()).toBe(held);
+  await expect(scroller).toHaveCSS("cursor", "grab");
+  await scroller.scrollIntoViewIfNeeded();
+  const area = (await scroller.boundingBox())!;
+  await page.mouse.move(area.x + area.width - 40, area.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width - 240, area.y + 12, { steps: 8 });
+  await page.mouse.up();
+  const dragged = await at();
+  expect(dragged - held).toBeGreaterThan(150);
+  // and carries on from where it was left
+  await strip.getByRole("button", { name: "Play" }).click();
+  await page.mouse.move(0, 0);
+  await strip.getByRole("button", { name: "Pause" }).blur();
+  await page.waitForTimeout(500);
+  const set = await scroller.evaluate((el) => el.scrollWidth / 2); // four cards, twice: it wraps by one set
+  const moved = (((dragged - (await at())) % set) + set) % set;
+  expect(moved).toBeGreaterThan(0);
+  expect(moved).toBeLessThan(60);
   // it sits under the search and Top gen-eds
   const top = await page.getByTestId("home-top-geneds").boundingBox();
   const box = await strip.boundingBox();
@@ -70,6 +94,7 @@ test("a card's tags are one line you can drag sideways with the mouse, and the c
   const card = strip.getByTestId("strip-review").filter({ hasText: "CS 124" }).first();
   const row1 = card.getByTestId("tag-row");
   await expect(card.getByText("Disorganized").first()).toBeAttached(); // every tag is there, not the first three
+  await row1.scrollIntoViewIfNeeded(); // a pause holds the strip where it is, so this card may be off to the side
   const box = (await row1.boundingBox())!;
   expect(await row1.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   expect(await row1.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(40); // one line

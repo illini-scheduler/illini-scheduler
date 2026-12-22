@@ -189,3 +189,13 @@ describe("home page Top gen-eds", () => {
     expect(topGenedPages([], null)).toEqual([]);
   });
 });
+
+describe("only courses offered in another term (#566)", () => {
+  const f = { ...DEFAULT_FILTERS, openNext: true, term: "2027-wi" };
+  it("keeps the courses on that term's schedule, whatever next term has", () => {
+    expect(matches(row({ nSec: 0 }), f, null, new Set([`${row({}).s} ${row({}).n}`]))).toBe(true);
+    expect(matches(row({}), f, null, new Set())).toBe(false);
+  });
+  it("leaves the term unfiltered while its schedule isn't known", () => expect(matches(row({ nSec: 0 }), f, null, null)).toBe(true));
+  it("keeps the term in the link", () => expect(filtersFromQuery(filtersToQuery(f, "gpa")).f.term).toBe("2027-wi"));
+});

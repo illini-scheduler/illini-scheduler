@@ -19,6 +19,7 @@ export type Filters = {
   codes: string[]; // the course must carry every one of these gen-ed codes
   credits: number | null; // course must be able to award this many hours
   openNext: boolean; // has an open section next term (on by default; status unknown = any section)
+  term: string; // another term openNext is about, such as "2027-wi" (#566); "" is next term
   minRmp: number | null;
   doubleDip: boolean; // satisfies 2+ categories
   online: boolean; // has an online section next term (GenedRow.onl)
@@ -31,6 +32,7 @@ export const DEFAULT_FILTERS: Filters = {
   codes: [],
   credits: null,
   openNext: true,
+  term: "",
   minRmp: null,
   doubleDip: false,
   online: false,
@@ -76,6 +78,7 @@ export function filtersToQuery(f: Filters, sort: SortKey): string {
   if (f.codes.length) p.set("codes", f.codes.join(","));
   if (f.credits !== null) p.set("cr", String(f.credits));
   if (!f.openNext) p.set("nx", "0");
+  if (f.term) p.set("of", f.term);
   if (f.minRmp !== null) p.set("rmp", String(f.minRmp));
   if (f.doubleDip) p.set("dd", "1");
   if (f.online) p.set("onl", "1");
@@ -95,6 +98,7 @@ export function filtersFromQuery(q: string): { f: Filters; sort: SortKey } {
       codes: (p.get("codes") ?? "").split(",").filter((c) => /^[A-Z0-9]{2,5}$/.test(c)),
       credits: num("cr"),
       openNext: p.get("nx") !== "0",
+      term: /^\d{4}-(sp|su|fa|wi)$/.test(p.get("of") ?? "") ? p.get("of")! : "",
       minRmp: num("rmp"),
       doubleDip: p.get("dd") === "1",
       online: p.get("onl") === "1",
@@ -109,15 +113,18 @@ export function openCount(r: GenedRow): number {
   return r.statusKnown ? (r.nOpen ?? 0) : r.nSec;
 }
 
-/** `rules`: the schedule builder's saved must-haves; `fits` does nothing without time rules among them. */
-export function matches(r: GenedRow, f: Filters, rules: TimeRules | null = null): boolean {
+/**
+ * `rules`: the schedule builder's saved must-haves; `fits` does nothing without time rules among them. `offered`: the
+ * courses ("ADV 150") on f.term's schedule, or null while that schedule isn't known, which leaves the term unfiltered.
+ */
+export function matches(r: GenedRow, f: Filters, rules: TimeRules | null = null, offered: ReadonlySet<string> | null = null): boolean {
   // every selected gen-ed code: picking Humanities and Non-Western shows only courses that count for both
   if (f.codes.length && !f.codes.every((c) => r.codes.includes(c))) return false;
   if (f.doubleDip && r.cats.length < 2) return false;
   if (f.online && r.onl !== 1) return false;
   if (f.minStudents && r.gpaN < f.minStudents) return false;
   if (f.credits !== null && !(r.cr[0] <= f.credits && f.credits <= r.cr[1])) return false;
-  if (f.openNext && openCount(r) === 0) return false;
+  if (f.openNext && (f.term ? offered !== null && !offered.has(`${r.s} ${r.n}`) : openCount(r) === 0)) return false;
   if (f.minRmp !== null && (r.rmp === null || r.rmp < f.minRmp)) return false;
   if (f.fits && hasTimeRules(rules) && !fitsTimes(r, rules)) return false;
   return true;
@@ -140,9 +147,9 @@ export function sortRows(rows: GenedRow[], key: SortKey, scoreOf?: (r: GenedRow)
   return out;
 }
 
-export function applyFilters(rows: GenedRow[], f: Filters, key: SortKey, scoreOf?: (r: GenedRow) => number | null, rules: TimeRules | null = null): GenedRow[] {
+export function applyFilters(rows: GenedRow[], f: Filters, key: SortKey, scoreOf?: (r: GenedRow) => number | null, rules: TimeRules | null = null, offered: ReadonlySet<string> | null = null): GenedRow[] {
   return sortRows(
-    rows.filter((r) => matches(r, f, rules)),
+    rows.filter((r) => matches(r, f, rules, offered)),
     key,
     scoreOf,
   );
