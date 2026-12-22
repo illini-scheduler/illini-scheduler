@@ -14,6 +14,7 @@ history).
 
 - Add to plan on the degree checklist warns when a course doesn't usually run in the term you pick; you can still add it.
 - The four-year plan page lists what you've taken and lets you add it there; it is the same list as the degree checklist.
+- The Reviews page shows the home page's row of students' reviews below Find reviews and Write a review, until you pick a class.
 
 ### Changed
 

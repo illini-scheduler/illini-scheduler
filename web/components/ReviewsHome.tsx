@@ -6,6 +6,7 @@ import ReviewForm, { DraftCard, useCourse } from "./ReviewForm";
 import { loadIndex } from "./SearchBox";
 import StudentReviews from "./course/StudentReviews";
 import ReviewCard from "./ReviewCard";
+import ReviewStrip from "./home/ReviewStrip";
 import SyllabusFacts from "./course/SyllabusFacts";
 import { syllabusSummary } from "@/lib/syllabus";
 import { GradeSummary, ReviewFilterBar, useReviewFilter } from "./ReviewFilters";
@@ -255,6 +256,8 @@ export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
           )}
         </section>
       )}
+      {/* the home page's carousel of students' reviews, until a class is picked (#562) */}
+      {!view.code && <ReviewStrip allLink={false} />}
     </div>
   );
 }
