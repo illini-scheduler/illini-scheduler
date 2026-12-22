@@ -17,7 +17,7 @@ test("the gen-ed finder's Summer view filters by gen-ed, session and online, and
   const total = Number((await count.textContent())!.split(" ")[0]);
   await page.getByLabel("Gen-ed", { exact: true }).selectOption({ label: "Quantitative Reasoning I" });
   await expect(count).not.toHaveText(new RegExp(`^${total} `));
-  for (const cell of await table.locator("tbody tr td:nth-child(5)").allTextContents()) expect(cell).toContain("Quant Reasoning I");
+  for (const cell of await table.locator("tbody tr td:nth-child(5)").allTextContents()) expect(cell).toMatch(/Quant I\b/);
   await expect(page).toHaveURL(/\?term=summer&gened=QR1/);
 
   await page.getByLabel("Session", { exact: true }).selectOption("S1");
