@@ -12,6 +12,7 @@ history).
 
 ### Added
 
+- Four-year plan: a summer over 9 credit hours now says Grainger Engineering doesn't allow a summer overload, with a link to its rule.
 - GenEd finder: under More filters, "Only courses offered in" takes a term, such as Winter 2027. A term whose schedule isn't published yet says so and isn't used to limit the list.
 - A wide table or row you can drag sideways shows a hand pointer.
 - Add to plan on the degree checklist warns when a course doesn't usually run in the term you pick; you can still add it.
@@ -41,6 +42,10 @@ history).
 - Posting a review the site already has for that course and term no longer says "Posted"; it says the earlier one is still there and how to replace it.
 - A review's title on the home page always opens its course page.
 - Opening a review's Details on the home page no longer turns the rotating reviews into a scroll bar.
+
+### Removed
+
+- Data format 2: the public data no longer has the empty seat-status fields (`status_known`, `n_open`, each section's `status`, `status_at` and `status_since`, `seat_events`) or `seat-events.json` (#512).
 
 ## [0.31.0] - 2026-12-14
 

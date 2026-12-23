@@ -217,6 +217,8 @@ update this page in the same pull request.
 - **Credit-hour warnings** use the campus undergraduate limits (18 hours in fall and spring, 12 for full-time). Your
   college may add its own rules, graduate limits differ, and a variable-credit course counts as a range until you pick
   its hours in Self-Service.
+- **Summer's limit is 9 credit hours, not a number of courses.** The planner doesn't know your college: it says
+  Grainger allows no summer overload, and doesn't split Summer I from Summer II (Siebel caps Summer I at 4 hours).
 - "Only courses offered in" knows a term only once its schedule is published. For a later term, such as Fall 2027, the
   list isn't limited. For a winter or summer term, the table's professors, sections and scores are still next term's.
 
