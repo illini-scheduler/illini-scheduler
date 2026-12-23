@@ -42,6 +42,10 @@ history).
 - A review's title on the home page always opens its course page.
 - Opening a review's Details on the home page no longer turns the rotating reviews into a scroll bar.
 
+### Removed
+
+- Data format 2: the public data no longer has the empty seat-status fields (`status_known`, `n_open`, each section's `status`, `status_at` and `status_since`, `seat_events`) or `seat-events.json` (#512).
+
 ## [0.31.0] - 2026-12-14
 
 ### Changed
