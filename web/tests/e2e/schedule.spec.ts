@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { needsFullData } from "./full-data";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 async function addViaSearch(page: import("@playwright/test").Page, q: string) {
   const box = page.getByLabel(/Search courses/);
   await box.fill(q);

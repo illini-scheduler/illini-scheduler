@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 // Four-year plan 3 (#116): a course placed in a term it doesn't usually run in, and a term's hours against the
 // Registrar's limits. The offering patterns are set here (search.json `o`) so the test doesn't depend on real history.
 const term = (page: Page, t: string) => page.locator(`[data-testid="plan-term"][data-term="${t}"]`);

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 // Best bus line (#216). The test serves its own sections, buildings, timetable and map style: STAT 107 meets 1.6 km
 // north of "Test Hall" and RHET 105 2.8 km north. The 22 runs north past both, the 5 only to the first.
 const LON = -88.23;
