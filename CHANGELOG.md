@@ -18,6 +18,7 @@ history).
 - Add to plan on the degree checklist warns when a course doesn't usually run in the term you pick; you can still add it.
 - The four-year plan page lists what you've taken and lets you add it there; it is the same list as the degree checklist.
 - The Reviews page shows the home page's row of students' reviews below Find reviews and Write a review, until you pick a class.
+- Course pages: the Sections tab starts with "What you'll need to buy" for the term: each item with whether it's required, its price and the date it was read, the sections it's for, the sentence it was found in, and which iClicker option the course takes. It always points to your syllabus and the bookstore, and says "No materials list found" when there isn't one.
 
 ### Changed
 

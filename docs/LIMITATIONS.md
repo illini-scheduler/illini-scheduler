@@ -125,6 +125,9 @@ update this page in the same pull request.
   Day1Access charge or a mention of Canvas; a course with no list may still need things, so the syllabus and the
   bookstore have the final word. A course page counts only for the term in its address (`fa2026`), so next term has
   nothing from course pages until the department publishes them. Prices are as written on the read date.
+  The course page's "What you'll need to buy" (#62) shows only that: no author, edition, formats or ISBN, which only the
+  bookstore's list has (#60). Lists change during the term and differ by section, and an item is shown for the
+  sections the source names, so the syllabus and the bookstore's Shop Course Materials page have the final word.
 
 ## GPA data
 

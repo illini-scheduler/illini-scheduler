@@ -15,6 +15,7 @@ import Icon from "../ui/Icon";
 import Info from "../ui/Info";
 import SectionHeader from "../ui/SectionHeader";
 import CompareTable from "./CompareTable";
+import Materials from "./Materials";
 import { ExamList, ProfessorRow, ProfessorTable } from "./ProfessorLedger";
 import SectionsList from "./SectionsList";
 import StudentReviews from "./StudentReviews";
@@ -34,6 +35,8 @@ export type CourseMeta = {
   summer?: { term: string; line: string | null } | null;
   /** this course's line from winter.json, only when it ran last winter: adds a winter tab showing the line */
   winter?: { term: string; line: string } | null;
+  /** the campus iClicker rules (meta.json `iclicker_notes`), behind the What you'll need to buy block's iClicker line */
+  iclicker_notes?: { text: string; url: string }[];
 };
 
 type Tab = { term: string; state: "open" | "none" | "summer" | "winter" | "unpublished" };
@@ -363,7 +366,10 @@ export default function CourseView({ subject, number, meta }: { subject: string;
               Not offered in {termLabel(term ?? meta.next_term)}.{course.pattern ? ` Usual pattern: ${course.pattern.label}.` : ""}
             </p>
           ) : (
-            <SectionsList course={course} term={term!} block={block} onPickProf={pickProf} focusCrn={focusCrn} />
+            <>
+              <Materials term={term!} items={block.materials} sections={block.sections} iclickerNotes={meta.iclicker_notes} />
+              <SectionsList course={course} term={term!} block={block} onPickProf={pickProf} focusCrn={focusCrn} />
+            </>
           )}
         </section>
       </div>
