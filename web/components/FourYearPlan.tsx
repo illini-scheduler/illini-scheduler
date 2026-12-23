@@ -226,6 +226,14 @@ function Term({
             <a href={w.href} target="_blank" rel="noopener noreferrer" className="text-action underline hover:text-action-dark">
               Registrar&apos;s limits
             </a>
+            {w.also && (
+              <>
+                {" · "}
+                <a href={w.also.href} target="_blank" rel="noopener noreferrer" className="text-action underline hover:text-action-dark">
+                  {w.also.label}
+                </a>
+              </>
+            )}
           </span>
         </p>
       ))}

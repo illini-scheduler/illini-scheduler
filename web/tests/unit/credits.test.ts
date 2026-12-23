@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseHours, fmtCredits, HOUR_RULES_SOURCE, hourWarnings, limitsFor, totalHours } from "@/lib/credits";
+import { courseHours, fmtCredits, GRAINGER_SUMMER_SOURCE, HOUR_RULES_SOURCE, hourWarnings, limitsFor, totalHours } from "@/lib/credits";
 
 const kinds = (...a: Parameters<typeof hourWarnings>) => hourWarnings(...a).map((w) => w.kind);
 
@@ -28,6 +28,14 @@ describe("credit hours (#82)", () => {
     expect(w.map((x) => x.kind)).toEqual(["over"]);
     expect(w[0].text).toBe("19 credit hours: over the 18-hour limit for Spring 2027, so your college office has to approve an overload.");
     expect(w[0].href).toBe(HOUR_RULES_SOURCE);
+  });
+
+  it("summer counts hours, not classes, and says Grainger allows no overload (#547)", () => {
+    expect(kinds([9, 9], 4, "2027-su", "Summer 2027")).toEqual([]);
+    const w = hourWarnings([12, 12], 3, "2027-su", "Summer 2027");
+    expect(w[0].text).toContain("Grainger Engineering doesn't permit summer overloads.");
+    expect(w[0].also?.href).toBe(GRAINGER_SUMMER_SOURCE);
+    expect(hourWarnings([19, 19], 5, "2027-sp", "Spring 2027")[0].also).toBeUndefined();
   });
 
   it("12 hours is full-time, 11 isn't", () => {

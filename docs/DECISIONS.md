@@ -3489,3 +3489,9 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   and winter and summer from `winter.json` and `summer.json` when they hold that term's published schedule. For any
   other term, such as next fall, the list stays unfiltered and says why, since last year's offerings aren't a schedule.
 
+## Summer hour limit (2026-12-22, #547)
+
+- **D173 The summer limit is in credit hours, and Grainger's rule is named.** A student reported a limit of three
+  summer courses; no UIUC page says that. The Registrar, LAS and Fine and Applied Arts give 9 hours without overload
+  approval, and Grainger permits no summer overload, so the summer warning says so and links Grainger's page. The
+  site doesn't ask a student's college, so every student sees that sentence.
