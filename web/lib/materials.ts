@@ -15,7 +15,7 @@ const NEED: Record<string, string> = {
 };
 
 /** The icon each kind shows (web/components/ui/Icon.tsx). */
-export const KIND_ICON = {
+const KIND_ICON = {
   textbook: "book",
   "access-code": "book",
   day1access: "book",
@@ -28,9 +28,9 @@ export const KIND_ICON = {
   calculator: "calculator",
   platform: "laptop",
 } as const;
-export type KindIcon = (typeof KIND_ICON)[keyof typeof KIND_ICON];
+type KindIcon = (typeof KIND_ICON)[keyof typeof KIND_ICON];
 
-export type MaterialRow = {
+type MaterialRow = {
   item: Material;
   icon: KindIcon;
   /** "Required", "Choose one", ...; null when the source doesn't say */
