@@ -1,6 +1,9 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { needsFullData } from "./full-data";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 /** Opens a professor's row by its name, if it isn't open yet. The top professor's row starts open (D122.4), so this
  * waits for that first. */
 async function openRow(row: Locator) {

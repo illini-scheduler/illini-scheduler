@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { pinCS124 } from "./cs124";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 // The home page's student reviews (D161): under the search and Top gen-eds, each card with its class and professor,
 // sliding left to right until paused. The reviews come from a stub of the course_reviews view, never the real one.
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey" };

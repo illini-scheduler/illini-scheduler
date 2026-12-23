@@ -21,7 +21,12 @@ export function pinned<T>(course: T): T {
   return course;
 }
 
-/** Answers data/course/CS/124.json with the pinned staffing. A test that changes the file more calls pinned() itself. */
+/**
+ * Answers data/course/CS/124.json with the pinned staffing. A test that changes the file more calls pinned() itself.
+ *
+ * A spec that rewrites a response (route.fetch) also needs `page.unrouteAll({ behavior: "wait" })` after each test: the
+ * page can close while the handler is still reading, and Playwright fails the test with "Response has been disposed".
+ */
 export const pinCS124 = (page: Page) =>
   page.route("**/data/course/CS/124.json", async (route) => {
     const res = await route.fetch();

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 // Walking time (#94): STAT 107 at 9:00 in one building and RHET 105 at 10:00 (or 11:00) across campus. The buildings
 // and sections are set here so the test doesn't depend on the real timetable.
 const BUILDINGS = { "North Test Hall": { name: "North Test Hall", short: null, lat: 40.1138, lon: -88.2249 }, "South Test Hall": { name: "South Test Hall", short: null, lat: 40.1022, lon: -88.2224 } };

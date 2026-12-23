@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 // Degree checklist: each course option steps through its next-term professors, and the row's GPA, score, RMP and open
 // lectures follow the one shown. STAT 107 gets three made-up professors for the test.
 const PROFS = [

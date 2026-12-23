@@ -1,6 +1,9 @@
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { pinCS124, pinned } from "./cs124";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 // The Reviews page (#128, D84): find reviews (class, then professor, then their reviews) or write one. Posting signs the
 // student in with Google (Supabase Auth) and sends the review to POST /v1/reviews with that sign-in (#132, D100); reviews
 // are read back from Supabase's course_reviews view. These tests answer all of it from a stub backend, never the real one.

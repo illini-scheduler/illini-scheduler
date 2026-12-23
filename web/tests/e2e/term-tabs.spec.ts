@@ -1,6 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { termLabel } from "../../lib/format";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 // Term tabs (#140). STAT 107 is served with Spring 2027 sections only, so it's a spring-only course whatever the
 // build's data. This term is Fall 2026; Summer 2027 and Fall 2027 aren't published in the test data.
 async function springOnly(page: Page, path: string) {

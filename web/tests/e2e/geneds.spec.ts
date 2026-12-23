@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// a route handler still reading its response would fail a passed test (cs124.ts)
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 test("one category + next term + sorted by GPA: rows sorted and all in that category", async ({ page }) => {
   await page.goto("./geneds/");
   await expect(page.getByText(/\d+ courses/)).toBeVisible();
