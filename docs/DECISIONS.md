@@ -3495,3 +3495,17 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   summer courses; no UIUC page says that. The Registrar, LAS and Fine and Applied Arts give 9 hours without overload
   approval, and Grainger permits no summer overload, so the summer warning says so and links Grainger's page. The
   site doesn't ask a student's college, so every student sees that sentence.
+
+## What you'll need to buy, on the Sections tab (2026-12-23, #62)
+
+- **D174 At the top of the Sections tab, for the picked term.** The list is per term and sometimes per section, and the
+  Sections tab already follows the term tabs and lists the sections, so the block sits above its table. "Before you
+  register" shows only next term and would add a fourth row to the course page's first view (Part 5).
+- **D174.1 Only what the export has.** Each item shows its title, need (left blank when the source doesn't say), price
+  with its read date, the sections it's for by code, and the quoted sentence with its source. Author, edition,
+  formats and ISBN wait for the bookstore's list (#59, #60), so there's no ISBN copy button yet.
+- **D174.2 Never "nothing to buy".** A term with no items says "No materials list found", and every term links the
+  syllabus and the bookstore's Shop Course Materials page (`BOOKSTORE_URL` in `web/lib/materials.ts`), since most
+  courses list nothing in Course Explorer.
+- **D174.3 iClicker in one line.** The option comes from the item kinds: the remote, the app, either, or not stated.
+  The campus guide's rules (`iclicker_notes` in `meta.json`) are word for word in an `Info` popover, not a paragraph.

@@ -30,6 +30,26 @@ export type TermBlock = {
   source: string;
   n_primary: number;
   sections: Section[];
+  /** what to buy (#61): left out when nothing was found, which doesn't mean nothing to buy */
+  materials?: Material[];
+};
+
+/** One thing to buy, from `terms.<term>.materials` (docs/API.md) */
+export type Material = {
+  kind: string;
+  title: string;
+  /** required, recommended, optional, choose-one or none; missing when the source doesn't say */
+  need?: string;
+  /** as the source writes it, "$89.40" or "free" */
+  price?: string;
+  /** the sections it's for; missing when it's for every section */
+  crns?: string[];
+  source: string;
+  /** the sentence it was found in */
+  quote: string;
+  url?: string;
+  /** date the source was read, 2026-11-27 */
+  read_on: string;
 };
 
 type GpaBlock = {
@@ -168,4 +188,6 @@ export type Meta = {
   term_dates?: Record<string, import("./terms").ExportedTermDates>;
   /** averages the "best pick" score shrinks small samples toward (pipeline/export.py score_priors) */
   score_priors?: import("./score").ScorePriors | null;
+  /** the campus iClicker rules, word for word from the campus guide (#61) */
+  iclicker_notes?: { text: string; url: string }[];
 };

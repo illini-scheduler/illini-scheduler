@@ -31,6 +31,12 @@ const PATHS = {
   user: "M8 7.75a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5zM2.75 14.25a5.25 5.25 0 0 1 10.5 0",
   pause: "M5.5 3.5v9M10.5 3.5v9",
   play: "M5 3l8 5-8 5z",
+  // what to buy (#62, lib/materials.ts KIND_ICON)
+  book: "M3 2.5h7.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12zM3 12a1.5 1.5 0 0 1 1.5-1.5H12",
+  laptop: "M3.5 3.5h9v6.5h-9zM1.5 12.5h13",
+  calculator: "M4 1.75h8v12.5H4zM6 4.25h4v2H6zM6 9h.01M8 9h.01M10 9h.01M6 11.5h.01M8 11.5h.01M10 11.5h.01",
+  tag: "M2 2h5.5l6.5 6.5-5.5 5.5L2 7.5zM5 5h.01",
+  clicker: "M5 1.75h6a1 1 0 0 1 1 1v10.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V2.75a1 1 0 0 1 1-1zM6.5 4.5h3v2h-3zM6.5 9h.01M9.5 9h.01M6.5 11.5h.01M9.5 11.5h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

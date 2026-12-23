@@ -224,6 +224,7 @@ export default async function CoursePage({ params }: Props) {
           rmp_status: meta.rmp_status,
           repo_url: meta.repo_url,
           score_priors: meta.score_priors,
+          iclicker_notes: meta.iclicker_notes,
           published: Object.keys(meta.terms ?? {}),
           open_terms: meta.open_terms,
           summer: summer ? { term: summer.data.upcoming ? summer.data.term : summer.data.next, line: inSummer ? summerLine(inSummer, summer.data) : null } : null,
