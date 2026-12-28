@@ -10,6 +10,8 @@ history).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-28
+
 ### Added
 
 - Degree checklist and plan page: a Gen-eds tab under Add what you've taken, to tick off the gen-eds you've finished.
@@ -1015,7 +1017,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.1...v0.31.0
 [0.30.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.29.0...v0.30.0
