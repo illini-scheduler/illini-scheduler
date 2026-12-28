@@ -346,7 +346,7 @@ test("three steps: program, what you've taken in one tabbed box, what's left; th
   await expect(box.getByRole("tab", { name: "Type a course" })).toHaveAttribute("aria-selected", "true");
   await expect(box.getByLabel("Course code")).toBeVisible();
   await box.getByRole("tab", { name: "Type a course" }).press("ArrowRight"); // the tablist pattern: arrows move and select
-  await expect(box.getByRole("tab", { name: "Paste your transcript" })).toHaveAttribute("aria-selected", "true");
+  await expect(box.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
   await expect(box.getByRole("textbox", { name: "Pasted transcript or DARS audit" })).toBeVisible();
   await box.getByRole("tab", { name: "Exam scores" }).click();
   await expect(box.getByRole("combobox", { name: "AP exam", exact: true })).toBeVisible();

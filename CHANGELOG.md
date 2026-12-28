@@ -10,6 +10,10 @@ history).
 
 ## [Unreleased]
 
+### Fixed
+
+- Add what you've taken: the four tabs fit on one row again. Paste your transcript is now called Transcript.
+
 ## [0.32.0] - 2026-12-28
 
 ### Added

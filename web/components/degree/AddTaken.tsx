@@ -11,7 +11,7 @@ import { AddCourse, type MineProps } from "./MyCourses";
 
 const TAKEN_TABS = [
   ["course", "Type a course"],
-  ["transcript", "Paste your transcript"],
+  ["transcript", "Transcript"],
   ["exams", "Exam scores"],
   ["geneds", "Gen-eds"],
 ] as const;
@@ -46,7 +46,7 @@ export function AddTaken({
       <h3 id={`${id}-h`} className="font-semibold text-heading">
         Add what you&apos;ve taken
       </h3>
-      <div role="tablist" aria-label="How to add courses" className="mt-2 flex flex-wrap gap-x-1 border-b border-line" onKeyDown={onKey}>
+      <div role="tablist" aria-label="How to add courses" className="mt-2 flex flex-wrap justify-between gap-x-1 border-b border-line" onKeyDown={onKey}>
         {TAKEN_TABS.map(([k, label]) => (
           <button
             key={k}
@@ -58,7 +58,7 @@ export function AddTaken({
             aria-controls={`${id}-panel`}
             tabIndex={tab === k ? 0 : -1}
             onClick={() => setTab(k)}
-            className={`-mb-px shrink-0 border-b-2 px-2 py-1.5 text-sm font-semibold whitespace-nowrap ${tab === k ? "border-heading text-heading" : "border-transparent text-action hover:border-line"}`}
+            className={`-mb-px shrink-0 border-b-2 px-0.5 py-1.5 text-sm font-semibold whitespace-nowrap ${tab === k ? "border-heading text-heading" : "border-transparent text-action hover:border-line"}`}
           >
             {label}
           </button>
