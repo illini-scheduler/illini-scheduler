@@ -210,6 +210,10 @@ export function ApForm({
   );
 }
 
+/** A row of the credit list: the exam and its remove button, with what it gives under them, or between them when wide. */
+const ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-2 py-1.5 text-sm sm:grid-cols-[14rem_minmax(0,1fr)_auto]";
+const REMOVE = "col-start-2 row-start-1 -my-1 inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action sm:col-start-3";
+
 /** What each AP or IB score gives: its courses (each can be switched off), CITL's placement message word for word, and notes. */
 export function ApCredits({ st, update, exams }: { st: MyState; update: (s: MyState) => void; exams: ExamSums }) {
   const { year, sum, ibYear, ibSum, ibLoaded, testYear, testSum } = exams;
@@ -234,10 +238,10 @@ export function ApCredits({ st, update, exams }: { st: MyState; update: (s: MySt
   return (
     <div data-testid="ap-credit">
       <h3 className="text-sm text-muted">Expected {examKinds(st)} credit</h3>
-      <ul className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] items-start gap-1.5">
+      {/* one row an exam: its name, the courses it gives and the placement message (#...) */}
+      <ul className="mt-1 divide-y divide-line rounded border border-line bg-white">
         {cards.map(({ r, kind, table, remove }) => (
-          <li key={`${kind}-${r.score.exam}`} className="rounded border border-line bg-white py-1 pr-1 pb-2 pl-2 text-sm" data-exam={r.score.exam} data-kind={kind}>
-            <div className="flex items-start justify-between gap-2">
+          <li key={`${kind}-${r.score.exam}`} className={ROW} data-exam={r.score.exam} data-kind={kind}>
               <span className="font-semibold">
                 {r.label}
                 {/* CITL's notes on the exam and where our copy differs: behind an (i), so the card is the credit and placement */}
@@ -252,15 +256,10 @@ export function ApCredits({ st, update, exams }: { st: MyState; update: (s: MySt
                   </Info>
                 )}
               </span>
-              <button
-                type="button"
-                className="-my-1 inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
-                aria-label={`Remove ${r.label}`}
-                onClick={remove}
-              >
+              <button type="button" className={REMOVE} aria-label={`Remove ${r.label}`} onClick={remove}>
                 <Icon name="x" />
               </button>
-            </div>
+            <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1">
             {!r.exam ? (
               <p className="text-sm text-muted">Not in the {table} table.</p>
             ) : r.needsSub ? (
@@ -290,60 +289,60 @@ export function ApCredits({ st, update, exams }: { st: MyState; update: (s: MySt
               </ul>
             )}
             {r.row?.message && (
-              <p className="mt-1 text-sm">
+              <p className="text-sm text-muted">
                 <span className="font-semibold">Placement:</span> {r.row.message}
               </p>
             )}
+            </div>
           </li>
         ))}
         {orphans.map((a) => (
-          <li key={`IB-${a.exam}`} className="rounded border border-line bg-white py-1 pr-1 pb-2 pl-2 text-sm" data-exam={a.exam} data-kind="IB">
-            <div className="flex items-start justify-between gap-2">
-              <span className="font-semibold">
-                IB {a.exam} {a.level}, {a.score}
-              </span>
-              <button
-                type="button"
-                className="-my-1 inline-flex size-8 shrink-0 items-center justify-center rounded text-muted hover:text-action"
-                aria-label={`Remove IB ${a.exam}`}
-                onClick={() => update({ ...st, ib: st.ib.filter((x) => x.exam !== a.exam) })}
-              >
-                <Icon name="x" />
-              </button>
-            </div>
-            <p className="text-sm text-muted">No IB table here for students starting in {year.entering}.</p>
+          <li key={`IB-${a.exam}`} className={ROW} data-exam={a.exam} data-kind="IB">
+            <span className="font-semibold">
+              IB {a.exam} {a.level}, {a.score}
+            </span>
+            <button type="button" className={REMOVE} aria-label={`Remove IB ${a.exam}`} onClick={() => update({ ...st, ib: st.ib.filter((x) => x.exam !== a.exam) })}>
+              <Icon name="x" />
+            </button>
+            <p className="col-span-2 text-sm text-muted sm:col-span-1 sm:col-start-2 sm:row-start-1">No IB table here for students starting in {year.entering}.</p>
           </li>
         ))}
       </ul>
-      {tables.map(({ y, kind }) => (
-        <p key={kind} className="mt-2 text-sm text-muted">
-          From CITL&apos;s{" "}
-          <DataLink href={y.source} hosts={ILLINOIS_HOSTS} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
-            {y.label} {kind} credit table
-          </DataLink>{" "}
-          for students starting in {y.entering}, read {fmtDate(y.read_on)}.
-        </p>
-      ))}
       <p className="mt-1 text-sm text-muted">
-        It&apos;s an estimate until the credit shows on your DARS report. Untick a course if you&apos;d rather take it than accept the credit (ask your advisor
-        first). Elective credit such as MATH 1-- counts toward your hours.
+        An estimate until it shows on your DARS report.
         {collegeRows && !st.program && " Calculus credit differs for Grainger engineering programs: choose your program to see yours."}
       </p>
-      {tables.map(
-        ({ y, kind }) =>
-          y.notes.length > 0 && (
-            <div key={kind} className="mt-2 text-sm text-muted" data-testid={kind === "AP" ? "ap-year-notes" : kind === "IB" ? "ib-year-notes" : "test-year-notes"}>
-              <p className="font-semibold">
-                CITL&apos;s {kind} notes for {y.label}
-              </p>
-              <ul className="mt-0.5 list-disc space-y-0.5 pl-5">
-                {y.notes.map((n) => (
-                  <li key={n}>{n}</li>
-                ))}
-              </ul>
-            </div>
-          ),
-      )}
+      {/* the fine print, one tap away: the tables used, what unticking does and CITL's notes */}
+      <details className="mt-1 text-sm text-muted">
+        <summary className="cursor-pointer font-semibold text-action">About this credit</summary>
+        {tables.map(({ y, kind }) => (
+          <p key={kind} className="mt-2">
+            From CITL&apos;s{" "}
+            <DataLink href={y.source} hosts={ILLINOIS_HOSTS} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
+              {y.label} {kind} credit table
+            </DataLink>{" "}
+            for students starting in {y.entering}, read {fmtDate(y.read_on)}.
+          </p>
+        ))}
+        <p className="mt-1">
+          Untick a course if you&apos;d rather take it than accept the credit (ask your advisor first). Elective credit such as MATH 1-- counts toward your hours.
+        </p>
+        {tables.map(
+          ({ y, kind }) =>
+            y.notes.length > 0 && (
+              <div key={kind} className="mt-2" data-testid={kind === "AP" ? "ap-year-notes" : kind === "IB" ? "ib-year-notes" : "test-year-notes"}>
+                <p className="font-semibold">
+                  CITL&apos;s {kind} notes for {y.label}
+                </p>
+                <ul className="mt-0.5 list-disc space-y-0.5 pl-5">
+                  {y.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </div>
+            ),
+        )}
+      </details>
     </div>
   );
 }

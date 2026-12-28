@@ -3524,3 +3524,12 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D175.5 A gen-ed tick is the whole requirement.** No course or hours are picked with it, so it adds no credit
   hours. It's saved with the hand-checked requirements (`MyState.ticked`), so reloads, share links and accounts carry
   it. A gen-ed that courses already fill shows ticked and locked.
+
+## Fewer boxes in step 2, underlined header notes (2026-12-28)
+
+- **D176.1 Header numbers lose their (i).** The line under the number (students and terms, seat status) is underlined
+  and opens the source note, like a professor's score (D175.2). A line that already holds a link keeps the underline on
+  the number instead.
+- **D176.2 Exam credit is a list, not cards.** One row an exam. The table's name and date, what unticking does and
+  CITL's notes sit under "About this credit"; the DARS estimate line stays in view. Copy share link moved up beside
+  "My courses".

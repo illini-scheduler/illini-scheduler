@@ -42,7 +42,7 @@ export function AddTaken({
     e.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
   };
   return (
-    <div className="min-w-0 rounded bg-panel p-4" role="group" aria-labelledby={`${id}-h`} data-testid="add-taken">
+    <div className="min-w-0 rounded bg-panel p-4 lg:self-start" role="group" aria-labelledby={`${id}-h`} data-testid="add-taken">
       <h3 id={`${id}-h`} className="font-semibold text-heading">
         Add what you&apos;ve taken
       </h3>

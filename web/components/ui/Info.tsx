@@ -55,7 +55,7 @@ export default function Info({ children, label = "Source and details", className
     >
       <button
         type="button"
-        className={trigger ? "-my-1 inline-flex cursor-help items-center rounded py-1 underline decoration-dotted underline-offset-4" : "inline-flex size-6 items-center justify-center rounded text-muted hover:text-action focus-visible:text-action"}
+        className={trigger ? "-my-1 inline-flex cursor-help items-center rounded py-1 text-left underline decoration-dotted underline-offset-4" : "inline-flex size-6 items-center justify-center rounded text-muted hover:text-action focus-visible:text-action"}
         aria-label={label}
         aria-describedby={id}
         aria-expanded={open}
