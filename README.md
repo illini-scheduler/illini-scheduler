@@ -50,11 +50,12 @@ UTC.
   or CRN. Press `/` on any page to search.
 - **Course pages.** Every professor teaching the term side by side: GPA and how far above or below the course average
   they grade, grade distributions, Rate My Professors ratings, teaching awards and student reviews, then every section
-  with its CRN, times, room and final exam.
+  with its CRN, times, room and final exam, and a link to send the page to a friend.
 - **Gen-ed finder.** Courses that count for every gen-ed category you pick, ranked by a best pick score, with a
   double-dip switch and summer and winter views.
 - **Degree checklist.** Your courses checked against 317 majors and concentrations, 127 minors and 22 LAS certificates
-  from the 2026-2027 catalog, with prerequisites, AP, IB, SAT and ACT credit and an optional second major.
+  from the 2026-2027 catalog, with prerequisites, AP, IB, SAT and ACT credit and an optional second major. Gen-eds
+  you've finished can be ticked off.
 - **Four-year plan.** A box for every term until you graduate, a row per school year, winter and summer included, with
   hours, offering and prerequisite warnings, and the term each requirement gets finished in.
 - **Schedule builder.** Every conflict-free combination of your courses, ranked by what you care about, with

@@ -161,6 +161,16 @@ describe("evaluate", () => {
     expect(qr.have).toBe(1);
   });
 
+  it("a ticked gen-ed is met however its courses add up (#587); a ticked program requirement is not", () => {
+    const gened = DEG.groups.find((x) => x.kind === "gened" && x.rule !== "manual")!;
+    const program = DEG.groups.find((x) => x.kind === "program" && x.rule !== "manual")!;
+    const of = (ticked: string[], id: string) => evaluate(DEG, [], ticked).results.find((r) => r.group.id === id)!;
+    expect(of([], gened.id)).toMatchObject({ status: "open", byHand: false });
+    expect(of([gened.id], gened.id)).toMatchObject({ status: "done", byHand: true, used: [], missingItems: [] });
+    expect(needText(of([gened.id], gened.id))).toBe("Marked as done");
+    expect(of([program.id], program.id)).toMatchObject({ status: "open", byHand: false });
+  });
+
   it("manual groups are done only when ticked", () => {
     expect(evaluate(DEG, []).results.find((x) => x.group.id === "lang")!.status).toBe("open");
     expect(evaluate(DEG, [], ["lang"]).results.find((x) => x.group.id === "lang")!.status).toBe("done");

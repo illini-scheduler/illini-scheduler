@@ -4,10 +4,8 @@ import { needsFullData } from "./full-data";
 // a route handler still reading its response would fail a passed test (cs124.ts)
 test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
 
-/** Opens a professor's row by its name, if it isn't open yet. The top professor's row starts open (D122.4), so this
- * waits for that first. */
+/** Opens a professor's row by its name, if it isn't open yet. */
 async function openRow(row: Locator) {
-  await expect(row.page().getByTestId("prof-row").first().locator(NAME)).toHaveAttribute("aria-expanded", "true");
   const name = row.locator(NAME);
   if ((await name.getAttribute("aria-expanded")) !== "true") await name.click();
   await expect(name).toHaveAttribute("aria-expanded", "true");
@@ -15,12 +13,22 @@ async function openRow(row: Locator) {
 const NAME = 'th[scope="row"] button[aria-expanded]';
 
 
-test("the top professor's row starts open, with their sections, grades and reviews in one panel", async ({ page }) => {
+test("every professor starts closed, after a term switch too (#581); an open row has their sections, grades and reviews", async ({ page }) => {
   needsFullData();
   await page.goto("./course/MATH/221/");
   const row = page.getByTestId("prof-row").first();
   const name = row.locator(NAME);
-  await expect(name).toHaveAttribute("aria-expanded", "true");
+  const open = page.getByTestId("prof-row").locator(`${NAME}[aria-expanded="true"]`);
+  await expect(name).toHaveAttribute("aria-expanded", "false");
+  await expect(open).toHaveCount(0);
+  const terms = page.getByRole("tablist", { name: "Term" }).first();
+  const other = terms.locator('[role="tab"][aria-selected="false"]:not([disabled])').first();
+  const picked = await terms.locator('[role="tab"][aria-selected="true"]').textContent();
+  await other.click();
+  await expect(open).toHaveCount(0);
+  await terms.getByRole("tab", { name: picked!.trim() }).click();
+  await expect(open).toHaveCount(0);
+  await openRow(row);
   const panel = row.locator('[id$="-panel"]');
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("heading", { name: /Sections in Fall 2026/ })).toBeVisible();
@@ -131,18 +139,43 @@ test("keyboard: a professor row opens and closes with Enter, and a source popove
   await page.goto("./course/MATH/221/");
   const row = page.getByTestId("prof-row").first();
   const name = row.locator(NAME);
-  await expect(name).toHaveAttribute("aria-expanded", "true"); // the top professor starts open
   await name.focus();
   await page.keyboard.press("Enter");
-  await expect(row.locator('[id$="-panel"]')).toBeHidden();
-  await page.keyboard.press("Enter");
   await expect(row.locator('[id$="-panel"]')).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(row.locator('[id$="-panel"]')).toBeHidden();
   const info = page.getByRole("button", { name: /Source for recent course GPA/i });
   await info.focus();
   await expect(info).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(`[id="${await info.getAttribute("aria-describedby")}"]`)).toContainText("Wade Fagen-Ulmschneider's GPA dataset");
   await page.keyboard.press("Escape");
   await expect(info).toHaveAttribute("aria-expanded", "false");
+});
+
+test("the score itself opens its breakdown, by hover, keyboard and tap; the header's best pick opens its row (#583)", async ({ page }) => {
+  needsFullData();
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("./course/MATH/221/");
+  const score = page.getByTestId("prof-row").first().getByRole("button", { name: /score is worked out/ });
+  const panel = async () => page.locator(`[id="${await score.getAttribute("aria-describedby")}"]`);
+  await expect(score).toContainText(/\d+/);
+  await score.hover();
+  await expect(await panel()).toContainText(/Score \d+ of 100/);
+  await expect(score).toHaveAttribute("aria-expanded", "true");
+  await page.mouse.move(0, 0);
+  await expect(score).toHaveAttribute("aria-expanded", "false");
+  await score.focus();
+  await expect(score).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(score).toHaveAttribute("aria-expanded", "false");
+  await score.click(); // a tap
+  await expect(score).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByTestId("prof-row").first().locator(NAME)).toHaveAttribute("aria-expanded", "false"); // not a row click
+
+  const best = page.locator("header dl").getByRole("link");
+  const name = (await best.textContent())!.trim();
+  await best.click();
+  await expect(page.getByTestId("prof-row").getByRole("button", { name, exact: true })).toHaveAttribute("aria-expanded", "true");
 });
 
 test("matched professors link to RMP's page for adding a rating", async ({ page }) => {

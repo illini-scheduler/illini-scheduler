@@ -63,6 +63,8 @@
 
 @layer base {
   html {
+    /* light only: browsers that recolour pages for dark mode left links white on light panels (#584, #586) */
+    color-scheme: only light;
     -webkit-text-size-adjust: 100%;
     /* the sticky header (SiteNav) covers this much of the top: anchors, focus and scroll-into-view leave room for it */
     scroll-padding-top: var(--site-header, 0px);

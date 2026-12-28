@@ -143,3 +143,31 @@ test("the course page shows students' reviews, with each one's professor", async
   await expect(box.getByTestId("public-review")).toHaveCount(5);
   await expect(box.getByRole("link", { name: "Write a review" })).toHaveAttribute("href", /\/reviews\/\?write=1&course=CS124$/);
 });
+
+test("the best pick's score sits under the name, level with the other blocks' second lines (#585)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("./course/CS/124/");
+  const blocks = page.locator("header dl > div");
+  const score = blocks.nth(2).getByRole("button", { name: /score is worked out/ });
+  test.skip((await score.count()) === 0, "no scored professor in this build");
+  const name = (await blocks.nth(2).getByRole("link").boundingBox())!;
+  const line = (await score.locator("span").boundingBox())!;
+  expect(line.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+  const other = (await blocks.nth(1).locator("dd > span").nth(1).boundingBox())!;
+  expect(Math.abs(line.y - other.y)).toBeLessThanOrEqual(2);
+});
+
+test("a course page's link: copied on a computer, sent from the phone's share menu on a phone (#582)", async ({ browser, context, page, baseURL }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("./course/CS/124/");
+  await page.getByRole("button", { name: "Copy Copy link" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+
+  const phone = await browser.newContext({ baseURL, viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true });
+  const small = await phone.newPage();
+  await small.addInitScript(() => Object.defineProperty(navigator, "share", { value: async (d: ShareData) => void ((window as { sent?: ShareData }).sent = d) }));
+  await small.goto("./course/CS/124/");
+  await small.getByRole("button", { name: "Share", exact: true }).click();
+  expect(await small.evaluate(() => (window as { sent?: ShareData }).sent?.url)).toBe(small.url());
+  await phone.close();
+});

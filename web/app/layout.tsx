@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   description: "Unofficial UIUC course planner: professors compared by GPA and ratings, sections, gen-eds, a degree checklist and a conflict-free schedule builder.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, colorScheme: "only light" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   // The footer names the live version only; every earlier one is on the Versions page (CHANGELOG.md).

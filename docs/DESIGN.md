@@ -145,7 +145,7 @@ can't creep back in. Classes to use:
 | Component | Use |
 | --- | --- |
 | `Icon` | The only icon set: chevrons, info, external, copy, check, plus, award, sort, alert, search, clock, layers, cap, refresh, bus, bike... |
-| `Info` | (i) button with a popover for a number's source, term range and sample size; hover, focus or tap |
+| `Info` | (i) button with a popover for a number's source, term range and sample size; hover, focus or tap. With `trigger`, the number itself is the button (a professor's score) |
 | `Stat` | One labelled number with optional sub-line and source (`<dl>` item) |
 | `Badge` | Neutral chip: gen-ed code, credit hours, "Limited data", "special" |
 | `Delta` | ± difference from the course average in green/red, with "above/below the course average" for screen readers |
@@ -153,6 +153,9 @@ can't creep back in. Classes to use:
 | `DataRow` | Label/value row inside a `<dl>` |
 | `Expandable` | Disclosure button + panel (`aria-expanded`, `aria-controls`) |
 | `CourseRow` | One course in a list (search results, degree checklist; the gen-ed finder uses a ruled table instead, D13.24): code and title, then fixed columns (score, GPA, best professor, RMP, next term, action) in the same place on every list. Uses container queries, so it lays out by the width it gets (a narrow sidebar stacks it). `table` draws it as a ruled table with a shaded header row (the degree checklist's options), from a 56rem container |
+
+`web/components/ShareButton.tsx` is the one share control: the phone's share menu, or Copy link on a computer (course
+page header, schedule builder, degree checklist and plan page).
 
 `web/components/WeightsControl.tsx` is the one place students set the best-pick weights (course page, gen-ed finder,
 degree checklist). Course-page pieces built on them live in `web/components/course/` (`ProfessorLedger`, `SectionsList`, `CompareTable`,

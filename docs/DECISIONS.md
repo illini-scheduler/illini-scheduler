@@ -3509,3 +3509,18 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   courses list nothing in Course Explorer.
 - **D174.3 iClicker in one line.** The option comes from the item kinds: the remote, the app, either, or not stated.
   The campus guide's rules (`iclicker_notes` in `meta.json`) are word for word in an `Info` popover, not a paragraph.
+
+## Course page trims, sharing and gen-ed ticks (2026-12-28, #581 to #587)
+
+- **D175.1 Professors start closed.** This replaces the first part of D122.4: the page no longer opens the top
+  professor's row, on load or after a term switch. A click, the header's best pick or a `#prof-...` link opens one.
+- **D175.2 The score is its own button.** A professor's score opens the breakdown (`Info` with a `trigger`), so it has
+  no (i) beside it. Other numbers keep theirs.
+- **D175.3 Light only.** The site declares `color-scheme: only light`, the browsers' documented way to be left out of
+  automatic dark mode. The white links in #584 and #586 weren't reproduced, so this cause isn't confirmed.
+- **D175.4 Share with what the device has.** On a touch device with `navigator.share`, `ShareButton` opens the share
+  menu; elsewhere it copies the link. It's on course pages, the schedule builder, and the degree checklist and plan
+  page. Points for sharing aren't part of this.
+- **D175.5 A gen-ed tick is the whole requirement.** No course or hours are picked with it, so it adds no credit
+  hours. It's saved with the hand-checked requirements (`MyState.ticked`), so reloads, share links and accounts carry
+  it. A gen-ed that courses already fill shows ticked and locked.
