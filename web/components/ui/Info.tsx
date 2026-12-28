@@ -6,8 +6,10 @@ import Icon from "./Icon";
  * An (i) button that shows where a number comes from: source, term range, sample size, method.
  * Opens on hover, keyboard focus and tap (phones have no hover); Escape or a click elsewhere closes it.
  * The text is also tied to the button with aria-describedby so screen readers announce it.
+ * `trigger` makes a number itself the button instead of the (i) (a professor's score, #583); `label` should then start
+ * with what it shows.
  */
-export default function Info({ children, label = "Source and details", className = "" }: { children: React.ReactNode; label?: string; className?: string }) {
+export default function Info({ children, label = "Source and details", className = "", trigger }: { children: React.ReactNode; label?: string; className?: string; trigger?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -53,7 +55,7 @@ export default function Info({ children, label = "Source and details", className
     >
       <button
         type="button"
-        className="inline-flex size-6 items-center justify-center rounded text-muted hover:text-action focus-visible:text-action"
+        className={trigger ? "-my-1 inline-flex cursor-help items-center rounded py-1 underline decoration-dotted underline-offset-4" : "inline-flex size-6 items-center justify-center rounded text-muted hover:text-action focus-visible:text-action"}
         aria-label={label}
         aria-describedby={id}
         aria-expanded={open}
@@ -62,7 +64,7 @@ export default function Info({ children, label = "Source and details", className
           setOpen(!(open && pinned));
         }}
       >
-        <Icon name="info" />
+        {trigger ?? <Icon name="info" />}
       </button>
       <span
         ref={panel}

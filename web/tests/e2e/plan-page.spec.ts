@@ -66,3 +66,39 @@ test("375px: the plan page doesn't scroll sideways", async ({ page }) => {
   await expect(page.locator('[data-testid="plan-term"][data-term="2028-wi"]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test("the Gen-eds tab: a tick meets the gen-ed on the plan page and the checklist, and stays; unticking opens it (#587)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("./degree/?p=finance-data-science");
+  await expect(page.locator('[data-group="cs-us"]').first()).toBeVisible(); // the link's program is saved by now
+  await page.goto("./plan/");
+  const box = page.getByTestId("add-taken");
+  await box.getByRole("tab", { name: "Type a course" }).press("End");
+  await expect(box.getByRole("tab", { name: "Gen-eds" })).toHaveAttribute("aria-selected", "true");
+  const tick = box.getByRole("checkbox", { name: /US Minority Culture/ });
+  const left = page.getByTestId("plan-requirement").filter({ hasText: /US Minority Culture/ });
+  await expect(left).toBeVisible();
+  await tick.check();
+  await expect(left).toHaveCount(0);
+  const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  expect(sw).toBeLessThanOrEqual(iw);
+
+  await page.goto("./degree/");
+  const row = page.locator('[data-group="cs-us"]').first();
+  await expect(row).toHaveAttribute("data-status", "done");
+  await page.reload();
+  await expect(row).toHaveAttribute("data-status", "done");
+  await page.getByTestId("add-taken").getByRole("tab", { name: "Gen-eds" }).click();
+  await page.getByTestId("add-taken").getByRole("checkbox", { name: /US Minority Culture/ }).uncheck();
+  await expect(row).toHaveAttribute("data-status", "open");
+});
+
+test("links stay the site's blue when the computer is in dark mode (#584, #586)", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const path of ["./plan/", "./degree/?p=finance-data-science", "./schedule/"]) {
+    await page.goto(path);
+    const link = page.locator("main a.text-action").first();
+    await expect(link).toHaveCSS("color", "rgb(29, 88, 167)");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toMatch(/^(only light|light only)$/); // the minifier swaps the words
+  }
+});

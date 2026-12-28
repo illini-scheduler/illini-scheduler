@@ -1,10 +1,8 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { needsFullData } from "./full-data";
 
-/** Opens a professor's row by its name, if it isn't open yet. The top professor's row starts open (D122.4), so this
- * waits for that first. */
+/** Opens a professor's row by its name, if it isn't open yet. */
 async function openRow(row: Locator) {
-  await expect(row.page().getByTestId("prof-row").first().locator(NAME)).toHaveAttribute("aria-expanded", "true");
   const name = row.locator(NAME);
   if ((await name.getAttribute("aria-expanded")) !== "true") await name.click();
   await expect(name).toHaveAttribute("aria-expanded", "true");

@@ -228,6 +228,8 @@ update this page in the same pull request.
 ## Degree planner
 
 - **Not an official degree audit.** Use DARS and your advisor for that.
+- **A gen-ed tick is your word.** The Gen-eds tab marks the whole requirement met without a course, so it adds no
+  credit hours. It lists the gen-eds of the program you picked.
 - **Mostly imported automatically.** 317 majors and concentrations and 127 minors were read by
   illini-scheduler/data's `pipeline/catalog_import.py` from the 2026-2027 catalog. Seven were checked by hand, line by line, against their catalog pages: Computer Science,
   Psychology (its main page; the ten concentrations are imported), Economics, Mechanical Engineering, Finance,

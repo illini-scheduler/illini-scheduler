@@ -246,10 +246,10 @@ test("a professor's details on a course page sum up the reviews here that name t
     approved(null, "Names no professor"),
   ]);
   await page.goto("./course/CS/124/");
-  // her row is open from the start: the top professor's is (D122.4); open it if she isn't the top one. The nightly data
-  // decides where she sits: with only discussion sections in the term she's under "Discussion and lab instructors"
+  // the nightly data decides where she sits: with only discussion sections in the term she's under "Discussion and lab
+  // instructors"
   const lewis = page.getByRole("button", { name: /^(Show|Hide) details for Colleen Lewis$/ });
-  await expect(page.getByTestId("prof-row").first().locator('th[scope="row"] button[aria-expanded="true"]')).toBeVisible();
+  await expect(page.getByTestId("prof-row").first()).toBeVisible();
   for (const group of [/^Discussion and lab instructors/, /^Show past professors/]) {
     if (!(await lewis.count())) await page.getByRole("button", { name: group }).click();
   }

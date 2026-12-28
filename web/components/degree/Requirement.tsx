@@ -175,7 +175,7 @@ export function Requirement({
 }
 
 function UsedList({ r }: { r: GroupResult }) {
-  if (!r.used.length) return <p className="mt-1 text-sm text-muted">{r.group.rule === "manual" ? "Marked as done." : ""}</p>;
+  if (!r.used.length) return <p className="mt-1 text-sm text-muted">{r.byHand ? "Marked as done." : ""}</p>;
   return (
     <p className="mt-1 flex flex-wrap items-center gap-1.5">
       <span className="text-sm text-muted">Counted:</span>

@@ -1,31 +1,23 @@
 "use client";
-import { useEffect, useState } from "react";
 import { type Degree, type GroupResult, type GroupStatus, type HoursSoFar, planLinks, trackSlug } from "@/lib/degree";
 import { fmtDate, ILLINOIS_HOSTS } from "@/lib/format";
 import { type MyState, setTrack } from "@/lib/mycourses";
 import type { FinishAt } from "@/lib/plan";
 import type { ScorePriors } from "@/lib/score";
 import { useWeights } from "@/lib/weights";
-import CopyButton from "../CopyButton";
 import { NextCourses } from "../Prereq";
 import WeightsControl from "../WeightsControl";
 import DataLink from "../ui/DataLink";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
 import { Requirement } from "./Requirement";
+import ShareButton from "../ShareButton";
 import { examKinds, isFinished } from "./shared";
 
 export function ShareLink() {
-  const [href, setHref] = useState("");
-  useEffect(() => {
-    const update = () => setHref(window.location.href);
-    update();
-    const t = setInterval(update, 500);
-    return () => clearInterval(t);
-  }, []);
   return (
     <p className="flex flex-wrap items-center gap-1">
-      <CopyButton text={href} label="Copy share link" className="!px-3 !leading-9" />
+      <ShareButton />
       <Info label="About sharing">
         The link carries your program, your course list and any AP scores you added, so an advisor or a friend sees the same checklist. Nothing is saved on a
         server.

@@ -24,18 +24,20 @@ export default function BestPick({ course, candidates, priors, termLabel }: { co
       <dt className="text-sm text-muted">Best pick, {termLabel}</dt>
       <dd className="mt-0.5">
         {best && best.r.score !== null ? (
-          <span className="inline-flex flex-wrap items-center gap-x-2">
-            <a href={`#${profDomId(best.key)}`} className="font-display text-xl font-semibold text-heading hover:underline">
-              {best.name}
-            </a>
-            <span className="inline-flex items-center">
-              <span className="tnum text-muted">score {best.r.score}</span>
-              <Info label={`How ${best.name}'s score is worked out`}>
+          <>
+            {/* the name, then the score on its own line, like the other two blocks' second lines (ui/Stat.tsx) */}
+            <span className="flex min-h-6 items-center">
+              <a href={`#${profDomId(best.key)}`} className="font-display text-xl font-semibold text-heading hover:underline">
+                {best.name}
+              </a>
+            </span>
+            <span className="flex text-sm text-muted">
+              <Info label={`Score ${best.r.score}: how ${best.name}'s score is worked out`} trigger={<span className="tnum">score {best.r.score}</span>}>
                 <ScoreBreakdown result={best.r} />
                 {ranked.length > 1 && <span className="mt-2 block">Next: {ranked.slice(1, 3).map((c) => `${c.name} (${c.r.score ?? "–"})`).join(", ")}.</span>}
               </Info>
             </span>
-          </span>
+          </>
         ) : (
           <span className="text-lg text-muted">No professor listed yet</span>
         )}

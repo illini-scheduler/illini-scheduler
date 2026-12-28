@@ -10,8 +10,12 @@ history).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-28
+
 ### Added
 
+- Degree checklist and plan page: a Gen-eds tab under Add what you've taken, to tick off the gen-eds you've finished.
+- Send a page to a friend: course pages have a Copy link button, and on a phone it, like Copy share link on the other pages, opens the phone's share menu.
 - Four-year plan: a summer over 9 credit hours now says Grainger Engineering doesn't allow a summer overload, with a link to its rule.
 - GenEd finder: under More filters, "Only courses offered in" takes a term, such as Winter 2027. A term whose schedule isn't published yet says so and isn't used to limit the list.
 - A wide table or row you can drag sideways shows a hand pointer.
@@ -22,6 +26,9 @@ history).
 
 ### Changed
 
+- Course pages start with every professor closed.
+- Course pages: hover or tap a professor's score to see how it's worked out; the (i) beside it is gone.
+- Course pages: the best pick's score is under the professor's name.
 - Pausing the row of students' reviews keeps it where it is, and you can drag it while it's paused.
 - Your data: your reviews are one row of cards you scroll sideways, by dragging or with the arrow keys.
 - Degree checklist and plan page: AP, IB and test credit show as smaller cards.
@@ -37,6 +44,7 @@ history).
 
 ### Fixed
 
+- The site tells browsers it has no dark version, so a browser's dark mode shouldn't turn links white on light panels.
 - Four-year plan: a course code typed into a term while the course list is still loading is added, instead of being refused as not in the course data.
 - My reviews needs sign-in, and shows your posted reviews from the review database, whichever browser you posted them from.
 - Deleting a posted review on My reviews deletes it from the site, not only from this browser.
@@ -1009,7 +1017,8 @@ history).
 - A partial Rate My Professors error no longer stops `make data`.
 - RSS feeds are written as UTF-8.
 
-[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.1...v0.31.0
 [0.30.1]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/illini-scheduler/illini-scheduler/compare/v0.29.0...v0.30.0

@@ -122,15 +122,18 @@ export function ProfessorRow({ p, ctx, open, onToggle, rank }: { p: Scored; ctx:
         </th>
         <td className={TD}>
           {p.score.score !== null ? (
-            <span className="inline-flex items-center justify-end text-sm">
-              <span className={`tnum rounded px-1.5 font-semibold leading-6 whitespace-nowrap ${rank === 0 ? "bg-navy text-white" : "bg-action-tint text-heading"}`}>
-                {rank === 0 ? "Best pick " : ""}
-                {p.score.score}
-              </span>
-              <Info label={`How ${p.ins.name}'s score is worked out`}>
-                <ScoreBreakdown result={p.score} />
-              </Info>
-            </span>
+            <Info
+              className="justify-end text-sm"
+              label={`${rank === 0 ? "Best pick " : "Score "}${p.score.score}: how ${p.ins.name}'s score is worked out`}
+              trigger={
+                <span className={`tnum rounded px-1.5 font-semibold leading-6 whitespace-nowrap ${rank === 0 ? "bg-navy text-white" : "bg-action-tint text-heading"}`}>
+                  {rank === 0 ? "Best pick " : ""}
+                  {p.score.score}
+                </span>
+              }
+            >
+              <ScoreBreakdown result={p.score} />
+            </Info>
           ) : (
             none
           )}

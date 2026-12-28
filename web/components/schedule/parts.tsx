@@ -175,15 +175,3 @@ export function BackupLine({ info, onUse }: { info: SectionBackups | undefined; 
     </div>
   );
 }
-
-
-export function ShareButton() {
-  const [href, setHref] = useState("");
-  useEffect(() => {
-    const update = () => setHref(window.location.href);
-    update();
-    const t = setInterval(update, 500);
-    return () => clearInterval(t);
-  }, []);
-  return <CopyButton text={href} label="Copy share link" className="!px-3 !leading-9" />;
-}

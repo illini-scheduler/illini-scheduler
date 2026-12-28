@@ -210,6 +210,7 @@ export type GroupResult = {
   missingItems: string[][][]; // explicit items still to take (all / n_of)
   blocked: Blocked[]; // courses that match but already count elsewhere where sharing isn't allowed (or isn't clear)
   hoursCaveat: boolean; // a variable-credit course was counted at its minimum
+  byHand: boolean; // the student ticked it as met
 };
 
 export type Evaluation = { results: GroupResult[]; usedBy: Map<string, string[]> };
@@ -250,9 +251,11 @@ export function evaluate(deg: Degree, mine: MyCourse[], ticked: string[] = []): 
     let unit: GroupResult["unit"] = "items";
     const missingItems: string[][][] = [];
 
+    // a hand-checked requirement, or a gen-ed the student says they've finished (#587), however its courses add up
+    const byHand = (g.rule === "manual" || g.kind === "gened") && ticked.includes(g.id);
+
     if (g.rule === "manual") {
       need = 1;
-      have = ticked.includes(g.id) ? 1 : 0;
     } else if (g.items.length && (g.rule === "all" || g.rule === "n_of")) {
       need = g.rule === "all" ? g.items.length : (g.n ?? 1);
       unit = "courses";
@@ -303,10 +306,16 @@ export function evaluate(deg: Degree, mine: MyCourse[], ticked: string[] = []): 
       }
     }
 
+    if (byHand) {
+      need = need || 1;
+      have = need;
+      missingItems.length = 0;
+    }
+
     const met = have >= need && need > 0;
     const anyInProgress = used.some((u) => u.status === "in_progress");
     const status: GroupStatus = met ? (anyInProgress ? "in_progress" : "done") : have > 0 || used.length ? "partial" : "open";
-    results.push({ group: g, status, used, have: Math.min(have, need), need, unit, missingItems, blocked, hoursCaveat });
+    results.push({ group: g, status, used, have: Math.min(have, need), need, unit, missingItems, blocked, hoursCaveat, byHand });
   }
   return { results, usedBy };
 }
@@ -340,7 +349,8 @@ export function parseHours(text: string | undefined): [number, number] | null {
 
 export function needText(r: GroupResult): string {
   const left = Math.max(0, r.need - r.have);
-  if (r.group.rule === "manual") return r.have ? "Marked as done" : "Mark it done when it's met";
+  if (r.byHand) return "Marked as done";
+  if (r.group.rule === "manual") return "Mark it done when it's met";
   if (left === 0) return r.status === "in_progress" ? "Met once your in-progress courses finish" : "Met";
   if (r.unit === "hours") return `${left} more hour${left === 1 ? "" : "s"} (${r.have} of ${r.need})`;
   return `${left} more course${left === 1 ? "" : "s"} (${r.have} of ${r.need})`;

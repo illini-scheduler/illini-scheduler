@@ -16,7 +16,8 @@ import { Badge } from "../ui/Badge";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
 import { FinalsWeek } from "./FinalsWeek";
-import { BackupLine, CompareTop, ProfBadge, RestrictionBadge, SaveMenu, ShareButton } from "./parts";
+import { BackupLine, CompareTop, ProfBadge, RestrictionBadge, SaveMenu } from "./parts";
+import ShareButton from "../ShareButton";
 import type { Builder } from "./useBuilder";
 
 export function Results({ b }: { b: Builder }) {

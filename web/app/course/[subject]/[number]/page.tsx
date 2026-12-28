@@ -5,6 +5,7 @@ import AddToCart from "@/components/AddToCart";
 import AddToPlan from "@/components/AddToPlan";
 import BestPick from "@/components/course/BestPick";
 import CourseView from "@/components/course/CourseView";
+import ShareButton from "@/components/ShareButton";
 import { Badge } from "@/components/ui/Badge";
 import DataRow from "@/components/ui/DataRow";
 import Expandable from "@/components/ui/Expandable";
@@ -82,6 +83,7 @@ export default async function CoursePage({ params }: Props) {
             </a>
             {next?.sections.length ? <AddToCart subject={course.subject} number={course.number} builderLink /> : null}
             <AddToPlan subject={course.subject} number={course.number} nextTerm={meta.next_term} />
+            <ShareButton label="Copy link" />
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
