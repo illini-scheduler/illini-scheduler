@@ -22,6 +22,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="MIT licence"></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/illini-scheduler/illini-scheduler/releases/download/v0.32.0/illini-scheduler-demo.mp4"><img src="docs/demo-poster.webp" alt="Download the 50-second demo: course search, gen-ed finder, degree checklist and schedule builder" width="800"></a><br>
+  <sub>Download the demo (50 seconds, no sound, 9 MB): course search, gen-eds, the degree checklist and the schedule builder.</sub>
+</p>
+
 > **Disclaimer.** Illini Scheduler is not affiliated with the University of Illinois. Its data comes from public
 > sources and can be out of date. Always confirm sections, seats and restrictions in Self-Service before you register.
 
