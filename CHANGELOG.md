@@ -10,6 +10,12 @@ history).
 
 ## [Unreleased]
 
+### Changed
+
+- Course pages: the (i) buttons at the top are gone. Tap the underlined line under a number to see where it comes from.
+- Degree checklist and four-year plan: AP, IB, ACT and SAT credit is one short list, the fine print is under About this
+  credit, and Copy share link is at the top of My courses.
+
 ### Fixed
 
 - Add what you've taken: the four tabs fit on one row again. Paste your transcript is now called Transcript.

@@ -78,12 +78,16 @@ const COMPACT_AT = 20;
 export function MyCourseList({ st, update, deg, index, exams }: MineProps & { exams: ExamSums | null }) {
   const [all, setAll] = useState(false);
   const boxed = st.courses.length > COMPACT_AT && !all;
+  const empty = !st.courses.length && !st.ap.length && !st.ib.length && !st.tests.length;
   return (
     <div aria-labelledby="mine-h" role="group">
-      <h3 id="mine-h" className="font-display text-xl font-bold text-heading">
-        My courses
-      </h3>
-      {!st.courses.length && !st.ap.length && !st.ib.length && !st.tests.length ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="mine-h" className="font-display text-xl font-bold text-heading">
+          My courses
+        </h3>
+        {!empty && <ShareLink />}
+      </div>
+      {empty ? (
         <p className="mt-2 text-muted">None yet. Add what you&apos;ve finished, your AP, IB, ACT and SAT scores, transfer credit, and what you&apos;re taking now.</p>
       ) : (
         <div className="mt-2 space-y-3" data-testid="my-courses">
@@ -129,7 +133,7 @@ export function MyCourseList({ st, update, deg, index, exams }: MineProps & { ex
                   </ul>
                   {s === "done" && (
                     <p className="mt-1 text-sm text-muted" data-testid="rate-hint">
-                      Open a finished course to rate your professor on Rate My Professors, so the next student gets better advice.
+                      Open a finished course to rate your professor on Rate My Professors.
                     </p>
                   )}
                 </div>
@@ -142,7 +146,6 @@ export function MyCourseList({ st, update, deg, index, exams }: MineProps & { ex
             </button>
           )}
           {st.ap.length + st.ib.length + st.tests.length > 0 && (exams ? <ApCredits st={st} update={update} exams={exams} /> : <p className="text-muted">Loading the credit tables…</p>)}
-          <ShareLink />
         </div>
       )}
     </div>

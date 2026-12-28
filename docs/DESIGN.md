@@ -114,8 +114,9 @@ read 2026-11-16). Each colour has one meaning.
 ### Hierarchy
 
 - Each block has one main number (24px, semibold, `heading`); everything else is 14–16px.
-- Where a number comes from (source, term range, sample size) sits behind an (i) button next to it: hover, focus or
-  tap opens it. A professor's score is its own button, with no (i) beside it. Nothing is dropped, it just stops pushing the data down the page.
+- Where a number comes from (source, term range, sample size) opens from a dotted underline, by hover, focus or tap: on
+  the line under a header number, or on the number itself (a professor's score, or a header number with no such line).
+  Where there's nothing to underline, it's an (i) button. Nothing is dropped, it just stops pushing the data down the page.
 - One disclaimer, in the footer.
 
 ### Not a template
@@ -145,7 +146,7 @@ can't creep back in. Classes to use:
 | Component | Use |
 | --- | --- |
 | `Icon` | The only icon set: chevrons, info, external, copy, check, plus, award, sort, alert, search, clock, layers, cap, refresh, bus, bike... |
-| `Info` | (i) button with a popover for a number's source, term range and sample size; hover, focus or tap. With `trigger`, the number itself is the button (a professor's score) |
+| `Info` | (i) button with a popover for a number's source, term range and sample size; hover, focus or tap. With `trigger`, that text is the button, with a dotted underline (a professor's score, a header number's line) |
 | `Stat` | One labelled number with optional sub-line and source (`<dl>` item) |
 | `Badge` | Neutral chip: gen-ed code, credit hours, "Limited data", "special" |
 | `Delta` | ± difference from the course average in green/red, with "above/below the course average" for screen readers |
