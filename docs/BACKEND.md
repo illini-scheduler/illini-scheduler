@@ -286,7 +286,8 @@ are Microsoft 365 accounts, so students can use the same @illinois.edu address a
 ### Moderating reviews
 
 Reviews show as soon as they're posted, with curse words and slurs starred out (D106.3). Reporting needs the same
-Illinois sign-in, on the Reviews page or a course page. Every reported review waits in a queue until a maintainer
+Illinois sign-in. The site has had no Report button since 0.31.0 (Ask for removal opens an email), so reports come only
+through `POST /v1/reviews/{id}/report`. Every reported review waits in a queue until a maintainer
 decides (#383, D107), and so does every review that had a slur starred out (a report from the site itself, with no
 reporter). Reports from three different students (counted by the keyed hash of each address,
 `review_reports.reporter`) that it's a "Personal attack" or "Names a student or TA" also hide it at once
