@@ -73,6 +73,14 @@ test("the Gen-eds tab: a tick meets the gen-ed on the plan page and the checklis
   await expect(page.locator('[data-group="cs-us"]').first()).toBeVisible(); // the link's program is saved by now
   await page.goto("./plan/");
   const box = page.getByTestId("add-taken");
+  // the four tabs stay on one row, so the box is no taller than before the Gen-eds tab
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [360, 375, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const tops = await box.getByRole("tab").evaluateAll((tabs) => tabs.map((t) => t.getBoundingClientRect().top));
+    expect(new Set(tops).size, `tab rows at ${width}px`).toBe(1);
+  }
+  await page.setViewportSize({ width: 375, height: 800 });
   await box.getByRole("tab", { name: "Type a course" }).press("End");
   await expect(box.getByRole("tab", { name: "Gen-eds" })).toHaveAttribute("aria-selected", "true");
   const tick = box.getByRole("checkbox", { name: /US Minority Culture/ });
