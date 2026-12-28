@@ -751,7 +751,7 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | POST /v1/reviews | Post a course review, as the Reviews page does (below) | |
 | POST /v1/reviews/{id}/report | Report a review: `{"reason": "Spam or fake"}` | |
 | GET /v1/reviews/waiting | `{"waiting": 2}`: how many reviews have a report nobody has checked yet, only the number (review-checks.yml reads it) | |
-| GET /v1/me | Your data: every row stored under your reviewer ID, your saved plans and settings, as stored, and the tables' column names (below) | |
+| GET /v1/me | Your data: every review and report stored under your sign-in (each under its own keyed hash), your saved plans and settings, as stored, and the tables' column names (below) | |
 | DELETE /v1/me, DELETE /v1/me/reviews/{id} | Delete all your reviews, reports and saved plans and settings, or one review | |
 | GET, PUT, DELETE /v1/me/saved | Read, replace or delete the plans and settings saved to your account (below) | |
 | POST /v1/me/signout | Delete your sign-in at once | |

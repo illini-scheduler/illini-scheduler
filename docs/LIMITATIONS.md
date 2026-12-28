@@ -28,9 +28,9 @@ update this page in the same pull request.
   until the site has its own domain (#276, D82). The privacy page says so.
 - **Reviews prove a student, not the class.** Posting needs a Google sign-in with an `@illinois.edu` address (#132,
   D100), so only Illinois accounts post, one review per course and term, but nothing proves the writer took that
-  class. Reviews show at once; every reported review waits for a maintainer, and three reports that it attacks or names
-  someone hide it until then (BACKEND.md, Moderating reviews; #383, D149.4). Spam and off-topic reports only queue it, so a
-  spam review can show for up to the 2-day target. The target is a check within 2 days, kept by volunteers, so it can take
+  class. Reviews show at once. The site has no Report button any more: Ask for removal opens an email to us (#394). The
+  API still takes reports, which wait for a maintainer, and three that a review attacks or names someone hide it until
+  then (BACKEND.md, Moderating reviews; #383, D149.4). Spam can show until someone asks for its removal. The target is a check within 2 days, kept by volunteers, so it can take
   longer. Reviews show at once with their term and
   professor (D101), so in a small class a review may point to who wrote it. A student can't edit a posted review (the
   form and the terms say so, D134.5), but can delete it on the Your data page (#379) and post it again; deleting leaves
