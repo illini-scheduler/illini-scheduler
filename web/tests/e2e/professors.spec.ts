@@ -172,7 +172,8 @@ test("the score itself opens its breakdown, by hover, keyboard and tap; the head
   await expect(score).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByTestId("prof-row").first().locator(NAME)).toHaveAttribute("aria-expanded", "false"); // not a row click
 
-  const best = page.locator("header dl").getByRole("link");
+  await page.goto("./course/CS/124/");
+  const best = page.locator("header dl > div").nth(2).getByRole("link");
   const name = (await best.textContent())!.trim();
   await best.click();
   await expect(page.getByTestId("prof-row").getByRole("button", { name, exact: true })).toHaveAttribute("aria-expanded", "true");

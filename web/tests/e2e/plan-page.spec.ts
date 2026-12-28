@@ -70,7 +70,7 @@ test("375px: the plan page doesn't scroll sideways", async ({ page }) => {
 test("the Gen-eds tab: a tick meets the gen-ed on the plan page and the checklist, and stays; unticking opens it (#587)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("./degree/?p=finance-data-science");
-  await page.getByRole("button", { name: "Use this list" }).click();
+  await expect(page.locator('[data-group="cs-us"]').first()).toBeVisible(); // the link's program is saved by now
   await page.goto("./plan/");
   const box = page.getByTestId("add-taken");
   await box.getByRole("tab", { name: "Type a course" }).press("End");
@@ -99,6 +99,6 @@ test("links stay the site's blue when the computer is in dark mode (#584, #586)"
     await page.goto(path);
     const link = page.locator("main a.text-action").first();
     await expect(link).toHaveCSS("color", "rgb(29, 88, 167)");
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("only light");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toMatch(/^(only light|light only)$/); // the minifier swaps the words
   }
 });
