@@ -5,6 +5,7 @@ import { fmtCredits } from "@/lib/credits";
 import { examConflicts, finalsOf } from "@/lib/finals";
 import { daysStr, fmtGpa, fmtTime, SELF_SERVICE_URL, termLabel } from "@/lib/format";
 import { buildIcs } from "@/lib/ics";
+import { day1Mismatches, materialsCost } from "@/lib/materials";
 import { icsFileName } from "@/lib/plans";
 
 import { breakNames } from "@/lib/terms";
@@ -16,12 +17,17 @@ import { Badge } from "../ui/Badge";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
 import { FinalsWeek } from "./FinalsWeek";
-import { BackupLine, CompareTop, ProfBadge, RestrictionBadge, SaveMenu } from "./parts";
+import { BackupLine, CompareTop, CostInfo, costText, ProfBadge, RestrictionBadge, SaveMenu } from "./parts";
 import ShareButton from "../ShareButton";
 import type { Builder } from "./useBuilder";
 
 export function Results({ b }: { b: Builder }) {
   const { meta, cart, term, courses, prefs, result, blame, busy, auto, idx, setIdx, shared, icsError, setIcsError, view, setView, icsFinals, setIcsFinals, plan, profRanks, elig, inputs, run, colorOf, sched, warns, backups, swapBackup, hoursRange, hourWarns, isLockedSec, toggleLock, lockAll, unlockCourse, atOf, hasAt, toggleAt, dates, missing, clashes, lockedCourses, must } = b;
+  const cost = sched && materialsCost(sched.bundles.map((x) => ({ course: x.course, crns: x.crns, items: courses[x.course]?.terms[term]?.materials })));
+  const mismatches = (sched?.bundles ?? []).flatMap((x) => {
+    const block = courses[x.course]?.terms[term];
+    return block ? day1Mismatches(x.course, term, block.materials, block.sections, x.crns).map((t) => `${x.course}: ${t}`) : [];
+  });
   return (
     <>
       <section aria-labelledby="results-h" className="min-w-0 space-y-4">
@@ -160,13 +166,14 @@ export function Results({ b }: { b: Builder }) {
                 ))}
               </ul>
             )}
-            <dl className="grid grid-cols-2 gap-y-3 border-y border-line py-3 sm:grid-cols-4 sm:divide-x sm:divide-line" data-testid="schedule-stats">
+            <dl className="grid grid-cols-2 gap-y-3 border-y border-line py-3 sm:grid-cols-5 sm:divide-x sm:divide-line" data-testid="schedule-stats">
               {(
                 [
                   ["Expected GPA", sched.stats.expectedGpa === null ? "–" : fmtGpa(sched.stats.expectedGpa)],
                   ["Credit hours", fmtCredits(hoursRange)],
                   ["Days off", sched.stats.daysOff.length ? sched.stats.daysOff.join(", ") : "none"],
                   ["Day span", sched.stats.earliest === null ? "–" : `${fmtTime(sched.stats.earliest)}–${fmtTime(sched.stats.latest)}`.replace(/:00/g, "")],
+                  ["Est. materials", cost ? costText(cost) : "–"],
                 ] as [string, string][]
               ).map(([l, v]) => (
                 <div key={l} className="flex flex-col sm:px-3 sm:first:pl-0">
@@ -183,6 +190,7 @@ export function Results({ b }: { b: Builder }) {
                         Seats and restrictions: confirm in Self-Service.
                       </Info>
                     )}
+                    {l === "Est. materials" && cost && <CostInfo cost={cost} mismatches={mismatches} />}
                   </dt>
                   <dd className="order-first font-semibold text-heading tnum">{v}</dd>
                 </div>

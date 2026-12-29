@@ -1,6 +1,6 @@
 import type { Section, Material } from "@/lib/types";
-import { ILLINOIS_HOSTS, termLabel } from "@/lib/format";
-import { BOOKSTORE_URL, materialsView } from "@/lib/materials";
+import { fmtDate, ILLINOIS_HOSTS, termLabel } from "@/lib/format";
+import { BOOKSTORE_COPIED, BOOKSTORE_URL, DAY1ACCESS_LIST_URL, day1Mismatches, materialsView } from "@/lib/materials";
 import { Badge } from "../ui/Badge";
 import DataLink from "../ui/DataLink";
 import Icon from "../ui/Icon";
@@ -12,24 +12,27 @@ import Info from "../ui/Info";
  * bookstore, which have the final word; a course with no list says so rather than "nothing to buy".
  */
 export default function Materials({
+  course,
   term,
   items,
   sections,
   iclickerNotes,
 }: {
+  course: string;
   term: string;
   items: Material[] | undefined;
   sections: Section[];
   iclickerNotes?: { text: string; url: string }[];
 }) {
   const v = materialsView(items, sections);
+  const mismatches = day1Mismatches(course, term, items, sections);
   return (
     <section aria-labelledby="materials-h" className="mb-6 max-w-3xl rounded bg-panel px-4 py-3" data-testid="materials">
       <h3 id="materials-h" className="flex items-center font-semibold text-heading">
         What you&apos;ll need to buy
         <Info label="Where the list comes from">
-          Course Explorer&apos;s section text and the official course pages Illini Scheduler reads, never the bookstore&apos;s lists. Lists change
-          during the term and a course with no list may still need things, so the syllabus and the bookstore have the final word.
+          Course Explorer&apos;s section text and the official course pages Illini Scheduler reads. The bookstore&apos;s Day1Access
+          price is shown only where it differs. Lists change during the term and a course with no list may still need things, so the syllabus and the bookstore have the final word.
         </Info>
       </h3>
       {!v ? (
@@ -71,6 +74,15 @@ export default function Materials({
                       </>
                     )}
                   </p>
+                  {r.item.kind === "day1access" && !mismatches.length && (
+                    <p className="text-sm">
+                      The bookstore can list a different price:{" "}
+                      <a href={DAY1ACCESS_LIST_URL} className="text-action underline" target="_blank" rel="noopener noreferrer">
+                        compare its list
+                      </a>
+                      .
+                    </p>
+                  )}
                 </div>
               </li>
             ))}
@@ -93,6 +105,21 @@ export default function Materials({
             </p>
           )}
         </>
+      )}
+      {mismatches.length > 0 && (
+        <div className="mt-2 border-t border-line pt-2 text-sm" data-testid="day1-mismatch">
+          <p className="font-semibold">The two Day1Access lists disagree</p>
+          {mismatches.map((t) => (
+            <p key={t}>{t}</p>
+          ))}
+          <p className="text-muted">
+            We can&apos;t tell which is right.{" "}
+            <a href={DAY1ACCESS_LIST_URL} className="underline hover:text-action" target="_blank" rel="noopener noreferrer">
+              The bookstore&apos;s list
+            </a>
+            , copied {fmtDate(BOOKSTORE_COPIED)}.
+          </p>
+        </div>
       )}
       <p className="mt-2 text-sm">
         Check your syllabus, and the{" "}

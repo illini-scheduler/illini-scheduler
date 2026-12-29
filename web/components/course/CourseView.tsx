@@ -358,7 +358,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
             </p>
           ) : (
             <>
-              <Materials term={term!} items={block.materials} sections={block.sections} iclickerNotes={meta.iclicker_notes} />
+              <Materials course={`${course.subject} ${course.number}`} term={term!} items={block.materials} sections={block.sections} iclickerNotes={meta.iclicker_notes} />
               <SectionsList course={course} term={term!} block={block} onPickProf={pickProf} focusCrn={focusCrn} />
             </>
           )}

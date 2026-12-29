@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Backup, SectionBackups } from "@/lib/backups";
-import { daysStr, fmtGpa, fmtTime } from "@/lib/format";
+import { daysStr, fmtDate, fmtGpa, fmtTime } from "@/lib/format";
+import { BOOKSTORE_COPIED, BOOKSTORE_URL, DAY1ACCESS_LIST_URL, type MaterialsCost } from "@/lib/materials";
 import type { Eligibility } from "@/lib/restrictions";
 import type { Schedule } from "@/lib/schedule";
 import CopyButton from "../CopyButton";
 import { Badge } from "../ui/Badge";
 import Expandable from "../ui/Expandable";
 import Icon from "../ui/Icon";
+import Info from "../ui/Info";
 import { fmtHours } from "./shared";
 
 /** The top schedules side by side, so trade-offs (GPA vs days off vs start time) are visible at a glance. */
@@ -71,6 +73,49 @@ export function CompareTop({ schedules, idx, onPick }: { schedules: Schedule[]; 
         </button>
       )}
     </Expandable>
+  );
+}
+
+/** "$55.36", "From $55.36" when an item or a course has no price, "Not listed" with no price at all: never $0 (#63). */
+export function costText(c: MaterialsCost): string {
+  if (c.total === null) return "Not listed";
+  const sum = `$${c.total.toFixed(2)}`;
+  return c.unlisted.length || c.lines.some((l) => l.amount === null) ? `From ${sum}` : sum;
+}
+
+/** What the estimated materials cost adds up, item by item, and which courses it can't speak for (#63). */
+export function CostInfo({ cost, mismatches }: { cost: MaterialsCost; mismatches: string[] }) {
+  return (
+    <Info label="What the materials estimate adds up">
+      {cost.lines.map((l) => (
+        <span key={`${l.courses.join()} ${l.title}`} className="mb-1 block">
+          {l.courses.join(", ")}: {l.title}, {l.price ? `${l.price} as of ${fmtDate(l.readOn)}` : "price not listed"}
+          {l.day1access && " (charged unless you opt out)"}
+        </span>
+      ))}
+      {cost.unlisted.length > 0 && <span className="mb-1 block">No required item found for {cost.unlisted.join(", ")}, which may still need things.</span>}
+      {mismatches.map((t) => (
+        <span key={t} className="mb-1 block">
+          {t} Copied {fmtDate(BOOKSTORE_COPIED)}; we can&apos;t tell which is right.
+        </span>
+      ))}
+      {(mismatches.length > 0 || cost.lines.some((l) => l.day1access)) && (
+        <span className="mb-1 block">
+          The bookstore can list a different Day1Access price:{" "}
+          <a href={DAY1ACCESS_LIST_URL} className="underline" target="_blank" rel="noopener noreferrer">
+            compare its list
+          </a>
+          .
+        </span>
+      )}
+      <span className="block">
+        From Course Explorer and official course pages. Check your syllabus and{" "}
+        <a href={BOOKSTORE_URL} className="underline" target="_blank" rel="noopener noreferrer">
+          the bookstore
+        </a>
+        .
+      </span>
+    </Info>
   );
 }
 

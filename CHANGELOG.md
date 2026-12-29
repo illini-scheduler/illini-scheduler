@@ -10,8 +10,16 @@ history).
 
 ## [Unreleased]
 
+### Added
+
+- Schedule builder: each schedule shows its estimated materials cost next to its GPA and hours. The (i) lists what it adds up, what has no price, and the courses with nothing listed.
+- Use it from your AI app: steps for ChatGPT, Gemini, Perplexity, Grok, Mistral, Codex, Gemini CLI, Cursor and VS Code, and a web address that sets up most of them, and Claude, with nothing to install.
+
 ### Changed
 
+- Course pages and the schedule builder: where the bookstore's Day1Access list and Course Explorer disagree, you see both prices. Every Day1Access price links the bookstore's list.
+- Privacy and Terms of use: a short version, a list of what's on the page and numbered sections. New: a table of what's kept, where and for how long, the services the site uses, fair use, prices, and who owns what.
+- Degree checklist: the source in a requirement's (i) is a link to its official page.
 - Course pages: the (i) buttons at the top are gone. Tap the underlined line under a number to see where it comes from.
 - Degree checklist and four-year plan: AP, IB, ACT and SAT credit is one short list, the fine print is under About this
   credit, and Copy share link is at the top of My courses.

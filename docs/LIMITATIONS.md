@@ -57,6 +57,8 @@ update this page in the same pull request.
   are empty here, the schedule whole or as extra plans (up to 10), and never seat alerts or watched sections, which
   the site no longer has (#409). It only works in the browser the data was saved in, and only by opening an old link.
   GitHub answers those links with status 404 before the page redirects, so search engines drop them.
+- **AI apps added by web address can share one limit.** Claude, ChatGPT and others call the server from their own
+  addresses, so students using the same app at once can meet the per-address limits below together (D177.4).
 - **The HTTP API is on a free plan.** It allows 60 requests a minute from one address, and 6 schedule builds
   (`POST /v1/schedules` and `build_schedules` together). A build searches for at most 1 second: with many large courses
   it shows the best schedules found by then and says so (`search_stopped_early`), and the site's own builder may find
@@ -128,6 +130,10 @@ update this page in the same pull request.
   The course page's "What you'll need to buy" (#62) shows only that: no author, edition, formats or ISBN, which only the
   bookstore's list has (#60). Lists change during the term and differ by section, and an item is shown for the
   sections the source names, so the syllabus and the bookstore's Shop Course Materials page have the final word.
+  The schedule builder's "Est. materials" (#63) adds up the same list, so for most schedules it's a lower bound
+  ("From $45.88") or "Not listed" (D177).
+  Where the bookstore's Day1Access list has another price, both are shown, from a copy made by hand on 2026-12-28
+  (`web/lib/bookstore-day1.json`, D177.5). It isn't updated on its own, and it can't say which price is right.
 
 ## GPA data
 

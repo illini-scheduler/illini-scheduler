@@ -467,3 +467,36 @@ test("40 courses taken fit in one compact box with Show all, and a course can st
   await page.getByRole("button", { name: "Show fewer" }).click();
   expect((await groups.boundingBox())!.height).toBeLessThanOrEqual(241);
 });
+
+test("a requirement's popover links its official source page (#594)", async ({ page }) => {
+  await page.goto("./degree/?p=finance-data-science");
+  // one with its own source, and one that uses the program's
+  const own = req(page, "language").getByRole("button", { name: /^Catalog notes for / });
+  const link = (id: string) => req(page, id).getByRole("tooltip").getByRole("link", { name: "Academic Catalog" });
+  await own.focus();
+  await page.keyboard.press("Tab");
+  await expect(link("language")).toBeFocused();
+  await expect(link("language")).toHaveAttribute("href", "https://catalog.illinois.edu/general-information/degree-general-education-requirements/");
+  await expect(link("language")).toHaveAttribute("target", "_blank");
+
+  // by mouse, without a click: the popover stays open on the way from the (i) to the link
+  const info = req(page, "business-core").getByRole("button", { name: /^Catalog notes for / });
+  await info.scrollIntoViewIfNeeded();
+  await info.hover();
+  const box = (await link("business-core").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 40 });
+  await expect(link("business-core")).toBeVisible();
+  await expect(link("business-core")).toHaveAttribute("href", "https://catalog.illinois.edu/undergraduate/bus/finance-data-science-bs/");
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 800 }, hasTouch: true });
+  test("a tap opens a requirement's popover, and a tap follows its source link (#594)", async ({ page, context }) => {
+    await context.route("https://catalog.illinois.edu/**", (r) => r.fulfill({ body: "catalog" }));
+    await page.goto("./degree/?p=finance-data-science");
+    const r = req(page, "business-core");
+    await r.getByRole("button", { name: /^Catalog notes for / }).tap();
+    const [opened] = await Promise.all([context.waitForEvent("page"), r.getByRole("tooltip").getByRole("link", { name: "Academic Catalog" }).tap()]);
+    expect(opened.url()).toContain("finance-data-science-bs");
+  });
+});

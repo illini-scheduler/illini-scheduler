@@ -1,5 +1,7 @@
 "use client";
 import type { OverlapCheck } from "@/lib/degree";
+import { ILLINOIS_HOSTS, sourceLabel } from "@/lib/format";
+import DataLink from "../ui/DataLink";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
 import { listOf } from "./shared";
@@ -40,7 +42,12 @@ export function OverlapNote({ ck, hasMajor }: { ck: OverlapCheck; hasMajor: bool
         )}{" "}
         <Info label="The catalog's words">
           <span className="block">&ldquo;{r.quote}&rdquo;</span>
-          <span className="mt-1 block">Source: {r.source}</span>
+          <span className="mt-1 block">
+            Source:{" "}
+            <DataLink href={r.source} hosts={ILLINOIS_HOSTS} className="underline" target="_blank" rel="noopener noreferrer">
+              {sourceLabel(r.source)}
+            </DataLink>
+          </span>
         </Info>
       </span>
     </p>
