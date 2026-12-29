@@ -120,8 +120,8 @@ export default function SyllabusStep({ value, onChange }: { value: SyllabusForm;
   return (
     <>
       <p className="text-sm text-muted">
-        Answer from the syllabus you had. Don&apos;t paste or upload it: it belongs to the instructor. Shown on the course page once a contributor checks it
-        or another student&apos;s split matches.
+        Answer from the syllabus you had. Don&apos;t paste or upload it: it belongs to the instructor. It can show on the
+        course page right away; a contributor checks any link first and can remove answers that are wrong.
       </p>
       <fieldset data-testid="syllabus-weights">
         <legend className="text-sm font-semibold">How the grade was split</legend>

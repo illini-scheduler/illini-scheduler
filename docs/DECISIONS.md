@@ -3654,3 +3654,16 @@ Removed on 2026-12-29 (D180). Kept here as the record of what was built.
   update of one package, which waits for `test`, `versions` and `e2e`. #578 and #579 had waited 6 days. Majors, 0.x
   minors, the monthly groups and updates to the workflows' own actions wait for a person. It then deploys the API, since a merge by
   a workflow starts no other workflow. The rule reads the pull request's title, so no outside action is needed.
+
+## Syllabus facts show at once (2026-12-29, issue #563)
+
+- **D185 Automatic by default, manual with a button.** This changes D162.2. Contributors don't have the syllabi, so
+  they can't check an answer against its source, and a queue grows with the reviews. New facts now show as soon as
+  they're posted. On the contributors page a maintainer or the owner can switch to Manual, which brings back D162.2's
+  rules: a contributor's approval or a second student's matching split. The owner asked for the button.
+- **D185.1 A link still waits for a person.** The rest of a set is a number or a fixed answer, and a typed grade part is
+  checked for contact details and starred. A link opens a page we haven't seen, on a site students trust.
+- **D185.2 Shown facts can be removed.** The page lists the last 100 sets that show, each with a reason and Remove,
+  kept in `review_decisions` as `reject_facts`. The review stays. An older set is removed from the SQL editor.
+- **D185.3 The switch isn't retroactive.** It decides only for facts posted after it: those waiting stay in the queue,
+  and those showing stay up.

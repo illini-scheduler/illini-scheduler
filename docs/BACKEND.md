@@ -320,16 +320,19 @@ hash links a review to an address.
 
 **Syllabus facts** (#529, DECISIONS D162). A review can carry `syllabus` (answers only, never a file or text), kept in
 `private.reviews.syllabus` and checked by `private.syllabus_ok` (the same shapes as `syllabusProblems` in
-`web/lib/syllabus.ts`). New facts are `waiting` in `facts_status`; `public.post_review` approves them, and every waiting
+`web/lib/syllabus.ts`). New facts without a link show at once while `private.syllabus_setting.auto` is true or unset
+(#563, D185; the `auto_approve_facts` trigger). On manual, new facts are `waiting` in `facts_status`; `public.post_review` approves them, and every waiting
 set that matches, once another approved review of the same course, term and professor gives weights within 2 points
 (`private.weights_match`). A set with a link always waits. `public.course_reviews` shows `syllabus` only when approved.
 The contributors page's Syllabus facts card lists `public.waiting_syllabus_facts()` (oldest first, no hash) with
-Approve and Reject; it sends `POST /v1/team/reviews/{id}/facts`, which calls `public.decide_syllabus` and keeps the
-decision in `review_decisions` as `approve_facts` or `reject_facts`. Rejecting hides only the facts. From the SQL
-editor:
+Approve and Reject, and `public.shown_syllabus_facts()` (the last 100) with Remove, which rejects them; it sends `POST /v1/team/reviews/{id}/facts`, which calls `public.decide_syllabus` and keeps the
+decision in `review_decisions` as `approve_facts` or `reject_facts`. Rejecting hides only the facts. The card's Automatic
+and Manual buttons send `POST /v1/team/syllabus-mode`, which calls `public.set_syllabus_auto` and keeps who changed it
+and when. Facts already waiting stay waiting. From the SQL editor:
 
 ```sql
 select * from public.waiting_syllabus_facts();
+select public.set_syllabus_auto(false, 'ishaan'); -- manual; true is automatic
 select public.decide_syllabus('6f1b8a52-58c4-4a07-9f43-1b0d5b8a2d11', 'reject', 'Weights made up', 'ishaan');
 ```
 

@@ -273,7 +273,7 @@ export function openApi(version: string, origin: string) {
           summary:
             "The contributors' page (D127): how many reviews show, on how many courses and how many wait, the health checks, and for a maintainer or owner the queue of reported reviews and the last 50 decisions (never who wrote or reported them). Needs a contributor's sign-in (Authorization: Bearer)",
           responses: {
-            "200": { description: "`email`, `handle`, `role` (owner, maintainer or viewer), `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`, `decisions`, `facts_waiting`, `facts`; a viewer's `queue`, `decisions` and `facts` are empty), `health` (`starts`, `old_sign_ins`)" },
+            "200": { description: "`email`, `handle`, `role` (owner, maintainer or viewer), `version`, `reviews` (`approved`, `courses`, `waiting`, `queue`, `decisions`, `facts_waiting`, `facts`, `facts_mode` (auto or manual), `facts_shown` (the last 100 sets pages show); a viewer's `queue`, `decisions`, `facts` and `facts_shown` are empty), `health` (`starts`, `old_sign_ins`)" },
             "401": { description: "No sign-in, or it expired" },
             "403": { description: "Not a contributor's address" },
           },
@@ -311,8 +311,8 @@ export function openApi(version: string, origin: string) {
         post: {
           operationId: "decideSyllabusFacts",
           summary:
-            "A maintainer's or owner's decision on a review's syllabus facts (#529): approve shows them on the course page, reject keeps them hidden with the reason. The review itself stays. 30 decisions an hour per address, shared with decideReview",
-          parameters: [{ name: "id", in: "path", required: true, description: "The review's id, as `reviews.facts` gives it", schema: { type: "string", format: "uuid" } }],
+            "A maintainer's or owner's decision on a review's syllabus facts (#529): approve shows them on the course page, reject hides them, also when they already show, with the reason. The review itself stays. 30 decisions an hour per address, shared with decideReview",
+          parameters: [{ name: "id", in: "path", required: true, description: "The review's id, as `reviews.facts` and `reviews.facts_shown` give it", schema: { type: "string", format: "uuid" } }],
           requestBody: {
             required: true,
             content: {
@@ -331,6 +331,24 @@ export function openApi(version: string, origin: string) {
             "401": { description: "No sign-in, or it expired" },
             "403": { description: "Not a contributor's address, or a viewer's" },
             "404": { description: "No such review, or it has no syllabus facts" },
+            "429": { description: "More than 30 decisions in an hour from this address" },
+          },
+        },
+      },
+      "/v1/team/syllabus-mode": {
+        post: {
+          operationId: "setSyllabusMode",
+          summary:
+            "A maintainer or owner sets whether new syllabus facts show at once (auto) or wait for a contributor (manual) (#563). A set with a link always waits, and facts already posted don't change. Counts toward the 30 decisions an hour per address",
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { type: "object", required: ["mode"], properties: { mode: { type: "string", enum: ["auto", "manual"] } } } } },
+          },
+          responses: {
+            "200": { description: "`mode`: auto or manual" },
+            "400": { description: "No mode, or another one" },
+            "401": { description: "No sign-in, or it expired" },
+            "403": { description: "Not a contributor's address, or a viewer's" },
             "429": { description: "More than 30 decisions in an hour from this address" },
           },
         },

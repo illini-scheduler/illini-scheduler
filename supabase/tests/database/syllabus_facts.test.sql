@@ -20,6 +20,9 @@ returns text language sql security definer as $$
 $$;
 grant execute on function pg_temp.facts(text) to service_role;
 
+-- these are the rules on manual; syllabus_auto.test.sql has automatic (#563)
+insert into private.syllabus_setting (auto, changed_by) values (false, 'test');
+
 set local role service_role;
 select is(pg_temp.post('s1', 'smith|ann', null), 'posted', 'facts are optional');
 select is(pg_temp.facts('s1'), null, 'a review without facts has no facts status');

@@ -52,6 +52,7 @@ const SAMPLES: Record<string, { path: string; body?: unknown; access: Access }> 
   "GET ^\\/v1\\/team$": { path: "/v1/team", access: "contributor" },
   "POST ^\\/v1\\/team\\/reviews\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\/decision$": { path: `/v1/team/reviews/${ID}/decision`, body: { decision: "approve", reason: "Fine" }, access: "contributor" },
   "POST ^\\/v1\\/team\\/reviews\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\/facts$": { path: `/v1/team/reviews/${ID}/facts`, body: { decision: "approve", reason: "Fine" }, access: "contributor" },
+  "POST ^\\/v1\\/team\\/syllabus-mode$": { path: "/v1/team/syllabus-mode", body: { mode: "manual" }, access: "contributor" },
   "POST ^\\/mcp$": { path: "/mcp", body: { jsonrpc: "2.0", id: 1, method: "tools/list" }, access: "public" },
 };
 
@@ -67,9 +68,10 @@ async function setup(who: Student | null) {
     adopt: vi.fn(async () => 0),
     deleteMine: vi.fn(async () => 0),
     saved: { read: vi.fn(async () => ({ data: null, packed: null, updated_at: null, bytes: 0 })), save: vi.fn(async () => "2026-12-11T00:00:00Z"), remove: vi.fn(async () => 0) },
-    team: vi.fn(async () => ({ approved: 0, courses: 0, waiting: 0, queue: [], decisions: [], starts: [], old_sign_ins: 0, facts: [], facts_waiting: 0 })),
+    team: vi.fn(async () => ({ approved: 0, courses: 0, waiting: 0, queue: [], decisions: [], starts: [], old_sign_ins: 0, facts: [], facts_waiting: 0, facts_mode: "auto" as const, facts_shown: [] })),
     decide: vi.fn(async () => "approved" as const),
     decideFacts: vi.fn(async () => "approved" as const),
+    setFactsMode: vi.fn(async () => "manual" as const),
     hashKey: "k",
     contributors: { key: "ck", list: [{ hash: await contributorHash("ck", "boss@illinois.edu"), handle: "boss", role: "maintainer" }] },
   };
@@ -115,6 +117,7 @@ describe("who each route answers (#469)", () => {
     expect((await student.call(r, "good")).status).toBe(403);
     expect(student.cfg.team).not.toHaveBeenCalled();
     expect(student.cfg.decide).not.toHaveBeenCalled();
+    expect(student.cfg.setFactsMode).not.toHaveBeenCalled();
     const boss = await setup({ id: "u3", email: "Boss@illinois.edu" });
     expect((await boss.call(r, "good")).status).toBe(200);
   });

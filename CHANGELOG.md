@@ -20,6 +20,7 @@ history).
 
 ### Changed
 
+- Reviews: what you report from a syllabus shows on the course page right away, unless it has a link, which a contributor checks first. Contributors can remove wrong answers.
 - Schedule builder: About you (level, class standing, major and minors) is at the top and comes before your first schedules, so sections you can't register for are left out. It's asked once and shared with the degree checklist.
 - Getting there: Drop a pin is next to Where you live.
 - Course pages and the schedule builder: where the bookstore's Day1Access list and Course Explorer disagree, you see both prices. Every Day1Access price links the bookstore's list.

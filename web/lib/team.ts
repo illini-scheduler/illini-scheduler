@@ -69,6 +69,9 @@ export const DECISIONS = ["approve", "hide", "delete"] as const;
 
 /** A review's syllabus facts waiting for a contributor (#529, D162.3), as public.waiting_syllabus_facts answers it. */
 export type WaitingFacts = { id: string; subject: string; number: string; term: string; professor: string | null; ta: boolean; syllabus: SyllabusFacts; posted_at: string };
+/** Whether new syllabus facts show at once or wait for a contributor (#563, D185). */
+export const FACTS_MODES = ["auto", "manual"] as const;
+export type FactsMode = (typeof FACTS_MODES)[number];
 export const FACTS_DECISIONS = ["approve", "reject"] as const;
 /** What POST /v1/team/reviews/{id}/facts answers. */
 export type FactsResult = { result: "approved" | "rejected" };
@@ -85,7 +88,7 @@ export type TeamOverview = {
   /** the API's own version (mcp/package.json) */
   version: string;
   /** a viewer's queue and decisions are empty: the API sends them only to a maintainer or an owner */
-  reviews: { approved: number; courses: number; waiting: number; queue: QueuedReview[]; decisions: Decision[]; facts_waiting?: number; facts?: WaitingFacts[] };
+  reviews: { approved: number; courses: number; waiting: number; queue: QueuedReview[]; decisions: Decision[]; facts_waiting?: number; facts?: WaitingFacts[]; facts_mode?: FactsMode; facts_shown?: WaitingFacts[] };
   health: { starts: NightlyStart[]; old_sign_ins: number };
 };
 

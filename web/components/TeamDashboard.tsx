@@ -5,7 +5,7 @@ import Icon from "./ui/Icon";
 import useSession from "./useSession";
 import { API_URL, PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/backend";
 import { fmtAgo, termLabel } from "@/lib/format";
-import { decideFacts, decideReview, loadTeam, type Answer } from "@/lib/session";
+import { decideFacts, decideReview, loadTeam, setFactsMode, type Answer } from "@/lib/session";
 import { factLines, syllabusHref, weightLabel } from "@/lib/syllabus";
 import { API_SOURCE, openIncidents, overall, parseStatus, STATUS_URL, type State, type Status } from "@/lib/status";
 import {
@@ -29,6 +29,7 @@ import {
   type Check,
   type Checks,
   type Decision,
+  type FactsMode,
   type LastRun,
   type QueuedReview,
   type WaitingFacts,
@@ -410,8 +411,8 @@ function Reviews({ team, token, owner }: { team: TeamOverview; token: string; ow
   );
 }
 
-/** One review's syllabus facts waiting for a check (#529, D162.3), with Approve and Reject. */
-function FactsItem({ f, decide }: { f: WaitingFacts; decide: (f: WaitingFacts, decision: "approve" | "reject", reason: string) => Promise<string | null> }) {
+/** One review's syllabus facts: waiting for a check (#529, D162.3) with Approve and Reject, or `shown` with Remove (#563). */
+function FactsItem({ f, shown = false, decide }: { f: WaitingFacts; shown?: boolean; decide: (f: WaitingFacts, decision: "approve" | "reject", reason: string) => Promise<string | null> }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -423,7 +424,7 @@ function FactsItem({ f, decide }: { f: WaitingFacts; decide: (f: WaitingFacts, d
   const id = `facts-reason-${f.id}`;
   const total = f.syllabus.weights.reduce((t, w) => t + w.pct, 0);
   return (
-    <li className="rounded border border-line p-3 text-sm" data-testid="facts-item">
+    <li className="rounded border border-line p-3 text-sm" data-testid={shown ? "facts-shown-item" : "facts-item"}>
       <p className="font-semibold">
         {f.subject} {f.number}, {termLabel(f.term)}
         {f.ta ? ", a teaching assistant" : f.professor ? `, ${f.professor}` : ""} · posted {when(f.posted_at)}
@@ -440,7 +441,7 @@ function FactsItem({ f, decide }: { f: WaitingFacts; decide: (f: WaitingFacts, d
       ))}
       {f.syllabus.link && (
         <p className="mt-1">
-          Link, check it opens without a sign-in:{" "}
+          {shown ? "Link:" : "Link, check it opens without a sign-in:"}{" "}
           <a className={`${LINK} break-all`} href={syllabusHref(f.syllabus.link) ?? "#"} rel="noopener noreferrer nofollow" target="_blank">
             {f.syllabus.link}
           </a>
@@ -451,11 +452,13 @@ function FactsItem({ f, decide }: { f: WaitingFacts; decide: (f: WaitingFacts, d
       </label>
       <textarea id={id} className="mt-1 w-full rounded border border-line p-2" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className={`${BUTTON} border-line`} disabled={busy || !reason.trim()} onClick={() => go("approve")}>
-          Approve
-        </button>
+        {!shown && (
+          <button type="button" className={`${BUTTON} border-line`} disabled={busy || !reason.trim()} onClick={() => go("approve")}>
+            Approve
+          </button>
+        )}
         <button type="button" className={`${BUTTON} border-down text-down`} disabled={busy || !reason.trim()} onClick={() => go("reject")}>
-          Reject
+          {shown ? "Remove" : "Reject"}
         </button>
       </div>
       {problem && (
@@ -468,28 +471,67 @@ function FactsItem({ f, decide }: { f: WaitingFacts; decide: (f: WaitingFacts, d
   );
 }
 
+const MODES: [FactsMode, string][] = [
+  ["auto", "Automatic"],
+  ["manual", "Manual"],
+];
+
 /**
- * Syllabus facts waiting for a check (#529, D162.3): most show without one, once a second student's grade split
- * matches; the rest, and every public link, wait here. A viewer sees only how many.
+ * Syllabus facts (#529, D162.3): the switch between showing new ones at once and checking each first (#563, D185), the
+ * ones waiting (every set with a link does), and the ones showing, to remove. A viewer sees only the setting and how
+ * many wait.
  */
 function SyllabusFactsCard({ team, token }: { team: TeamOverview; token: string }) {
   const moderate = canModerate(team.role);
   // an API from before #529 sends neither field
   const [list, setList] = useState(team.reviews.facts ?? []);
   const [done, setDone] = useState<string | null>(null);
+  const [shown, setShown] = useState(team.reviews.facts_shown ?? []);
+  const [mode, setMode] = useState(team.reviews.facts_mode);
+  const [busy, setBusy] = useState(false);
   const waiting = moderate ? list.length : (team.reviews.facts_waiting ?? 0);
+  const change = async (m: FactsMode) => {
+    setBusy(true);
+    const a = await setFactsMode(token, m);
+    setBusy(false);
+    if (a.ok) setMode(a.value.mode);
+    setDone(a.ok ? (m === "auto" ? "New syllabus facts now show right away." : "New syllabus facts now wait for a check.") : a.message);
+  };
   const decide = async (f: WaitingFacts, decision: "approve" | "reject", reason: string) => {
     const a = await decideFacts(token, f.id, decision, reason);
     if (!a.ok) return a.message;
+    const showed = shown.some((x) => x.id === f.id);
     setList((v) => v.filter((x) => x.id !== f.id));
-    setDone(`${decision === "approve" ? "Approved" : "Rejected"}: the syllabus facts on ${f.subject} ${f.number}, ${termLabel(f.term)}.`);
+    setShown((v) => [...(decision === "approve" ? [f] : []), ...v.filter((x) => x.id !== f.id)]);
+    setDone(`${decision === "approve" ? "Approved" : showed ? "Removed" : "Rejected"}: the syllabus facts on ${f.subject} ${f.number}, ${termLabel(f.term)}.`);
     return null;
   };
   return (
     <div data-testid="team-syllabus">
+      {mode && moderate && (
+        <div role="group" aria-label="Approve new syllabus facts" className="mb-3 flex flex-wrap items-center gap-2" data-testid="facts-mode">
+          <span className="font-semibold">Approve new facts:</span>
+          {MODES.map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              className={`${BUTTON} ${mode === m ? "border-action bg-action text-white" : "border-line"}`}
+              disabled={busy}
+              onClick={() => mode !== m && change(m)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <p>
-        <strong>{waiting}</strong> {waiting === 1 ? "set of syllabus facts waits" : "sets of syllabus facts wait"} for a check. Facts show without one when
-        another student&apos;s grade split for the same course, term and professor matches within 2 points; a link always waits.
+        {mode === "auto"
+          ? "New facts show right away. One with a link waits for a check."
+          : "New facts wait for a check, unless another student's grade split for the same course, term and professor matches within 2 points. One with a link always waits."}
+      </p>
+      <p className="mt-2">
+        <strong>{waiting}</strong> {waiting === 1 ? "set of syllabus facts waits" : "sets of syllabus facts wait"} for a check.
       </p>
       <p role="status" className="mt-2 font-semibold" data-testid="facts-decided">
         {done}
@@ -500,6 +542,16 @@ function SyllabusFactsCard({ team, token }: { team: TeamOverview; token: string 
             <FactsItem key={f.id} f={f} decide={decide} />
           ))}
         </ol>
+      )}
+      {moderate && shown.length > 0 && (
+        <details className="mt-3" data-testid="facts-shown">
+          <summary className="cursor-pointer font-semibold">Showing now ({shown.length === 100 ? "the last 100" : shown.length})</summary>
+          <ol className="mt-3 space-y-3">
+            {shown.map((f) => (
+              <FactsItem key={f.id} f={f} shown decide={decide} />
+            ))}
+          </ol>
+        </details>
       )}
     </div>
   );
