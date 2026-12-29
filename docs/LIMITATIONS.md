@@ -236,16 +236,17 @@ update this page in the same pull request.
 - **A gen-ed tick is your word.** The Gen-eds tab marks the whole requirement met without a course, so it adds no
   credit hours. It lists the gen-eds of the program you picked.
 - **Mostly imported automatically.** 317 majors and concentrations and 127 minors were read by
-  illini-scheduler/data's `pipeline/catalog_import.py` from the 2026-2027 catalog. Seven were checked by hand, line by line, against their catalog pages: Computer Science,
+  illini-scheduler/data's `pipeline/catalog_import.py` from the 2026-2027 catalog. Nine were checked by hand, line by line, against the catalog: Computer Science,
   Psychology (its main page; the ten concentrations are imported), Economics, Mechanical Engineering, Finance,
-  Accountancy, and Finance + Data Science. The others say they were read automatically.
+  Accountancy, Finance + Data Science, Civil Engineering and the International Business minor. The others say they were read automatically.
 - **One catalog year.** Each program shows the catalog year its requirements come from. When the catalog moves to a new
   year, the importer re-reads every program and the checklist shows the new year's requirements (D131.3); a student
   who entered under an earlier catalog may follow that year's, which the catalog's archive and DARS have.
 - **Sample sequence links are built, not read.** A major's Sample sequence link opens its catalog page at the Sample
-  Sequence tab (DECISIONS D118). A major whose page has no such tab opens on the page's overview. Course maps (like
-  Grainger's curricular maps) aren't linked yet: the catalog import that reads both links off each page is blocked by
-  the catalog's bot check (illini-scheduler/data#8).
+  Sequence tab (DECISIONS D118). A major whose page has no such tab opens on the page's overview. Course maps are
+  linked for 14 Grainger majors, read from the catalog. Materials Science & Engineering has two maps and gets no link.
+  The exact Sample Sequence links wait for the catalog import, which the catalog's bot check blocks
+  (illini-scheduler/data#8).
 - **Prose rules aren't checked.** Requirements the catalog states in words (advanced electives, CS focus areas,
   supporting course work) show the catalog's wording and a checkbox you tick yourself. Where the catalog is precise,
   hand-checked majors count them instead (CS technical electives: 18 hours of CS 397 and 400-level courses, minus the
@@ -257,7 +258,7 @@ update this page in the same pull request.
   undergraduate certificates as a link and one box to tick (D54). No other colleges' certificates, graduate programs or
   earlier catalog years.
 - **Tracks are found by name.** A program offers a track choice only when the catalog lists its tracks as groups named
-  "... Track" (D58.1). Options listed another way, such as Industrial Engineering's "Track Option Electives", show as
+  "... Track", or "... Primary" and "... Secondary" (D58.1, D181). Options listed another way, such as Industrial Engineering's "Track Option Electives", show as
   requirements you tick yourself.
 - **Major and minor overlap.** A course counts toward both your major and your minor on the checklist. The 30 minors
   whose catalog page asks for coursework distinct from the major show how much you have (D43, D47); other limits

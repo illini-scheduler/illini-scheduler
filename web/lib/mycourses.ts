@@ -102,18 +102,24 @@ const cleanYear = (y: unknown) => (typeof y === "string" && /^\d{4}$/.test(y) ? 
 
 const TRACK = /^[a-z0-9-]+:[a-z0-9-]+$/;
 
-/** "economics-minor:macroeconomics-track,physics-bs:astrophysics-track": one picked track per program. */
+/** A program asks for one track, or for a primary and a secondary field (D181): which of the two picks this is. */
+const pickKey = (t: string) => `${t.split(":")[0]}${t.endsWith("-secondary") ? ":2" : ""}`;
+
+/** "economics-minor:macroeconomics-track,physics-bs:astrophysics-track": one picked track per program, and one secondary field. */
 export function decodeTracks(param: string | null | undefined): string[] {
   const out = new Map<string, string>();
-  for (const part of (param ?? "").split(",")) if (TRACK.test(part)) out.set(part.split(":")[0], part);
+  for (const part of (param ?? "").split(",")) if (TRACK.test(part)) out.set(pickKey(part), part);
   return [...out.values()];
 }
 
-/** The track slug picked for a program, if any. */
-export const pickedTrack = (tracks: string[], program: string) => tracks.find((t) => t.startsWith(`${program}:`))?.slice(program.length + 1);
+/** The track slugs picked for a program. */
+export const pickedTracks = (tracks: string[], program: string) => tracks.filter((t) => t.startsWith(`${program}:`)).map((t) => t.slice(program.length + 1));
 
-/** Pick a track for a program ("" clears it). */
-export const setTrack = (tracks: string[], program: string, slug: string) => [...tracks.filter((t) => !t.startsWith(`${program}:`)), ...(slug ? [`${program}:${slug}`] : [])];
+/** Pick a track for a program ("" clears it); `secondary` for its secondary field. The other pick stays. */
+export const setTrack = (tracks: string[], program: string, slug: string, secondary = false) => {
+  const key = secondary ? `${program}:2` : program;
+  return [...tracks.filter((t) => pickKey(t) !== key), ...(slug ? [`${program}:${slug}`] : [])];
+};
 
 export function encodeState(st: MyState): string {
   return JSON.stringify({

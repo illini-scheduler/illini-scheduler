@@ -185,7 +185,7 @@ RMP, OSM, MTD  ──┘   (checks pass first)          (the JSON)       (this r
 | [MTD GTFS feed](https://developer.mtd.org/) | Bus stops, routes and a normal week's times near campus (Getting there) | Downloaded weekly; one term at a time. Data provided by Champaign-Urbana Mass Transit District |
 | [OpenFreeMap](https://openfreemap.org/) | Map tiles for the map of each day (Getting there) | Loaded in the browser only when a map is opened; free, no key. OpenFreeMap © OpenMapTiles, data from OpenStreetMap |
 | Student notes (`data/notes/*.yaml`) | Exam and grading notes | Added by a maintainer, each with a source |
-| [Academic Catalog](https://catalog.illinois.edu/) | Degree requirements (`data/degrees/*.yaml`) | 317 majors and concentrations and 127 minors, 2026-2027; 7 majors checked by hand |
+| [Academic Catalog](https://catalog.illinois.edu/) | Degree requirements (`data/degrees/*.yaml`) | 317 majors and concentrations and 127 minors, 2026-2027; 8 majors and 1 minor checked by hand |
 | LAS certificate pages | Undergraduate certificates (`data/degrees/*.yaml`, `type: certificate`) | The 22 LAS certificates, as a link and one box to tick |
 | [CITL credit tables](https://citl.illinois.edu/current-cutoff-scores) | Courses each AP, IB, SAT or ACT score gives (`data/ap-credit/`, `data/ib-credit/`, `data/test-credit/`) | AP: students entering 2024-2025 to 2026-2027. IB: 2026-2027. SAT and ACT: 2025-2026 and 2026-2027. Copied by hand, watched weekly |
 

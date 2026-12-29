@@ -14,6 +14,7 @@ history).
 
 - Schedule builder: each schedule shows its estimated materials cost next to its GPA and hours. The (i) lists what it adds up, what has no price, and the courses with nothing listed.
 - Use it from your AI app: steps for ChatGPT, Gemini, Perplexity, Grok, Mistral, Codex, Gemini CLI, Cursor and VS Code, and a web address that sets up most of them, and Claude, with nothing to install.
+- Degree checklist: Civil Engineering asks for your primary and secondary field, or the General Option, and shows only their requirements.
 
 ### Changed
 
