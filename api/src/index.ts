@@ -16,7 +16,7 @@ import { accountHash, checkReview, ILLINOIS, rehash, reportReason, SLOTS, studen
 import { checkSaved, fromBase64, MAX_SAVED_BYTES, MAX_UNPACKED_BYTES, packSaved, toBase64, unpackSaved, type SavedAnswer } from "../../web/lib/saved";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
 import { cisUrl } from "../../web/lib/format";
-import { canModerate, DECISIONS, FACTS_DECISIONS, roleOf, type DecisionResult, type FactsResult, type TeamAccess, type TeamOverview } from "../../web/lib/team";
+import { canModerate, DECISIONS, FACTS_DECISIONS, FACTS_MODES, roleOf, type DecisionResult, type FactsMode, type FactsResult, type TeamAccess, type TeamOverview } from "../../web/lib/team";
 import { contributorFor } from "./team";
 
 export type ApiOptions = {
@@ -674,6 +674,8 @@ const ROUTES: Route[] = [
           decisions: moderate ? db.decisions : [],
           facts_waiting: db.facts_waiting,
           facts: moderate ? db.facts : [],
+          facts_mode: db.facts_mode,
+          facts_shown: moderate ? db.facts_shown : [],
         },
         health: { starts: db.starts, old_sign_ins: db.old_sign_ins },
       };
@@ -746,6 +748,37 @@ const ROUTES: Route[] = [
       if (out === "not_found") return error(404, "There are no syllabus facts on that review: someone may have deleted it already.");
       if (out === "invalid") return error(503, "Your handle in CONTRIBUTORS isn't a GitHub handle, so the decision can't be kept. Ask the owner to fix the list.");
       const res: FactsResult = { result: out };
+      return json(res, 200, NO_STORE);
+    },
+  },
+  {
+    // Whether new syllabus facts show at once or wait for a contributor (#563, D185): public.set_syllabus_auto, which
+    // keeps the contributor's handle with it.
+    method: "POST",
+    path: /^\/v1\/team\/syllabus-mode$/,
+    limited: true,
+    access: "contributor",
+    run: async ({ request, reviews }) => {
+      const t = await signedIn(request, reviews, "to change how syllabus facts are approved");
+      if (t instanceof Response) return t;
+      if (!reviews?.setFactsMode || !reviews.contributors?.list.length) return error(503, "Changing this isn't set up on this server yet.");
+      const c = await contributorFor(reviews.contributors, t.email);
+      if (!c) return error(403, "This page is for Illini Scheduler's contributors. Ask a maintainer to add your address.");
+      if (!canModerate(roleOf(c.role))) return error(403, "Your role is viewer: only a maintainer or an owner can change how syllabus facts are approved.");
+      const body = await readBody(request);
+      if (!body.ok) return body.res;
+      const input = parse(body.text) as { mode?: unknown } | null;
+      const mode = FACTS_MODES.find((m) => m === input?.mode);
+      if (!mode) return error(400, `Give a mode: one of ${FACTS_MODES.join(", ")}.`);
+      if (reviews.decideLimit && !reviews.decideLimit(caller(request))) return error(429, "Too many decisions from this address: 30 an hour. Try again later.", { "Retry-After": "3600" });
+      let out;
+      try {
+        out = await reviews.setFactsMode(mode, c.handle);
+      } catch {
+        return meFailed("syllabus mode");
+      }
+      if (out === "invalid") return error(503, "Your handle in CONTRIBUTORS isn't a GitHub handle, so the change can't be kept. Ask the owner to fix the list.");
+      const res: { mode: FactsMode } = { mode: out };
       return json(res, 200, NO_STORE);
     },
   },

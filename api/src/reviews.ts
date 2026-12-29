@@ -8,7 +8,7 @@
 import { postProblems, REPORT_REASONS, reviewContactProblem, sortPlatforms, type ReviewPost } from "../../web/lib/reviews";
 import { cleanFacts } from "../../web/lib/syllabus";
 import { filterComment } from "../../web/lib/wordfilter";
-import type { Decision, NightlyStart, QueuedReview, WaitingFacts } from "../../web/lib/team";
+import type { Decision, FactsMode, NightlyStart, QueuedReview, WaitingFacts } from "../../web/lib/team";
 import type { Contributors } from "./team";
 import type { Snapshot } from "../../web/lib/saved";
 
@@ -81,6 +81,8 @@ export type ReviewConfig = {
   decide?: (id: string, decision: string, reason: string, moderator: string) => Promise<DecideResult>;
   /** a contributor's decision on a review's syllabus facts (#529): public.decide_syllabus */
   decideFacts?: (id: string, decision: string, reason: string, moderator: string) => Promise<FactsDecideResult>;
+  /** whether new syllabus facts show at once (#563): public.set_syllabus_auto */
+  setFactsMode?: (mode: FactsMode, moderator: string) => Promise<FactsMode | "invalid">;
   /** false when this address has made too many decisions (30 an hour, #458); no limit when left out */
   decideLimit?: (key: string) => boolean;
   /** how many reviews have a report nobody has checked (GET /v1/reviews/waiting, #476); 503 when left out */
@@ -104,7 +106,7 @@ export type ReviewConfig = {
  * What the database tells the contributors' page: counts, the queue and the last decisions (empty for a viewer), the
  * nightly starter's last starts and how many sign-ins the cleanup missed. Never a reviewer's or reporter's hash.
  */
-export type TeamDb = { approved: number; courses: number; waiting: number; queue: QueuedReview[]; decisions: Decision[]; starts: NightlyStart[]; old_sign_ins: number; facts: WaitingFacts[]; facts_waiting: number };
+export type TeamDb = { approved: number; courses: number; waiting: number; queue: QueuedReview[]; decisions: Decision[]; starts: NightlyStart[]; old_sign_ins: number; facts: WaitingFacts[]; facts_waiting: number; facts_mode: FactsMode; facts_shown: WaitingFacts[] };
 
 /** Only addresses at the university count. */
 export const ILLINOIS = /^[^@\s]+@illinois\.edu$/i;
@@ -177,6 +179,7 @@ const STORE = new Set<string>(["posted", "duplicate", "too_many", "invalid", "fu
 const REPORT = new Set<string>(["reported", "hidden", "not_found", "too_many"]);
 const DECIDE = new Set<string>(["approved", "hidden", "deleted", "not_found", "invalid"]);
 const DECIDE_FACTS = new Set<string>(["approved", "rejected", "not_found", "invalid"]);
+const FACTS_MODE = new Set<string>(["auto", "manual", "invalid"]);
 
 const isRows = (x: unknown): x is MyRows => {
   const r = x as MyRows | null;
@@ -224,7 +227,7 @@ export function supabaseReviews(
   projectUrl: string,
   serviceKey: string,
   fetcher: typeof fetch = fetch,
-): Omit<ReviewConfig, "hashKey" | "limit"> & { team: (moderate: boolean) => Promise<TeamDb>; waiting: () => Promise<number>; decide: NonNullable<ReviewConfig["decide"]>; decideFacts: NonNullable<ReviewConfig["decideFacts"]>; saved: NonNullable<ReviewConfig["saved"]> } {
+): Omit<ReviewConfig, "hashKey" | "limit"> & { team: (moderate: boolean) => Promise<TeamDb>; waiting: () => Promise<number>; decide: NonNullable<ReviewConfig["decide"]>; decideFacts: NonNullable<ReviewConfig["decideFacts"]>; setFactsMode: NonNullable<ReviewConfig["setFactsMode"]>; saved: NonNullable<ReviewConfig["saved"]> } {
   const base = projectUrl.replace(/\/+$/, "");
   const call = async (fn: string, args: unknown): Promise<unknown> => {
     const res = await fetcher(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(serviceKey), body: JSON.stringify(args) });
@@ -265,7 +268,7 @@ export function supabaseReviews(
     },
     team: async (moderate) => {
       // a viewer's answer never reads a review's text: only the count of those waiting
-      const [queue, decisions, waiting, starts, old, rows, facts, factsWaiting] = await Promise.all([
+      const [queue, decisions, waiting, starts, old, rows, facts, factsWaiting, factsAuto, factsShown] = await Promise.all([
         moderate ? call("reported_reviews", {}) : [],
         moderate ? call("recent_decisions", { n: 50 }) : [],
         moderate ? null : call("unchecked_report_count", {}),
@@ -278,8 +281,10 @@ export function supabaseReviews(
         // a viewer gets only how many syllabus facts wait (#529), never the answers
         moderate ? call("waiting_syllabus_facts", {}) : [],
         call("waiting_syllabus_count", {}),
+        call("syllabus_auto", {}),
+        moderate ? call("shown_syllabus_facts", {}) : [],
       ]);
-      if (!Array.isArray(queue) || !Array.isArray(decisions) || !Array.isArray(starts) || !Array.isArray(rows) || !Array.isArray(facts)) throw new Error("the team overview gave an unexpected answer");
+      if (!Array.isArray(queue) || !Array.isArray(decisions) || !Array.isArray(starts) || !Array.isArray(rows) || !Array.isArray(facts) || !Array.isArray(factsShown) || typeof factsAuto !== "boolean") throw new Error("the team overview gave an unexpected answer");
       const n = moderate ? queue.length : waiting;
       if (typeof n !== "number" || !Number.isInteger(n) || typeof old !== "number" || !Number.isInteger(old) || typeof factsWaiting !== "number" || !Number.isInteger(factsWaiting)) throw new Error("the team overview gave an unexpected answer");
       return {
@@ -292,10 +297,13 @@ export function supabaseReviews(
         old_sign_ins: old,
         facts: facts as WaitingFacts[],
         facts_waiting: factsWaiting,
+        facts_mode: factsAuto ? "auto" : "manual",
+        facts_shown: factsShown as WaitingFacts[],
       };
     },
     decide: async (id, decision, reason, moderator) => (await rpc("decide_review", { review_id: id, decision, reason, moderator }, DECIDE)) as DecideResult,
     decideFacts: async (id, decision, reason, moderator) => (await rpc("decide_syllabus", { review_id: id, decision, reason, moderator }, DECIDE_FACTS)) as FactsDecideResult,
+    setFactsMode: async (mode, moderator) => (await rpc("set_syllabus_auto", { auto: mode === "auto", moderator }, FACTS_MODE)) as FactsMode | "invalid",
     waiting: async () => {
       const out = await call("unchecked_report_count", {});
       if (typeof out === "number" && Number.isInteger(out) && out >= 0) return out;

@@ -37,6 +37,7 @@ const FACTS = {
   syllabus: { weights: [{ part: "Final exam", pct: 40 }, { part: "Homework", pct: 60, drop: 2 }], cutoffs: "curved", link: "https://cs124.org/syllabus" },
   posted_at: "2026-12-05T12:00:00Z",
 };
+const SHOWN = { ...FACTS, id: "8b2c9c63-69d5-4b18-8a54-2c1e6c9b3e33", number: "225", syllabus: { ...FACTS.syllabus, link: null } };
 const ISSUE = { number: 7, title: "The site is down", html_url: "https://github.com/illini-scheduler/illini-scheduler/issues/7", created_at: "2026-12-01T00:00:00Z" };
 const PULL = { number: 9, title: "Fix the thing", html_url: "https://github.com/illini-scheduler/illini-scheduler/pull/9", created_at: "2026-12-02T00:00:00Z", draft: false, head: { sha: "abc" } };
 const RUNS = { workflow_runs: [{ status: "completed", conclusion: "success", html_url: "https://github.com/x/runs/1", created_at: "2026-12-05T10:00:00Z", event: "schedule" }] };
@@ -49,7 +50,7 @@ async function mock(page: Page, { status = 200, role = "maintainer", version, gi
     handle: "netid2",
     role,
     version: version ?? SITE_VERSION,
-    reviews: { approved: 12, courses: 4, waiting: 2, queue: moderate ? [QUEUED, BURST] : [], decisions: moderate ? [DECIDED] : [], facts: moderate ? [FACTS] : [], facts_waiting: 1 },
+    reviews: { approved: 12, courses: 4, waiting: 2, queue: moderate ? [QUEUED, BURST] : [], decisions: moderate ? [DECIDED] : [], facts: moderate ? [FACTS] : [], facts_waiting: 1, facts_mode: "auto", facts_shown: moderate ? [SHOWN] : [] },
     // the nightly starter got a 204 an hour ago: green; one sign-in the cleanup missed: red
     health: { starts: [{ started_at: new Date(Date.now() - 3_600_000).toISOString(), repo: "illini-scheduler/data", workflow: "nightly.yml", outcome: "started", status: 204 }], old_sign_ins: 1 },
   };
@@ -62,6 +63,9 @@ async function mock(page: Page, { status = 200, role = "maintainer", version, gi
   );
   await page.route("**/functions/v1/api/v1/team/reviews/*/facts", (route) =>
     route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: { result: "rejected" }, headers: CORS }),
+  );
+  await page.route("**/functions/v1/api/v1/team/syllabus-mode", (route) =>
+    route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: route.request().postDataJSON(), headers: CORS }),
   );
   await page.route("**/functions/v1/api/v1/team/reviews/*/decision", (route) =>
     route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: { result: "hidden" }, headers: CORS }),
@@ -264,10 +268,29 @@ test("a maintainer checks syllabus facts, and a viewer sees only how many wait (
   expect(sent).toEqual([{ decision: "reject", reason: "Weights made up" }]);
 });
 
+test("a maintainer switches syllabus facts to manual and removes one that shows (#563)", async ({ page }) => {
+  await mock(page);
+  await signIn(page);
+  await page.goto("./contributors/");
+  const mode = page.getByTestId("facts-mode");
+  await expect(mode.getByRole("button", { name: "Automatic" })).toHaveAttribute("aria-pressed", "true");
+  await mode.getByRole("button", { name: "Manual" }).click();
+  await expect(mode.getByRole("button", { name: "Manual" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("facts-decided")).toHaveText("New syllabus facts now wait for a check.");
+  await page.getByText("Showing now (1)").click();
+  const item = page.getByTestId("facts-shown-item");
+  await expect(item.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await item.getByLabel("Reason").fill("Made up");
+  await item.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByTestId("facts-decided")).toHaveText("Removed: the syllabus facts on CS 225, Fall 2026.");
+  await expect(item).toHaveCount(0);
+});
+
 test("a viewer sees how many syllabus facts wait, but not the answers (#529)", async ({ page }) => {
   await mock(page, { role: "viewer" });
   await signIn(page);
   await page.goto("./contributors/");
   await expect(page.getByTestId("team-syllabus")).toContainText("1 set of syllabus facts waits for a check.");
+  await expect(page.getByTestId("facts-mode")).toHaveCount(0);
   await expect(page.getByTestId("facts-item")).toHaveCount(0);
 });

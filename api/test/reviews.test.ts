@@ -522,11 +522,12 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
       team: on
         ? vi.fn(async (moderate: boolean) => {
             if (fails) throw new Error("down");
-            return { approved: 12, courses: 4, waiting: 1, queue: moderate ? [QUEUED] : [], decisions: moderate ? [DECIDED] : [], starts: [START], old_sign_ins: 0, facts: moderate ? [FACTS] : [], facts_waiting: 1 };
+            return { approved: 12, courses: 4, waiting: 1, queue: moderate ? [QUEUED] : [], decisions: moderate ? [DECIDED] : [], starts: [START], old_sign_ins: 0, facts: moderate ? [FACTS] : [], facts_waiting: 1, facts_mode: "auto", facts_shown: moderate ? [FACTS] : [] };
           })
         : undefined,
       decide: vi.fn(async (id: string) => (id === ID ? ("hidden" as const) : ("not_found" as const))),
       decideFacts: vi.fn(async (id: string) => (id === ID ? ("approved" as const) : ("not_found" as const))),
+      setFactsMode: vi.fn(async (mode: string) => mode),
       decideLimit: vi.fn(() => true),
     };
     const api = createApi(() => dataSource(DATA), { reviews: cfg as never });
@@ -547,7 +548,15 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
           body: JSON.stringify(body),
         }),
       );
-    return { cfg, get, decide, facts };
+    const mode = (body: unknown, token: string | null = "good") =>
+      api.fetch(
+        new Request("https://api.test/v1/team/syllabus-mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify(body),
+        }),
+      );
+    return { cfg, get, decide, facts, mode };
   }
 
   it("answers a contributor's sign-in with the counts and the queue, and keeps the sign-in", async () => {
@@ -560,7 +569,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
       email: STUDENT.email,
       handle: "netid2",
       role: "maintainer",
-      reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED], decisions: [DECIDED], facts: [FACTS], facts_waiting: 1 },
+      reviews: { approved: 12, courses: 4, waiting: 1, queue: [QUEUED], decisions: [DECIDED], facts: [FACTS], facts_waiting: 1, facts_mode: "auto", facts_shown: [FACTS] },
       health: { starts: [START], old_sign_ins: 0 },
     });
     expect(cfg.team).toHaveBeenCalledWith(true);
@@ -571,7 +580,7 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
   it("gives a viewer the counts and health but no queue, no review text and no decisions (#460)", async () => {
     const { cfg, get } = await team({ role: "viewer" });
     const body = await (await get()).json();
-    expect(body).toMatchObject({ role: "viewer", reviews: { waiting: 1, queue: [], decisions: [], facts: [], facts_waiting: 1 }, health: { starts: [START] } });
+    expect(body).toMatchObject({ role: "viewer", reviews: { waiting: 1, queue: [], decisions: [], facts: [], facts_waiting: 1, facts_mode: "auto", facts_shown: [] }, health: { starts: [START] } });
     expect(JSON.stringify(body)).not.toContain("comment");
     expect(JSON.stringify(body)).not.toContain("weights");
     expect(cfg.team).toHaveBeenCalledWith(false);
@@ -625,6 +634,22 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
     expect(await res.json()).toEqual({ result: "approved" });
     expect(cfg.decideFacts).toHaveBeenCalledWith(ID, "approve", "Matches the posted syllabus", "netid2");
     expect((await facts({ decision: "reject", reason: "x" }, "good", "00000000-0000-4000-8000-000000000000")).status).toBe(404);
+  });
+
+  it("POST /v1/team/syllabus-mode sets how new facts are approved, for a maintainer or an owner only (#563)", async () => {
+    const t = await team();
+    const res = await t.mode({ mode: "manual" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ mode: "manual" });
+    expect(t.cfg.setFactsMode).toHaveBeenCalledExactlyOnceWith("manual", "netid2");
+    expect((await t.mode({ mode: "manual" }, null)).status).toBe(401);
+    expect((await t.mode({ mode: "off" })).status).toBe(400);
+    const viewer = await team({ role: "viewer" });
+    expect((await viewer.mode({ mode: "auto" })).status).toBe(403);
+    expect(viewer.cfg.setFactsMode).not.toHaveBeenCalled();
+    t.cfg.decideLimit.mockReturnValue(false);
+    expect((await t.mode({ mode: "auto" })).status).toBe(429);
+    expect(t.cfg.setFactsMode).toHaveBeenCalledTimes(1);
   });
 
   it("the facts route refuses no sign-in, a viewer, a bad decision or reason, and too many", async () => {
@@ -711,26 +736,31 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
       if (fn === "old_sign_in_count") return new Response("1");
       if (fn === "waiting_syllabus_facts") return new Response(JSON.stringify([FACTS]));
       if (fn === "waiting_syllabus_count") return new Response("2");
+      if (fn === "syllabus_auto") return new Response("false");
+      if (fn === "shown_syllabus_facts") return new Response(JSON.stringify([FACTS]));
       return new Response(JSON.stringify([{ reviews: 3 }, { reviews: 2 }]));
     });
     const s = supabaseReviews("https://x.supabase.co", "k", fetcher as unknown as typeof fetch);
-    expect(await s.team(true)).toEqual({ approved: 5, courses: 2, waiting: 1, queue: [QUEUED], decisions: [DECIDED], starts: [START], old_sign_ins: 1, facts: [FACTS], facts_waiting: 2 });
+    expect(await s.team(true)).toEqual({ approved: 5, courses: 2, waiting: 1, queue: [QUEUED], decisions: [DECIDED], starts: [START], old_sign_ins: 1, facts: [FACTS], facts_waiting: 2, facts_mode: "manual", facts_shown: [FACTS] });
     expect(calls.sort()).toEqual([
       "GET course_review_summaries?select=reviews",
       "POST rpc/nightly_starts",
       "POST rpc/old_sign_in_count",
       "POST rpc/recent_decisions",
       "POST rpc/reported_reviews",
+      "POST rpc/shown_syllabus_facts",
+      "POST rpc/syllabus_auto",
       "POST rpc/waiting_syllabus_count",
       "POST rpc/waiting_syllabus_facts",
     ]);
     expect(bodies.recent_decisions).toEqual({ n: 50 });
     calls.length = 0;
-    expect(await s.team(false)).toEqual({ approved: 5, courses: 2, waiting: 4, queue: [], decisions: [], starts: [START], old_sign_ins: 1, facts: [], facts_waiting: 2 });
+    expect(await s.team(false)).toEqual({ approved: 5, courses: 2, waiting: 4, queue: [], decisions: [], starts: [START], old_sign_ins: 1, facts: [], facts_waiting: 2, facts_mode: "manual", facts_shown: [] });
     // a viewer's answer never reads the queue, which holds the reviews' text
     expect(calls).not.toContain("POST rpc/reported_reviews");
     expect(calls).not.toContain("POST rpc/recent_decisions");
     expect(calls).not.toContain("POST rpc/waiting_syllabus_facts");
+    expect(calls).not.toContain("POST rpc/shown_syllabus_facts");
   });
 
   it("supabaseReviews.decideFacts calls decide_syllabus and accepts only its answers (#529)", async () => {
@@ -740,6 +770,13 @@ describe("the contributors' page: GET /v1/team (D127)", () => {
     expect(fetcher).toHaveBeenCalledWith("https://x.supabase.co/rest/v1/rpc/decide_syllabus", expect.objectContaining({ body: JSON.stringify({ review_id: ID, decision: "reject", reason: "Made up", moderator: "netid2" }) }));
     const odd = supabaseReviews("https://x.supabase.co", "k", (async () => new Response(JSON.stringify("hidden"))) as unknown as typeof fetch);
     await expect(odd.decideFacts(ID, "reject", "x", "netid2")).rejects.toThrow();
+  });
+
+  it("supabaseReviews.setFactsMode calls set_syllabus_auto (#563)", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify("manual")));
+    const s = supabaseReviews("https://x.supabase.co", "k", fetcher as unknown as typeof fetch);
+    expect(await s.setFactsMode("manual", "netid2")).toBe("manual");
+    expect(fetcher).toHaveBeenCalledWith("https://x.supabase.co/rest/v1/rpc/set_syllabus_auto", expect.objectContaining({ body: JSON.stringify({ auto: false, moderator: "netid2" }) }));
   });
 
   it("supabaseReviews.decide calls decide_review and accepts only its answers", async () => {

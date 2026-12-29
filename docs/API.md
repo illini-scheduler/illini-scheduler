@@ -879,8 +879,8 @@ https://gdohyixadwipbmeennlt.supabase.co/rest/v1/course_reviews?subject=eq.CS&nu
 `apikey: sb_publishable_Rv2t1oQS5KR-J7QN5gD1ow_i5fXtz6v`. It lists every approved review with its term,
 `professor` (null when the student picked none), `ta` (true when a teaching assistant taught it), `quality` (null for reviews posted before it was asked),
 `course_tags`, and `final_format`, `final_other`, `midterms`, `midterm_where`, `platforms` and `textbook` (null or
-empty when not answered), `syllabus` (null until a
-contributor approves the facts or another student's grade split matches, D162), and never who wrote it or their grade (BACKEND.md, The database). `course_review_grades` (same filters)
+empty when not answered), `syllabus` (null while the
+facts wait for a contributor: always with a link, and all of them when approval is set to manual, D162, D185), and never who wrote it or their grade (BACKEND.md, The database). `course_review_grades` (same filters)
 has a row for the course (`professor` null) and for each professor once 5 approved reviews give a grade: `graded`, and
 counts `a`, `b`, `c`, `d`, `f` (each letter with its plus and minus), `pass` and `withdrew`.
 
