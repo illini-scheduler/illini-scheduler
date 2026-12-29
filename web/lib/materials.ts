@@ -1,6 +1,6 @@
 // What a course asks students to buy (#62), from `terms.<term>.materials` (docs/API.md, #61). The pipeline reads it from
-// Course Explorer's section text and the official course pages in data/course-pages.csv, never from the bookstore. Where
-// the bookstore's Day1Access list says something else, bookstore-day1.json has its price, copied by hand (D177.5).
+// Course Explorer's section text and the official course pages in data/course-pages.csv, never from the bookstore. The
+// bookstore's Day1Access prices, to confirm or question those, are in bookstore-day1.json, copied by hand (D177.5, D177.6).
 import bookstore from "./bookstore-day1.json";
 import type { Material, Section } from "./types";
 import { fmtDate } from "./format";
@@ -94,13 +94,14 @@ export function materialsView(items: Material[] | undefined, sections: Section[]
 
 /** One course on the bookstore's list: `price` null when the list doesn't have it, no `sections` when it names none. */
 type BookstoreRow = { price: string | null; sections: string[] };
+const BOOKSTORE_TERMS: Record<string, Record<string, BookstoreRow[]>> = bookstore.terms;
 
 /**
  * Where the bookstore's Day1Access list and Course Explorer disagree on a course, both prices in a sentence (D177.5).
  * A row Course Explorer has since come to agree with says nothing. `crns` keeps to the sections in a schedule.
  */
 export function day1Mismatches(course: string, term: string, items: Material[] | undefined, sections: Section[], crns?: string[]): string[] {
-  const rows = (bookstore.terms as Record<string, Record<string, BookstoreRow[]>>)[term]?.[course] ?? [];
+  const rows = BOOKSTORE_TERMS[term]?.[course] ?? [];
   const codes = (list: string[]) => sections.filter((s) => list.includes(s.crn)).map((s) => s.code);
   const picked = crns && codes(crns);
   const day1 = (items ?? []).filter((m) => m.kind === "day1access" && m.price && (!crns || !m.crns?.length || m.crns.some((c) => crns.includes(c))));
@@ -113,6 +114,18 @@ export function day1Mismatches(course: string, term: string, items: Material[] |
     const where = row.sections.length ? ` for section${row.sections.length > 1 ? "s" : ""} ${list(row.sections)}` : "";
     return [`Course Explorer says ${explorer || "nothing"}. The bookstore's list says ${row.price}${where}.`];
   });
+}
+
+/**
+ * Whether the bookstore's list has this Day1Access price too, for every section the item covers (D177.6). `crns` keeps
+ * to the sections in a schedule.
+ */
+export function day1Confirmed(course: string, term: string, item: Material, sections: Section[], crns?: string[]): boolean {
+  if (item.kind !== "day1access" || !item.price) return false;
+  const amount = amountOf(item.price)?.toFixed(2);
+  const rows = (BOOKSTORE_TERMS[term]?.[course] ?? []).filter((r) => r.price && amountOf(r.price)?.toFixed(2) === amount);
+  const mine = sections.filter((s) => (!item.crns?.length || item.crns.includes(s.crn)) && (!crns || crns.includes(s.crn)));
+  return rows.length > 0 && mine.length > 0 && mine.every((s) => rows.some((r) => !r.sections.length || r.sections.includes(s.code)));
 }
 
 /** When the bookstore's prices were copied. */

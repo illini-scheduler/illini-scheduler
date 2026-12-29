@@ -132,8 +132,9 @@ update this page in the same pull request.
   sections the source names, so the syllabus and the bookstore's Shop Course Materials page have the final word.
   The schedule builder's "Est. materials" (#63) adds up the same list, so for most schedules it's a lower bound
   ("From $45.88") or "Not listed" (D177).
-  Where the bookstore's Day1Access list has another price, both are shown, from a copy made by hand on 2026-12-28
-  (`web/lib/bookstore-day1.json`, D177.5). It isn't updated on its own, and it can't say which price is right.
+  Where the bookstore's Day1Access list has the same price it says confirmed, and where it has another both are shown,
+  from a copy made by hand on 2026-12-28 (`web/lib/bookstore-day1.json`, D177.5, D177.6). It isn't updated on its own,
+  so someone copies it again each term (#597), and it can't say which price is right.
 
 ## GPA data
 

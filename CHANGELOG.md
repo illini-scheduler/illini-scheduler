@@ -17,7 +17,7 @@ history).
 
 ### Changed
 
-- Course pages and the schedule builder: where the bookstore's Day1Access list and Course Explorer disagree, you see both prices. Every Day1Access price links the bookstore's list.
+- Course pages and the schedule builder: a Day1Access price says it's confirmed when Course Explorer and the bookstore's list agree. Where they disagree, you see both prices. Every Day1Access price links the bookstore's list.
 - Privacy and Terms of use: a short version, a list of what's on the page and numbered sections. New: a table of what's kept, where and for how long, the services the site uses, fair use, prices, and who owns what.
 - Degree checklist: the source in a requirement's (i) is a link to its official page.
 - Course pages: the (i) buttons at the top are gone. Tap the underlined line under a number to see where it comes from.

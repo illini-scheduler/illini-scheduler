@@ -1,6 +1,6 @@
 import type { Section, Material } from "@/lib/types";
 import { fmtDate, ILLINOIS_HOSTS, termLabel } from "@/lib/format";
-import { BOOKSTORE_COPIED, BOOKSTORE_URL, DAY1ACCESS_LIST_URL, day1Mismatches, materialsView } from "@/lib/materials";
+import { BOOKSTORE_COPIED, BOOKSTORE_URL, DAY1ACCESS_LIST_URL, day1Confirmed, day1Mismatches, materialsView } from "@/lib/materials";
 import { Badge } from "../ui/Badge";
 import DataLink from "../ui/DataLink";
 import Icon from "../ui/Icon";
@@ -32,7 +32,7 @@ export default function Materials({
         What you&apos;ll need to buy
         <Info label="Where the list comes from">
           Course Explorer&apos;s section text and the official course pages Illini Scheduler reads. The bookstore&apos;s Day1Access
-          price is shown only where it differs. Lists change during the term and a course with no list may still need things, so the syllabus and the bookstore have the final word.
+          list, copied by hand, confirms a price or shows where it differs. Lists change during the term and a course with no list may still need things, so the syllabus and the bookstore have the final word.
         </Info>
       </h3>
       {!v ? (
@@ -74,7 +74,15 @@ export default function Materials({
                       </>
                     )}
                   </p>
-                  {r.item.kind === "day1access" && !mismatches.length && (
+                  {day1Confirmed(course, term, r.item, sections) ? (
+                    <p className="text-sm" data-testid="day1-confirmed">
+                      <strong>Confirmed price of Day1Access course materials,</strong> based on 2 sources: Course Explorer and{" "}
+                      <a href={DAY1ACCESS_LIST_URL} className="text-action underline" target="_blank" rel="noopener noreferrer">
+                        the bookstore&apos;s list
+                      </a>{" "}
+                      (copied {fmtDate(BOOKSTORE_COPIED)}).
+                    </p>
+                  ) : r.item.kind === "day1access" && !mismatches.length && (
                     <p className="text-sm">
                       The bookstore can list a different price:{" "}
                       <a href={DAY1ACCESS_LIST_URL} className="text-action underline" target="_blank" rel="noopener noreferrer">

@@ -5,7 +5,7 @@ import { fmtCredits } from "@/lib/credits";
 import { examConflicts, finalsOf } from "@/lib/finals";
 import { daysStr, fmtGpa, fmtTime, SELF_SERVICE_URL, termLabel } from "@/lib/format";
 import { buildIcs } from "@/lib/ics";
-import { day1Mismatches, materialsCost } from "@/lib/materials";
+import { day1Confirmed, day1Mismatches, materialsCost } from "@/lib/materials";
 import { icsFileName } from "@/lib/plans";
 
 import { breakNames } from "@/lib/terms";
@@ -27,6 +27,12 @@ export function Results({ b }: { b: Builder }) {
   const mismatches = (sched?.bundles ?? []).flatMap((x) => {
     const block = courses[x.course]?.terms[term];
     return block ? day1Mismatches(x.course, term, block.materials, block.sections, x.crns).map((t) => `${x.course}: ${t}`) : [];
+  });
+  // the courses whose Day1Access price, for the sections in this schedule, the bookstore's list has too
+  const confirmed = (sched?.bundles ?? []).flatMap((x) => {
+    const block = courses[x.course]?.terms[term];
+    const day1 = (block?.materials ?? []).filter((m) => m.kind === "day1access" && (!m.crns?.length || m.crns.some((c) => x.crns.includes(c))));
+    return block && day1.length && day1.every((m) => day1Confirmed(x.course, term, m, block.sections, x.crns)) ? [x.course] : [];
   });
   return (
     <>
@@ -190,7 +196,7 @@ export function Results({ b }: { b: Builder }) {
                         Seats and restrictions: confirm in Self-Service.
                       </Info>
                     )}
-                    {l === "Est. materials" && cost && <CostInfo cost={cost} mismatches={mismatches} />}
+                    {l === "Est. materials" && cost && <CostInfo cost={cost} mismatches={mismatches} confirmed={confirmed} />}
                   </dt>
                   <dd className="order-first font-semibold text-heading tnum">{v}</dd>
                 </div>

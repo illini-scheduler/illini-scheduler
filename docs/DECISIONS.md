@@ -3556,6 +3556,11 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   $133.12, Course Explorer $45.88), or a course only one list has (BUS 101 in the fall). `day1Mismatches` shows both
   prices on the course page and in the builder's (i), with the date, and stops once Course Explorer agrees. The estimate
   still adds up Course Explorer's price, since it's read every night and the copy isn't.
+- **D177.6 A price both lists have says it's confirmed.** Course pages and the builder's (i) say "Confirmed price" and
+  name the two sources, with the date the bookstore's list was copied. So `bookstore-day1.json` now holds the whole
+  copied list, not only the differences. It's confirmed only when the bookstore has that price for every section the
+  price covers. A course the bookstore lists twice at one price (MCB 461 in the fall) and one with two prices on Course
+  Explorer (THEA 101) are left out: neither confirmed nor called different.
 
 ## Privacy and terms, rebuilt (2026-12-28)
 
