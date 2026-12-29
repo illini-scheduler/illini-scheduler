@@ -1,4 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // v0.4.0: search by CRN, the two-word nav and the builder's new must-haves.
 // CRNs come from the build's own crns.json, so these keep working when the data is refreshed for a new term.

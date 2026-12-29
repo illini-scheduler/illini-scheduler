@@ -14,9 +14,14 @@ history).
 
 - Schedule builder: each schedule shows its estimated materials cost next to its GPA and hours. The (i) lists what it adds up, what has no price, and the courses with nothing listed.
 - Use it from your AI app: steps for ChatGPT, Gemini, Perplexity, Grok, Mistral, Codex, Gemini CLI, Cursor and VS Code, and a web address that sets up most of them, and Claude, with nothing to install.
+- Degree checklist: Civil Engineering asks for your primary and secondary field, or the General Option, and shows only their requirements.
+- Past terms: a public archive of every class since Summer 2026, who taught it and its average GPA, as files for Excel or Google Sheets: https://github.com/illini-scheduler/archive.
+- Privacy: reviews and saved plans are now backed up every day, encrypted. What you delete is gone from the backups after 14 days.
 
 ### Changed
 
+- Schedule builder: About you (level, class standing, major and minors) is at the top and comes before your first schedules, so sections you can't register for are left out. It's asked once and shared with the degree checklist.
+- Getting there: Drop a pin is next to Where you live.
 - Course pages and the schedule builder: a Day1Access price says it's confirmed when Course Explorer and the bookstore's list agree. Where they disagree, you see both prices. Every Day1Access price links the bookstore's list.
 - Privacy and Terms of use: a short version, a list of what's on the page and numbered sections. New: a table of what's kept, where and for how long, the services the site uses, fair use, prices, and who owns what.
 - Degree checklist: the source in a requirement's (i) is a link to its official page.
@@ -24,8 +29,14 @@ history).
 - Degree checklist and four-year plan: AP, IB, ACT and SAT credit is one short list, the fine print is under About this
   credit, and Copy share link is at the top of My courses.
 
+### Removed
+
+- Schedule builder: the lunch break and No rushed walks rules, the Customize sliders, Compare the top schedules and Ask your AI. Old links still open. To keep lunch free, block the time under More options. Rushed walks are still listed on each schedule.
+- Getting there: live bus times (Buses right now). Leave-by times, the best bus line, routes and maps stay, from MTD's published timetable.
+
 ### Fixed
 
+- Degree checklist: where a program's catalog page names the courses that fulfill a gen-ed, those courses count for both instead of showing "rules unclear".
 - Add what you've taken: the four tabs fit on one row again. Paste your transcript is now called Transcript.
 
 ## [0.32.0] - 2026-12-28

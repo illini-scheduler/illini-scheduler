@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluate, trackOf, tracksOf, withTrack, type Degree, type DegreeGroup } from "@/lib/degree";
-import { decodeTracks, pickedTrack, setTrack } from "@/lib/mycourses";
+import { decodeTracks, pickedTracks, setTrack } from "@/lib/mycourses";
 
 // Tracks: pick one, see only its requirements (the Economics minor's shape).
 const g = (id: string, name: string, p: Partial<DegreeGroup> = {}): DegreeGroup => ({
@@ -28,19 +28,63 @@ describe("tracks", () => {
   });
 
   it("shows one placeholder until a track is picked, then only that track", () => {
-    const none = withTrack(ECON, undefined);
+    const none = withTrack(ECON, []);
     expect(none.groups.map((x) => x.id)).toEqual(["core", "track"]);
     expect(evaluate(none, [{ s: "ECON", n: "102", status: "done" }]).results.map((r) => r.status)).toEqual(["done", "open"]);
-    const macro = withTrack(ECON, "macroeconomics-track");
+    const macro = withTrack(ECON, ["macroeconomics-track"]);
     expect(macro.groups.map((x) => x.id)).toEqual(["core", "macro-1", "macro-2"]);
-    expect(macro.track).toBe("Macroeconomics Track");
-    expect(withTrack(ECON, "no-such-track").track).toBeNull();
+    expect(macro.choices).toEqual([{ label: "Track", options: ["Microeconomics Track", "Macroeconomics Track"], picked: "Macroeconomics Track" }]);
+    expect(withTrack(ECON, ["no-such-track"]).choices?.[0].picked).toBeNull();
   });
 
   it("keeps one pick per program in the link", () => {
     const t = setTrack(decodeTracks("economics-minor:micro,physics-bs:astrophysics-track,BAD"), "economics-minor", "macroeconomics-track");
     expect(t).toEqual(["physics-bs:astrophysics-track", "economics-minor:macroeconomics-track"]);
-    expect(pickedTrack(t, "economics-minor")).toBe("macroeconomics-track");
+    expect(pickedTracks(t, "economics-minor")).toEqual(["macroeconomics-track"]);
     expect(setTrack(t, "physics-bs", "")).toEqual(["economics-minor:macroeconomics-track"]);
+  });
+
+  // Civil Engineering's shape (D181): a primary and a secondary field, or the General Option instead of both
+  const CIVIL: Degree = {
+    ...ECON,
+    id: "civil",
+    groups: [
+      g("core", "Technical Core"),
+      g("p-water", "Water Primary", { items: [[["CEE 350"]]] }),
+      g("p-roads", "Roads Primary", { items: [[["CEE 310"]]] }),
+      g("s-water", "Water Secondary", { items: [[["CEE 450"]]] }),
+      g("s-roads", "Roads Secondary", { items: [[["CEE 415"]]] }),
+      g("general", "General Option Track", { items: [[["CEE 300"]]] }),
+    ],
+  };
+  const ids = (slugs: string[]) => withTrack(CIVIL, slugs).groups.map((x) => x.id);
+
+  it("asks for a primary and a different secondary field", () => {
+    expect(ids([])).toEqual(["core", "track", "track-2"]);
+    const one = withTrack(CIVIL, ["water-primary"]);
+    expect(one.groups.map((x) => x.id)).toEqual(["core", "p-water", "track-2"]);
+    expect(one.choices).toEqual([
+      { label: "Primary field", options: ["Water Primary", "Roads Primary", "General Option Track"], picked: "Water Primary" },
+      { label: "Secondary field", options: ["Roads Secondary"], picked: null },
+    ]);
+    expect(ids(["water-primary", "roads-secondary"])).toEqual(["core", "p-water", "s-roads"]);
+    expect(ids(["water-primary", "water-secondary"])).toEqual(["core", "p-water", "track-2"]);
+  });
+
+  it("asks for no secondary field when the first pick stands in for both", () => {
+    expect(ids(["general-option-track", "roads-secondary"])).toEqual(["core", "general"]);
+  });
+
+  it("keeps a primary and a secondary pick side by side", () => {
+    const t = setTrack(setTrack([], "civil", "water-primary"), "civil", "roads-secondary", true);
+    expect(decodeTracks(t.join(","))).toEqual(["civil:water-primary", "civil:roads-secondary"]);
+    expect(setTrack(t, "civil", "roads-primary")).toEqual(["civil:roads-secondary", "civil:roads-primary"]);
+    expect(setTrack(t, "civil", "", true)).toEqual(["civil:water-primary"]);
+  });
+
+  it("never uses one course for two items of the same requirement, and doesn't call that unclear", () => {
+    const areas: Degree = { ...ECON, groups: [g("areas", "Areas", { rule: "n_of", n: 2, items: [[["CEE 405"], ["CEE 407"]], [["CEE 407"], ["CEE 415"]]] })] };
+    const [r] = evaluate(areas, [{ s: "CEE", n: "407", status: "done" }]).results;
+    expect([r.have, r.blocked]).toEqual([1, []]);
   });
 });

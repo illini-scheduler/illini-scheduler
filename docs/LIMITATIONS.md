@@ -111,8 +111,7 @@ update this page in the same pull request.
   centre, not its entrances.
 - **Getting there** (#96) uses MTD's published timetable, one bus and no transfers. MTD publishes one term at a time, so
   next term's trips use this term's times until MTD publishes the next. Walking times are straight-line estimates.
-  Buses run late, and the timetable can't see detours or cancellations. "Buses right now" (#97) shows the next buses MTD is tracking at the stop nearest the class you're in or going to, only during the term and only when you press the button (or Refresh); it's the stop as MTD's realtime feed had it up to 15 seconds ago. A bus MTD isn't tracking, a detour or a cancelled trip isn't there, so "none due" doesn't mean none runs, and it says live times aren't available when MTD's feed isn't answering. It doesn't plan with them: the trips above still use
-  the timetable. Bike times use the same
+  Buses run late, and the timetable can't see detours or cancellations. The site shows no live bus times (D180). Bike times use the same
   straight-line estimate at 15 km/h plus 2 minutes to lock up, so hills, lights and finding a rack aren't counted.
   Driving isn't shown: campus parking needs a permit or a paid spot, and the time is mostly finding one (D110).
 - **The map of each day** needs WebGL and OpenFreeMap's tile servers. Without either, the list of stops still shows.
@@ -212,14 +211,16 @@ update this page in the same pull request.
 ## Gen-ed finder and schedule builder
 
 - **The gen-ed finder checks only start time, end time and days off** from the schedule builder's must-haves. Blocked
-  times and the lunch break are applied once the course is in the builder (DECISIONS D20.2). The times come from this
+  times are applied once the course is in the builder (DECISIONS D20.2). The times come from this
   browser, so a shared link with "Only courses that fit them" filters by the reader's own times.
-- **The lunch break rule is fixed** at 45 free minutes between 11am and 2pm on each day with class.
+- **About you knows undergraduate majors only.** The majors and minors come from the catalog programs we have, so graduate
+  and professional students are asked only for their level. "Undeclared or not listed" can't rule a section out by
+  major: it shows as "restricted" with the text.
 - **Expected GPA** in the builder uses each section's instructor GPA for that course, else the course average; it is
   a guide, not a prediction.
 - **Restrictions** are read from each section's "Restricted to ..." and "Not intended for ..." sentences in Course
-  Explorer and checked against About you (level, class standing, and the major and minor picked in the degree
-  checklist). About 87% of those sentences are read: level, class standing, majors and minors, colleges, departments
+  Explorer and checked against About you (level, class standing, and the major and minors picked there or in
+  the degree checklist). About 87% of those sentences are read: level, class standing, majors and minors, colleges, departments
   and graduate or non-degree programs. Program cohorts (James Scholars, Merit, living-learning communities, ESL
   placement), sections that open to more students on a date, and Banner's own names for majors that differ from the
   catalog's are shown as "restricted" with the text. A department is never a "no", since a major's department
@@ -238,16 +239,17 @@ update this page in the same pull request.
 - **A gen-ed tick is your word.** The Gen-eds tab marks the whole requirement met without a course, so it adds no
   credit hours. It lists the gen-eds of the program you picked.
 - **Mostly imported automatically.** 317 majors and concentrations and 127 minors were read by
-  illini-scheduler/data's `pipeline/catalog_import.py` from the 2026-2027 catalog. Seven were checked by hand, line by line, against their catalog pages: Computer Science,
+  illini-scheduler/data's `pipeline/catalog_import.py` from the 2026-2027 catalog. Nine were checked by hand, line by line, against the catalog: Computer Science,
   Psychology (its main page; the ten concentrations are imported), Economics, Mechanical Engineering, Finance,
-  Accountancy, and Finance + Data Science. The others say they were read automatically.
+  Accountancy, Finance + Data Science, Civil Engineering and the International Business minor. The others say they were read automatically.
 - **One catalog year.** Each program shows the catalog year its requirements come from. When the catalog moves to a new
   year, the importer re-reads every program and the checklist shows the new year's requirements (D131.3); a student
   who entered under an earlier catalog may follow that year's, which the catalog's archive and DARS have.
 - **Sample sequence links are built, not read.** A major's Sample sequence link opens its catalog page at the Sample
-  Sequence tab (DECISIONS D118). A major whose page has no such tab opens on the page's overview. Course maps (like
-  Grainger's curricular maps) aren't linked yet: the catalog import that reads both links off each page is blocked by
-  the catalog's bot check (illini-scheduler/data#8).
+  Sequence tab (DECISIONS D118). A major whose page has no such tab opens on the page's overview. Course maps are
+  linked for 14 Grainger majors, read from the catalog. Materials Science & Engineering has two maps and gets no link.
+  The exact Sample Sequence links wait for the catalog import, which the catalog's bot check blocks
+  (illini-scheduler/data#8).
 - **Prose rules aren't checked.** Requirements the catalog states in words (advanced electives, CS focus areas,
   supporting course work) show the catalog's wording and a checkbox you tick yourself. Where the catalog is precise,
   hand-checked majors count them instead (CS technical electives: 18 hours of CS 397 and 400-level courses, minus the
@@ -259,7 +261,7 @@ update this page in the same pull request.
   undergraduate certificates as a link and one box to tick (D54). No other colleges' certificates, graduate programs or
   earlier catalog years.
 - **Tracks are found by name.** A program offers a track choice only when the catalog lists its tracks as groups named
-  "... Track" (D58.1). Options listed another way, such as Industrial Engineering's "Track Option Electives", show as
+  "... Track", or "... Primary" and "... Secondary" (D58.1, D181). Options listed another way, such as Industrial Engineering's "Track Option Electives", show as
   requirements you tick yourself.
 - **Major and minor overlap.** A course counts toward both your major and your minor on the checklist. The 30 minors
   whose catalog page asks for coursework distinct from the major show how much you have (D43, D47); other limits

@@ -2776,6 +2776,8 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
 
 ## Live bus departures (2026-12-07, issue #97)
 
+Removed on 2026-12-29 (D180). Kept here as the record of what was built.
+
 D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built first): live buses now read MTD's public realtime feed, with no key and no hourly limit. D132.4 and D132.5's notes on credit still hold.
 
 - **D132.1 The key stays in the API; the site asks the API.** MTD's live API needs a key (D50.1), so `GET /v1/departures`
@@ -2825,6 +2827,8 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   contact@mtd.dev, and the answer goes in this entry.
 
 ## Live buses read MTD's realtime feed (2026-12-06, issue #97)
+
+Removed on 2026-12-29 (D180). Kept here as the record of what was built.
 
 - **D133.1 Why the keyed API was dropped.** Version 2.2 of MTD's API (developer.mtd.org, D132.1) answered 401 to every key:
   MTD opened version 3 at mtd.dev ("subject to change", announced 2026-04-09) and old keys "will not carry over".
@@ -3570,3 +3574,88 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D178.2 New rules in the terms.** No breaking in, flooding, scripted reviews or working out who wrote one; a posted
   review stays the student's, and the site may show it until it's deleted; materials prices are estimates. No
   governing law or age limit is stated: nobody has decided one, and no lawyer has read either page.
+
+## Program courses a gen-ed row names (2026-12-29, illini-scheduler/data#21)
+
+- **D179.1 "Fulfilled by" covers only the courses it names.** 23 programs' pages don't say "Some Gen Ed requirements
+  may be met by courses required and/or electives in the program", but their gen-ed rows name program courses
+  ("fulfilled by ABE 469"). A double-counting rule can now list `courses`; `canShare` skips it for any other course,
+  so a program course the page doesn't name still shows "rules unclear".
+- **D179.2 Cultural Studies and program courses.** On those pages a Cultural Studies course may also count for the
+  program: gened.illinois.edu says these courses "may fulfill other curricular requirements".
+
+## Live bus times removed (2026-12-29, issue #430)
+
+- **D180.1 The timetable is enough for planning a schedule.** "Buses right now" and `GET /v1/departures` (D132, D133)
+  are gone. MTD's license asks a public website for written confirmation before it uses the live feed (D133.4), and we
+  had not asked. A planner needs the routes and the usual times, not the next bus, so we chose to drop
+  the feature. Leave-by times, the best bus line, the routes and the maps stay, from the published timetable, whose
+  terms were accepted on 2026-11-22 (D50.1).
+- **D180.2 What is left in place.** `public.take_outbound` still accepts `mtd`, so no migration is needed. A page opened
+  before the change gets a 404 from the API and says live times aren't available.
+
+## A primary and a secondary field (2026-12-29, illini-scheduler/data#21)
+
+- **D181.1 Two picks, found by name.** Civil Engineering students choose a primary and a secondary field, or the General
+  Civil Engineering Option instead of both. Like tracks (D58.1), the fields are groups named as the catalog names them,
+  "... Primary" and "... Secondary", so the data needs no new field. `withTrack` asks for both, and drops the secondary
+  pick when the first one is a track of its own. The link keeps both picks in `tr=`.
+- **D181.2 The secondary field must differ.** The catalog says "1 secondary field that is different from but complements
+  and adds breadth to their primary field selection", so the primary field isn't offered again.
+- **D181.3 One course in both fields stays unclear.** The catalog doesn't say whether CEE 401 can count for a primary and
+  a secondary field that both list it, so the checklist counts it once and says to ask an advisor (#451).
+- **D181.4 One course never fills two items of one requirement.** "Select 2 courses, each from a different Area" lists
+  CEE 407 in two areas. `evaluate` now skips it for the second without calling that unclear.
+
+## Backups and the public archive (2026-12-29, issue #601, illini-scheduler/data#45)
+
+- **D182.1 Backups go to a private GitHub repository.** Turso was considered, but it now belongs to Supabase, whose loss
+  the backups are for, and it isn't Postgres, so it could hold only the same encrypted file.
+- **D182.2 Locked with a public key.** The job encrypts with `.github/backup-cert.pem` and can't open what it made. The
+  private key is kept by maintainers and never on GitHub, so neither the repository nor a workflow is enough to read them.
+- **D182.3 Every day, kept 14 days.** At most a day of reviews can be lost. A longer time would keep what students delete
+  for longer. The privacy page says 14 days.
+- **D182.4 Every copy is restored before it's saved.** The job loads it into an empty database and compares every row.
+  It prints no rows and no counts, because this repository's logs are public. Request counts, which are emptied
+  daily, aren't copied.
+- **D182.5 The archive is public, from Summer 2026.** illini-scheduler/archive keeps each term's classes, professors and
+  GPAs, updated on the 1st of each month from our own export and Wade's files. Its git history shows how a term changed,
+  so there is no separate monthly download. Rate My Professors data, anything students wrote and classes of 20 or fewer
+  students stay out.
+
+## About you first, and a simpler schedule builder (2026-12-29, issue #610)
+
+- **D183.1 About you comes before the first schedules.** FIN 221 CRN 60404 is only for Business and Technology and
+  Management minors, and the builder recommended it to a student in neither: About you was under More options, so most
+  students never filled it in, and an unanswered question can't leave a section out (D38). It's now the first block.
+  Generate schedules asks for it once. This replaces the place D60.2 gave it.
+- **D183.2 "None" is an answer.** Undergraduates give a class standing, a major and minors, or tick "Undeclared or not
+  listed" and "No minors", saved as `noMajor` and `noMinors` with About you. Graduate and professional students give only
+  their level, since the catalog programs we have are undergraduate.
+- **D183.3 A shared link opens without questions.** Whoever opens it wants to see that schedule. Pressing Generate
+  schedules asks.
+- **D183.4 Four features went.** The lunch break and No rushed walks must-haves (D52.3, D60.2), the Customize sliders
+  (D60.4), Compare the top schedules (D68.5) and Ask your AI (D68.4). Blocked times can keep lunch free, each schedule
+  still lists its rushed walks, and walking still counts in the ranking.
+- **D183.5 Old links still open.** `lu`, `lf`, `lt`, `lm`, `nw`, `se` and `sl` are ignored, and weights in `w` that
+  aren't one of the five presets are read as Balanced. The address is rewritten without them. Early means before 10am
+  and late after 5pm, the old defaults.
+- **D183.6 The AI connector and the API match.** `build_schedules` and `POST /v1/schedules` no longer take `lunch_break`,
+  `no_rushed_walks` or single weights in `what_matters`; a request that sends one gets an error naming the field. Leaving
+  them silently ignored would return schedules that break what was asked.
+
+## The site looks after more of itself (2026-12-29, issue #609)
+
+- **D184.1 Schedules stay on.** GitHub switches off scheduled workflows after 60 days without activity in a public
+  repository. A job in `review-checks.yml`, and one in the data repository's `term-watch.yml`, switches each on again
+  every day. They're jobs in workflows that already ran, since the owner asked for fewer workflows (D142.1). One a
+  person switched off stays off.
+- **D184.2 `contributors.yml` opens its own pull request.** This amends D142.2: Actions may open pull requests since
+  2026-12-29 (#611), so there's no issue with a link. GitHub holds the checks on a pull request a workflow opens until
+  someone with write access presses "Approve workflows to run", and checks started with `workflow_dispatch` don't count
+  as required ones (seen on #615). A person merges it anyway, because a profile name can be someone's full name. It
+  opens one only when someone is new, not when the order changed.
+- **D184.3 Small security updates merge themselves.** `dependabot-merge.yml` turns on auto-merge for a minor or patch
+  update of one package, which waits for `test`, `versions` and `e2e`. #578 and #579 had waited 6 days. Majors, 0.x
+  minors, the monthly groups and updates to the workflows' own actions wait for a person. It then deploys the API, since a merge by
+  a workflow starts no other workflow. The rule reads the pull request's title, so no outside action is needed.

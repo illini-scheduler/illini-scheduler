@@ -61,6 +61,11 @@ describe("double counting", () => {
     expect(canShare(g("hum"), g("sbs"), DEG.double_counting).allow).toBe("unclear"); // two other gen-eds
     expect(canShare(g("ds"), g("other-program"), DEG.double_counting).allow).toBe("unclear"); // two program groups
     expect(canShare(g("fin-req"), g("fin-400"), DEG.double_counting).allow).toBe(false); // "four additional"
+    // a rule with `courses` covers only the courses its quote names (illini-scheduler/data#21)
+    const named = [{ allow: true, between: ["program", "gened"] as [string, string], courses: ["STAT 107"], quote: "fulfilled by STAT 107", source: "https://x" }];
+    expect(canShare(g("ds"), g("qr"), named, undefined, "STAT 107").allow).toBe(true);
+    expect(canShare(g("ds"), g("qr"), named, undefined, "STAT 207").allow).toBe("unclear");
+    expect(canShare(g("ds"), g("qr"), named).allow).toBe("unclear");
   });
 
   // #18: campus policy (EP.17.74 1.8) approves a course for two gen-ed categories only when one is ACP or QR II

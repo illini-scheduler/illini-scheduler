@@ -68,6 +68,12 @@ describe("MCP server", () => {
     expect(built.schedules[0].open_on_site).toMatch(/\/schedule\/#t=2027-sp&c=CS124%2CSTAT100&e=600&i=0$/);
   });
 
+  it("refuses a rule the builder no longer has (#610)", async () => {
+    const r = await client.callTool({ name: "build_schedules", arguments: { courses: ["CS 124"], lunch_break: true } });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toContain("lunch_break");
+  });
+
   it("builds schedules for a renumbered course and leaves out codes it can't find", async () => {
     const r = json(await client.callTool({ name: "build_schedules", arguments: { courses: ["ADV 283", "CS 999", "intro to cs"] } }));
     expect(r.renumbered).toEqual(["ADV 283 is now ADV 250"]);

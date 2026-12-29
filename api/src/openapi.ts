@@ -92,28 +92,10 @@ export function openApi(version: string, origin: string) {
           },
         },
       },
-      "/v1/departures": {
-        get: {
-          operationId: "nextBuses",
-          summary: "The next MTD buses at the stop at a place, from MTD's realtime feed, which is read at most every 15 seconds",
-          description:
-            "For the schedule builder's Getting there tab (#97): pass the lat and lon of a stop in MTD's timetable (transit.json `stops`); any other place is a 404. Only buses MTD is tracking are listed. The credit line has to be shown with the times.",
-          parameters: [
-            { name: "lat", in: "query", required: true, schema: { type: "number" }, example: 40.1097 },
-            { name: "lon", in: "query", required: true, schema: { type: "number" }, example: -88.2272 },
-          ],
-          responses: {
-            "200": answer("The stop, when it was read, up to 6 departures in the next hour, and MTD's credit line"),
-            "404": { description: "That place isn't one of the timetable's stops, or MTD has no stop within 150 m of it" },
-            "503": { description: "MTD's feed is busy, stale or didn't answer: try again in a minute" },
-            ...errors,
-          },
-        },
-      },
       "/v1/stops": {
         get: {
           operationId: "busStops",
-          summary: "MTD's timetable stops near class buildings and places to live: the places GET /v1/departures answers for",
+          summary: "MTD's timetable stops near class buildings and places to live",
           description: "From MTD's published timetable (transit.json). `source` names MTD, links its terms, and gives the timetable's version and the days it covers. The credit line has to be shown with the stops.",
           responses: { "200": answer("Each stop's name, lat and lon, and the source"), ...errors },
         },

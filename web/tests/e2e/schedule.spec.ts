@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { needsFullData } from "./full-data";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // a route handler still reading its response would fail a passed test (cs124.ts)
 test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
@@ -93,24 +96,14 @@ test("Best professor: the top schedule takes the lecture of the course page's be
   await expect(firstRow).toContainText(/Best pick \d+/);
   const bestName = (await firstRow.getByRole("button").first().textContent())!.trim();
   const bestScore = (await firstRow.getByText(/Best pick \d+/).first().textContent())!.match(/\d+/)![0];
-  // only "Best professor" on (weights: gpa, rmp, early, daysOff, compact, walking, late, open, prof)
-  await page.goto("./schedule/?c=STAT107&t=2027-sp&w=000000003");
-  await page.getByRole("button", { name: "Customize" }).click(); // the sliders fold away (#238)
-  await expect(page.getByRole("slider", { name: "Best professor" })).toHaveValue("3");
+  await page.goto("./schedule/?c=STAT107&t=2027-sp");
+  await page.getByRole("button", { name: "Best professors" }).click();
   await page.getByRole("button", { name: "Generate schedules" }).click();
   const pick = page.getByTestId("schedule-sections").getByTestId("prof-pick").first();
   await expect(pick).toHaveAttribute("data-best", "true");
   await expect(pick).toContainText(`Best pick, ${bestScore}`);
   await expect(page.getByTestId("schedule-sections").getByTestId("prof-pick")).toHaveCount(1); // on the lecture only, not its lab
   expect((await pick.getAttribute("title"))!.startsWith(`${bestName}: best-pick score ${bestScore} of 100`)).toBe(true);
-});
-
-test("the Best professors preset turns the priority up, and an old 8-digit link keeps it at its default", async ({ page }) => {
-  await page.goto("./schedule/?c=STAT107&t=2027-sp&w=21101101");
-  await page.getByRole("button", { name: "Customize" }).click(); // the sliders fold away (#238)
-  await expect(page.getByRole("slider", { name: "Best professor" })).toHaveValue("2");
-  await page.getByRole("button", { name: "Best professors" }).click();
-  await expect(page.getByRole("slider", { name: "Best professor" })).toHaveValue("3");
 });
 
 test("lock a section from the results: the same schedule stays open and every schedule keeps it (#67)", async ({ page }) => {
@@ -153,25 +146,6 @@ test("a locked section that breaks a must-have is named with the rule it breaks 
   await page.getByRole("button", { name: "Generate schedules" }).click();
   await expect(page.getByTestId("missing")).toContainText("your locked L1 LEC");
   await expect(page.getByTestId("missing")).toContainText("before 10:30am");
-});
-
-test("lunch break: the window and length can be changed and go into the share link (#56)", async ({ page }) => {
-  await page.goto("./schedule/?c=STAT107&t=2027-sp");
-  // the course loads and the panel above grows twice in the first second: click once it has settled
-  await expect(page.getByTestId("cart-hours")).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  await page.getByTestId("more-options-toggle").click(); // lunch is under More options (#238)
-  await page.getByLabel("Keep a lunch break").check();
-  await page.getByLabel("Lunch break length").selectOption("60");
-  await page.getByLabel("Lunch window starts").selectOption("690");
-  await expect(page).toHaveURL(/lm=60/);
-  await expect(page).toHaveURL(/lf=690/);
-  // the window can't end before the break fits
-  const ends = await page.getByLabel("Lunch window ends").locator("option").evaluateAll((os) => os.map((o) => Number((o as HTMLOptionElement).value)));
-  expect(Math.min(...ends)).toBeGreaterThanOrEqual(750);
-  await page.reload();
-  await expect(page.getByLabel("Lunch break length")).toHaveValue("60");
-  await expect(page.getByLabel("Lunch window starts")).toHaveValue("690");
 });
 
 test("credit hours: a running total, the 18-hour overload warning, and under 12 once a schedule is built (#82)", async ({ page }) => {
@@ -297,11 +271,7 @@ test("restrictions: About you decides which sections are left out, and the reaso
   });
   await page.goto("./schedule/?c=CS124&t=2027-sp");
   await expect(page.getByTestId("cart").locator("li")).toHaveCount(1);
-  const about = page.getByTestId("about-you");
-  await page.getByTestId("more-options-toggle").click(); // About you is under More options (#238)
-  await expect(about.getByTestId("about-major")).toContainText("Finance, BS (Gies College of Business)");
-  await page.getByLabel("Student level").selectOption("undergrad");
-  await page.getByLabel("Class standing").selectOption("junior");
+  await expect(page.getByTestId("about-summary")).toHaveText("Junior, undergraduate, Finance, BS");
   await page.getByRole("button", { name: "Generate schedules" }).click();
   const rows = page.getByTestId("schedule-sections").locator("li");
   await expect(rows.first()).toBeVisible();
@@ -309,6 +279,7 @@ test("restrictions: About you decides which sections are left out, and the reaso
   await expect(rows.filter({ hasText: "AL1" })).toHaveCount(0);
   await expect(rows.filter({ hasText: "AL2" }).getByTestId("restriction")).toHaveAttribute("data-status", "ok");
   // turning the must-have off brings AL1 back, flagged with its reason
+  await page.getByTestId("more-options-toggle").click(); // under More options (#238)
   await page.getByLabel("Only sections I can register for").uncheck();
   await expect(page).toHaveURL(/eo=0/);
   await page.getByTestId("cart").locator("li", { hasText: "CS 124" }).getByText(/^(Pick|Change) sections$/).click(); // the lock dropdowns fold away (#238)

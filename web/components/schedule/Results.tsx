@@ -1,5 +1,4 @@
 "use client";
-import { scheduleSummary } from "@/lib/askai";
 import { parseAt } from "@/lib/cart";
 import { fmtCredits } from "@/lib/credits";
 import { examConflicts, finalsOf } from "@/lib/finals";
@@ -9,7 +8,6 @@ import { day1Confirmed, day1Mismatches, materialsCost } from "@/lib/materials";
 import { icsFileName } from "@/lib/plans";
 
 import { breakNames } from "@/lib/terms";
-import AskAi from "../AskAi";
 import CopyButton from "../CopyButton";
 import GettingThere from "../GettingThere";
 import WeekCalendar from "../WeekCalendar";
@@ -17,12 +15,12 @@ import { Badge } from "../ui/Badge";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
 import { FinalsWeek } from "./FinalsWeek";
-import { BackupLine, CompareTop, CostInfo, costText, ProfBadge, RestrictionBadge, SaveMenu } from "./parts";
+import { BackupLine, CostInfo, costText, ProfBadge, RestrictionBadge, SaveMenu } from "./parts";
 import ShareButton from "../ShareButton";
 import type { Builder } from "./useBuilder";
 
 export function Results({ b }: { b: Builder }) {
-  const { meta, cart, term, courses, prefs, result, blame, busy, auto, idx, setIdx, shared, icsError, setIcsError, view, setView, icsFinals, setIcsFinals, plan, profRanks, elig, inputs, run, colorOf, sched, warns, backups, swapBackup, hoursRange, hourWarns, isLockedSec, toggleLock, lockAll, unlockCourse, atOf, hasAt, toggleAt, dates, missing, clashes, lockedCourses, must } = b;
+  const { meta, cart, term, courses, prefs, result, blame, busy, auto, idx, setIdx, shared, icsError, setIcsError, view, setView, icsFinals, setIcsFinals, plan, profRanks, elig, inputs, generateNow, answered, colorOf, sched, warns, backups, swapBackup, hoursRange, hourWarns, isLockedSec, toggleLock, lockAll, unlockCourse, atOf, hasAt, toggleAt, dates, missing, clashes, lockedCourses } = b;
   const cost = sched && materialsCost(sched.bundles.map((x) => ({ course: x.course, crns: x.crns, items: courses[x.course]?.terms[term]?.materials })));
   const mismatches = (sched?.bundles ?? []).flatMap((x) => {
     const block = courses[x.course]?.terms[term];
@@ -47,7 +45,7 @@ export function Results({ b }: { b: Builder }) {
                 {busy ? "Updating…" : "Updates as you change things"}
               </span>
             )}
-            <button type="button" onClick={() => run(0)} disabled={!inputs.length || busy} className="inline-flex items-center gap-1.5 rounded bg-action px-4 py-2 font-semibold text-white hover:bg-action-dark disabled:opacity-50">
+            <button type="button" onClick={generateNow} disabled={!inputs.length || busy} className="inline-flex items-center gap-1.5 rounded bg-action px-4 py-2 font-semibold text-white hover:bg-action-dark disabled:opacity-50">
               <Icon name={auto ? "refresh" : "calendar"} />
               {busy && !auto ? "Generating…" : "Generate schedules"}
             </button>
@@ -80,7 +78,7 @@ export function Results({ b }: { b: Builder }) {
             <p className="mt-2 font-semibold text-heading">{inputs.length ? "Ready when you are" : "Add courses to get started"}</p>
             <p className="mt-1 text-muted">
               {inputs.length
-                ? `${inputs.length} course${inputs.length > 1 ? "s" : ""} loaded. Set your must-haves and priorities, then press “Generate schedules”.`
+                ? `${inputs.length} course${inputs.length > 1 ? "s" : ""} loaded. ${answered ? "Set your must-haves and priorities" : "Fill in About you"}, then press “Generate schedules”.`
                 : "Search on the left for a course code, title, professor or CRN."}
             </p>
           </div>
@@ -128,7 +126,7 @@ export function Results({ b }: { b: Builder }) {
             ) : (
               clashes.length === 0 && (
                 <p className="mt-1">
-                  Every pair of courses can fit, but not all of them at once{prefs.lunch ? " with a lunch break" : ""}.{" "}
+                  Every pair of courses can fit, but not all of them at once.{" "}
                   {lockedCourses.length ? "Unlocking sections wouldn't help on its own: try removing a must-have or a course." : "Try removing a must-have or a course."}
                 </p>
               )
@@ -229,7 +227,7 @@ export function Results({ b }: { b: Builder }) {
             ) : view === "finals" ? (
               <FinalsWeek schedule={sched} colorOf={colorOf} termName={termLabel(term)} />
             ) : (
-              <GettingThere schedule={sched} termName={termLabel(term)} dates={dates} />
+              <GettingThere schedule={sched} termName={termLabel(term)} />
             )}
             <ul className="border-t border-line" data-testid="schedule-sections">
               {sched.bundles.flatMap((b) =>
@@ -348,9 +346,6 @@ export function Results({ b }: { b: Builder }) {
                 <div className="border-t border-line px-2 py-1.5">
                   <ShareButton />
                 </div>
-                <div className="border-t border-line px-2 py-1.5">
-                  <AskAi text={scheduleSummary(sched, term, must, courses)} what="this schedule" />
-                </div>
               </SaveMenu>
               {!sched.bundles.every((b) => b.crns.every((crn) => isLockedSec(b.course, crn))) && (
                 <button
@@ -380,7 +375,6 @@ export function Results({ b }: { b: Builder }) {
                 {icsError}
               </p>
             )}
-            {result.schedules.length > 1 && <CompareTop schedules={result.schedules} idx={idx} onPick={setIdx} />}
           </div>
         )}
       </section>

@@ -1,0 +1,104 @@
+# Backs up the reviews and saved plans every day (#601, DECISIONS D182). The copy is restored into an empty database to
+# prove it works, encrypted with .github/backup-cert.pem, and pushed to the private repository illini-scheduler/backups,
+# which holds one commit with the last 14 days. This repository is public, so nothing here prints a row or a count, and
+# the copy is never an artifact. Restoring one: docs/BACKEND.md, Backups. Installs no packages (D151.5).
+name: Backup
+
+on:
+  schedule:
+    - cron: "47 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+env:
+  KEEP_DAYS: 14 # the privacy page and docs/BACKEND.md say this number
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: backup # main only; holds BACKUP_DEPLOY_KEY, which can write only to illini-scheduler/backups
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with: { version: 3.4.0 }
+      - name: Copy the reviews and saved plans
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          supabase link --project-ref "$REF"
+          supabase db dump --remote --data-only --use-copy --schema private --file "$RUNNER_TEMP/private.sql" \
+            --exclude private.daily_counts,private.outbound_reads,private.nightly_starts
+          for t in reviews review_reports review_deletions review_decisions saved_data; do
+            grep -qE "^COPY \"?private\"?\.\"?$t\"? " "$RUNNER_TEMP/private.sql" || { echo "::error::$t isn't in the copy"; exit 1; }
+          done
+      - name: Restore it into an empty database, and compare
+        run: |
+          supabase db start
+          psql -q -v ON_ERROR_STOP=1 --single-transaction -f "$RUNNER_TEMP/private.sql" \
+            postgresql://postgres:postgres@127.0.0.1:54322/postgres > /dev/null 2> "$RUNNER_TEMP/restore.log" \
+            || { echo "::error::The copy didn't restore. Run it by hand to see why: the error can hold a student's row"; exit 1; }
+          supabase db dump --data-only --use-copy --schema private --file "$RUNNER_TEMP/restored.sql" \
+            --exclude private.daily_counts,private.outbound_reads,private.nightly_starts
+          rows() { sed -n '/^COPY /,/^\\\.$/p' "$1" | sort; }
+          cmp -s <(rows "$RUNNER_TEMP/private.sql") <(rows "$RUNNER_TEMP/restored.sql") \
+            || { echo "::error::The restored rows differ from the copy"; exit 1; }
+          echo "Every row came back"
+      - name: Encrypt it
+        run: |
+          gzip -9 "$RUNNER_TEMP/private.sql"
+          openssl cms -encrypt -binary -stream -aes-256-gcm -outform DER -in "$RUNNER_TEMP/private.sql.gz" \
+            -out "$RUNNER_TEMP/$(date -u +%F).sql.gz.cms" .github/backup-cert.pem
+      - name: Save it, and drop the copies older than 14 days
+        env:
+          DEPLOY_KEY: ${{ secrets.BACKUP_DEPLOY_KEY }}
+        run: |
+          key=$(mktemp) hosts=$(mktemp)
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          # GitHub's published host key (api.github.com/meta)
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$hosts"
+          git clone -q --depth 1 git@github.com:illini-scheduler/backups.git "$RUNNER_TEMP/backups"
+          cd "$RUNNER_TEMP/backups"
+          mv "$RUNNER_TEMP"/*.sql.gz.cms .
+          oldest=$(date -u -d "$KEEP_DAYS days ago" +%F)
+          for f in *.sql.gz.cms; do if [[ "${f%%.*}" < "$oldest" ]]; then rm -- "$f"; fi; done
+          git config user.name "illini-scheduler-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -q --orphan latest
+          git add -A
+          git commit -qm "Backup $(date -u +%F)"
+          git push -qf origin latest:main
+          rm -f "$key"
+
+  after:
+    needs: backup
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: The database backup failed
+    steps:
+      - name: Keep the schedule on (GitHub switches it off after 60 days without activity)
+        run: gh workflow enable backup.yml
+      - name: Open an issue when it fails (unless one is already open)
+        if: needs.backup.result != 'success'
+        run: |
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json title --jq "map(select(.title == \"$TITLE\")) | length")
+          if [ "$open" != "0" ]; then echo "An open issue already covers this."; exit 0; fi
+          gh issue create --title "$TITLE" --label "priority: high" \
+            --body "The last good copy is still in illini-scheduler/backups. The run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

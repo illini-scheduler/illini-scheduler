@@ -103,7 +103,7 @@ test("the Gen-eds tab: a tick meets the gen-ed on the plan page and the checklis
 
 test("links stay the site's blue when the computer is in dark mode (#584, #586)", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  for (const path of ["./plan/", "./degree/?p=finance-data-science", "./schedule/"]) {
+  for (const path of ["./plan/", "./degree/?p=finance-data-science", "./schedule/?c=STAT107&t=2027-sp"]) {
     await page.goto(path);
     const link = page.locator("main a.text-action").first();
     await expect(link).toHaveCSS("color", "rgb(29, 88, 167)");

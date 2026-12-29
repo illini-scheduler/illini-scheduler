@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { allCredits, apCredit, type ApTable, creditCourses, ibCredit, isGrainger, pickIbYear, pickYear, testCredit } from "@/lib/apcredit";
 import { type Degree, type DegreeIndex, evaluate, hoursSoFar, parseHours, programCourses, withTrack } from "@/lib/degree";
 import { onLinkStateChange, readLinkState, writeLinkState } from "@/lib/linkstate";
-import { EMPTY, type MyState, onMineChange, pickedTrack, readMine, sameState, stateFromParams, stateToParams, ticksOf, writeMine } from "@/lib/mycourses";
+import { EMPTY, type MyState, onMineChange, pickedTracks, readMine, sameState, stateFromParams, stateToParams, ticksOf, writeMine } from "@/lib/mycourses";
 import { finishTerms, isEmptyPlan, planTerms } from "@/lib/plan";
 import { type AboutYou, NOBODY } from "@/lib/restrictions";
 import type { ScorePriors } from "@/lib/score";
@@ -115,9 +115,9 @@ export function useChecklist({ programs, meta }: { programs: DegreeIndex; meta: 
   const estimated = useMemo(() => allCourses.filter((c) => c.ap), [allCourses]);
   const apReady = (!st.ap.length || !!apTable || apError) && (!st.ib.length || (!!ibTable && !!apTable) || ibError || apError) && (!st.tests.length || (!!testTable && !!apTable) || testError || apError);
   // a program with tracks shows only the picked one (the others stay in its picker)
-  const deg = useMemo(() => (fullDeg ? withTrack(fullDeg, pickedTrack(st.tracks, fullDeg.id)) : null), [fullDeg, st.tracks]);
+  const deg = useMemo(() => (fullDeg ? withTrack(fullDeg, pickedTracks(st.tracks, fullDeg.id)) : null), [fullDeg, st.tracks]);
   const minorDegs = useMemo(
-    () => Object.fromEntries(Object.entries(fullMinorDegs).map(([id, d]) => [id, withTrack(d, pickedTrack(st.tracks, id))])),
+    () => Object.fromEntries(Object.entries(fullMinorDegs).map(([id, d]) => [id, withTrack(d, pickedTracks(st.tracks, id))])),
     [fullMinorDegs, st.tracks],
   );
   const majorTicks = useMemo(() => ticksOf(st.ticked), [st.ticked]);

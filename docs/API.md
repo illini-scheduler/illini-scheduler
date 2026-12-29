@@ -54,8 +54,6 @@ Credit these sources if you republish the data:
 - **[MTD](https://developer.mtd.org/)** (Champaign-Urbana Mass Transit District): bus routes, stops and scheduled times in
   `transit.json`, under MTD's developer terms. Show "Data provided by Champaign-Urbana Mass Transit District" next to
   them, don't use MTD's name or logo to promote anything, and use them only to help people ride the bus.
-  The live buses (`GET /v1/departures`) come from MTD's realtime feed under its license (mtd.dev/license); show the
-  line that answer carries, "Data provided by MTD. Illini Scheduler not affiliated with MTD", next to those times.
 
 ## Conventions
 
@@ -529,6 +527,7 @@ files are checked.
 | `double_counting[].between` | string[] | Two kinds (`program`, `gened`) or exclusive sets: whether one course can count for both |
 | `double_counting[].allow` | boolean | Whether counting for both is allowed |
 | `double_counting[].approved_for` | string[] | With `between`: only for courses approved for these gen-ed codes (optional) |
+| `double_counting[].courses` | string[] | With `between`: only for these courses, the ones the quote names (optional). Skip a rule for any other course |
 | `double_counting[].quote` | string | The rule as the source says it |
 | `double_counting[].source` | string | Where it's from |
 | `major_overlap` | object[] | A minor's coursework that must be distinct from the major (empty for most programs; DEGREE-DATA.md) |
@@ -549,7 +548,7 @@ files are checked.
 | `not_open_to[].source` | string | The catalog page for the rule |
 | `not_open_to[].caveat` | string | Exception the checklist cannot determine (optional) |
 | `groups[].id` | string | Group id |
-| `groups[].name` | string | "Composition I" |
+| `groups[].name` | string | "Composition I". Groups named "... Track", "... Primary" or "... Secondary" are choices: a student meets one track, or one primary and one secondary field (DECISIONS D58.1, D181) |
 | `groups[].section` | string | Heading it's under |
 | `groups[].kind` | string | `program` or `gened` |
 | `groups[].rule` | string | `all`, `n_of`, `hours` or `manual` |
@@ -743,10 +742,9 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | GET /v1/courses?q=cs+124 | Courses by code, nickname or title words, with `subject`, `gened`, `credits`, `min_gpa`, `offered`, `sort` and `limit` | search_courses |
 | GET /v1/courses/CS/124 | One course and every section of a term (`term`, `lectures_only`, `max_sections`) | get_course |
 | GET /v1/geneds?gened=HUM,ACP | The gen-ed finder (`credits`, `open_only`, `min_gpa_students`, `min_rmp`, `two_or_more_categories`, `sort`, `limit`) | find_geneds |
-| POST /v1/schedules | The schedule builder: a JSON body with `courses` and any must-haves and priorities | build_schedules |
+| POST /v1/schedules | The schedule builder: a JSON body with `courses`, any must-haves and `what_matters` (`{"preset": "balanced"}` or another preset). `lunch_break`, `no_rushed_walks` and single weights were removed (#610) | build_schedules |
 | GET /v1/seats/2027-sp/CS/124 | One course's seats, read from Course Explorer now (below) | check_seats |
-| GET /v1/departures?lat=40.1097&lon=-88.2272 | The next MTD buses at the stop at a place, from MTD's realtime feed, up to 15 seconds old (below) | |
-| GET /v1/stops | MTD's timetable stops near class buildings and places to live, the places `/v1/departures` answers for (below) | |
+| GET /v1/stops | MTD's timetable stops near class buildings and places to live (below) | |
 | GET /v1/buildings | Where each building in the section data is, from OpenStreetMap (below) | |
 | POST /v1/reviews | Post a course review, as the Reviews page does (below) | |
 | POST /v1/reviews/{id}/report | Report a review: `{"reason": "Spam or fake"}` | |
@@ -796,29 +794,7 @@ student asked about: the site doesn't track seats, and Course Explorer's owners 
 404 when the data has no sections of the course in that term (Course Explorer isn't asked). 503 with `Retry-After: 60`
 when Course Explorer is busy: it answered 202 or 429, or nothing within 8 seconds, or the API has asked it 30 times
 this minute across all its callers. 429 with `Retry-After: 60` past 10 live checks a minute from one address
-(`GET /v1/seats`, `check_seats` and `GET /v1/departures` together; D149.3). Answers can be cached for 2 minutes.
-
-### The next buses at a stop
-
-`GET /v1/departures?lat=&lon=` answers the next MTD buses at a timetable stop (#97, DECISIONS D133). The schedule
-builder's Getting there tab calls it when a student asks, with the location of the timetable's stop nearest their
-class (`transit.json` `stops`), never their own. `lat` and `lon` must be a stop in `transit.json` (to 4 decimals, about
-11 m). The API finds the MTD boarding point within 150 m of it and lists the buses MTD's public realtime feed
-(`gtfs-rt.mtd.org`, no key) says are coming to it. The feed is read at most every 15 seconds per server instance, however
-many students ask, so there is no limit to spend, but don't call it in a loop. Show `credit` next to the times.
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `stop` | object | `id` (MTD's boarding point, like `IU:1`), `name`, `lat`, `lon` |
-| `read_at` | string | When MTD made the feed this answer comes from (ISO 8601, UTC): usually under 30 seconds before the request, and a feed older than 2 minutes isn't used |
-| `departures[]` | object | Up to 6 in the next hour, soonest first: `route` ("22 Illini"), `color` and `text_color` ("#5a1d5a", or "" when MTD gave none), `headsign` ("North to Lincoln Square"), `minutes` (whole minutes, 0 when due), `expected` (ISO 8601, UTC) |
-| `credit` | string | "Data provided by MTD. Illini Scheduler not affiliated with MTD": MTD's license asks for this line next to its data, so show it with the times |
-| `note` | string | That only buses MTD is tracking are listed, and that buses run late |
-
-Only tracked buses are listed: a bus MTD isn't tracking, a detour or a cancelled trip isn't there, so an empty list
-doesn't mean no bus runs. 400 when `lat` or `lon` is missing or outside the Champaign-Urbana area, 404 when it isn't one
-of the timetable's stops (MTD isn't asked) or MTD has no stop within 150 m, and 503 with `Retry-After: 60` when MTD's
-feed didn't answer, was unreadable or hasn't been updated for 2 minutes. Answers can be cached for 7 seconds.
+(`GET /v1/seats` and `check_seats` together; D149.3). Answers can be cached for 2 minutes.
 
 ### Bus stops and buildings
 
@@ -827,7 +803,7 @@ want one place without reading the files (#159). Each has `count`, its list, `so
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `stops[]` | object | `name`, `lat`, `lon`: pass a stop's `lat` and `lon` to `GET /v1/departures` |
+| `stops[]` | object | `name`, `lat`, `lon` |
 | `buildings[]` | object | `building` (the name as a meeting's `b` field has it), `name` and `short` (OpenStreetMap's), `lat`, `lon`; sorted by `building` |
 | `source.name`, `source.url` | string | Who the data is from |
 | `source.terms` | string | The source's terms or licence |
@@ -848,7 +824,6 @@ live ones say `read_at`.
 | Rate My Professors | Ratings in `/v1/courses`, `/v1/geneds` | Belongs to Rate My Professors and its reviewers (#281) | Link to the professor's page (`rmp.url`) | Nightly |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | `/v1/buildings` | Open Database License (ODbL) | `source.credit`: "© OpenStreetMap contributors" | Nightly; `source.read_at` |
 | [MTD timetable](https://developer.mtd.org/) | `/v1/stops` | MTD's developer terms | `source.credit`: "Data provided by Champaign-Urbana Mass Transit District" | Nightly; MTD publishes a feed a term |
-| MTD realtime feed | `/v1/departures` | mtd.dev/license | `credit`: "Data provided by MTD. Illini Scheduler not affiliated with MTD" | When asked, at most every 15 seconds |
 
 ### Posting a review
 

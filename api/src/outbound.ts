@@ -1,9 +1,9 @@
 // A cap on live reads of other sites across every running instance of the API (#467, D149.3): each read of Course
-// Explorer or MTD first takes a slot from public.take_outbound, a per-minute counter in the database. The per-address
+// Explorer first takes a slot from public.take_outbound, a per-minute counter in the database. The per-address
 // limit (10 a minute) stops one caller; this stops many callers together from getting the project blocked.
 
 /** Live reads allowed a minute across every instance, by site. */
-export const OUTBOUND_PER_MINUTE = { course_explorer: 30, mtd: 12 } as const;
+export const OUTBOUND_PER_MINUTE = { course_explorer: 30 } as const;
 export type OutboundKind = keyof typeof OUTBOUND_PER_MINUTE;
 
 /**

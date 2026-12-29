@@ -6,7 +6,7 @@ have none, and their avatar saved at 96 px so the footer makes no request to Git
 
     python -m tools.contributors    # needs `gh`, signed in (GH_TOKEN in Actions)
 
-contributors.yml runs it every Monday and, when something changed, pushes a branch and opens an issue to merge it.
+contributors.yml runs it every Monday and, when something changed, opens a pull request.
 """
 from __future__ import annotations
 

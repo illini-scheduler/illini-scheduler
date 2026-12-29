@@ -1,4 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // Winter session (#270): the gen-ed finder's Winter view, a line on course pages and winter in the search, all read from
 // the build's winter.json (pipeline/summer.py). A build without a coming winter has none of them, so these tests skip.

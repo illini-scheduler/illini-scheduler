@@ -20,10 +20,8 @@ import {
 import { fmtTime } from "@/lib/format";
 import { loadData } from "@/lib/load";
 import type { Schedule } from "@/lib/schedule";
-import type { TermDates } from "@/lib/terms";
 import BestBus from "./BestBus";
 import DayMap from "./DayMap";
-import LiveBuses from "./LiveBuses";
 import PinPicker from "./PinPicker";
 import Icon from "./ui/Icon";
 
@@ -133,7 +131,7 @@ function LegItem({ leg }: { leg: Leg }) {
   );
 }
 
-export default function GettingThere({ schedule, termName, dates }: { schedule: Schedule; termName: string; dates: TermDates | null }) {
+export default function GettingThere({ schedule, termName }: { schedule: Schedule; termName: string }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [homeName, setHomeName] = useState<string | null>(null);
   const [pinning, setPinning] = useState(false);
@@ -182,8 +180,8 @@ export default function GettingThere({ schedule, termName, dates }: { schedule: 
 
   return (
     <div className="space-y-4" data-testid="getting-there">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <label className="flex flex-col gap-1" htmlFor={pickId}>
+      <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+        <label className="flex min-w-0 flex-col gap-1" htmlFor={pickId}>
           <span className="font-semibold text-heading">Where you live</span>
           <select
             id={pickId}
@@ -207,7 +205,7 @@ export default function GettingThere({ schedule, termName, dates }: { schedule: 
         </label>
         <button
           type="button"
-          className="inline-flex items-center gap-1 font-semibold text-action underline"
+          className="shrink-0 rounded border border-action bg-white px-3 py-1.5 font-semibold text-action hover:bg-action-tint"
           aria-expanded={pinning}
           onClick={() => setPinning((v) => !v)}
         >
@@ -221,7 +219,6 @@ export default function GettingThere({ schedule, termName, dates }: { schedule: 
 
       {!home && <p>Pick where you live to see when to leave and which bus to take. Trips between classes are below either way.</p>}
       {home && !noBuses && <BestBus transit={t!} home={home} classes={week} buildings={data.buildings} />}
-      {!noBuses && <LiveBuses transit={t!} buildings={data.buildings} schedule={schedule} dates={dates} />}
 
       {days.map((d) => (
         <section key={d.bit} aria-label={d.name} className="space-y-1.5">

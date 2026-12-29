@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { prefsFromParams, prefsToParams } from "@/lib/prefs";
-import { eligibility, nameFits, NOBODY, parseRestrictions, type AboutYou } from "@/lib/restrictions";
+import { aboutAnswered, eligibility, nameFits, NOT_SAID, NOBODY, parseRestrictions, type AboutYou } from "@/lib/restrictions";
 import { DEFAULT_PREFS, explainEmpty, generate, type CourseInput } from "@/lib/schedule";
 import type { Course, Section } from "@/lib/types";
 
@@ -123,5 +123,36 @@ describe("the builder skips sections you can't take (#81)", () => {
     expect(p.get("eo")).toBe("0");
     expect(prefsFromParams(p).eligibleOnly).toBe(false);
     expect(prefsFromParams(new URLSearchParams("e=540")).eligibleOnly).toBe(true);
+  });
+});
+
+describe("About you before the first schedules (#610)", () => {
+  // FIN 221 ONL, CRN 60404, Spring 2027
+  const ONL = "This online section is restricted to declared Business Minor and Hoeft Technology and Management minor students; and Gies College of Business students who will be participating in BUS Study Abroad. Restricted to Technology and Management or Business minor(s). Restricted to Undergrad - Urbana-Champaign.";
+  const sec = (crn: string, d: number, text: string): Section =>
+    ({ crn, code: crn, type: "LEC", type_name: "Lecture", component: "primary", group: "*", part: "1", status_code: "A", text, meetings: [{ d, s: 600, e: 650, b: "", r: "" }], instructors: [], instructors_raw: [], special: "" }) as unknown as Section;
+  const sections = [sec("60404", 1, ONL), sec("32518", 2, "Restricted to Undergrad - Urbana-Champaign.")];
+  const course = { terms: { "2027-sp": { sections } }, instructors: {}, gpa: null } as unknown as Course;
+  const crns = (who: AboutYou) => {
+    const cannot = sections.filter((s) => eligibility(s.text, who).status === "no").map((s) => s.crn);
+    return generate([{ key: "FIN 221", course, credits: 3, locked: [], cannot }], "2027-sp", DEFAULT_PREFS).schedules.flatMap((s) => s.bundles[0].crns).sort();
+  };
+
+  it("a Finance and Data Science student is never given the Business minor section; with that minor they can be", () => {
+    const student = me({ level: "undergrad", standing: "sophomore", program: { name: "Finance + Data Science, BS", college: "Gies College of Business" } });
+    expect(crns(student)).toEqual(["32518"]);
+    expect(crns({ ...student, minors: [{ name: "Business Minor for Non-Business Majors" }] })).toEqual(["32518", "60404"]);
+  });
+
+  it("undergraduates give standing, a major and minors, or say they have none; the level is enough for others", () => {
+    const none = { program: "", minors: [] };
+    const ug = { ...NOT_SAID, level: "undergrad", standing: "junior" } as const;
+    expect(aboutAnswered(NOT_SAID, none)).toBe(false);
+    expect(aboutAnswered(ug, none)).toBe(false);
+    expect(aboutAnswered({ ...ug, noMajor: true }, none)).toBe(false);
+    expect(aboutAnswered({ ...ug, noMajor: true, noMinors: true }, none)).toBe(true);
+    expect(aboutAnswered({ ...ug, standing: "", noMajor: true, noMinors: true }, none)).toBe(false);
+    expect(aboutAnswered(ug, { program: "finance-bs", minors: ["business-minor"] })).toBe(true);
+    expect(aboutAnswered({ ...NOT_SAID, level: "graduate" }, none)).toBe(true);
   });
 });

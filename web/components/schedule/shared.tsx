@@ -5,7 +5,7 @@ import { loadData } from "@/lib/load";
 import type { Deleted, Plan } from "@/lib/plans";
 import { prefsToParams, timeRulesSummary } from "@/lib/prefs";
 import type { AboutYou } from "@/lib/restrictions";
-import { LUNCH, type Prefs, type Schedule } from "@/lib/schedule";
+import { type Prefs, type Schedule } from "@/lib/schedule";
 import type { ScorePriors } from "@/lib/score";
 import { type ExportedTermDates } from "@/lib/terms";
 import type { Course, Section } from "@/lib/types";
@@ -20,7 +20,6 @@ export type MetaLite = {
   scorePriors?: ScorePriors | null;
   termDates?: Record<string, ExportedTermDates> | null;
 };
-export type W = keyof Prefs["weights"];
 
 export const COMPONENT_NAMES: Record<string, string> = { primary: "Lecture", DIS: "Discussion", LAB: "Lab", LBD: "Lab-discussion", Q: "Quiz", OD: "Online discussion", OLB: "Online lab", PR: "Practice" };
 export const WEEKDAYS: [number, string, string][] = [
@@ -30,15 +29,9 @@ export const WEEKDAYS: [number, string, string][] = [
   [8, "R", "Thursday"],
   [16, "F", "Friday"],
 ];
-export const LEVEL = ["Off", "Low", "Medium", "High"];
 const range = (from: number, to: number, step = 30) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 export const START_TIMES = range(420, 720); // 7:00am - 12:00pm
 export const END_TIMES = range(720, 1320); // 12:00pm - 10:00pm
-export const SOFT_EARLY = range(480, 720, 60); // 8am - 12pm
-export const SOFT_LATE = range(900, 1260, 60); // 3pm - 9pm
-export const LUNCH_FROM = range(600, 810); // 10:00am - 1:30pm
-export const LUNCH_TO = range(720, 930); // 12:00pm - 3:30pm
-export const LUNCH_LENGTHS = [30, 45, 60, 75, 90];
 
 export const loadCourse = (s: string, n: string): Promise<Course> => loadData<Course>(`course/${s}/${n}.json`);
 
@@ -74,13 +67,8 @@ export function fmtHours(min: number): string {
   return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
 }
 
-/** The options of a select plus its current value (a shared link can carry a time between the listed steps). */
-export const withCurrent = (opts: number[], cur: number) => (opts.includes(cur) ? opts : [...opts, cur].sort((a, b) => a - b));
-
 /** A schedule's sections as one string, to find the same schedule again after the list changes. */
 export const crnKey = (s: Schedule) => s.bundles.flatMap((b) => b.crns).sort().join(",");
-
-const lunchIsDefault = (p: Prefs) => p.lunchFrom === LUNCH.from && p.lunchTo === LUNCH.to && p.lunchMin === LUNCH.min;
 
 /** "Junior, undergraduate, Computer Science, BS" for the collapsed About you panel. */
 export function aboutSummary(me: AboutYou): string {
@@ -92,8 +80,6 @@ export function aboutSummary(me: AboutYou): string {
 /** Plain-words list of the must-haves that are on, for a collapsed panel. */
 export function mustSummary(p: Prefs): string[] {
   const out = timeRulesSummary(p);
-  if (p.lunch) out.push(lunchIsDefault(p) ? "lunch break" : `${p.lunchMin}-minute lunch ${fmtTime(p.lunchFrom)}–${fmtTime(p.lunchTo)}`);
-  if (p.noRushedWalks) out.push("no rushed walks");
   if (p.includeSpecial) out.push("special sections allowed");
   if (!p.eligibleOnly) out.push("restricted sections allowed");
   if (p.blocked.length) out.push(`${p.blocked.length} blocked time${p.blocked.length > 1 ? "s" : ""}`);
