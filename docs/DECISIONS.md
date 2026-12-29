@@ -3565,3 +3565,12 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D178.2 New rules in the terms.** No breaking in, flooding, scripted reviews or working out who wrote one; a posted
   review stays the student's, and the site may show it until it's deleted; materials prices are estimates. No
   governing law or age limit is stated: nobody has decided one, and no lawyer has read either page.
+
+## Program courses a gen-ed row names (2026-12-29, illini-scheduler/data#21)
+
+- **D179.1 "Fulfilled by" covers only the courses it names.** 23 programs' pages don't say "Some Gen Ed requirements
+  may be met by courses required and/or electives in the program", but their gen-ed rows name program courses
+  ("fulfilled by ABE 469"). A double-counting rule can now list `courses`; `canShare` skips it for any other course,
+  so a program course the page doesn't name still shows "rules unclear".
+- **D179.2 Cultural Studies and program courses.** On those pages a Cultural Studies course may also count for the
+  program: gened.illinois.edu says these courses "may fulfill other curricular requirements".
