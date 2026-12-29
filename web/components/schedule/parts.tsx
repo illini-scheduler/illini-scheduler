@@ -26,13 +26,14 @@ export function costText(c: MaterialsCost): string {
 }
 
 /** What the estimated materials cost adds up, item by item, and which courses it can't speak for (#63). */
-export function CostInfo({ cost, mismatches }: { cost: MaterialsCost; mismatches: string[] }) {
+export function CostInfo({ cost, mismatches, confirmed }: { cost: MaterialsCost; mismatches: string[]; confirmed: string[] }) {
   return (
     <Info label="What the materials estimate adds up">
       {cost.lines.map((l) => (
         <span key={`${l.courses.join()} ${l.title}`} className="mb-1 block">
           {l.courses.join(", ")}: {l.title}, {l.price ? `${l.price} as of ${fmtDate(l.readOn)}` : "price not listed"}
           {l.day1access && " (charged unless you opt out)"}
+          {l.day1access && confirmed.includes(l.courses[0]) && `. Confirmed price, based on 2 sources: Course Explorer and the bookstore's list (copied ${fmtDate(BOOKSTORE_COPIED)}).`}
         </span>
       ))}
       {cost.unlisted.length > 0 && <span className="mb-1 block">No required item found for {cost.unlisted.join(", ")}, which may still need things.</span>}
@@ -41,7 +42,7 @@ export function CostInfo({ cost, mismatches }: { cost: MaterialsCost; mismatches
           {t} Copied {fmtDate(BOOKSTORE_COPIED)}; we can&apos;t tell which is right.
         </span>
       ))}
-      {(mismatches.length > 0 || cost.lines.some((l) => l.day1access)) && (
+      {(mismatches.length > 0 || cost.lines.some((l) => l.day1access && !confirmed.includes(l.courses[0]))) && (
         <span className="mb-1 block">
           The bookstore can list a different Day1Access price:{" "}
           <a href={DAY1ACCESS_LIST_URL} className="underline" target="_blank" rel="noopener noreferrer">

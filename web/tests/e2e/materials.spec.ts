@@ -150,3 +150,22 @@ test("a course the two Day1Access lists disagree on shows both prices", async ({
   await stat.getByRole("button", { name: "What the materials estimate adds up" }).click();
   await expect(stat).toContainText("SE 101: Course Explorer says $29.41. The bookstore's list says $47.06 for sections AL and BL.");
 });
+
+test("a Day1Access price both lists have says it's confirmed, on the course page and in the builder", async ({ page }) => {
+  await page.route("**/data/course/RHET/105.json", async (route) => {
+    const course = await (await route.fetch()).json();
+    course.terms["2027-sp"].materials = [{ kind: "day1access", title: "Day1Access course materials", source: "Course Explorer section text", quote: "q", price: "$23.88", read_on: "2026-12-22" }];
+    await route.fulfill({ json: course });
+  });
+  await page.goto("./course/RHET/105/?t=2027-sp#sections");
+  await expect(box(page).getByTestId("day1-confirmed")).toHaveText(/^Confirmed price of Day1Access course materials, based on 2 sources: Course Explorer and the bookstore's list \(copied Dec 28, 2026\)\.$/);
+  await expect(box(page).getByTestId("day1-mismatch")).toHaveCount(0);
+
+  await page.goto("./schedule/?c=RHET105&t=2027-sp");
+  await expect(page.getByTestId("cart").locator("li")).toHaveCount(1);
+  await page.getByRole("button", { name: "Generate schedules" }).click();
+  const stat = page.getByTestId("schedule-stats").locator("div").filter({ hasText: "Est. materials" });
+  await stat.getByRole("button", { name: "What the materials estimate adds up" }).click();
+  await expect(stat).toContainText("Confirmed price, based on 2 sources: Course Explorer and the bookstore's list");
+  await expect(stat.getByRole("link", { name: "compare its list" })).toHaveCount(0);
+});
