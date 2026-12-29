@@ -10,7 +10,6 @@ import {
   buildBundles,
   DEFAULT_PREFS,
   generate,
-  hasLunch,
   locksToBlame,
   isValidBundle,
   meetingsConflict,
@@ -244,44 +243,10 @@ describe("explanations", () => {
     const c = mk("150", [fixed("A", "primary", "*", M, 600, 650), fixed("B", "primary", "*", T, 600, 650)]);
     expect(generate([c], "2027-sp", prefsFromParams(new URLSearchParams("oo=1"))).schedules).toHaveLength(2);
   });
-  it("late classes count against the 'avoid classes after' time the student picks", () => {
+  it("a class that ends after 5pm counts against 'avoid late classes'", () => {
     const c = mk("153", [fixed("A", "primary", "*", M, 1080, 1170), fixed("B", "primary", "*", M, 600, 650)]);
     const w0 = { gpa: 0, rmp: 0, early: 0, late: 3, daysOff: 0, compact: 0, walking: 0, open: 0, prof: 0 };
     expect(generate([c], "2027-sp", { ...DEFAULT_PREFS, weights: w0 }).schedules[0].bundles[0].sections[0].code).toBe("B");
-    // with "too late" at 8pm, the 6pm class is fine too and the two tie
-    const tie = generate([c], "2027-sp", { ...DEFAULT_PREFS, softLate: 1200, weights: w0 }).schedules;
-    expect(tie[0].score).toBeCloseTo(tie[1].score);
-  });
-  it("lunch break: 45 free minutes between 11am and 2pm on every day with class", () => {
-    expect(hasLunch([{ d: M, s: 660, e: 710 }, { d: M, s: 780, e: 840 }])).toBe(true); // 11:50-1:00 free
-    expect(hasLunch([{ d: M, s: 660, e: 750 }, { d: M, s: 780, e: 840 }])).toBe(false); // only 30 min
-    expect(hasLunch([{ d: M, s: 600, e: 840 }, { d: T, s: 600, e: 650 }])).toBe(false);
-    expect(hasLunch([{ d: T, s: 480, e: 650 }])).toBe(true);
-    const a = mk("154", [fixed("A", "primary", "*", M, 660, 750)]);
-    const b = mk("155", [fixed("B", "primary", "*", M, 780, 840), fixed("C", "primary", "*", M, 900, 950)]);
-    const res = generate([a, b], "2027-sp", { ...DEFAULT_PREFS, lunch: true });
-    expect(res.schedules.map((x) => x.bundles[1].sections[0].code)).toEqual(["C"]);
-  });
-  it("lunch break with the student's own window and length (#56)", () => {
-    const day = [{ d: M, s: 660, e: 710 }, { d: M, s: 760, e: 840 }]; // 11:50-12:40 free: 50 minutes
-    expect(hasLunch(day)).toBe(true);
-    expect(hasLunch(day, { from: 660, to: 840, min: 60 })).toBe(false);
-    expect(hasLunch(day, { from: 720, to: 900, min: 60 })).toBe(true); // 2:00-3:00 free
-    const a = mk("156", [fixed("A", "primary", "*", M, 660, 710)]);
-    const b = mk("157", [fixed("B", "primary", "*", M, 760, 840), fixed("C", "primary", "*", M, 900, 950)]);
-    expect(generate([a, b], "2027-sp", { ...DEFAULT_PREFS, lunch: true }).schedules).toHaveLength(2);
-    const hour = generate([a, b], "2027-sp", { ...DEFAULT_PREFS, lunch: true, lunchMin: 60 });
-    expect(hour.schedules.map((x) => x.bundles[1].sections[0].code)).toEqual(["C"]);
-  });
-  it("a course whose own sections leave no lunch break says so", () => {
-    const long = mk("158", [fixed("A", "primary", "*", T, 630, 830)]); // 10:30am-1:50pm
-    const p = { ...DEFAULT_PREFS, lunch: true };
-    expect(generate([long], "2027-sp", p).emptyCourses).toEqual(["X 158"]);
-    expect(explainEmpty(long, "2027-sp", p)).toMatch(/lunch break/);
-    long.locked = [long.course.terms["2027-sp"].sections[0].crn];
-    expect(explainEmpty(long, "2027-sp", p)).toBe(
-      "your locked A LEC (T 10:30am–1:50pm) breaks a must-have: it leaves no 45-minute lunch break between 11:00am and 2:00pm",
-    );
   });
   it("names the must-have a locked section breaks (#67)", () => {
     const c = mk("159", [fixed("AL1", "primary", "*", M | W | F, 480, 530), fixed("AL2", "primary", "*", M | W | F, 600, 650)]);

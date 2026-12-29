@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // a route handler still reading its response would fail a passed test (cs124.ts)
 test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
@@ -16,23 +19,18 @@ async function fake(page: Page, path: string, starts: number[], building: string
   });
 }
 
-test("a cross-campus walk with 10 minutes between classes is flagged, and the must-have skips it", async ({ page }) => {
+test("a cross-campus walk with 10 minutes between classes is flagged", async ({ page }) => {
   await page.route("**/data/buildings.json", (route) => route.fulfill({ json: { credit: "", osm_base: null, buildings: BUILDINGS } }));
   await fake(page, "STAT/107", [540], "North Test Hall");
   await fake(page, "RHET/105", [600, 660], "South Test Hall");
-  await page.goto("./schedule/?c=STAT107,RHET105&t=2027-sp&w=000000000");
+  await page.goto("./schedule/?c=STAT107,RHET105&t=2027-sp");
   await expect(page.getByTestId("cart").locator("li")).toHaveCount(2);
   await page.getByRole("button", { name: "Generate schedules" }).click();
 
-  // with every priority at 0 both schedules tie; find the one with the 10:00 section
+  // find the one with the 10:00 section
   await expect(page.getByText(/Schedule 1 of 2/)).toBeVisible();
   const walks = page.getByTestId("rushed-walks");
   for (let i = 0; i < 2 && !(await walks.isVisible()); i++) await page.getByRole("button", { name: "Next schedule" }).click();
   await expect(walks).toContainText(/Mon: STAT 107 in North Test Hall to RHET 105 in South Test Hall, \d+ min walk, 10 min gap/);
   await expect(walks.locator("li")).toHaveCount(1);
-
-  await page.getByTestId("more-options-toggle").click(); // under More options (#238)
-  await page.getByLabel("No rushed walks between classes").check();
-  await expect(walks).toHaveCount(0);
-  await expect(page).toHaveURL(/nw=1/);
 });

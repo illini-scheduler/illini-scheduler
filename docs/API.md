@@ -742,7 +742,7 @@ OpenAPI description is at [`$API/v1/openapi.json`](https://gdohyixadwipbmeennlt.
 | GET /v1/courses?q=cs+124 | Courses by code, nickname or title words, with `subject`, `gened`, `credits`, `min_gpa`, `offered`, `sort` and `limit` | search_courses |
 | GET /v1/courses/CS/124 | One course and every section of a term (`term`, `lectures_only`, `max_sections`) | get_course |
 | GET /v1/geneds?gened=HUM,ACP | The gen-ed finder (`credits`, `open_only`, `min_gpa_students`, `min_rmp`, `two_or_more_categories`, `sort`, `limit`) | find_geneds |
-| POST /v1/schedules | The schedule builder: a JSON body with `courses` and any must-haves and priorities | build_schedules |
+| POST /v1/schedules | The schedule builder: a JSON body with `courses`, any must-haves and `what_matters` (`{"preset": "balanced"}` or another preset). `lunch_break`, `no_rushed_walks` and single weights were removed (#610) | build_schedules |
 | GET /v1/seats/2027-sp/CS/124 | One course's seats, read from Course Explorer now (below) | check_seats |
 | GET /v1/stops | MTD's timetable stops near class buildings and places to live (below) | |
 | GET /v1/buildings | Where each building in the section data is, from OpenStreetMap (below) | |

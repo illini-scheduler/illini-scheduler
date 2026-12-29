@@ -20,6 +20,8 @@ history).
 
 ### Changed
 
+- Schedule builder: About you (level, class standing, major and minors) is at the top and comes before your first schedules, so sections you can't register for are left out. It's asked once and shared with the degree checklist.
+- Getting there: Drop a pin is next to Where you live.
 - Course pages and the schedule builder: where the bookstore's Day1Access list and Course Explorer disagree, you see both prices. Every Day1Access price links the bookstore's list.
 - Privacy and Terms of use: a short version, a list of what's on the page and numbered sections. New: a table of what's kept, where and for how long, the services the site uses, fair use, prices, and who owns what.
 - Degree checklist: the source in a requirement's (i) is a link to its official page.
@@ -29,6 +31,7 @@ history).
 
 ### Removed
 
+- Schedule builder: the lunch break and No rushed walks rules, the Customize sliders, Compare the top schedules and Ask your AI. Old links still open. To keep lunch free, block the time under More options. Rushed walks are still listed on each schedule.
 - Getting there: live bus times (Buses right now). Leave-by times, the best bus line, routes and maps stay, from MTD's published timetable.
 
 ### Fixed

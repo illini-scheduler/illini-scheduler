@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // a route handler still reading its response would fail a passed test (cs124.ts)
 test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));

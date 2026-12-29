@@ -15,7 +15,7 @@ const ASK = [
   "Find me a 3-credit Humanities gen-ed that's also Non-Western, with a high GPA and open seats next term.",
   "Which CS 124 lectures are open, and who teaches them?",
   "Compare the professors for STAT 100 by GPA and Rate My Professors.",
-  "Build me a schedule with CS 124, MATH 231 and RHET 105: nothing before 10am, Fridays off, and a lunch break.",
+  "Build me a schedule with CS 124, MATH 231 and RHET 105: nothing before 10am, Fridays off, and noon to 1pm free.",
 ];
 
 const TOOLS: [string, string][] = [

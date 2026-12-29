@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // The Content-Security-Policy every built page carries (#466, DECISIONS D150): each route opens, and a day's map draws,
 // without the browser refusing a script, a style, a font, a worker or a request.

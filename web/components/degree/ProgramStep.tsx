@@ -1,6 +1,6 @@
 "use client";
 import { notOpenRules } from "@/lib/degree";
-import { MAX_MINORS, minorTick } from "@/lib/mycourses";
+import { MAX_MINORS, minorTick, withMajor, withMinor } from "@/lib/mycourses";
 import AboutYouFields from "../AboutYouFields";
 import ProgramPicker from "../ProgramPicker";
 import { programSummary, Step } from "./shared";
@@ -17,8 +17,7 @@ export function ProgramStep({ c }: { c: Check }) {
             <ProgramPicker
               programs={majors}
               value={st.program}
-              // picking the second major as the first moves it out of the second slot
-              onChange={(program) => update({ ...st, program, ...(st.major2 === program && { major2: "", ticked: st.ticked.filter((t) => !t.startsWith(minorTick(program))) }) })}
+              onChange={(program) => update(withMajor(st, program))}
               label="Major"
               idPrefix="program"
               noun={["major", "majors"]}
@@ -49,13 +48,7 @@ export function ProgramStep({ c }: { c: Check }) {
                   programs={minors.filter((p) => p.id === id || !st.minors.includes(p.id))}
                   value={id}
                   disabledReason={(p) => (selectedMajor && notOpenRules(p, selectedMajor).length ? selectedMajor.program : null)}
-                  // a different minor starts with none of the old one's boxes ticked; removing one moves the next up
-                  onChange={(next) => {
-                    const list = [...st.minors];
-                    if (next) list[k] = next;
-                    else list.splice(k, 1);
-                    update({ ...st, minors: list.filter((m, i) => m && list.indexOf(m) === i), ticked: id ? st.ticked.filter((t) => !t.startsWith(minorTick(id))) : st.ticked });
-                  }}
+                  onChange={(next) => update(withMinor(st, k, next))}
                   label={
                     id ? (
                       MINOR_LABELS[k]

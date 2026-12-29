@@ -308,10 +308,6 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
 
 // ---- build_schedules --------------------------------------------------------------------------------------------
 
-type Weights = Partial<
-  Record<"gpa" | "best_professor" | "professor_ratings" | "more_days_off" | "fewer_gaps" | "avoid_early" | "avoid_late" | "short_walks", number>
->;
-
 export type BuildArgs = {
   courses: string[];
   term?: string;
@@ -319,28 +315,15 @@ export type BuildArgs = {
   no_classes_before?: string;
   done_by?: string;
   days_off?: string[];
-  lunch_break?: boolean | { from?: string; to?: string; minutes?: number };
   blocked_times?: { days: string; from: string; to: string }[];
   include_special_sections?: boolean;
-  no_rushed_walks?: boolean;
-  what_matters?: Weights & { preset?: string; too_early_before?: string; too_late_after?: string };
+  what_matters?: { preset: string };
   limit?: number;
 };
 
 /** A course of the request as read from the data, after following a renumbering. */
 export type Loaded = { course: Course; renumbered?: string };
 
-/** build_schedules' names for the site's "What matters to you" sliders (Prefs.weights). */
-const WEIGHT_KEYS: [keyof Weights, keyof Prefs["weights"]][] = [
-  ["gpa", "gpa"],
-  ["best_professor", "prof"],
-  ["professor_ratings", "rmp"],
-  ["more_days_off", "daysOff"],
-  ["fewer_gaps", "compact"],
-  ["avoid_early", "early"],
-  ["avoid_late", "late"],
-  ["short_walks", "walking"],
-];
 export const PRESET_IDS = PRESETS.map((p) => p.id) as [string, ...string[]];
 export const PRESET_HELP = PRESETS.map((p) => `'${p.id}' (${p.label})`).join(", ");
 
@@ -379,7 +362,6 @@ export function parseDays(v: string): number | null {
 /** The must-haves in plain words. */
 function mustWords(p: Prefs): string[] {
   const out = timeRulesSummary(p);
-  if (p.lunch) out.push(`a ${p.lunchMin}-minute lunch break between ${fmtTime(p.lunchFrom)} and ${fmtTime(p.lunchTo)} on every day with class`);
   for (const b of p.blocked) out.push(`no class ${daysStr(b.d)} ${fmtTime(b.s)}-${fmtTime(b.e)}`);
   if (p.includeSpecial) out.push("special sections allowed");
   return out;
@@ -402,14 +384,6 @@ export function prefsOf(a: BuildArgs): { prefs: Prefs; problems: string[] } {
     if (m === null) problems.push(`days_off: '${d}' isn't a weekday (M, T, W, R for Thursday, F, or a day name), so it's ignored.`);
     else p.daysOff |= m;
   }
-  if (a.lunch_break) {
-    p.lunch = true;
-    if (typeof a.lunch_break === "object") {
-      p.lunchFrom = clock(a.lunch_break.from, "lunch_break.from") ?? p.lunchFrom;
-      p.lunchTo = clock(a.lunch_break.to, "lunch_break.to") ?? p.lunchTo;
-      p.lunchMin = a.lunch_break.minutes ?? p.lunchMin;
-    }
-  }
   for (const b of a.blocked_times ?? []) {
     const d = parseDays(b.days);
     const s = clock(b.from, "blocked_times.from");
@@ -419,23 +393,12 @@ export function prefsOf(a: BuildArgs): { prefs: Prefs; problems: string[] } {
     else if (s !== null && e !== null) problems.push(`blocked_times: ${b.from} to ${b.to} ends before it starts, so it's ignored.`);
   }
   p.includeSpecial = a.include_special_sections ?? false;
-  p.noRushedWalks = a.no_rushed_walks ?? false;
-  const w = a.what_matters ?? {};
-  const preset = w.preset ? PRESETS.find((x) => x.id === w.preset) : undefined;
+  const preset = PRESETS.find((x) => x.id === a.what_matters?.preset);
   if (preset) p.weights = { ...preset.weights };
-  for (const [k, key] of WEIGHT_KEYS) {
-    const v = w[k];
-    if (v !== undefined) p.weights[key] = Math.min(3, Math.max(0, Math.round(v)));
-  }
-  p.softEarly = clock(w.too_early_before, "what_matters.too_early_before") ?? p.softEarly;
-  p.softLate = clock(w.too_late_after, "what_matters.too_late_after") ?? p.softLate;
-  // the site's own round trip, so the link carries exactly what's ranked here (a lunch window too short for its
-  // break falls back to the default, as on the site)
+  // the site's own round trip, so the link carries exactly what's ranked here
   const params = new URLSearchParams();
   prefsToParams(p, params);
   const prefs = prefsFromParams(params);
-  if (p.lunch && (prefs.lunchFrom !== p.lunchFrom || prefs.lunchTo !== p.lunchTo || prefs.lunchMin !== p.lunchMin))
-    problems.push("lunch_break: the window can't hold the break, so the site's default is used: 45 minutes free between 11am and 2pm.");
   return { prefs, problems };
 }
 
@@ -540,7 +503,7 @@ export function buildSchedules(found: Loaded[], missing: string[], meta: Meta, s
     const blame = locksToBlame(inputs, term, prefs, BLAME_BUDGET_MS);
     if (blame.each.length) none.push(`The locked sections are what rule every schedule out: unlocking ${blame.each.join(" or ")} lets schedules fit again.`);
     else if (blame.all) none.push("The locked sections together rule every schedule out: no single unlock is enough, but unlocking all of them lets schedules fit again.");
-    if (!none.length) none.push(`Every pair of courses can fit, but not all of them at once${prefs.lunch ? " with a lunch break" : ""}. Try removing a must-have or a course.`);
+    if (!none.length) none.push(`Every pair of courses can fit, but not all of them at once. Try removing a must-have or a course.`);
   }
   const renumbered = found.flatMap((f) => (f.renumbered ? [f.renumbered] : []));
   return {

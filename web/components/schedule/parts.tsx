@@ -1,24 +1,13 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Backup, SectionBackups } from "@/lib/backups";
-import { daysStr, fmtDate, fmtGpa, fmtTime } from "@/lib/format";
+import { daysStr, fmtDate, fmtTime } from "@/lib/format";
 import { BOOKSTORE_COPIED, BOOKSTORE_URL, DAY1ACCESS_LIST_URL, type MaterialsCost } from "@/lib/materials";
 import type { Eligibility } from "@/lib/restrictions";
-import type { Schedule } from "@/lib/schedule";
 import CopyButton from "../CopyButton";
 import { Badge } from "../ui/Badge";
-import Expandable from "../ui/Expandable";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
-import { fmtHours } from "./shared";
-
-/** The top schedules side by side, so trade-offs (GPA vs days off vs start time) are visible at a glance. */
-function diffFromFirst(first: Schedule, s: Schedule): string {
-  const parts = s.bundles
-    .filter((b) => first.bundles.find((x) => x.course === b.course)?.crns.join() !== b.crns.join())
-    .map((b) => `${b.course} ${b.sections.map((x) => x.code).join("+")}`);
-  return parts.join(", ") || "same sections";
-}
 
 /** The lecture's professor score, and "Best pick" when they're the course's top-scored professor this term (#49). */
 export function ProfBadge({ name, score, best }: { name: string; score: number; best: boolean }) {
@@ -26,53 +15,6 @@ export function ProfBadge({ name, score, best }: { name: string; score: number; 
     <span data-testid="prof-pick" data-best={best || undefined} title={`${name}: best-pick score ${score} of 100, as on the course page`}>
       <Badge icon={best ? "award" : undefined}>{best ? `Best pick, ${score}` : `Professor score ${score}`}</Badge>
     </span>
-  );
-}
-
-export function CompareTop({ schedules, idx, onPick }: { schedules: Schedule[]; idx: number; onPick: (i: number) => void }) {
-  const [n, setN] = useState(8);
-  const id = useId();
-  const span = (s: Schedule) => (s.stats.earliest === null ? "–" : `${fmtTime(s.stats.earliest)}–${fmtTime(s.stats.latest)}`.replace(/:00/g, ""));
-  return (
-    <Expandable summary={`Compare the top schedules (${Math.min(n, schedules.length)})`} className="border-t border-line pt-3">
-      <div className="mt-2 overflow-x-auto rounded border border-line" role="region" aria-labelledby={id} tabIndex={0} data-testid="compare-top">
-        <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
-          <caption id={id} className="sr-only">
-            The top schedules side by side
-          </caption>
-          <thead className="bg-panel text-heading">
-            <tr>
-              {["#", "Expected GPA", "Days off", "Day span", "Gaps a week", "What's different"].map((h) => (
-                <th key={h} scope="col" className="px-2 py-1.5 font-semibold whitespace-nowrap">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {schedules.slice(0, n).map((s, i) => (
-              <tr key={i} className={`border-t border-line ${i === idx ? "bg-action-tint font-semibold" : "hover:bg-panel"}`} aria-current={i === idx ? "true" : undefined}>
-                <td className="px-2 py-1.5">
-                  <button type="button" className="font-semibold text-action underline" onClick={() => onPick(i)} aria-label={`Show schedule ${i + 1}`}>
-                    {i + 1}
-                  </button>
-                </td>
-                <td className="px-2 py-1.5 tnum">{s.stats.expectedGpa === null ? "–" : fmtGpa(s.stats.expectedGpa)}</td>
-                <td className="px-2 py-1.5">{s.stats.daysOff.join(", ") || "none"}</td>
-                <td className="px-2 py-1.5 tnum whitespace-nowrap">{span(s)}</td>
-                <td className="px-2 py-1.5 tnum">{fmtHours(s.stats.gapMinutes)}</td>
-                <td className="px-2 py-1.5">{i === 0 ? <span className="text-muted">Top pick</span> : diffFromFirst(schedules[0], s)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {schedules.length > n && (
-        <button type="button" className="mt-2 font-semibold text-action hover:underline" onClick={() => setN((x) => x + 10)}>
-          Show {Math.min(10, schedules.length - n)} more
-        </button>
-      )}
-    </Expandable>
   );
 }
 
@@ -119,7 +61,7 @@ export function CostInfo({ cost, mismatches }: { cost: MaterialsCost; mismatches
   );
 }
 
-/** One "Save or share" menu (#239): the calendar file, the share link and Ask your AI. */
+/** One "Save or share" menu (#239): the calendar file and the share link. */
 export function SaveMenu({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);

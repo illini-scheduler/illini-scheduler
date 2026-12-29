@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // Named schedules (#26): several plans, each with its own courses, must-haves, share link and calendar file.
 

@@ -10,7 +10,7 @@ import { BANNER, BTN_MAIN, BTN_SECOND, mustSummary, prefsParams } from "./shared
 import type { Builder } from "./useBuilder";
 
 export function Banners({ b }: { b: Builder }) {
-  const { cart, setCart, term, prefs, setPrefs, result, setResult, shared, setShared, plans, setPlans, notice, setNotice, comparing, setComparing, plan, afterSwitch, switchTo, ctx, inputs, run, must } = b;
+  const { cart, setCart, term, prefs, setPrefs, result, setResult, shared, setShared, plans, setPlans, notice, setNotice, comparing, setComparing, plan, afterSwitch, switchTo, ctx, inputs, generateNow, must } = b;
   return (
     <>
       {plans && plan && (
@@ -157,7 +157,7 @@ export function Banners({ b }: { b: Builder }) {
           onPick={(id) => {
             setComparing(false);
             if (id === plan?.id) {
-              if (!result && inputs.length) run(0);
+              if (!result && inputs.length) generateNow();
             } else switchTo(id, true);
           }}
           onClose={() => setComparing(false)}
