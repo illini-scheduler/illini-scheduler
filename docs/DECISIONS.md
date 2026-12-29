@@ -3646,8 +3646,10 @@ Removed on 2026-12-29 (D180). Kept here as the record of what was built.
   every day. They're jobs in workflows that already ran, since the owner asked for fewer workflows (D142.1). One a
   person switched off stays off.
 - **D184.2 `contributors.yml` opens its own pull request.** This amends D142.2: Actions may open pull requests since
-  2026-12-29 (#611), so there's no issue with a link. Checks don't start on a pull request a workflow opens, so it
-  starts `ci.yml` itself. A person still merges it, because a profile name can be someone's full name.
+  2026-12-29 (#611), so there's no issue with a link. GitHub holds the checks on a pull request a workflow opens until
+  someone with write access presses "Approve workflows to run", and checks started with `workflow_dispatch` don't count
+  as required ones (seen on #615). A person merges it anyway, because a profile name can be someone's full name. It
+  opens one only when someone is new, not when the order changed.
 - **D184.3 Small security updates merge themselves.** `dependabot-merge.yml` turns on auto-merge for a minor or patch
   update of one package, which waits for `test`, `versions` and `e2e`. #578 and #579 had waited 6 days. Majors, 0.x
   minors, the monthly groups and updates to the workflows' own actions wait for a person. It then deploys the API, since a merge by
