@@ -4,6 +4,7 @@
 // the answers (answers.ts) are shared with the HTTP API in api/, so both say the same thing.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
 import * as answers from "./answers";
 import type { SeatChecker } from "../../web/lib/seats";
 import type { DataSource } from "./source";
@@ -98,7 +99,7 @@ export function createServer(src: DataSource, version = "0.0.0", seats?: SeatChe
         "Returns the top schedules (3 by default), each with a summary, expected GPA, credit hours, days off, first and last class, gaps, finals, the CRNs to register with, every section's times, room, instructors and seats, warnings (closed or restricted sections, credit-hour limits, exam conflicts), and `open_on_site`: a link that opens that schedule in the site's builder. Give the student that link so they check the schedule there before registering. " +
         "`cannot_schedule` says why a course has no section that fits, and `why_no_schedule` why no schedule fits at all (two courses that always overlap, a locked section, too many must-haves). " +
         "Must-haves are hard rules: a schedule that breaks one is never shown. Priorities (what_matters) only change the order.",
-      inputSchema: BUILD_ARGS,
+      inputSchema: z.strictObject(BUILD_ARGS), // a rule we no longer have is refused, not ignored (D183.6)
       annotations: READ_ONLY,
     },
     async (args) => result(await answers.schedules(asker, args)),

@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // Locks 1 (#138): lock and unlock a class straight from the week calendar, and lock or free a whole schedule.
 test("lock a class on the calendar: every schedule after that has it, and the share link carries the lock", async ({ page }) => {

@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // Map 4 (#96). The bus timetable and building locations are served by the test, so it doesn't depend on which
 // pipeline database the build used: every building RHET 105 meets in is put 1.7 km north of "Test Hall", with a

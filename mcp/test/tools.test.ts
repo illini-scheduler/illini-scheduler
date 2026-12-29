@@ -230,9 +230,8 @@ describe("build_schedules (#100)", () => {
       no_classes_before: "10am",
       done_by: "5pm",
       days_off: ["F", "Monday"],
-      lunch_break: { from: "11:30am", to: "1:30pm", minutes: 60 },
       blocked_times: [{ days: "TR", from: "5pm", to: "7pm" }],
-      what_matters: { preset: "sleep", gpa: 3, too_early_before: "11am" },
+      what_matters: { preset: "sleep" },
     });
     expect(problems).toEqual([]);
     expect(prefs).toEqual({
@@ -240,23 +239,17 @@ describe("build_schedules (#100)", () => {
       earliest: 600,
       latest: 1020,
       daysOff: 17,
-      lunch: true,
-      lunchFrom: 690,
-      lunchTo: 810,
-      lunchMin: 60,
       blocked: [{ d: 10, s: 1020, e: 1140 }],
-      softEarly: 660,
-      weights: { gpa: 3, rmp: 1, early: 3, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 1 },
+      weights: { gpa: 1, rmp: 1, early: 3, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 1 },
     });
-    const bad = prefsOf({ courses: [], no_classes_before: "noon", days_off: ["Sat"], lunch_break: { from: "1pm", to: "1:15pm", minutes: 45 } });
-    expect(bad.problems).toHaveLength(3);
-    expect(bad.prefs.lunchFrom).toBe(DEFAULT_PREFS.lunchFrom); // a window that can't hold the break: the site's default
+    const bad = prefsOf({ courses: [], no_classes_before: "noon", days_off: ["Sat"] });
+    expect(bad.problems).toHaveLength(2);
   });
 
   // three sample carts: the top schedules and their order are the site's, and each link reproduces its schedule
   const samples: [string, string[], Omit<BuildArgs, "courses">, Prefs][] = [
     ["defaults", ["CS 124", "STAT 100"], {}, DEFAULT_PREFS],
-    ["no class before 10am, a lunch break", ["CS 124", "STAT 100", "MATH 231"], { no_classes_before: "10am", lunch_break: true }, { ...DEFAULT_PREFS, earliest: 600, lunch: true }],
+    ["no class before 10am", ["CS 124", "STAT 100", "MATH 231"], { no_classes_before: "10am" }, { ...DEFAULT_PREFS, earliest: 600 }],
     [
       "Sleep in",
       ["PSYC 100", "MATH 231", "ADV 250", "CS 124"],

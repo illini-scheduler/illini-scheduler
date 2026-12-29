@@ -210,14 +210,16 @@ update this page in the same pull request.
 ## Gen-ed finder and schedule builder
 
 - **The gen-ed finder checks only start time, end time and days off** from the schedule builder's must-haves. Blocked
-  times and the lunch break are applied once the course is in the builder (DECISIONS D20.2). The times come from this
+  times are applied once the course is in the builder (DECISIONS D20.2). The times come from this
   browser, so a shared link with "Only courses that fit them" filters by the reader's own times.
-- **The lunch break rule is fixed** at 45 free minutes between 11am and 2pm on each day with class.
+- **About you knows undergraduate majors only.** The majors and minors come from the catalog programs we have, so graduate
+  and professional students are asked only for their level. "Undeclared or not listed" can't rule a section out by
+  major: it shows as "restricted" with the text.
 - **Expected GPA** in the builder uses each section's instructor GPA for that course, else the course average; it is
   a guide, not a prediction.
 - **Restrictions** are read from each section's "Restricted to ..." and "Not intended for ..." sentences in Course
-  Explorer and checked against About you (level, class standing, and the major and minor picked in the degree
-  checklist). About 87% of those sentences are read: level, class standing, majors and minors, colleges, departments
+  Explorer and checked against About you (level, class standing, and the major and minors picked there or in
+  the degree checklist). About 87% of those sentences are read: level, class standing, majors and minors, colleges, departments
   and graduate or non-degree programs. Program cohorts (James Scholars, Merit, living-learning communities, ESL
   placement), sections that open to more students on a date, and Banner's own names for majors that differ from the
   catalog's are shown as "restricted" with the text. A department is never a "no", since a major's department

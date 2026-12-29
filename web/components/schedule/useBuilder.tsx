@@ -3,12 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Backup, backupsFor } from "@/lib/backups";
 import { type CartItem, decodeCart, encodeCart, onCartChange, parseAt, readCart, writeCart } from "@/lib/cart";
 import { hourWarnings, totalHours } from "@/lib/credits";
-import { fmtTime, termLabel, termOrder } from "@/lib/format";
+import { termLabel, termOrder } from "@/lib/format";
 import { courseInput, type InputContext, profScoresFor } from "@/lib/inputs";
 import { onLinkStateChange, readLinkState, writeLinkState } from "@/lib/linkstate";
 import { loadData } from "@/lib/load";
 import { activePlan, onPlansChange, openLink, type Plans, readPlans, switchPlan } from "@/lib/plans";
-import { hasPrefParams, loadPrefs, prefsFromParams, prefsToParams, PRESETS, savePrefs } from "@/lib/prefs";
+import { hasPrefParams, loadPrefs, prefsFromParams, prefsToParams, presetOf, savePrefs } from "@/lib/prefs";
 import { eligibility, type Eligibility } from "@/lib/restrictions";
 import { clashingPairs, type CourseInput, DEFAULT_PREFS, explainEmpty, generate, type GenerateResult, type LockBlame, locksToBlame, type Prefs, warnings } from "@/lib/schedule";
 import { openTerms, termDates } from "@/lib/terms";
@@ -18,7 +18,7 @@ import { type Point, setBuildings } from "@/lib/walk";
 import { useWeights } from "@/lib/weights";
 import { COURSE_COLORS } from "../WeekCalendar";
 import { useCourses } from "./useCourses";
-import { aboutSummary, crnKey, LEVEL, type MetaLite, mustSummary, type Notice, type W } from "./shared";
+import { aboutSummary, crnKey, type MetaLite, mustSummary, type Notice } from "./shared";
 
 /** Every piece of the schedule builder's state and what changes it (#510); the panels in this folder show it. */
 export function useBuilder(meta: MetaLite) {
@@ -41,8 +41,9 @@ export function useBuilder(meta: MetaLite) {
   const [icsFinals, setIcsFinals] = useState(true);
   const [panels, setPanels] = useState({ must: true, soft: true });
   const [moreOpen, setMoreOpen] = useState(false); // must-haves beyond the first three (#238)
-  const [customOpen, setCustomOpen] = useState(false); // the priority sliders behind the presets (#238)
-  const { me, about, setAbout: setAboutField } = useAboutYou(); // #80
+  const [aboutOpen, setAboutOpen] = useState<boolean | null>(null); // About you; null: open until it's answered (#610)
+  const [aboutAsked, setAboutAsked] = useState(false); // Generate was pressed before About you was answered
+  const { me, about, setAbout: setAboutField, setFlag: setAboutFlag, mine, answered } = useAboutYou(); // #80
   const autoRun = useRef<number | null>(null); // schedule index to open once a shared link's courses load
   const keepOpen = useRef<string | null>(null); // after a lock from the results, the CRNs of the schedule to stay on
   const [plans, setPlans] = useState<Plans | null>(null); // named schedules (#117)
@@ -208,6 +209,20 @@ export function useBuilder(meta: MetaLite) {
     [inputs, term, prefs],
   );
 
+  /** The Generate button: About you comes first (#610). A shared link's schedule opens without it. */
+  const generateNow = () => {
+    if (answered) {
+      setAboutOpen(false);
+      run(0);
+      return;
+    }
+    setAboutOpen(true);
+    setAboutAsked(true);
+    const h = document.getElementById("about-you-h");
+    h?.focus({ preventScroll: true });
+    h?.scrollIntoView({ block: "start" });
+  };
+
   // Shared link with rules: regenerate the same schedules once every course has loaded.
   useEffect(() => {
     if (autoRun.current === null || !cart.length || !loaded) return;
@@ -297,51 +312,17 @@ export function useBuilder(meta: MetaLite) {
     updateItem(it.s, it.n, (c) => ({ ...c, at: c.at?.includes(at) ? c.at.filter((x) => x !== at) : [...(c.at ?? []), at] }));
   };
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setPrefs((p) => ({ ...p, [k]: v }));
-  const setW = (k: W, v: number) => setPrefs((p) => ({ ...p, weights: { ...p.weights, [k]: v } }));
   const dates = termDates(term, meta.termDates);
   const missing = result ? result.emptyCourses.map((k) => ({ key: k, why: explainEmpty(inputs.find((x) => x.key === k)!, term, prefs) })) : [];
   const clashes = result && !result.schedules.length ? clashingPairs(inputs, term, prefs) : [];
   const lockedCourses = inputs.filter((i) => i.locked.some((crn) => i.course.terms[term]?.sections.some((s) => s.crn === crn))).map((i) => i.key);
   const must = mustSummary(prefs);
-  const wKeys = Object.keys(DEFAULT_PREFS.weights) as W[];
-  const preset = PRESETS.find((p) => wKeys.every((k) => p.weights[k] === prefs.weights[k]));
-  const softChanged = wKeys.some((k) => prefs.weights[k] !== DEFAULT_PREFS.weights[k]) || prefs.softEarly !== DEFAULT_PREFS.softEarly || prefs.softLate !== DEFAULT_PREFS.softLate;
+  const preset = presetOf(prefs.weights);
   const mustDefault = must.length === 0;
   // the rules under More options that differ from a fresh visit, so a folded "More options" still says they're on (#238)
-  const moreOn = [prefs.lunch, prefs.blocked.length > 0, prefs.noRushedWalks, prefs.includeSpecial, !prefs.eligibleOnly].filter(Boolean).length;
+  const moreOn = [prefs.blocked.length > 0, prefs.includeSpecial, !prefs.eligibleOnly].filter(Boolean).length;
 
-  const weightRow = (k: W, label: React.ReactNode, ariaLabel: string, disabled = false, note?: string) => (
-    <div key={k} className={`grid grid-cols-[minmax(0,1fr)_6.5rem_3.75rem] items-center gap-x-2 ${disabled ? "opacity-50" : ""}`}>
-      <span>
-        {label}
-        {note && <span className="block text-sm text-muted">{note}</span>}
-      </span>
-      <input
-        type="range"
-        min={0}
-        max={3}
-        step={1}
-        value={disabled ? 0 : prefs.weights[k]}
-        disabled={disabled}
-        onChange={(e) => setW(k, Number(e.target.value))}
-        aria-label={ariaLabel}
-        aria-valuetext={LEVEL[prefs.weights[k]]}
-        className="w-full accent-action"
-      />
-      <span className={`text-sm ${prefs.weights[k] ? "font-semibold text-heading" : "text-muted"}`}>{disabled ? "Off" : LEVEL[prefs.weights[k]]}</span>
-    </div>
-  );
-  const timeSelect = (value: number, options: number[], onChange: (v: number) => void, label: string) => (
-    <select className="rounded border border-line bg-white px-1 py-0.5 text-sm" value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label}>
-      {options.map((t) => (
-        <option key={t} value={t}>
-          {fmtTime(t)}
-        </option>
-      ))}
-    </select>
-  );
-
-  return { meta, cart, setCart, term, setTerm, termOptions, termNote, courses, loadErrors, prefs, setPrefs, result, setResult, blame, busy, auto, idx, setIdx, ready, shared, setShared, blockForm, setBlockForm, icsError, setIcsError, view, setView, icsFinals, setIcsFinals, panels, setPanels, moreOpen, setMoreOpen, customOpen, setCustomOpen, me, about, setAboutField, plans, setPlans, notice, setNotice, comparing, setComparing, plan, afterSwitch, switchTo, ctx, profRanks, elig, inputs, run, colorOf, sched, warns, backups, swapBackup, offered, hoursRange, cartHours, hourWarns, updateItem, remove, isLockedSec, toggleLock, lockAll, unlockCourse, atOf, hasAt, toggleAt, set, dates, missing, clashes, lockedCourses, must, preset, softChanged, mustDefault, moreOn, weightRow, timeSelect };
+  return { meta, cart, setCart, term, setTerm, termOptions, termNote, courses, loadErrors, prefs, setPrefs, result, setResult, blame, busy, auto, idx, setIdx, ready, shared, setShared, blockForm, setBlockForm, icsError, setIcsError, view, setView, icsFinals, setIcsFinals, panels, setPanels, moreOpen, setMoreOpen, aboutOpen, setAboutOpen, aboutAsked, me, about, setAboutField, setAboutFlag, mine, answered, plans, setPlans, notice, setNotice, comparing, setComparing, plan, afterSwitch, switchTo, ctx, profRanks, elig, inputs, generateNow, colorOf, sched, warns, backups, swapBackup, offered, hoursRange, cartHours, hourWarns, updateItem, remove, isLockedSec, toggleLock, lockAll, unlockCourse, atOf, hasAt, toggleAt, set, dates, missing, clashes, lockedCourses, must, preset, mustDefault, moreOn };
 }
 
 export type Builder = ReturnType<typeof useBuilder>;

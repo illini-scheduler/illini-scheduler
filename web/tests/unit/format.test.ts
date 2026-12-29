@@ -70,7 +70,7 @@ describe("format", () => {
   });
 });
 
-import { hasPrefParams, prefsFromParams, prefsToParams } from "@/lib/prefs";
+import { hasPrefParams, prefsFromParams, prefsToParams, PRESETS, presetOf } from "@/lib/prefs";
 import { DEFAULT_PREFS } from "@/lib/schedule";
 
 describe("prefs in the URL", () => {
@@ -80,39 +80,33 @@ describe("prefs in the URL", () => {
       earliest: 540,
       latest: 1080,
       daysOff: 17,
-      lunch: true,
-      lunchFrom: 690,
-      lunchTo: 810,
-      lunchMin: 60,
       includeSpecial: true,
-      softEarly: 540,
-      softLate: 960,
       blocked: [{ d: 10, s: 900, e: 1080 }],
-      weights: { ...DEFAULT_PREFS.weights, gpa: 3, walking: 0, late: 2 },
+      weights: PRESETS[1].weights,
     };
     const params = new URLSearchParams();
     prefsToParams(p, params);
     expect(hasPrefParams(params)).toBe(true);
     expect(prefsFromParams(params)).toEqual(p);
   });
-  it("a lunch window too short for its own break falls back to 11am-2pm, 45 minutes (#56)", () => {
-    const p = prefsFromParams(new URLSearchParams("lu=1&lf=720&lt=750&lm=60"));
-    expect([p.lunch, p.lunchFrom, p.lunchTo, p.lunchMin]).toEqual([true, 660, 840, 45]);
-    expect(prefsFromParams(new URLSearchParams("lm=60")).lunchMin).toBe(60);
+  it("rules with no control any more are ignored, and the rest of an old link still counts (#610)", () => {
+    const old = new URLSearchParams("e=540&lu=1&lf=690&lt=810&lm=60&nw=1&se=540&sl=960&w=312312312");
+    expect(hasPrefParams(old)).toBe(true);
+    expect(prefsFromParams(old)).toEqual({ ...DEFAULT_PREFS, earliest: 540 });
+    prefsToParams(prefsFromParams(old), old);
+    expect(old.toString()).toBe("e=540");
   });
-  it("links from before v0.4.0 still open: nf=1 is Friday off, 6-digit weights keep the new ones at default", () => {
+  it("links from before v0.4.0 still open: nf=1 is Friday off, and weights that aren't a preset are Balanced", () => {
     const p = prefsFromParams(new URLSearchParams("nf=1&w=300000"));
     expect(p.daysOff).toBe(16);
-    expect(p.weights).toEqual({ ...DEFAULT_PREFS.weights, gpa: 3, rmp: 0, early: 0, daysOff: 0, compact: 0, walking: 0 });
+    expect(p.weights).toEqual(PRESETS[0].weights);
   });
-  it("8-digit weights from before Best professor keep its default; 9 digits carry it (#49)", () => {
-    expect(prefsFromParams(new URLSearchParams("w=30000000")).weights).toEqual({ ...DEFAULT_PREFS.weights, gpa: 3, rmp: 0, early: 0, daysOff: 0, compact: 0, walking: 0, late: 0, open: 0 });
-    const p = { ...DEFAULT_PREFS, weights: { ...DEFAULT_PREFS.weights, prof: 0 } };
-    const params = new URLSearchParams();
-    prefsToParams(p, params);
-    expect(params.get("w")).toMatch(/^\d{9}$/);
-    expect(prefsFromParams(params).weights.prof).toBe(0);
-    expect(prefsFromParams(new URLSearchParams("w=3000000009")).weights).toEqual(DEFAULT_PREFS.weights); // 10 digits: ignored
+  it("every preset survives the link", () => {
+    for (const { id, weights } of PRESETS) {
+      const params = new URLSearchParams();
+      prefsToParams({ ...DEFAULT_PREFS, weights }, params);
+      expect(presetOf(prefsFromParams(params).weights)?.id).toBe(id);
+    }
   });
   it("defaults add nothing", () => {
     const params = new URLSearchParams();

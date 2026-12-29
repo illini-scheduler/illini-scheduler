@@ -3617,3 +3617,24 @@ Removed on 2026-12-29 (D180). Kept here as the record of what was built.
   GPAs, updated on the 1st of each month from our own export and Wade's files. Its git history shows how a term changed,
   so there is no separate monthly download. Rate My Professors data, anything students wrote and classes of 20 or fewer
   students stay out.
+
+## About you first, and a simpler schedule builder (2026-12-29, issue #610)
+
+- **D183.1 About you comes before the first schedules.** FIN 221 CRN 60404 is only for Business and Technology and
+  Management minors, and the builder recommended it to a student in neither: About you was under More options, so most
+  students never filled it in, and an unanswered question can't leave a section out (D38). It's now the first block.
+  Generate schedules asks for it once. This replaces the place D60.2 gave it.
+- **D183.2 "None" is an answer.** Undergraduates give a class standing, a major and minors, or tick "Undeclared or not
+  listed" and "No minors", saved as `noMajor` and `noMinors` with About you. Graduate and professional students give only
+  their level, since the catalog programs we have are undergraduate.
+- **D183.3 A shared link opens without questions.** Whoever opens it wants to see that schedule. Pressing Generate
+  schedules asks.
+- **D183.4 Four features went.** The lunch break and No rushed walks must-haves (D52.3, D60.2), the Customize sliders
+  (D60.4), Compare the top schedules (D68.5) and Ask your AI (D68.4). Blocked times can keep lunch free, each schedule
+  still lists its rushed walks, and walking still counts in the ranking.
+- **D183.5 Old links still open.** `lu`, `lf`, `lt`, `lm`, `nw`, `se` and `sl` are ignored, and weights in `w` that
+  aren't one of the five presets are read as Balanced. The address is rewritten without them. Early means before 10am
+  and late after 5pm, the old defaults.
+- **D183.6 The AI connector and the API match.** `build_schedules` and `POST /v1/schedules` no longer take `lunch_break`,
+  `no_rushed_walks` or single weights in `what_matters`; a request that sends one gets an error naming the field. Leaving
+  them silently ignored would return schedules that break what was asked.

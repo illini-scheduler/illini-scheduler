@@ -92,14 +92,4 @@ describe("registration backups (#75)", () => {
     expect(s.bundles[0].sections[0].code).toBe("A2");
     expect(backupsFor(s, [a], TERM, DEFAULT_PREFS)[0].backups[0].changed[0].code).toBe("A1");
   });
-
-  it("backups keep the lunch break and fit with every other course", () => {
-    const a = course("101", [sec("A1", "primary", "*", M | W | F, 600), sec("A2", "primary", "*", M | W | F, 750), sec("A3", "primary", "*", T | R, 900, 75)]);
-    const b = course("102", [sec("B1", "primary", "*", M | W | F, 660)]);
-    const prefs = { ...DEFAULT_PREFS, lunch: true, lunchFrom: 660, lunchTo: 840, lunchMin: 60 };
-    const s = first([a, b], prefs);
-    const forA = backupsFor(s, [a, b], TERM, prefs).find((x) => x.course === "X 101")!;
-    // A2 (MWF 12:30) with B1 (MWF 11:00) leaves no free hour between 11 and 2
-    expect(forA.backups.map((bk) => bk.changed[0].code)).not.toContain("A2");
-  });
 });

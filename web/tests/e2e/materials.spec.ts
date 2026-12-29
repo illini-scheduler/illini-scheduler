@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // "What you'll need to buy" at the top of the Sections tab (#62). Each test gives every term of STAT 107 the same
 // materials, so it doesn't depend on what tonight's export found.

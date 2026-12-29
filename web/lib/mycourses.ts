@@ -241,6 +241,22 @@ export function stateFromParams(params: URLSearchParams): MyState | null {
   };
 }
 
+/** A new major. Picking the second major as the first moves it out of the second slot. */
+export const withMajor = (st: MyState, program: string): MyState => ({
+  ...st,
+  program,
+  ...(program && st.major2 === program && { major2: "", ticked: st.ticked.filter((t) => !t.startsWith(minorTick(program))) }),
+});
+
+/** Another minor in slot `k` ("" removes it, and the next moves up). It starts with none of the old one's boxes ticked. */
+export function withMinor(st: MyState, k: number, next: string): MyState {
+  const old = st.minors[k];
+  const list = [...st.minors];
+  if (next) list[k] = next;
+  else list.splice(k, 1);
+  return { ...st, minors: list.filter((m, i) => m && list.indexOf(m) === i), ticked: old ? st.ticked.filter((t) => !t.startsWith(minorTick(old))) : st.ticked };
+}
+
 export function sameState(a: MyState, b: MyState): boolean {
   return encodeState(a) === encodeState(b);
 }

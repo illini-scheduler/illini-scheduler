@@ -40,15 +40,12 @@ describe("walking time", () => {
     expect(rushedWalk(at(540, "North"), at(660, "East"))).toBeNull(); // 70 minutes between
   });
 
-  it("the schedule lists the rushed walk, and the must-have drops schedules that have one", () => {
+  it("the schedule lists the rushed walk", () => {
     setBuildings(B);
     const inputs = [input("101", [lec(1, 540, "North")]), input("102", [lec(1, 600, "East"), lec(1, 660, "East")])];
     const all = generate(inputs, "2027-sp", DEFAULT_PREFS);
     expect(all.schedules).toHaveLength(2);
     const tight = all.schedules.find((s) => s.bundles[1].meetings[0].s === 600 || s.bundles[0].meetings[0].s === 600)!;
     expect(tight.stats.walks).toEqual([expect.objectContaining({ day: "Mon", from: "North", to: "East", fromCourse: "X 101", toCourse: "X 102", gap: 10 })]);
-    const strict = generate(inputs, "2027-sp", { ...DEFAULT_PREFS, noRushedWalks: true });
-    expect(strict.schedules).toHaveLength(1);
-    expect(strict.schedules[0].stats.walks).toEqual([]);
   });
 });

@@ -1,14 +1,12 @@
 "use client";
-import Link from "next/link";
 import { daysStr, fmtTime } from "@/lib/format";
-import AboutYouFields from "../AboutYouFields";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
-import { END_TIMES, LUNCH_FROM, LUNCH_LENGTHS, LUNCH_TO, Panel, parseHHMM, START_TIMES, WEEKDAYS, withCurrent } from "./shared";
+import { END_TIMES, Panel, parseHHMM, START_TIMES, WEEKDAYS } from "./shared";
 import type { Builder } from "./useBuilder";
 
 export function MustHaves({ b }: { b: Builder }) {
-  const { term, prefs, setPrefs, blockForm, setBlockForm, panels, setPanels, moreOpen, setMoreOpen, me, about, setAboutField, set, must, mustDefault, moreOn, timeSelect } = b;
+  const { prefs, setPrefs, blockForm, setBlockForm, panels, setPanels, moreOpen, setMoreOpen, set, must, mustDefault, moreOn } = b;
   return (
     <>
       <Panel title="Must-haves" summary={mustDefault ? "None set: any time, any day." : must.join(", ")} open={panels.must} onToggle={() => setPanels((p) => ({ ...p, must: !p.must }))} testId="must-haves">
@@ -80,73 +78,15 @@ export function MustHaves({ b }: { b: Builder }) {
         </button>
         <div id="more-options" hidden={!moreOpen} className="space-y-4" data-testid="more-options">
         <div className="space-y-1.5">
-          <div className="flex items-start gap-2">
-            <input id="lunch-on" type="checkbox" className="mt-1 size-4 accent-action" checked={prefs.lunch} onChange={(e) => set("lunch", e.target.checked)} />
-            <div>
-              <label htmlFor="lunch-on">Keep a lunch break</label>
-              {prefs.lunch ? (
-                // only combinations that can hold the break are offered, so the window is never shorter than the break
-                <span className="flex flex-wrap items-center gap-1 text-sm text-muted" role="group" aria-label="Lunch break">
-                  At least
-                  <select className="rounded border border-line bg-white px-1 py-0.5 text-sm" value={prefs.lunchMin} onChange={(e) => set("lunchMin", Number(e.target.value))} aria-label="Lunch break length">
-                    {withCurrent(LUNCH_LENGTHS.filter((m) => m <= prefs.lunchTo - prefs.lunchFrom), prefs.lunchMin).map((m) => (
-                      <option key={m} value={m}>
-                        {m} min
-                      </option>
-                    ))}
-                  </select>
-                  free between
-                  {timeSelect(prefs.lunchFrom, withCurrent(LUNCH_FROM.filter((t) => t <= prefs.lunchTo - prefs.lunchMin), prefs.lunchFrom), (v) => set("lunchFrom", v), "Lunch window starts")}
-                  and
-                  {timeSelect(prefs.lunchTo, withCurrent(LUNCH_TO.filter((t) => t >= prefs.lunchFrom + prefs.lunchMin), prefs.lunchTo), (v) => set("lunchTo", v), "Lunch window ends")}
-                  on every day with class
-                </span>
-              ) : (
-                <span className="block text-sm text-muted">
-                  At least {prefs.lunchMin} minutes free between {fmtTime(prefs.lunchFrom)} and {fmtTime(prefs.lunchTo)} on every day with class
-                </span>
-              )}
-            </div>
-          </div>
-          <label className="flex items-start gap-2">
-            <input type="checkbox" className="mt-1 size-4 accent-action" checked={prefs.noRushedWalks} onChange={(e) => set("noRushedWalks", e.target.checked)} />
-            <span>
-              No rushed walks between classes
-              <span className="block text-sm text-muted">Skip schedules where the walk to your next class is longer than the time between them</span>
-            </span>
-          </label>
           <label className="flex items-start gap-2">
             <input type="checkbox" className="mt-1 size-4 accent-action" checked={prefs.eligibleOnly} onChange={(e) => set("eligibleOnly", e.target.checked)} />
             <span>
               Only sections I can register for
               <span className="block text-sm text-muted">
-                Skip sections whose restrictions clearly leave you out, going by About you below (sections you lock are kept). Unclear ones stay and are marked.
+                Skip sections whose restrictions clearly leave you out, going by About you above (sections you lock are kept). Unclear ones stay and are marked.
               </span>
             </span>
           </label>
-          <div className="ml-6 space-y-2 rounded bg-panel p-3" role="group" aria-label="About you" data-testid="about-you">
-            <p className="font-semibold text-heading">
-              About you
-              <Info label="Why About you is asked">
-                Used to check each section&apos;s restrictions (&ldquo;Restricted to Junior or Senior class standing&rdquo;, &ldquo;Restricted to CS majors&rdquo;). Kept
-                in this browser only, and not put in share links.
-              </Info>
-            </p>
-              <AboutYouFields about={about} setAbout={setAboutField} term={term} />
-              <p className="text-sm" data-testid="about-major">
-                <span className="font-semibold text-heading">Major:</span> {me.program ? `${me.program.name} (${me.program.college})` : "not picked"}
-                {me.minors.length > 0 && (
-                  <>
-                    {"; "}
-                    <span className="font-semibold text-heading">{me.minors.length === 1 ? "minor" : "minors"}:</span> {me.minors.map((m) => m.name).join(", ")}
-                  </>
-                )}
-                .{" "}
-                <Link href="/degree/" className="text-action underline">
-                  {me.program ? "Change it in the degree checklist" : "Pick it in the degree checklist"}
-                </Link>
-              </p>
-          </div>
           <div className="flex items-start gap-1">
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-1 size-4 accent-action" checked={prefs.includeSpecial} onChange={(e) => set("includeSpecial", e.target.checked)} />
@@ -211,7 +151,7 @@ export function MustHaves({ b }: { b: Builder }) {
           <button
             type="button"
             className="font-semibold text-action hover:underline"
-            onClick={() => setPrefs((p) => ({ ...p, earliest: null, latest: null, daysOff: 0, lunch: false, noRushedWalks: false, includeSpecial: false, blocked: [] }))}
+            onClick={() => setPrefs((p) => ({ ...p, earliest: null, latest: null, daysOff: 0, includeSpecial: false, blocked: [] }))}
           >
             Clear must-haves
           </button>

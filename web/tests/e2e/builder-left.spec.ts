@@ -1,52 +1,88 @@
 import { expect, test } from "@playwright/test";
 
-// The schedule builder's left column after #238: three must-haves in view, the rest under "More options" with a count,
-// the priority presets in view and the sliders under "Customize", and the lock dropdowns behind "Pick sections".
+// The schedule builder's left column: About you first (#610), three must-haves in view with the rest under "More
+// options" (#238), one choice of what matters, and the lock dropdowns behind "Pick sections".
 
-test("a fresh visit shows at most 3 selects and no option checkboxes until More options or Customize is opened", async ({ page }) => {
+const generate = "Generate schedules";
+
+test("a new visitor answers About you before their first schedules, and isn't asked again", async ({ page }) => {
   await page.goto("./schedule/?c=STAT107&t=2027-sp");
   await expect(page.getByTestId("cart").locator("li")).toHaveCount(1);
-  const left = page.locator("div.space-y-8").first();
-  await expect(left.locator("select:visible")).toHaveCount(3); // term, No classes before, Done by
-  // the only checkboxes in view are the Days off toggles
-  const boxes = left.locator('input[type="checkbox"]:visible');
-  expect(await boxes.evaluateAll((els) => els.filter((e) => !e.closest("fieldset")).length)).toBe(0);
-  expect(await left.getByRole("slider").evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent).length)).toBe(0);
-  await expect(page.getByTestId("more-options-toggle")).toHaveText(/^More options$/);
-  // Customize shows the sliders; More options shows the rest
-  await page.getByRole("button", { name: "Customize" }).click();
-  await expect(page.getByRole("slider", { name: "Higher expected GPA" })).toBeVisible();
-  await page.getByTestId("more-options-toggle").click();
-  await expect(page.getByLabel("Keep a lunch break")).toBeVisible();
-  await expect(page.getByLabel("Student level")).toBeVisible();
+  const about = page.getByTestId("about-you");
+  await page.getByRole("button", { name: generate }).click();
+  await expect(about.getByText("Answer these first")).toBeVisible();
+  await expect(page.getByTestId("schedule-result")).toHaveCount(0);
+  await about.getByLabel("Student level").selectOption("undergrad");
+  await about.getByLabel("Class standing").selectOption("freshman");
+  await expect(about.getByLabel("Major", { exact: true })).toBeVisible();
+  await expect(about.getByLabel("Minor or certificate", { exact: true })).toBeVisible();
+  await about.getByLabel("Undeclared or not listed").check();
+  await page.getByRole("button", { name: generate }).click(); // minors are still open
+  await expect(page.getByTestId("schedule-result")).toHaveCount(0);
+  await about.getByLabel("No minors").check();
+  await page.getByRole("button", { name: generate }).click();
+  await expect(page.getByTestId("schedule-result")).toBeVisible();
+  await expect(page).not.toHaveURL(/freshman|undergrad/); // never in the share link
+
+  await page.reload();
+  await expect(about.getByTestId("about-summary")).toContainText("Freshman");
+  await expect(about.getByLabel("Student level")).toHaveCount(0);
+  await page.getByRole("button", { name: generate }).click();
+  await expect(page.getByTestId("schedule-result")).toBeVisible();
+  await about.getByRole("button", { name: "Change About you" }).click();
+  await expect(about.getByLabel("Undeclared or not listed")).toBeChecked();
 });
 
-test("a link with a lunch break, blocked times and custom sliders opens with all of them on, and More options says so", async ({ page }) => {
+test("a major and minor picked here are the degree checklist's, and the other way round", async ({ page }) => {
   await page.goto("./schedule/?c=STAT107&t=2027-sp");
-  // the course loads and the panel above grows twice in the first second: click once it has settled
-  await expect(page.getByTestId("cart-hours")).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  await page.getByTestId("more-options-toggle").click();
-  await page.getByLabel("Keep a lunch break").check();
-  await page.getByTestId("more-options").locator("label[title=\"Tuesday\"]").click(); // the day toggle is its label
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("button", { name: "Customize" }).click();
-  await page.getByRole("slider", { name: "More days off" }).fill("3");
-  await expect(page.getByTestId("preset-custom")).toBeVisible();
-  const link = page.url();
-
-  const fresh = await page.context().browser()!.newContext();
-  const other = await fresh.newPage();
-  await other.goto(link);
-  await expect(other.getByTestId("more-options-toggle")).toContainText("2 on"); // lunch and the blocked time
-  await expect(other.getByTestId("preset-custom")).toBeVisible();
-  await other.getByTestId("more-options-toggle").click();
-  await expect(other.getByLabel("Keep a lunch break")).toBeChecked();
-  await expect(other.getByTestId("more-options")).toContainText("T 5:00pm–7:00pm");
-  await other.getByRole("button", { name: "Customize" }).click();
-  await expect(other.getByRole("slider", { name: "More days off" })).toHaveValue("3");
-  await fresh.close();
+  const about = page.getByTestId("about-you");
+  await about.getByLabel("Student level").selectOption("undergrad");
+  await about.getByLabel("Class standing").selectOption("junior");
+  const major = about.getByLabel("Major", { exact: true });
+  await major.click();
+  await major.fill("finance + data");
+  await major.press("Enter");
+  await expect(major).toHaveValue(/Finance \+ Data Science, BS/);
+  await about.getByLabel("No minors").check();
+  await about.getByRole("button", { name: "Done" }).click();
+  await expect(about.getByTestId("about-summary")).toContainText("Finance + Data Science, BS");
+  await page.goto("./degree/");
+  await expect(page.getByText("Finance + Data Science, BS").first()).toBeVisible();
 });
+
+test("an old link with a lunch break, no rushed walks and custom weights opens its schedules without questions", async ({ page }) => {
+  await page.goto("./schedule/?c=STAT107&t=2027-sp&e=540&lu=1&lf=690&lt=810&lm=60&nw=1&se=540&sl=960&w=312312312");
+  await expect(page.getByTestId("schedule-result")).toBeVisible();
+  await expect(page.getByLabel("No classes before")).toHaveValue("540");
+  await expect(page.getByRole("button", { name: "Balanced" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).not.toHaveURL(/[#&](lu|lf|lt|lm|nw|se|sl|w)=/);
+  // the four features #610 removed
+  await page.getByTestId("more-options-toggle").click();
+  await expect(page.getByText("Keep a lunch break")).toHaveCount(0);
+  await expect(page.getByText("No rushed walks")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Customize" })).toHaveCount(0);
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  await expect(page.getByText("Compare the top")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save or share" }).click();
+  await expect(page.getByRole("button", { name: "Download .ics" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask your AI" })).toHaveCount(0);
+});
+
+for (const width of [1280, 375])
+  test(`Where you live and Drop a pin fit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("./schedule/?c=STAT107&t=2027-sp&e=540");
+    await expect(page.getByTestId("schedule-result")).toBeVisible();
+    await page.getByRole("tab", { name: "Getting there" }).click();
+    const select = (await page.getByLabel("Where you live").boundingBox())!;
+    const pin = (await page.getByRole("button", { name: "Drop a pin" }).boundingBox())!;
+    if (width === 1280) {
+      expect(Math.abs(select.y - pin.y)).toBeLessThan(2);
+      expect(Math.abs(select.height - pin.height)).toBeLessThan(2);
+    }
+    expect(pin.x + pin.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
 
 test("a section is picked before generating, and the course row says what's locked", async ({ page }) => {
   await page.goto("./schedule/?c=STAT107&t=2027-sp");
