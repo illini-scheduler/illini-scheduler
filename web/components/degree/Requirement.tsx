@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useContext, useMemo, useState } from "react";
 import { alsoCounts, type Degree, type DegreeCourse, type GroupResult, needText, options, rankCourse, type Ranked, rankTeachers } from "@/lib/degree";
-import { courseHref, fmtGpa, fmtInt, termLabel } from "@/lib/format";
+import { courseHref, fmtGpa, fmtInt, ILLINOIS_HOSTS, sourceLabel, termLabel } from "@/lib/format";
 import { type MyState, STATUS_LABEL } from "@/lib/mycourses";
 import type { FinishAt } from "@/lib/plan";
 import type { ScorePriors } from "@/lib/score";
@@ -13,6 +13,7 @@ import { PrereqLine } from "../Prereq";
 import ScoreBreakdown from "../course/ScoreBreakdown";
 import { Badge } from "../ui/Badge";
 import CourseRow, { CourseRowHeader } from "../ui/CourseRow";
+import DataLink from "../ui/DataLink";
 import Expandable from "../ui/Expandable";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
@@ -55,10 +56,16 @@ export function Requirement({
   }, [finished, g.rule, r, deg, taken, meta.score_priors, weights]);
   const hidden = finished || g.rule === "manual" ? 0 : options(r, deg, taken).length - ranked.length;
   const shown = showAll ? ranked : ranked.slice(0, SHOW);
+  const source = g.source ?? deg.source;
   const info = (
     <Info label={`Catalog notes for ${g.name}`}>
       {g.notes.length ? g.notes.map((n, i) => <span key={i} className="mb-1 block">{n}</span>) : <span className="block">From the catalog page.</span>}
-      <span className="mt-1 block">Source: {g.source ?? deg.source}</span>
+      <span className="mt-1 block">
+        Source:{" "}
+        <DataLink href={source} hosts={ILLINOIS_HOSTS} className="underline" target="_blank" rel="noopener noreferrer">
+          {sourceLabel(source)}
+        </DataLink>
+      </span>
     </Info>
   );
   const head = (

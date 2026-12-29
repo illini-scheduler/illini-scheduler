@@ -52,3 +52,16 @@ test("375px: the privacy, terms and data sources pages give the contact address,
   await page.getByRole("link", { name: "corrections and removals" }).click();
   await expect(page).toHaveURL(/\/terms\/#corrections$/);
 });
+
+test("the privacy and terms pages list their sections, and each link goes to one; the site sets no cookies", async ({ page, context }) => {
+  for (const path of ["./privacy/", "./terms/"]) {
+    await page.goto(path);
+    const links = page.getByRole("navigation", { name: "On this page" }).getByRole("link");
+    const sections = page.locator("main section[id]");
+    expect(await links.evaluateAll((a) => a.map((x) => x.getAttribute("href")))).toEqual(await sections.evaluateAll((s) => s.map((x) => `#${x.id}`)));
+    await links.last().click();
+    await expect(page).toHaveURL(/#contact$/);
+    await expect(page.getByRole("heading", { name: /^\d+\. Questions$/ })).toBeInViewport();
+  }
+  expect(await context.cookies()).toEqual([]);
+});

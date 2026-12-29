@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import DataLink from "@/components/ui/DataLink";
-import { cisUrl, dataUrl, daysStr, fmtDate, fmtGpa, fmtTime, gpaRelease, ILLINOIS_HOSTS, RMP_HOSTS, rmpRateUrl, safeHref, termLabel, termOrder, treLabel, trimTrailingSlashes } from "@/lib/format";
+import { cisUrl, dataUrl, daysStr, fmtDate, fmtGpa, fmtTime, gpaRelease, ILLINOIS_HOSTS, RMP_HOSTS, rmpRateUrl, safeHref, sourceLabel, termLabel, termOrder, treLabel, trimTrailingSlashes } from "@/lib/format";
 
 describe("trimTrailingSlashes", () => {
   it("drops the slashes at the end, keeping as many characters as asked", () => {
@@ -168,5 +168,14 @@ describe("DataLink (#473)", () => {
     expect(bad).toBe('<span data-testid="rmp-page">Rate My Professors page</span>');
     const good = renderToStaticMarkup(createElement(DataLink, { href: "https://www.ratemyprofessors.com/professor/1", hosts: RMP_HOSTS }, "Rate My Professors page"));
     expect(good).toBe('<a href="https://www.ratemyprofessors.com/professor/1">Rate My Professors page</a>');
+  });
+});
+
+describe("sourceLabel (#594)", () => {
+  it("names the catalog and gen-ed sites, and any other page by its host", () => {
+    expect(sourceLabel("https://catalog.illinois.edu/undergraduate/bus/finance-data-science-bs/")).toBe("Academic Catalog");
+    expect(sourceLabel("https://gened.illinois.edu/gened-requirements")).toBe("Gen-ed requirements");
+    expect(sourceLabel("https://stat.illinois.edu/academics/minor")).toBe("stat.illinois.edu");
+    expect(sourceLabel("the 2026 catalog")).toBe("the 2026 catalog");
   });
 });

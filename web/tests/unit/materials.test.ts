@@ -1,9 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { iclickerOption, materialsView } from "@/lib/materials";
+import { day1Mismatches, iclickerOption, materialsCost, materialsView } from "@/lib/materials";
 import type { Material, Section } from "@/lib/types";
 
 const sec = (crn: string, code: string) => ({ crn, code }) as Section;
 const item = (m: Partial<Material>): Material => ({ kind: "textbook", title: "Textbook", source: "Course page", quote: "q", read_on: "2026-12-22", ...m });
+
+describe("day1Mismatches", () => {
+  const day1 = (price: string, crns?: string[]) => item({ kind: "day1access", price, crns });
+  const fin = [sec("1", "AL1"), sec("2", "AL2"), sec("3", "ONL"), sec("4", "AD1")];
+
+  it("says both prices, for the sections the bookstore names", () => {
+    const items = [day1("$45.88", ["1", "2"]), day1("$171.78", ["3"])];
+    const text = "Course Explorer says $45.88. The bookstore's list says $133.12 for sections AL1, AL2 and AL3.";
+    expect(day1Mismatches("FIN 221", "2026-fa", items, fin)).toEqual([text]);
+    // in a schedule, only when it has one of those sections
+    expect(day1Mismatches("FIN 221", "2026-fa", items, fin, ["1", "4"])).toEqual([text]);
+    expect(day1Mismatches("FIN 221", "2026-fa", items, fin, ["3"])).toEqual([]);
+  });
+
+  it("covers a course only one of the two has, and a list that names no section", () => {
+    expect(day1Mismatches("FSHN 101", "2027-sp", undefined, [sec("1", "ONL")])).toEqual(["Course Explorer says nothing. The bookstore's list says $39.99 for section ONL."]);
+    expect(day1Mismatches("BUS 101", "2026-fa", [day1("$43.07", ["1"])], [sec("1", "AL1"), sec("2", "B1")])).toEqual(["Course Explorer says $43.07. The bookstore's list doesn't have this course."]);
+    expect(day1Mismatches("CHEM 101", "2027-sp", [day1("$56.32", ["1"])], [sec("1", "AL1")])).toEqual(["Course Explorer says $56.32. The bookstore's list says $72.27."]);
+  });
+
+  it("says nothing once the two agree, for another term, or for a course that isn't listed", () => {
+    expect(day1Mismatches("FIN 221", "2026-fa", [day1("$133.12", ["1", "2"])], fin)).toEqual([]);
+    // the same items in another order are the same price
+    expect(day1Mismatches("IS 581", "2027-sp", [day1("$22.06 and $13.72", ["1"])], [sec("1", "DCE")], ["1"])).toEqual([]);
+    expect(day1Mismatches("FIN 221", "2027-sp", [day1("$45.88")], fin)).toEqual([]);
+    expect(day1Mismatches("STAT 107", "2027-sp", [day1("$45.88")], fin)).toEqual([]);
+  });
+});
 
 describe("materialsView", () => {
   it("is null when the export has nothing for the term", () => {
@@ -52,5 +80,60 @@ describe("iclickerOption", () => {
 
   it("is null for a course that doesn't use iClicker", () => {
     expect(iclickerOption([item({ kind: "laptop" })])).toBeNull();
+  });
+});
+
+describe("materialsCost (#63)", () => {
+  const day1 = (price: string, crns?: string[]) => item({ kind: "day1access", title: "Day1Access course materials", price, ...(crns ? { crns } : {}) });
+  const remote = (need = "required") => item({ kind: "iclicker-remote", title: "iClicker remote", need });
+  const app = (need = "required") => item({ kind: "iclicker-subscription", title: "iClicker app subscription", need });
+
+  it("follows the chosen section when sections have different lists", () => {
+    const items = [day1("$45.88", ["1"]), day1("$171.78", ["2"])];
+    expect(materialsCost([{ course: "FIN 221", crns: ["1"], items }]).total).toBe(45.88);
+    expect(materialsCost([{ course: "FIN 221", crns: ["2", "9"], items }]).total).toBe(171.78);
+    expect(materialsCost([{ course: "FIN 221", crns: ["3"], items }])).toEqual({ total: null, lines: [], unlisted: ["FIN 221"] });
+  });
+
+  it("counts one iClicker for every course that needs it", () => {
+    const c = materialsCost([
+      { course: "PHYS 213", crns: [], items: [item({ kind: "iclicker", title: "iClicker", need: "required" })] },
+      { course: "PHYS 211", crns: [], items: [remote()] },
+      { course: "PHYS 102", crns: [], items: [remote("choose-one"), app("choose-one")] },
+    ]);
+    expect(c.lines).toHaveLength(1);
+    expect(c.lines[0]).toMatchObject({ title: "iClicker remote", amount: null });
+    expect([...c.lines[0].courses].sort()).toEqual(["PHYS 102", "PHYS 211", "PHYS 213"]);
+    // no course needs a certain option: either one does for both
+    const any = materialsCost([
+      { course: "PHYS 213", crns: [], items: [item({ kind: "iclicker", title: "iClicker", need: "required" })] },
+      { course: "PHYS 102", crns: [], items: [remote("choose-one"), app("choose-one")] },
+    ]);
+    expect(any.lines.map((l) => l.title)).toEqual(["iClicker remote or iClicker app subscription"]);
+    // one course rules out the app and another the remote: two purchases
+    expect(materialsCost([{ course: "A 1", crns: [], items: [remote()] }, { course: "B 1", crns: [], items: [app()] }]).lines).toHaveLength(2);
+  });
+
+  it("takes the cheapest of choose one, and nothing when one of them is free", () => {
+    const pick = (...prices: (string | undefined)[]) =>
+      materialsCost([{ course: "A 1", crns: [], items: prices.map((price, i) => item({ title: `Option ${i}`, need: "choose-one", price })) }]);
+    expect(pick("$89.40", "$1,020", "$61", undefined).lines).toMatchObject([{ title: "Option 2", amount: 61 }]);
+    expect(pick("$89.40", "free")).toMatchObject({ total: null, lines: [] });
+  });
+
+  it("reports a required item without a price, never as $0", () => {
+    const c = materialsCost([{ course: "PHYS 101", crns: [], items: [item({ kind: "lab-kit", title: "IOLab device", need: "required" })] }]);
+    expect(c).toMatchObject({ total: null, lines: [{ title: "IOLab device", price: null, amount: null }], unlisted: [] });
+  });
+
+  it("adds up a price that names several items, and counts Day1Access once a course", () => {
+    expect(materialsCost([{ course: "A 1", crns: [], items: [day1("$32.94 and $44.72 and $40.28")] }]).total).toBeCloseTo(117.94);
+    // the lecture and its discussion each print the charge
+    expect(materialsCost([{ course: "HDFS 105", crns: ["1", "2"], items: [day1("$45.75", ["1"]), day1("$45.88", ["2"])] }]).total).toBe(45.88);
+  });
+
+  it("leaves out what isn't required, and says which courses have nothing to count", () => {
+    const items = [item({ need: "recommended", price: "$50" }), item({ need: "none" }), item({ kind: "platform", title: "Canvas", price: "free" })];
+    expect(materialsCost([{ course: "A 1", crns: [], items }, { course: "B 1", crns: [], items: undefined }])).toEqual({ total: null, lines: [], unlisted: ["A 1", "B 1"] });
   });
 });

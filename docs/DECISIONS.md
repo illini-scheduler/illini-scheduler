@@ -3533,3 +3533,35 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
 - **D176.2 Exam credit is a list, not cards.** One row an exam. The table's name and date, what unticking does and
   CITL's notes sit under "About this credit"; the DARS estimate line stays in view. Copy share link moved up beside
   "My courses".
+
+## Estimated materials cost, and AI apps by web address (2026-12-28, #63)
+
+- **D177.1 What the estimate counts.** Items marked `required`, the cheapest priced `choose-one` item, and Day1Access,
+  which has no `need` but is charged unless the student opts out (D78.2). Recommended, optional and free items are
+  left out. It uses what the export has now (D78, D174.1): formats and ISBNs still wait for the bookstore (#59, #60).
+- **D177.2 Once, not twice.** One iClicker, laptop or calculator covers every course. A course that takes either
+  iClicker option, or doesn't say which, is covered by the one another course needs. Day1Access counts once a course,
+  at the higher price, since a lecture and its discussion can each print the charge a few cents apart (HDFS 105:
+  $45.88 and $45.75). A price such as "$45.88 and $61.00" is added up.
+- **D177.3 Never $0.** With no price it says "Not listed". With an unpriced item, or a course with nothing listed, it
+  says "From $45.88", and the (i) names them.
+- **D177.4 The hosted server comes first on the AI page.** ChatGPT, Gemini, Perplexity, Grok and Mistral on the web
+  take only a web address, and it needs no Node.js. Each app's steps are from its own help pages, read 2026-12-28.
+  These apps can send many students' requests from a few addresses, which share the per-address limits (D151.2), so
+  the page says to wait a minute or run it locally.
+- **D177.5 The bookstore's Day1Access list is copied by hand, only where it disagrees.** Its terms of use allow only web
+  browsers, no scrapers or other tools, so the pipeline doesn't read it unless the bookstore agrees (#59). A person
+  copied the Fall 2026 and Spring 2027 lists on 2026-12-28, and each difference was checked against Course Explorer's
+  text that day. `web/lib/bookstore-day1.json` keeps only the courses with a difference: another price (FIN 221 in the fall:
+  $133.12, Course Explorer $45.88), or a course only one list has (BUS 101 in the fall). `day1Mismatches` shows both
+  prices on the course page and in the builder's (i), with the date, and stops once Course Explorer agrees. The estimate
+  still adds up Course Explorer's price, since it's read every night and the copy isn't.
+
+## Privacy and terms, rebuilt (2026-12-28)
+
+- **D178.1 Our own words, a usual structure.** Both pages have the parts people expect of such pages (a contents list,
+  fair use, who owns what, links, no warranty, changes). The Illini Union Bookstore's terms suggested what to cover;
+  none of its text is copied, since it's theirs and describes a store. No earlier promise was dropped.
+- **D178.2 New rules in the terms.** No breaking in, flooding, scripted reviews or working out who wrote one; a posted
+  review stays the student's, and the site may show it until it's deleted; materials prices are estimates. No
+  governing law or age limit is stated: nobody has decided one, and no lawyer has read either page.

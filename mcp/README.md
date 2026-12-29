@@ -1,8 +1,8 @@
 # Illini Scheduler MCP server
 
 Ask your own AI app about UIUC courses and get answers from Illini Scheduler's data instead of the model's memory. It
-works with Claude Desktop, Claude Code and any other [MCP](https://modelcontextprotocol.io) client that can start a
-local server. Try asking:
+works with Claude, ChatGPT, Gemini, Perplexity, Grok, Codex, Cursor, VS Code and any other
+[MCP](https://modelcontextprotocol.io) client, by web address or as a local server. Try asking:
 
 - "Find me a 3-credit Humanities gen-ed that's also Non-Western, with a high GPA, offered next term."
 - "Which CS 124 lectures are open for Spring 2027, and who teaches them?"
@@ -31,9 +31,9 @@ only checked once the student opens the link.
 ## Set it up
 
 **With nothing to install:** the same server runs at `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp` ([docs/BACKEND.md](../docs/BACKEND.md)). AI
-apps that add connectors by URL can use that address; it needs no key. Apps that start a local server take the steps
-below. The site's [Use it from your AI app](https://illini-scheduler.github.io/illini-scheduler/ai/)
-page has the same steps with copy buttons.
+apps that add connectors by URL (Claude, ChatGPT, Gemini, Perplexity, Grok, Mistral, VS Code) can use that address;
+it needs no key. Apps that start a local server take the steps below. The site's
+[Use it from your AI app](https://illini-scheduler.github.io/illini-scheduler/ai/) page has the steps for each app, with copy buttons.
 
 You need [Node.js](https://nodejs.org) 20 or newer. Every release of the site publishes the server to npm as
 [`illini-scheduler-mcp`](https://www.npmjs.com/package/illini-scheduler-mcp), with provenance, and `npx` (part of
@@ -64,7 +64,16 @@ current folder.
 }
 ```
 
-**Other apps** (Cursor, VS Code, ...) take the same command, `npx -y illini-scheduler-mcp`, in their MCP settings.
+**Codex and Gemini CLI**
+
+```sh
+codex mcp add illini-scheduler -- npx -y illini-scheduler-mcp
+gemini mcp add --scope user illini-scheduler npx -- -y illini-scheduler-mcp
+```
+
+**Cursor** takes the same JSON as Claude Desktop, in `~/.cursor/mcp.json`.
+
+**Other apps** take the same command, `npx -y illini-scheduler-mcp`, in their MCP settings.
 Apps that only accept a URL use `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp`.
 
 **A fixed version.** Use `illini-scheduler-mcp@X.Y.Z` (for example `illini-scheduler-mcp@0.18.0`) to stay on that
