@@ -179,8 +179,7 @@ export function buildings(a: Asker): Promise<Answer> {
 type TransitFile = { credit?: string; feed?: { version: string; start: string; end: string }; stops: [string, number, number][] };
 
 /**
- * MTD's timetable stops near class buildings and places to live (transit.json, #159): the places GET /v1/departures
- * answers for. `read_at` is the timetable's version; it covers `feed_start` to `feed_end`.
+ * MTD's timetable stops near class buildings and places to live (transit.json, #159). `read_at` is the timetable's version; it covers `feed_start` to `feed_end`.
  */
 export function stops(a: Asker): Promise<Answer> {
   return guarded(a, async () => {
@@ -189,7 +188,6 @@ export function stops(a: Asker): Promise<Answer> {
     return ok({
       count: list.length,
       stops: list,
-      next_buses: "GET /v1/departures?lat=&lon= with a stop's lat and lon",
       source: { ...MTD_SOURCE, read_at: file.feed?.version ?? null, feed_start: file.feed?.start ?? null, feed_end: file.feed?.end ?? null },
       data: data(meta),
     });

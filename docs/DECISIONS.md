@@ -2776,6 +2776,8 @@ need those, so every deploy stopped from 12:33pm to 3:45pm Central and students 
 
 ## Live bus departures (2026-12-07, issue #97)
 
+Removed on 2026-12-29 (D180). Kept here as the record of what was built.
+
 D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built first): live buses now read MTD's public realtime feed, with no key and no hourly limit. D132.4 and D132.5's notes on credit still hold.
 
 - **D132.1 The key stays in the API; the site asks the API.** MTD's live API needs a key (D50.1), so `GET /v1/departures`
@@ -2825,6 +2827,8 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   contact@mtd.dev, and the answer goes in this entry.
 
 ## Live buses read MTD's realtime feed (2026-12-06, issue #97)
+
+Removed on 2026-12-29 (D180). Kept here as the record of what was built.
 
 - **D133.1 Why the keyed API was dropped.** Version 2.2 of MTD's API (developer.mtd.org, D132.1) answered 401 to every key:
   MTD opened version 3 at mtd.dev ("subject to change", announced 2026-04-09) and old keys "will not carry over".
@@ -3574,3 +3578,13 @@ D133 replaced this design on 2026-12-06 (the keyed API, below, is what was built
   so a program course the page doesn't name still shows "rules unclear".
 - **D179.2 Cultural Studies and program courses.** On those pages a Cultural Studies course may also count for the
   program: gened.illinois.edu says these courses "may fulfill other curricular requirements".
+
+## Live bus times removed (2026-12-29, issue #430)
+
+- **D180.1 The timetable is enough for planning a schedule.** "Buses right now" and `GET /v1/departures` (D132, D133)
+  are gone. MTD's license asks a public website for written confirmation before it uses the live feed (D133.4), and we
+  had not asked. A planner needs the routes and the usual times, not the next bus, so we chose to drop
+  the feature. Leave-by times, the best bus line, the routes and the maps stay, from the published timetable, whose
+  terms were accepted on 2026-11-22 (D50.1).
+- **D180.2 What is left in place.** `public.take_outbound` still accepts `mtd`, so no migration is needed. A page opened
+  before the change gets a 404 from the API and says live times aren't available.

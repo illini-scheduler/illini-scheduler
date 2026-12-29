@@ -223,7 +223,7 @@ export function Results({ b }: { b: Builder }) {
             ) : view === "finals" ? (
               <FinalsWeek schedule={sched} colorOf={colorOf} termName={termLabel(term)} />
             ) : (
-              <GettingThere schedule={sched} termName={termLabel(term)} dates={dates} />
+              <GettingThere schedule={sched} termName={termLabel(term)} />
             )}
             <ul className="border-t border-line" data-testid="schedule-sections">
               {sched.bundles.flatMap((b) =>

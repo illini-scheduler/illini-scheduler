@@ -241,12 +241,6 @@ export default function PrivacyPage() {
                 you live, or the pin you drop (rounded to about 100 m), is saved in your browser only, and never in links or sent anywhere. The site
                 never asks your browser for your location.
               </li>
-              <li data-testid="live-buses-privacy">
-                <strong>Live buses, when you press the button.</strong> &ldquo;Show the next buses there&rdquo; (Getting there) sends the location of
-                one MTD bus stop, the one nearest the class you&apos;re in or going to, to Illini Scheduler&apos;s API, which reads MTD&apos;s public
-                live feed for its next buses. Your schedule, your classes, where you live and where you are aren&apos;t sent, and the API keeps and
-                logs nothing about the request. Nothing is sent until you press the button (or Refresh); the page never asks on its own.
-              </li>
               <li>
                 <strong>Map tiles, when you open a map.</strong> &ldquo;Show Monday&apos;s map&rdquo; (Getting there) loads the map&apos;s streets and
                 labels from OpenFreeMap. Your courses, schedule and where you live aren&apos;t sent; the pins are drawn in your browser. No map is
@@ -280,7 +274,7 @@ export default function PrivacyPage() {
                   [
                     "Supabase",
                     "Runs the sign-in, the reviews, your account and the API",
-                    "Pages that show reviews, live buses, and signing in",
+                    "Pages that show reviews, and signing in",
                     <Out key="s" href="https://supabase.com/privacy">
                       Supabase&apos;s privacy policy
                     </Out>,

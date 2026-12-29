@@ -35,7 +35,6 @@ const SAMPLES: Record<string, { path: string; body?: unknown; access: Access }> 
   "GET ^\\/v1\\/courses\\/([^/]+)\\/([^/]+)$": { path: "/v1/courses/CS/124", access: "public" },
   "GET ^\\/v1\\/geneds$": { path: "/v1/geneds?gened=HUM", access: "public" },
   "GET ^\\/v1\\/seats\\/([^/]+)\\/([^/]+)\\/([^/]+)$": { path: "/v1/seats/2026-fa/CS/124", access: "public" },
-  "GET ^\\/v1\\/departures$": { path: "/v1/departures?lat=40.1&lon=-88.2", access: "public" },
   "GET ^\\/v1\\/buildings$": { path: "/v1/buildings", access: "public" },
   "GET ^\\/v1\\/stops$": { path: "/v1/stops", access: "public" },
   "POST ^\\/v1\\/schedules$": { path: "/v1/schedules", body: { courses: ["CS 124"] }, access: "public" },

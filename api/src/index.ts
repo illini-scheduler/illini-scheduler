@@ -14,7 +14,6 @@ import { fromQuery } from "./query";
 import { courseProfs, REPORT_REASONS } from "../../web/lib/reviews";
 import { accountHash, checkReview, ILLINOIS, rehash, reportReason, SLOTS, studentKeys, type ReviewConfig, type StoredSaved, type Student, type StudentKeys } from "./reviews";
 import { checkSaved, fromBase64, MAX_SAVED_BYTES, MAX_UNPACKED_BYTES, packSaved, toBase64, unpackSaved, type SavedAnswer } from "../../web/lib/saved";
-import { DEPARTURE_CACHE_MS, MTD_CREDIT, type DepartureAnswer, type DepartureChecker } from "../../web/lib/departures";
 import { SEAT_CACHE_MS, type SeatChecker } from "../../web/lib/seats";
 import { cisUrl } from "../../web/lib/format";
 import { canModerate, DECISIONS, FACTS_DECISIONS, roleOf, type DecisionResult, type FactsResult, type TeamAccess, type TeamOverview } from "../../web/lib/team";
@@ -33,10 +32,8 @@ export type ApiOptions = {
   reviews?: ReviewConfig;
   /** reads Course Explorer for GET /v1/seats and the MCP server's check_seats (web/lib/seats.ts); without it, both answer 503 */
   seats?: SeatChecker;
-  /** reads MTD's realtime feed for GET /v1/departures (web/lib/departures.ts, #97); without it, that answers 503 */
-  departures?: DepartureChecker;
   /**
-   * false when this address has asked for too many live reads (seats, departures and check_seats) in a minute, on top of
+   * false when this address has asked for too many live reads (seats and check_seats) in a minute, on top of
    * `limit` (#467, D149.3); no extra limit when left out
    */
   outboundLimit?: (key: string) => boolean;
@@ -122,7 +119,6 @@ type Ctx = {
   log: NonNullable<ApiOptions["log"]>;
   reviews?: ReviewConfig;
   seats?: SeatChecker;
-  departures?: DepartureChecker;
   /** the request's address, for the live-read limit */
   caller: string;
   outboundLimit?: (key: string) => boolean;
@@ -256,7 +252,7 @@ const ROUTES: Route[] = [
         openapi: `${base}/v1/openapi.json`,
         mcp: `${base}/mcp`,
         docs: DOCS,
-        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/departures?lat=&lon=", "GET /v1/stops", "GET /v1/buildings", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/reviews/waiting", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "GET /v1/me/saved", "PUT /v1/me/saved", "DELETE /v1/me/saved", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /v1/team/reviews/{id}/decision", "POST /v1/team/reviews/{id}/facts", "POST /mcp"],
+        endpoints: ["GET /v1/terms", "GET /v1/courses?q=", "GET /v1/courses/{subject}/{number}", "GET /v1/geneds?gened=", "POST /v1/schedules", "GET /v1/seats/{term}/{subject}/{number}", "GET /v1/stops", "GET /v1/buildings", "POST /v1/reviews", "POST /v1/reviews/{id}/report", "GET /v1/reviews/waiting", "GET /v1/me", "DELETE /v1/me", "DELETE /v1/me/reviews/{id}", "GET /v1/me/saved", "PUT /v1/me/saved", "DELETE /v1/me/saved", "POST /v1/me/signout", "GET /v1/team/access", "GET /v1/team", "POST /v1/team/reviews/{id}/decision", "POST /v1/team/reviews/{id}/facts", "POST /mcp"],
         site: SITE_URL,
       }),
   },
@@ -306,47 +302,6 @@ const ROUTES: Route[] = [
     },
   },
   {
-    // the next MTD buses at a timetable stop (#97, D133), from MTD's realtime feed, which is read at most every 15 seconds
-    method: "GET",
-    path: /^\/v1\/departures$/,
-    limited: true,
-    access: "public",
-    run: async ({ url, departures, asker, caller, outboundLimit }) => {
-      if (!departures) return error(503, "Live bus times aren't turned on on this server yet.");
-      const coord = (name: string) => {
-        const v = url.searchParams.get(name);
-        return v !== null && /^-?\d{1,3}(\.\d{1,8})?$/.test(v) ? Number(v) : null;
-      };
-      const lat = coord("lat");
-      const lon = coord("lon");
-      if (lat === null || lon === null) return error(400, "Give lat and lon of a stop, like ?lat=40.1097&lon=-88.2272.");
-      // only the timetable's own stops: the places asked about are a few hundred, not every point in town
-      const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
-      let stops: [string, number, number][];
-      try {
-        stops = (await asker.src.read<{ stops: [string, number, number][] }>("transit.json")).stops;
-      } catch {
-        return error(502, "The bus stops couldn't be read. Try again in a minute.");
-      }
-      if (!stops.some(([, a, o]) => r4(a) === r4(lat) && r4(o) === r4(lon))) return error(404, "That isn't one of the timetable's stops (transit.json).");
-      if (outboundLimit && !outboundLimit(caller)) return tooManyLive();
-      // nothing about where was asked is logged
-      const a = await departures(lat, lon);
-      if (a.ok) {
-        const body: DepartureAnswer = {
-          stop: a.stop,
-          read_at: a.read_at,
-          departures: a.departures,
-          credit: MTD_CREDIT,
-          note: "Read from MTD's live feed when asked. Only buses MTD is tracking are listed: a bus it isn't tracking, or a detour, isn't here. Buses run late: check MTD before you rely on one.",
-        };
-        return json(body, 200, { "Cache-Control": `public, max-age=${Math.floor(DEPARTURE_CACHE_MS / 2000)}` });
-      }
-      if (a.reason === "busy") return error(503, a.message, { "Retry-After": "60" });
-      return error(a.reason === "missing" ? 404 : 400, a.message);
-    },
-  },
-  {
     // where each building is, from OpenStreetMap (#159)
     method: "GET",
     path: /^\/v1\/buildings$/,
@@ -355,7 +310,7 @@ const ROUTES: Route[] = [
     run: async ({ asker }) => reply(await answers.buildings(asker)),
   },
   {
-    // MTD's timetable stops, the places GET /v1/departures answers for (#159)
+    // MTD's timetable stops (#159)
     method: "GET",
     path: /^\/v1\/stops$/,
     limited: true,
@@ -840,7 +795,7 @@ function caller(request: Request): string {
 }
 
 /** The API's fetch handler over `sourceFor()`'s data (tests pass the MCP fixtures). */
-export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews, seats, departures, outboundLimit, buildLimit }: ApiOptions = {}) {
+export function createApi(sourceFor: () => DataSource, { basePath = "", publicUrl, limit, log = (e) => console.log(JSON.stringify(e)), reviews, seats, outboundLimit, buildLimit }: ApiOptions = {}) {
   /** One request. Anything a route throws answers 500 as JSON with the CORS headers (#465); only the route is logged. */
   async function handle(request: Request): Promise<Response> {
       const url = new URL(request.url);
@@ -868,7 +823,7 @@ export function createApi(sourceFor: () => DataSource, { basePath = "", publicUr
         return true;
       };
       try {
-        return await route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats, ...(buildLimit ? { builds: () => buildLimit(caller(request)) } : {}) }, match: path.match(route.path)!, log, reviews, departures, caller: caller(request), outboundLimit, charge });
+        return await route.run({ request, url, base, asker: { src: sourceFor(), search: SEARCH, seats, ...(buildLimit ? { builds: () => buildLimit(caller(request)) } : {}) }, match: path.match(route.path)!, log, reviews, caller: caller(request), outboundLimit, charge });
       } catch (e) {
         if (e instanceof URIError) return error(400, BAD_ESCAPE, NO_STORE);
         // never the path, query, body or token: only which route failed

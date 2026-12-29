@@ -20,10 +20,8 @@ import {
 import { fmtTime } from "@/lib/format";
 import { loadData } from "@/lib/load";
 import type { Schedule } from "@/lib/schedule";
-import type { TermDates } from "@/lib/terms";
 import BestBus from "./BestBus";
 import DayMap from "./DayMap";
-import LiveBuses from "./LiveBuses";
 import PinPicker from "./PinPicker";
 import Icon from "./ui/Icon";
 
@@ -133,7 +131,7 @@ function LegItem({ leg }: { leg: Leg }) {
   );
 }
 
-export default function GettingThere({ schedule, termName, dates }: { schedule: Schedule; termName: string; dates: TermDates | null }) {
+export default function GettingThere({ schedule, termName }: { schedule: Schedule; termName: string }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [homeName, setHomeName] = useState<string | null>(null);
   const [pinning, setPinning] = useState(false);
@@ -221,7 +219,6 @@ export default function GettingThere({ schedule, termName, dates }: { schedule: 
 
       {!home && <p>Pick where you live to see when to leave and which bus to take. Trips between classes are below either way.</p>}
       {home && !noBuses && <BestBus transit={t!} home={home} classes={week} buildings={data.buildings} />}
-      {!noBuses && <LiveBuses transit={t!} buildings={data.buildings} schedule={schedule} dates={dates} />}
 
       {days.map((d) => (
         <section key={d.bit} aria-label={d.name} className="space-y-1.5">
