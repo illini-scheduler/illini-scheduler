@@ -1,8 +1,8 @@
 # The footer's thank-you list (web/lib/contributors.ts and web/public/contributors/, DECISIONS D142). Every Monday
 # `tools/contributors.py` reads both repositories' contributors from GitHub and adds anyone new, with their avatar.
-# When something changed it pushes the chore/contributors-refresh branch, opens a pull request (or updates the open one)
-# and starts ci.yml on it, since checks don't start on a pull request a workflow opens (#609). A person checks the names
-# and merges it.
+# When something changed it pushes the chore/contributors-refresh branch, opens a pull request (or updates the open one).
+# Its checks wait until someone with write access presses "Approve workflows to run" (#609). A person checks the names
+# and merges it. A change in the order alone waits for the next new contributor.
 name: Contributors
 
 on:
@@ -13,7 +13,6 @@ on:
 permissions:
   contents: write # pushes chore/contributors-refresh, never main
   pull-requests: write
-  actions: write # starts ci.yml
 
 concurrency:
   group: contributors
@@ -36,6 +35,7 @@ jobs:
       - name: Push the branch and open its pull request
         run: |
           if [ -z "$(git status --porcelain -- web/lib/contributors.ts web/public/contributors)" ]; then echo "No change: main is up to date"; exit 0; fi
+          if grep -q "new: none" out.txt; then echo "Only the order changed"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
@@ -45,7 +45,6 @@ jobs:
           if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" = 0 ]; then
             body=$(printf '%s\n\n%s\n' \
               "contributors.yml found a change to the footer's contributors: $(tail -1 out.txt)." \
-              "Check the names, then merge. A profile name can be a full name: shorten it if they'd rather.")
+              "Press Approve workflows to run, check the names, then merge. A profile name can be a full name: shorten it if they'd rather.")
             gh pr create --base main --head "$BRANCH" --title "Footer: refresh the contributors" --body "$body" --label "maintenance,ui,priority: low"
           fi
-          gh workflow run ci.yml --ref "$BRANCH"
