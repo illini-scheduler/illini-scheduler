@@ -3638,3 +3638,17 @@ Removed on 2026-12-29 (D180). Kept here as the record of what was built.
 - **D183.6 The AI connector and the API match.** `build_schedules` and `POST /v1/schedules` no longer take `lunch_break`,
   `no_rushed_walks` or single weights in `what_matters`; a request that sends one gets an error naming the field. Leaving
   them silently ignored would return schedules that break what was asked.
+
+## The site looks after more of itself (2026-12-29, issue #609)
+
+- **D184.1 Schedules stay on.** GitHub switches off scheduled workflows after 60 days without activity in a public
+  repository. A job in `review-checks.yml`, and one in the data repository's `term-watch.yml`, switches each on again
+  every day. They're jobs in workflows that already ran, since the owner asked for fewer workflows (D142.1). One a
+  person switched off stays off.
+- **D184.2 `contributors.yml` opens its own pull request.** This amends D142.2: Actions may open pull requests since
+  2026-12-29 (#611), so there's no issue with a link. Checks don't start on a pull request a workflow opens, so it
+  starts `ci.yml` itself. A person still merges it, because a profile name can be someone's full name.
+- **D184.3 Small security updates merge themselves.** `dependabot-merge.yml` turns on auto-merge for a minor or patch
+  update of one package, which waits for `test`, `versions` and `e2e`. #578 and #579 had waited 6 days. Majors, 0.x
+  minors, the monthly groups and updates to the workflows' own actions wait for a person. It then deploys the API, since a merge by
+  a workflow starts no other workflow. The rule reads the pull request's title, so no outside action is needed.
