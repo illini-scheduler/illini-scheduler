@@ -3,6 +3,7 @@ on:
   push:
     branches-ignore: [live-seats] # the live seat file's branch has no code
   pull_request:
+  workflow_dispatch: # contributors.yml runs the checks on its pull request's branch
 
 # Read-only token for every job unless a job asks for more (the gate job sets its own)
 permissions:

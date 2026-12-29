@@ -1,8 +1,8 @@
 # The footer's thank-you list (web/lib/contributors.ts and web/public/contributors/, DECISIONS D142). Every Monday
 # `tools/contributors.py` reads both repositories' contributors from GitHub and adds anyone new, with their avatar.
-# When something changed it pushes the chore/contributors-refresh branch and opens (or updates) one issue linking a
-# pull request to open: workflows here can't open pull requests, and one a person opens gets its checks run. The issue
-# closes on the first run after the change is on main.
+# When something changed it pushes the chore/contributors-refresh branch, opens a pull request (or updates the open one)
+# and starts ci.yml on it, since checks don't start on a pull request a workflow opens (#609). A person checks the names
+# and merges it.
 name: Contributors
 
 on:
@@ -12,7 +12,8 @@ on:
 
 permissions:
   contents: write # pushes chore/contributors-refresh, never main
-  issues: write
+  pull-requests: write
+  actions: write # starts ci.yml
 
 concurrency:
   group: contributors
@@ -26,34 +27,25 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       BRANCH: chore/contributors-refresh
-      TITLE: New contributors for the footer
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - name: Refresh the list and avatars
         run: python -m tools.contributors | tee out.txt
-      - name: Push the branch and open, update or close the issue
+      - name: Push the branch and open its pull request
         run: |
-          issue=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
-            --jq "map(select(.title == \"$TITLE\")) | .[0].number // empty")
-          if [ -z "$(git status --porcelain -- web/lib/contributors.ts web/public/contributors)" ]; then
-            echo "No change: main is up to date"
-            if [ -n "$issue" ]; then gh issue close "$issue" --comment "The footer is up to date."; fi
-            exit 0
-          fi
+          if [ -z "$(git status --porcelain -- web/lib/contributors.ts web/public/contributors)" ]; then echo "No change: main is up to date"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
           git add web/lib/contributors.ts web/public/contributors
           git commit -q -m "Footer: refresh the contributors"
           git push -q -f origin "$BRANCH"
-          body=$(printf '%s\n\n%s\n\n%s\n' \
-            "contributors.yml found a change to the footer's contributors: $(tail -1 out.txt)." \
-            "[Open the pull request](https://github.com/$GH_REPO/compare/main...$BRANCH?expand=1) from \`$BRANCH\` (or merge the open one), check the names (a profile name can be a full name: shorten it if they'd rather), and merge it." \
-            "This issue closes itself on the first Monday run after the change is on main.")
-          if [ -z "$issue" ]; then
-            gh issue create --title "$TITLE" --body "$body" --label "maintenance,ui,priority: low" --milestone "Policies and project health"
-          else
-            gh issue edit "$issue" --body "$body"
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" = 0 ]; then
+            body=$(printf '%s\n\n%s\n' \
+              "contributors.yml found a change to the footer's contributors: $(tail -1 out.txt)." \
+              "Check the names, then merge. A profile name can be a full name: shorten it if they'd rather.")
+            gh pr create --base main --head "$BRANCH" --title "Footer: refresh the contributors" --body "$body" --label "maintenance,ui,priority: low"
           fi
+          gh workflow run ci.yml --ref "$BRANCH"
