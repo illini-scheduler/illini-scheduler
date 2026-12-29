@@ -3588,3 +3588,16 @@ Removed on 2026-12-29 (D180). Kept here as the record of what was built.
   terms were accepted on 2026-11-22 (D50.1).
 - **D180.2 What is left in place.** `public.take_outbound` still accepts `mtd`, so no migration is needed. A page opened
   before the change gets a 404 from the API and says live times aren't available.
+
+## A primary and a secondary field (2026-12-29, illini-scheduler/data#21)
+
+- **D181.1 Two picks, found by name.** Civil Engineering students choose a primary and a secondary field, or the General
+  Civil Engineering Option instead of both. Like tracks (D58.1), the fields are groups named as the catalog names them,
+  "... Primary" and "... Secondary", so the data needs no new field. `withTrack` asks for both, and drops the secondary
+  pick when the first one is a track of its own. The link keeps both picks in `tr=`.
+- **D181.2 The secondary field must differ.** The catalog says "1 secondary field that is different from but complements
+  and adds breadth to their primary field selection", so the primary field isn't offered again.
+- **D181.3 One course in both fields stays unclear.** The catalog doesn't say whether CEE 401 can count for a primary and
+  a secondary field that both list it, so the checklist counts it once and says to ask an advisor (#451).
+- **D181.4 One course never fills two items of one requirement.** "Select 2 courses, each from a different Area" lists
+  CEE 407 in two areas. `evaluate` now skips it for the second without calling that unclear.

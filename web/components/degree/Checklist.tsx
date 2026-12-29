@@ -111,28 +111,31 @@ export function Checklist({
           {(minor || second) && <span className="mr-2 align-middle text-sm font-semibold tracking-wide text-muted uppercase">{second ? "second major" : kind} </span>}
           {deg.program}
         </h3>
-        {deg.tracks?.length ? (
-          <label className="mt-3 block max-w-md" data-testid="track-picker">
-            <span className="font-semibold text-heading">Track</span>
-            <select
-              className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5"
-              value={deg.track ? trackSlug(deg.track) : ""}
-              onChange={(e) => update({ ...st, tracks: setTrack(st.tracks, deg.id, e.target.value) })}
-            >
-              <option value="">Pick a track</option>
-              {deg.tracks.map((t) => (
-                <option key={t} value={trackSlug(t)}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <span className="mt-1 block text-sm text-muted">
-              {deg.track
-                ? `Only the ${deg.track} is shown; the other ${deg.tracks.length - 1} stay in this list if you switch.`
-                : `This ${minor ? kind : "program"} has ${deg.tracks.length} tracks. Pick one to see its requirements.`}
-            </span>
-          </label>
-        ) : null}
+        {deg.choices?.map(({ label, options, picked }) => {
+          const word = label.toLowerCase();
+          return (
+            <label key={label} className="mt-3 block max-w-md" data-testid={label === "Secondary field" ? "secondary-picker" : "track-picker"}>
+              <span className="font-semibold text-heading">{label}</span>
+              <select
+                className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5"
+                value={picked ? trackSlug(picked) : ""}
+                onChange={(e) => update({ ...st, tracks: setTrack(st.tracks, deg.id, e.target.value, label === "Secondary field") })}
+              >
+                <option value="">Pick a {word}</option>
+                {options.map((t) => (
+                  <option key={t} value={trackSlug(t)}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-sm text-muted">
+                {picked
+                  ? `Only the ${picked} is shown; the other ${options.length - 1} stay in this list if you switch.`
+                  : `This ${minor ? kind : "program"} has ${options.length} ${word}s. Pick one to see its requirements.`}
+              </span>
+            </label>
+          );
+        })}
         <p className="mt-3 text-lg" data-testid={minor ? "minor-progress" : second ? "major2-progress" : "degree-progress"}>
           <span className="font-semibold text-heading tnum">
             {counts("done")} of {total}

@@ -339,6 +339,31 @@ test("a program with tracks shows only the one you pick, and the link keeps it",
   await expect(picker.getByRole("combobox")).toHaveValue("astrophysics-track");
 });
 
+test("Civil Engineering asks for a primary and a different secondary field, or the General Option (D181)", async ({ page }) => {
+  // the test serves the fields, so it doesn't depend on which export the build used
+  await page.route("**/data/degrees/civil-engineering-bs.json", async (r) => {
+    const deg = await (await r.fetch()).json();
+    const base = { ...deg.groups[0], kind: "program", section: "Fields", rule: "all", n: null, items: [[["CEE 201"]]], from: [], eligible: [], exclusive: null, notes: [] };
+    const names = ["Water Primary", "Roads Primary", "Water Secondary", "Roads Secondary", "General Option Track"];
+    await r.fulfill({ json: { ...deg, groups: names.map((name, i) => ({ ...base, id: `f-${i}`, name })) } });
+  });
+  await page.goto("./degree/?p=civil-engineering-bs");
+  const first = page.getByTestId("track-picker").getByRole("combobox");
+  const second = page.getByTestId("secondary-picker").getByRole("combobox");
+  await expect(page.locator('[data-group="track-2"]')).toContainText("Pick a secondary field");
+  await expect(page.locator('[data-group="track-2"]').getByRole("checkbox")).toHaveCount(0);
+  await first.selectOption({ label: "Water Primary" });
+  await expect(second.locator("option")).toHaveText(["Pick a secondary field", "Roads Secondary"]);
+  await second.selectOption({ label: "Roads Secondary" });
+  await expect(page.locator("[data-group^=f-]")).toHaveCount(2);
+  await page.reload();
+  await expect(first).toHaveValue("water-primary");
+  await expect(second).toHaveValue("roads-secondary");
+  await first.selectOption({ label: "General Option Track" });
+  await expect(second).toHaveCount(0);
+  await expect(page.locator("[data-group^=f-]")).toHaveCount(1);
+});
+
 test("three steps: program, what you've taken in one tabbed box, what's left; the plan folded until there is one (#243)", async ({ page }) => {
   await page.goto("./degree/?p=finance-data-science&m=MATH220~c");
   for (const name of ["Your program", "What you've taken", "What's left"]) await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();

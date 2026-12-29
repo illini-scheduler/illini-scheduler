@@ -548,7 +548,7 @@ files are checked.
 | `not_open_to[].source` | string | The catalog page for the rule |
 | `not_open_to[].caveat` | string | Exception the checklist cannot determine (optional) |
 | `groups[].id` | string | Group id |
-| `groups[].name` | string | "Composition I" |
+| `groups[].name` | string | "Composition I". Groups named "... Track", "... Primary" or "... Secondary" are choices: a student meets one track, or one primary and one secondary field (DECISIONS D58.1, D181) |
 | `groups[].section` | string | Heading it's under |
 | `groups[].kind` | string | `program` or `gened` |
 | `groups[].rule` | string | `all`, `n_of`, `hours` or `manual` |

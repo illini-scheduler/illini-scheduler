@@ -66,9 +66,11 @@ export type Degree = {
   courses: Record<string, DegreeCourse>;
   unknown: string[];
   generated?: string; // date, when the file was imported automatically from the catalog (pipeline/catalog_import.py)
-  tracks?: string[]; // set by withTrack: the tracks the student picks one of
-  track?: string | null; // set by withTrack: the picked one, null until picked
+  choices?: Choice[]; // set by withTrack: what the student picks (one track, or a primary and a secondary field)
 };
+
+/** One pick a program asks for: its label, what it offers, and what's picked (null until then). */
+type Choice = { label: "Track" | "Primary field" | "Secondary field"; options: string[]; picked: string | null };
 
 /**
  * A minor's rule from its catalog page (#112): at least `distinct_hours` (or `distinct_courses`) of the minor's
@@ -226,6 +228,7 @@ export function evaluate(deg: Degree, mine: MyCourse[], ticked: string[] = []): 
   const results: GroupResult[] = [];
 
   const tryUse = (g: DegreeGroup, c: string, blocked: Blocked[]): boolean => {
+    if (usedBy.get(c)?.includes(g.id)) return false; // one course can't fill two items of a requirement
     for (const other of usedBy.get(c) ?? []) {
       const v = canShare(byId.get(other)!, g, deg.double_counting, deg.courses[c], c);
       if (v.allow !== true) {
@@ -432,13 +435,17 @@ export function overlapChecks(minor: Degree, mine: MyCourse[], other: OtherProgr
 }
 
 // Tracks: some programs ask the student to pick one track (the Economics minor's Microeconomics, Macroeconomics and
-// Econometrics tracks, Physics's five). The catalog importer keeps each as groups named "... Track".
+// Econometrics tracks, Physics's five). The catalog importer keeps each as groups named "... Track". Civil Engineering
+// asks for two picks: a "... Primary" and a "... Secondary" field (D181).
 
-/** The track a group belongs to: its name, when that ends in "Track" (ignoring a trailing "(two options)"). */
+/** The track a group belongs to: its name, when that ends in "Track", "Primary" or "Secondary" (ignoring a trailing "(two options)"). */
 export function trackOf(g: Pick<DegreeGroup, "name">): string | null {
   const name = g.name.replace(/\s*\([^)]*\)\s*$/, "").trim();
-  return / Track$/.test(name) ? name : null;
+  return / (Track|Primary|Secondary)$/.test(name) ? name : null;
 }
+
+const isSecondary = (t: string) => t.endsWith(" Secondary");
+const fieldName = (t: string) => t.replace(/ (Primary|Secondary)$/, "");
 
 export const trackSlug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -451,22 +458,44 @@ export function tracksOf(deg: Pick<Degree, "groups">): string[] {
 const PICK_NOTE = /select one of the following tracks/i;
 
 /**
- * The program with only the picked track's groups, beside everything outside the tracks. Until a track is picked, one
- * "Pick a track" requirement stands where the tracks were, so the program can't look finished. The catalog's bare
+ * The picks a program asks for, given the slugs picked so far. A program with "... Secondary" groups has two: the
+ * secondary field must differ from the primary one, and isn't asked for when the first pick is a track of its own
+ * (Civil Engineering's General Option stands in for both fields).
+ */
+function choicesOf(tracks: string[], slugs: string[]): Choice[] {
+  const pick = (options: string[]) => options.find((t) => slugs.includes(trackSlug(t))) ?? null;
+  const first = tracks.filter((t) => !isSecondary(t));
+  const picked = pick(first);
+  const primary = first.some((t) => t.endsWith(" Primary"));
+  const out: Choice[] = first.length ? [{ label: primary ? "Primary field" : "Track", options: first, picked }] : [];
+  const second = tracks.filter((t) => isSecondary(t) && (!picked || fieldName(t) !== fieldName(picked)));
+  if (second.length && (!picked || picked.endsWith(" Primary"))) out.push({ label: "Secondary field", options: second, picked: pick(second) });
+  return out;
+}
+
+/**
+ * The program with only the picked tracks' groups, beside everything outside the tracks. Until a pick is made, one
+ * "Pick a track" requirement stands where its tracks were, so the program can't look finished. The catalog's bare
  * "Students will select one of the following tracks:" line is dropped: the picker says it.
  */
-export function withTrack(deg: Degree, slug: string | undefined): Degree {
+export function withTrack(deg: Degree, slugs: string[]): Degree {
   const tracks = tracksOf(deg);
   if (!tracks.length) return deg;
-  const track = tracks.find((t) => trackSlug(t) === slug) ?? null;
+  const choices = choicesOf(tracks, slugs);
   const groups: DegreeGroup[] = [];
   for (const g of deg.groups) {
     const t = trackOf(g);
     if (!t) {
       if (!(g.rule === "manual" && !g.items.length && !g.from.length && g.notes.length === 1 && PICK_NOTE.test(g.notes[0]))) groups.push(g);
-    } else if (track ? t === track : !groups.some((x) => x.id === "track")) {
-      groups.push(track ? g : { ...g, id: "track", name: "Pick a track", rule: "manual", n: null, hours: null, items: [], from: [], eligible: [], notes: [`Choose one: ${tracks.join(", ")}.`] });
+      continue;
+    }
+    const i = choices.findIndex((c) => c.options.includes(t));
+    if (i < 0) continue; // a secondary field that can't be picked with this primary one
+    const { label, options, picked } = choices[i];
+    const id = i ? `track-${i + 1}` : "track";
+    if (picked ? t === picked : !groups.some((x) => x.id === id)) {
+      groups.push(picked ? g : { ...g, id, name: `Pick a ${label.toLowerCase()}`, rule: "manual", n: null, hours: null, items: [], from: [], eligible: [], notes: [`Choose one: ${options.join(", ")}.`] });
     }
   }
-  return { ...deg, groups, tracks, track };
+  return { ...deg, groups, choices };
 }

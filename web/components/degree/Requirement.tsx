@@ -97,7 +97,7 @@ export function Requirement({
           {g.items.length > 0 && <ListedCourses items={g.items} deg={deg} taken={taken} />}
         </div>
       )}
-      {g.rule === "manual" && g.id !== "track" ? (
+      {g.rule === "manual" && !/^track(-2)?$/.test(g.id) ? (
         <label className="mt-2 flex items-start gap-2">
           <input
             type="checkbox"
