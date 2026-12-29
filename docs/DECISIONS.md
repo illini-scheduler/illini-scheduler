@@ -3601,3 +3601,19 @@ Removed on 2026-12-29 (D180). Kept here as the record of what was built.
   a secondary field that both list it, so the checklist counts it once and says to ask an advisor (#451).
 - **D181.4 One course never fills two items of one requirement.** "Select 2 courses, each from a different Area" lists
   CEE 407 in two areas. `evaluate` now skips it for the second without calling that unclear.
+
+## Backups and the public archive (2026-12-29, issue #601, illini-scheduler/data#45)
+
+- **D182.1 Backups go to a private GitHub repository.** Turso was considered, but it now belongs to Supabase, whose loss
+  the backups are for, and it isn't Postgres, so it could hold only the same encrypted file.
+- **D182.2 Locked with a public key.** The job encrypts with `.github/backup-cert.pem` and can't open what it made. The
+  private key is kept by maintainers and never on GitHub, so neither the repository nor a workflow is enough to read them.
+- **D182.3 Every day, kept 14 days.** At most a day of reviews can be lost. A longer time would keep what students delete
+  for longer. The privacy page says 14 days.
+- **D182.4 Every copy is restored before it's saved.** The job loads it into an empty database and compares every row.
+  It prints no rows and no counts, because this repository's logs are public. Request counts, which are emptied
+  daily, aren't copied.
+- **D182.5 The archive is public, from Summer 2026.** illini-scheduler/archive keeps each term's classes, professors and
+  GPAs, updated on the 1st of each month from our own export and Wade's files. Its git history shows how a term changed,
+  so there is no separate monthly download. Rate My Professors data, anything students wrote and classes of 20 or fewer
+  students stay out.

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 /** Change this date in the same pull request as any change the page describes (#141). */
-const UPDATED = "2026-12-28";
+const UPDATED = "2026-12-29";
 const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 const CODE = "rounded bg-panel px-1 text-[0.85em]";
 
@@ -51,8 +51,8 @@ export default function PrivacyPage() {
               head={["What", "Where it's kept", "Who can see it", "How long"]}
               rows={[
                 ["What you enter, signed out", "This browser", "You, and anyone using this browser", "Until you delete it"],
-                ["Your plans and settings, signed in", "Your account, on Supabase", "You. Not other students or contributors", "Until you delete it, or a year without signing in"],
-                ["A review you post", "The review database, on Supabase", "Everyone, without your name, address or grade", "Until you delete it"],
+                ["Your plans and settings, signed in", "Your account, on Supabase", "You. Not other students or contributors", "Until you delete it, or a year without signing in, then up to 14 days in our backups"],
+                ["A review you post", "The review database, on Supabase", "Everyone, without your name, address or grade", "Until you delete it, then up to 14 days in our backups"],
                 ["Your sign-in, with your address", "This tab, and Supabase", "Not shown to anyone", "Until you sign out, two hours at most; sign-in logs up to a day"],
                 ["A link you share", "In the link itself", "Anyone you send it to", "The site keeps no copy"],
               ]}
@@ -331,6 +331,11 @@ export default function PrivacyPage() {
               <ul>
                 <li>
                   <strong>On the server.</strong> <YourData /> shows your reviews and account as they&apos;re stored, downloads them, and deletes them.
+                </li>
+                <li>
+                  <strong>In our backups.</strong> Every day we save an encrypted copy of the reviews and saved plans in a private place on GitHub, in
+                  case the database is lost. Each copy is removed after 14 days, so what you delete can stay in one until then. Only a maintainer
+                  with the key can open them, and your address isn&apos;t in them.
                 </li>
                 <li>
                   <strong>In this browser.</strong> The button below deletes everything in the table above from this browser, and any service worker
