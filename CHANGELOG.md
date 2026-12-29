@@ -26,6 +26,7 @@ history).
 
 ### Fixed
 
+- Degree checklist: where a program's catalog page names the courses that fulfill a gen-ed, those courses count for both instead of showing "rules unclear".
 - Add what you've taken: the four tabs fit on one row again. Paste your transcript is now called Transcript.
 
 ## [0.32.0] - 2026-12-28

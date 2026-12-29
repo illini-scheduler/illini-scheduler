@@ -529,6 +529,7 @@ files are checked.
 | `double_counting[].between` | string[] | Two kinds (`program`, `gened`) or exclusive sets: whether one course can count for both |
 | `double_counting[].allow` | boolean | Whether counting for both is allowed |
 | `double_counting[].approved_for` | string[] | With `between`: only for courses approved for these gen-ed codes (optional) |
+| `double_counting[].courses` | string[] | With `between`: only for these courses, the ones the quote names (optional). Skip a rule for any other course |
 | `double_counting[].quote` | string | The rule as the source says it |
 | `double_counting[].source` | string | Where it's from |
 | `major_overlap` | object[] | A minor's coursework that must be distinct from the major (empty for most programs; DEGREE-DATA.md) |
