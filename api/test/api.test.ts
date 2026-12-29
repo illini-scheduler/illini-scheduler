@@ -7,8 +7,6 @@ import { version } from "../../mcp/package.json";
 import { dataSource } from "../../mcp/src/data";
 import { createServer } from "../../mcp/src/server";
 import { readFileSync } from "node:fs";
-import { departureChecker } from "../../web/lib/departures";
-import { encodeFeed, makeZip, STATIC_FILES, withTerminus } from "../../web/tests/unit/mtd-fixtures";
 import { seatChecker } from "../../web/lib/seats";
 import { createApi } from "../src/index";
 import { memoryLimiter } from "../src/limit";
@@ -181,7 +179,7 @@ describe("serving", () => {
   it("describes every endpoint and parameter in /v1/openapi.json", async () => {
     const doc = await (await get("/v1/openapi.json")).json();
     expect(doc.servers).toEqual([{ url: "https://api.test" }]);
-    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/departures", "/v1/stops", "/v1/buildings", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/reviews/waiting", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/saved", "/v1/me/signout", "/v1/team/access", "/v1/team", "/v1/team/reviews/{id}/decision", "/v1/team/reviews/{id}/facts"]);
+    expect(Object.keys(doc.paths)).toEqual(["/v1/terms", "/v1/courses", "/v1/courses/{subject}/{number}", "/v1/geneds", "/v1/seats/{term}/{subject}/{number}", "/v1/stops", "/v1/buildings", "/v1/schedules", "/v1/reviews", "/v1/reviews/{id}/report", "/v1/reviews/waiting", "/v1/me", "/v1/me/reviews/{id}", "/v1/me/saved", "/v1/me/signout", "/v1/team/access", "/v1/team", "/v1/team/reviews/{id}/decision", "/v1/team/reviews/{id}/facts"]);
     const names = (p: string) => doc.paths[p].get.parameters.map((x: { name: string }) => x.name);
     expect(names("/v1/courses")).toEqual(["q", "subject", "gened", "credits", "min_gpa", "offered", "sort", "limit"]);
     expect(names("/v1/courses/{subject}/{number}")).toEqual(["subject", "number", "term", "lectures_only", "max_sections"]);
@@ -357,7 +355,6 @@ describe("GET /v1/buildings and GET /v1/stops (#159)", () => {
     const body = await (await ask("/v1/stops")).json();
     expect(body.stops).toEqual([{ name: "Illini Union", lat: 40.109, lon: -88.2272 }]);
     expect(body.source).toMatchObject({ credit: "Data provided by Champaign-Urbana Mass Transit District", read_at: "2026-fall-v3", feed_start: "2026-08-16", feed_end: "2026-12-19" });
-    expect(body.next_buses).toMatch(/\/v1\/departures/);
   });
 
   it("answers 404 when the data has no such file", async () => {
@@ -365,92 +362,20 @@ describe("GET /v1/buildings and GET /v1/stops (#159)", () => {
   });
 });
 
-describe("GET /v1/departures (#97)", () => {
-  // MTD's realtime feed and static zip, in the shapes they have (web/tests/unit/mtd-fixtures.ts)
-  const NOW = Date.parse("2026-12-07T16:00:00Z");
-  const body = (b: Uint8Array) => b as unknown as BodyInit;
-  const mtd = (ok = true) => {
-    const urls: string[] = [];
-    let zip: Uint8Array | null = null;
-    const fetchFn = (async (u: string) => {
-      urls.push(u);
-      if (!ok) return new Response("", { status: 500 });
-      if (u.includes("trip-updates")) return new Response(body(encodeFeed(NOW / 1000 - 5, withTerminus([{ id: "s1", route: "SILVER", stops: [{ stop: "IU:1", departure: NOW / 1000 + 130 }] }]))));
-      zip ??= await makeZip(STATIC_FILES, true);
-      return new Response(body(zip));
-    }) as unknown as typeof fetch;
-    return { urls, departures: departureChecker({ fetchFn, now: () => NOW }) };
-  };
-  // the data folder plus a timetable with three stops (the API only asks MTD about the timetable's own)
-  const withStops = () => {
-    const base = dataSource(DATA);
-    const transit = { stops: [["Illini Union", 40.109, -88.2272], ["Far stop", 40.12, -88.2], ["Chicago", 41.88, -87.63]] };
-    return { ...base, read: (f: string) => (f === "transit.json" ? Promise.resolve(transit) : base.read(f)) } as typeof base;
-  };
-  const ask = (departures: ReturnType<typeof mtd>["departures"] | undefined, q: string) => createApi(withStops, { departures }).fetch(new Request(`https://api.test/v1/departures${q}`));
-
-  it("answers a stop's next buses with MTD's credit, and reads MTD once for a burst", async () => {
-    const { urls, departures } = mtd();
-    const a = createApi(withStops, { departures });
-    const res = await a.fetch(new Request("https://api.test/v1/departures?lat=40.109&lon=-88.2272"));
-    expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("public, max-age=7");
-    const body = await res.json();
-    expect(body).toMatchObject({
-      stop: { id: "IU:1", name: "Illini Union (Northwest Corner)" },
-      read_at: "2026-12-07T15:59:55.000Z",
-      departures: [{ route: "13 Silver", color: "#cccccc", headsign: "North to Lincoln Square", minutes: 2, expected: "2026-12-07T16:02:10.000Z" }],
-      credit: "Data provided by MTD. Illini Scheduler not affiliated with MTD",
-    });
-    expect(body.departures[0]).not.toHaveProperty("live");
-    await a.fetch(new Request("https://api.test/v1/departures?lat=40.109&lon=-88.2272"));
-    expect(urls).toHaveLength(2); // the feed and the zip, once each
+it("answers a route that throws with a 500 JSON answer, logging only the route (#465)", async () => {
+  const logged: string[] = [];
+  const spy = vi.spyOn(console, "error").mockImplementation((x: string) => void logged.push(x));
+  const broken = createApi(() => {
+    throw new Error("secret detail");
   });
-
-  it("answers a route that throws with a 500 JSON answer, logging only the route (#465)", async () => {
-    const logged: string[] = [];
-    const spy = vi.spyOn(console, "error").mockImplementation((x: string) => void logged.push(x));
-    const boom = (async () => {
-      throw new Error("secret detail");
-    }) as unknown as ReturnType<typeof mtd>["departures"];
-    const res = await ask(boom, "?lat=40.109&lon=-88.2272");
-    spy.mockRestore();
-    expect(res.status).toBe(500);
-    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    expect(res.headers.get("Cache-Control")).toBe("no-store");
-    expect(((await res.json()) as { error: { status: number } }).error.status).toBe(500);
-    expect(logged.join(" ")).toMatch(/departures/);
-    expect(logged.join(" ")).not.toMatch(/secret detail|40\.109|88\.2272/);
-  });
-
-  it("says it's off when the server has no checker", async () => {
-    expect((await ask(undefined, "?lat=40.109&lon=-88.2272")).status).toBe(503);
-  });
-
-  it("asks MTD nothing for a missing, odd or out-of-area place", async () => {
-    const { urls, departures } = mtd();
-    for (const q of ["", "?lat=40.1", "?lat=abc&lon=-88.2", "?lat=40.1&lon=-88.2;drop", "?lat=1e2&lon=-88.2"]) expect((await ask(departures, q)).status, q).toBe(400);
-    expect((await ask(departures, "?lat=41.88&lon=-87.63")).status).toBe(400); // Chicago
-    expect(urls).toEqual([]);
-  });
-
-  it("asks MTD nothing for a place that isn't one of the timetable's stops, however many digits it has", async () => {
-    const { urls, departures } = mtd();
-    for (let i = 0; i < 20; i++) expect((await ask(departures, `?lat=40.05${String(i).padStart(2, "0")}&lon=-88.2272`)).status).toBe(404);
-    expect(urls).toEqual([]);
-    expect((await ask(departures, "?lat=40.10900001&lon=-88.22720001")).status).toBe(200); // the same stop, rounded
-    expect(urls).toHaveLength(2);
-  });
-
-  it("answers 404 when MTD has no stop there", async () => {
-    expect((await ask(mtd().departures, "?lat=40.12&lon=-88.2")).status).toBe(404);
-  });
-
-  it("answers 503 with Retry-After when MTD fails", async () => {
-    const res = await ask(mtd(false).departures, "?lat=40.109&lon=-88.2272");
-    expect(res.status).toBe(503);
-    expect(res.headers.get("Retry-After")).toBe("60");
-  });
+  const res = await broken.fetch(new Request("https://api.test/v1/courses?q=private"));
+  spy.mockRestore();
+  expect(res.status).toBe(500);
+  expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+  expect(res.headers.get("Cache-Control")).toBe("no-store");
+  expect(((await res.json()) as { error: { status: number } }).error.status).toBe(500);
+  expect(logged.join(" ")).toMatch(/courses/);
+  expect(logged.join(" ")).not.toMatch(/secret detail|private/);
 });
 
 describe("the Supabase Edge Function (src/supabase.ts)", () => {

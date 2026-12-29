@@ -134,14 +134,6 @@ plan stays and still shows, but is no longer tied to anyone: students can't see 
 saved plans start empty, and they could review a course and term again. So say in the incident that students should
 first download Your data and delete what they want gone, and give them a day before rotating.
 
-**Live bus times** (`GET /v1/departures`, #97) need no secret: they read MTD's public realtime feed
-(`https://gtfs-rt.mtd.org/trip-updates`) and, once a day per instance, the routes, trips and stops in its static zip
-(`https://mtd.dev/gtfs.zip`, 2.7 MB). The first request after a cold start takes about a second for that download. The
-function logs which step failed (`{"departures":"feed 500"}`, `gtfs 404`, `feed unreadable`, `feed stale`: MTD hasn't
-updated the feed for 2 minutes), never a location, and the tab then says live times aren't available. To check it:
-`curl "$API/v1/departures?lat=40.110364&lon=-88.226834"` (Illini Union; any stop in `transit.json` works). The old
-secret `MTD_API_KEY` (D133.2) is no longer read and can be deleted from the dashboard.
-
 ## Secrets
 
 Every secret the project uses, and where it lives (#333, D146). `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`
@@ -490,7 +482,7 @@ New tables, sequences and functions start closed: `20261213000001_default_privil
 `anon`, `authenticated` and `PUBLIC`, so a migration grants what it opens (D159). `access.test.sql` checks this, and
 that every security definer function sets its `search_path`.
 
-The live reads of Course Explorer and MTD are capped in the database too (`public.take_outbound`, 30 and 12 a minute
+The live reads of Course Explorer are capped in the database too (`public.take_outbound`, 30 a minute
 across every instance of the function, D149.3); the API lets a read through if the database can't answer.
 
 Every page carries a Content-Security-Policy that `web/scripts/csp.mjs` writes after the build (D150). A new origin the

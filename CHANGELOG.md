@@ -24,6 +24,10 @@ history).
 - Degree checklist and four-year plan: AP, IB, ACT and SAT credit is one short list, the fine print is under About this
   credit, and Copy share link is at the top of My courses.
 
+### Removed
+
+- Getting there: live bus times (Buses right now). Leave-by times, the best bus line, routes and maps stay, from MTD's published timetable.
+
 ### Fixed
 
 - Degree checklist: where a program's catalog page names the courses that fulfill a gen-ed, those courses count for both instead of showing "rules unclear".

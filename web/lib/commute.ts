@@ -200,41 +200,6 @@ export function planDay(
   return { legs, missing };
 }
 
-// ---- Live buses (#97): the stop nearest the class you're in or going to ----
-
-export type NextClass = { course: string; building: Place; s: number; e: number; state: "now" | "next" };
-
-/**
- * From one day's class meetings: the one happening now (`minutes` after midnight), else the next one, with a located
- * building. Null when none is left today, so nothing is offered after the last class.
- */
-export function nextClass(today: DayMeeting[], buildings: BuildingMap, minutes: number): NextClass | null {
-  let best: NextClass | null = null;
-  for (const m of today) {
-    const p = buildings[m.b];
-    if (!p || m.e <= minutes) continue;
-    const state = m.s <= minutes ? "now" : "next";
-    if (!best || (best.state === "next" && state === "now") || (best.state === state && m.s < best.s)) {
-      best = { course: m.course, building: { name: p.name, lat: p.lat, lon: p.lon }, s: m.s, e: m.e, state };
-    }
-  }
-  return best;
-}
-
-/** The timetable's stop nearest `p` that's a short walk (STOP_WALK_MAX minutes) away, with how far; null when none is. */
-export function nearestStop(t: Transit, p: { lat: number; lon: number }): { name: string; lat: number; lon: number; walk: number } | null {
-  let best: { name: string; lat: number; lon: number; walk: number } | null = null;
-  let bestM = Infinity;
-  for (const [name, lat, lon] of t.stops) {
-    const m = metres(p, { lat, lon });
-    if (m < bestM) {
-      bestM = m;
-      best = { name, lat, lon, walk: walkMinutes(p, { lat, lon }) };
-    }
-  }
-  return best && best.walk <= STOP_WALK_MAX ? best : null;
-}
-
 // ---- Best bus line (#216): one line from near home that reaches the most of the week's classes ----
 
 const NEAR_WALK = 10; // a class this close to home is a walk, not a bus
@@ -387,7 +352,7 @@ export const PIN_NAME = "Your pin";
 /** Champaign, Urbana and Savoy: MTD's area. A pin outside it isn't saved. */
 const PIN_AREA = { south: 40.03, north: 40.17, west: -88.33, east: -88.13 };
 
-export function inPinArea(lat: number, lon: number): boolean {
+function inPinArea(lat: number, lon: number): boolean {
   return lat >= PIN_AREA.south && lat <= PIN_AREA.north && lon >= PIN_AREA.west && lon <= PIN_AREA.east;
 }
 
