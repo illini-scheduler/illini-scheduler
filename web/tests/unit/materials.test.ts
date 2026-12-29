@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { day1Mismatches, iclickerOption, materialsCost, materialsView } from "@/lib/materials";
+import { day1Confirmed, day1Mismatches, iclickerOption, materialsCost, materialsView } from "@/lib/materials";
 import type { Material, Section } from "@/lib/types";
 
 const sec = (crn: string, code: string) => ({ crn, code }) as Section;
@@ -25,11 +25,34 @@ describe("day1Mismatches", () => {
   });
 
   it("says nothing once the two agree, for another term, or for a course that isn't listed", () => {
-    expect(day1Mismatches("FIN 221", "2026-fa", [day1("$133.12", ["1", "2"])], fin)).toEqual([]);
+    expect(day1Mismatches("FIN 221", "2026-fa", [day1("$133.12", ["1", "2"]), day1("$171.78", ["3"])], fin)).toEqual([]);
     // the same items in another order are the same price
     expect(day1Mismatches("IS 581", "2027-sp", [day1("$22.06 and $13.72", ["1"])], [sec("1", "DCE")], ["1"])).toEqual([]);
     expect(day1Mismatches("FIN 221", "2027-sp", [day1("$45.88")], fin)).toEqual([]);
     expect(day1Mismatches("STAT 107", "2027-sp", [day1("$45.88")], fin)).toEqual([]);
+  });
+});
+
+describe("day1Confirmed", () => {
+  const day1 = (price: string, crns?: string[]) => item({ kind: "day1access", price, crns });
+  const fin = [sec("1", "AL1"), sec("2", "AL2"), sec("3", "AL3"), sec("4", "AD1")];
+
+  it("is true when the bookstore has the same price for every section the item covers", () => {
+    expect(day1Confirmed("FIN 221", "2027-sp", day1("$45.88", ["1", "2", "3"]), fin)).toBe(true);
+    // a list that names no section covers the course, and the same items in another order are the same price
+    expect(day1Confirmed("CMN 101", "2027-sp", day1("$68.25"), fin)).toBe(true);
+    expect(day1Confirmed("IS 581", "2027-sp", day1("$22.06 and $13.72", ["1"]), [sec("1", "DCE")])).toBe(true);
+  });
+
+  it("is false for another price, a section the bookstore doesn't name, or a course only one of them has", () => {
+    expect(day1Confirmed("FIN 221", "2026-fa", day1("$45.88", ["1"]), fin)).toBe(false);
+    expect(day1Confirmed("FIN 221", "2027-sp", day1("$45.88", ["1", "4"]), fin)).toBe(false);
+    expect(day1Confirmed("BUS 101", "2026-fa", day1("$43.07"), fin)).toBe(false);
+    expect(day1Confirmed("STAT 107", "2027-sp", day1("$45.88"), fin)).toBe(false);
+    // CHEM 232: the bookstore has $129.41 for AL1 and AL2 but $29.41 for CL1
+    const chem = [sec("1", "AL1"), sec("2", "CL1")];
+    expect(day1Confirmed("CHEM 232", "2027-sp", day1("$129.41", ["1", "2"]), chem)).toBe(false);
+    expect(day1Confirmed("CHEM 232", "2027-sp", day1("$129.41", ["1", "2"]), chem, ["1"])).toBe(true);
   });
 });
 
