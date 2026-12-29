@@ -180,8 +180,8 @@ export default function GettingThere({ schedule, termName }: { schedule: Schedul
 
   return (
     <div className="space-y-4" data-testid="getting-there">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <label className="flex flex-col gap-1" htmlFor={pickId}>
+      <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+        <label className="flex min-w-0 flex-col gap-1" htmlFor={pickId}>
           <span className="font-semibold text-heading">Where you live</span>
           <select
             id={pickId}
@@ -205,7 +205,7 @@ export default function GettingThere({ schedule, termName }: { schedule: Schedul
         </label>
         <button
           type="button"
-          className="inline-flex items-center gap-1 font-semibold text-action underline"
+          className="shrink-0 rounded border border-action bg-white px-3 py-1.5 font-semibold text-action hover:bg-action-tint"
           aria-expanded={pinning}
           onClick={() => setPinning((v) => !v)}
         >

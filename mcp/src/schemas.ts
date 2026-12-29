@@ -4,7 +4,6 @@ import { z } from "zod";
 import { GENED_HELP, PRESET_HELP, PRESET_IDS } from "./tools";
 
 const clock = z.string().describe("A time like '10am', '2:30pm' or '14:30'");
-const weight = z.number().int().min(0).max(3).optional();
 
 export const SEARCH_ARGS = {
   query: z.string().optional().describe("Course code, nickname or title words, e.g. 'CS 124', 'intro psychology'"),
@@ -57,33 +56,16 @@ export const BUILD_ARGS = {
   no_classes_before: clock.optional().describe("No class may start before this, e.g. '10am' (no 8am classes: '9am')"),
   done_by: clock.optional().describe("No class may end after this, e.g. '5pm'"),
   days_off: z.array(z.string()).max(7).optional().describe("Weekdays to keep free: 'M', 'T', 'W', 'R' (Thursday), 'F' or day names"),
-  lunch_break: z
-    .union([z.boolean(), z.object({ from: clock.optional(), to: clock.optional(), minutes: z.number().int().min(5).max(240).optional() })])
-    .optional()
-    .describe("A lunch break on every day with class. true: at least 45 minutes free between 11am and 2pm; or set the window and length"),
   blocked_times: z
     .array(z.object({ days: z.string().describe("e.g. 'TR' or 'MWF'"), from: clock, to: clock }))
     .max(30)
     .optional()
     .describe("Times with no class, like work or practice: [{days: 'TR', from: '5pm', to: '7pm'}]"),
   include_special_sections: z.boolean().optional().describe("Allow sections that look reserved for a program (odd codes, notes). Default false"),
-  no_rushed_walks: z.boolean().optional().describe("Skip schedules where the walk to the next class takes longer than the time between them. Default false"),
   what_matters: z
-    .object({
-      preset: z.enum(PRESET_IDS).optional().describe(`A starting point: ${PRESET_HELP}. The numbers below change it`),
-      gpa: weight.describe("Higher expected GPA, 0 (off) to 3 (high). Default 2"),
-      best_professor: weight.describe("Each lecture taught by the course's best-pick professor. Default 2"),
-      professor_ratings: weight.describe("Better Rate My Professors ratings. Default 1"),
-      more_days_off: weight.describe("More weekdays without class. Default 1"),
-      fewer_gaps: weight.describe("Fewer gaps between classes. Default 1"),
-      avoid_early: weight.describe("Avoid classes before too_early_before. Default 1"),
-      avoid_late: weight.describe("Avoid classes after too_late_after. Default 0"),
-      short_walks: weight.describe("Avoid rushed walks across campus between back-to-back classes. Default 1"),
-      too_early_before: clock.optional().describe("Default '10am'"),
-      too_late_after: clock.optional().describe("Default '5pm'"),
-    })
+    .strictObject({ preset: z.enum(PRESET_IDS).describe(PRESET_HELP) })
     .optional()
-    .describe("What matters to the student, used to rank the schedules that fit"),
+    .describe("What matters to the student, used to rank the schedules that fit. Default 'balanced'"),
   limit: z.number().int().min(1).max(10).optional().describe("How many top schedules to return. Default 3"),
 };
 

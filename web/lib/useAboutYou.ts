@@ -6,14 +6,22 @@ import { useEffect, useMemo, useState } from "react";
 import type { DegreeIndex } from "./degree";
 import { loadData } from "./load";
 import { onMineChange, readMine } from "./mycourses";
-import { NOBODY, readAboutYou, writeAboutYou, type AboutYou } from "./restrictions";
-
-type LevelStanding = Pick<AboutYou, "level" | "standing">;
+import { type AboutSaved, type AboutYou, aboutAnswered, NOBODY, NOT_SAID, readAboutYou, writeAboutYou } from "./restrictions";
 
 const loadIndex = () => loadData<DegreeIndex>("degrees/index.json").catch((): DegreeIndex => []);
 
-export function useAboutYou(): { me: AboutYou; about: LevelStanding; setAbout: (k: keyof LevelStanding, v: string) => void } {
-  const [about, setAboutState] = useState<LevelStanding>({ level: "", standing: "" });
+type AboutState = {
+  me: AboutYou;
+  about: AboutSaved;
+  setAbout: (k: "level" | "standing", v: string) => void;
+  setFlag: (k: "noMajor" | "noMinors", v: boolean) => void;
+  /** the ids picked in the degree checklist or the builder */
+  mine: { program: string; minors: string[] };
+  answered: boolean;
+};
+
+export function useAboutYou(): AboutState {
+  const [about, setAboutState] = useState<AboutSaved>(NOT_SAID);
   const [mine, setMine] = useState({ program: "", minors: "" });
   const [programs, setPrograms] = useState<DegreeIndex | null>(null);
   useEffect(() => {
@@ -39,13 +47,21 @@ export function useAboutYou(): { me: AboutYou; about: LevelStanding; setAbout: (
   const me = useMemo<AboutYou>(() => {
     const prog = programs?.find((p) => p.id === mine.program);
     const minors = (mine.minors ? mine.minors.split(",") : []).flatMap((id) => programs?.filter((p) => p.id === id).map((p) => ({ name: p.program })) ?? []);
-    return { ...NOBODY, ...about, program: prog ? { name: prog.program, college: prog.college } : null, minors };
+    return { ...NOBODY, level: about.level, standing: about.standing, program: prog ? { name: prog.program, college: prog.college } : null, minors };
   }, [about, mine, programs]);
-  const setAbout = (k: keyof LevelStanding, v: string) =>
+  const save = (change: Partial<AboutSaved>) =>
     setAboutState((a) => {
-      const next = { ...a, [k]: v } as LevelStanding;
+      const next = { ...a, ...change };
       writeAboutYou(next);
       return next;
     });
-  return { me, about, setAbout };
+  const ids = useMemo(() => ({ program: mine.program, minors: mine.minors ? mine.minors.split(",") : [] }), [mine]);
+  return {
+    me,
+    about,
+    setAbout: (k, v) => save({ [k]: v } as Partial<AboutSaved>),
+    setFlag: (k, v) => save({ [k]: v }),
+    mine: ids,
+    answered: aboutAnswered(about, ids),
+  };
 }

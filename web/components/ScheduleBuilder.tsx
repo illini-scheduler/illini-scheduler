@@ -1,4 +1,5 @@
 "use client";
+import { AboutPanel } from "./schedule/AboutPanel";
 import { Banners } from "./schedule/Banners";
 import { CoursesPanel } from "./schedule/CoursesPanel";
 import { MustHaves } from "./schedule/MustHaves";
@@ -14,8 +15,9 @@ export default function ScheduleBuilder({ meta }: { meta: MetaLite }) {
     <div className="space-y-6">
       <Banners b={b} />
       <div className="grid gap-8 lg:grid-cols-[23rem_minmax(0,1fr)]">
-        {/* ---------------- left: courses, must-haves, priorities ---------------- */}
+        {/* ---------------- left: about you, courses, must-haves, priorities ---------------- */}
         <div className="space-y-8">
+          <AboutPanel b={b} />
           <CoursesPanel b={b} />
           <MustHaves b={b} />
           <Priorities b={b} />

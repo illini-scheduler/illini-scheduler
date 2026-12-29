@@ -115,6 +115,19 @@ export type AboutYou = {
 };
 export const NOBODY: AboutYou = { level: "", standing: "", program: null, minors: [] };
 
+/** What About you saves itself: the major and minors are saved with the degree checklist, "none" is saved here (#610). */
+export type AboutSaved = Pick<AboutYou, "level" | "standing"> & { noMajor: boolean; noMinors: boolean };
+export const NOT_SAID: AboutSaved = { level: "", standing: "", noMajor: false, noMinors: false };
+
+/**
+ * Has the student said enough to check restrictions? Undergraduates give their standing, a major and minors, or say they
+ * have none. The catalog programs we have are undergraduate, so for anyone else the level is enough.
+ */
+export function aboutAnswered(a: AboutSaved, mine: { program: string; minors: string[] }): boolean {
+  if (a.level !== "undergrad") return a.level !== "";
+  return a.standing !== "" && (mine.program !== "" || a.noMajor) && (mine.minors.length > 0 || a.noMinors);
+}
+
 const STOP = new Set(["and", "of", "the", "in", "for", "a", "bs", "ba", "bslas", "balas", "bfa", "bmus", "bmed", "bsed", "minor", "major", "majors", "program", "students", "dept"]);
 const ALIAS: Record<string, string[]> = {
   cs: ["computer", "science"],
@@ -223,26 +236,26 @@ export function eligibility(text: string, me: AboutYou): Eligibility {
 }
 
 // --------------------------------------------------------------------------------------------------------------
-// Storage: level and standing (major and minor come from the degree checklist, lib/mycourses.ts)
+// Storage: level, standing, and "no major" or "no minors" (the ones picked are in lib/mycourses.ts)
 // --------------------------------------------------------------------------------------------------------------
 
 const KEY = "illini-scheduler:about-you:v1";
 /** The browser key About you is saved under (accounts sync it, lib/account.ts). */
 export const ABOUT_YOU_KEY = KEY;
 
-export function readAboutYou(): Pick<AboutYou, "level" | "standing"> {
-  if (typeof window === "undefined") return { level: "", standing: "" };
+export function readAboutYou(): AboutSaved {
+  if (typeof window === "undefined") return NOT_SAID;
   try {
-    const v = JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Partial<AboutYou>;
+    const v = JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Partial<AboutSaved>;
     const level = (["undergrad", "graduate", "professional"] as const).find((x) => x === v.level) ?? "";
     const standing = (["freshman", "sophomore", "junior", "senior", "graduate"] as const).find((x) => x === v.standing) ?? "";
-    return { level, standing };
+    return { level, standing, noMajor: v.noMajor === true, noMinors: v.noMinors === true };
   } catch {
-    return { level: "", standing: "" };
+    return NOT_SAID;
   }
 }
 
-export function writeAboutYou(v: Pick<AboutYou, "level" | "standing">): void {
+export function writeAboutYou(v: AboutSaved): void {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(v));
   } catch {

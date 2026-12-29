@@ -5,9 +5,7 @@ import {
   brokenRule,
   buildBundles,
   bundleProf,
-  hasLunch,
   instructorStats,
-  lunchOf,
   meetingsConflict,
   scheduleStats,
   scoreSchedule,
@@ -62,7 +60,7 @@ const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0
 /**
  * Backups for every section of `schedule`. A backup replaces that section (and, when the course's link groups require
  * it, its linked sections) with a bundle of the same course that keeps every must-have, doesn't clash with the other
- * courses and keeps a lunch break if one is required. Backups that change fewer of the course's
+ * courses. Backups that change fewer of the course's
  * sections come first (a full lab is replaced by another lab of the same lecture), then by the schedule's score.
  * Locks don't stop backups: a locked section can fill too.
  */
@@ -77,7 +75,6 @@ export function backupsFor(schedule: Schedule, inputs: CourseInput[], term: stri
     const block = input?.course.terms[term];
     if (!input || !block) return;
     const others = schedule.bundles.filter((_, k) => k !== bi);
-    const otherMtgs = timed(others.flatMap((b) => b.meetings));
     const curProfs = profs(cur.sections);
     const curSig = sig(cur.meetings);
     // every bundle of the course, and why each one can't be used (if it can't)
@@ -91,7 +88,6 @@ export function backupsFor(schedule: Schedule, inputs: CourseInput[], term: stri
         else {
           const clash = others.find((o) => timed(o.meetings).some((x) => timed(b.meetings).some((y) => meetingsConflict(x, y))));
           if (clash) why = `clash:${clash.course}`;
-          else if (prefs.lunch && !hasLunch([...otherMtgs, ...timed(b.meetings)], lunchOf(prefs))) why = "lunch";
         }
       }
       return { b, why };
@@ -125,7 +121,5 @@ function noneReason(course: string, section: Section, whys: string[]): string {
   if (rules.length) parts.push(`${rules.length} break${rules.length === 1 ? "s" : ""} a must-have (${rules[0].slice(5)})`);
   const restricted = whys.filter((w) => w === "restricted").length;
   if (restricted) parts.push(`${restricted} ${restricted === 1 ? "is" : "are"} restricted to students you aren't`);
-  const lunch = whys.filter((w) => w === "lunch").length;
-  if (lunch) parts.push(`${lunch} leave${lunch === 1 ? "s" : ""} no lunch break`);
   return `No backup for ${course} ${section.code}: of the other options, ${list(parts)}.`;
 }

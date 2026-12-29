@@ -110,10 +110,9 @@ describe("fits the schedule builder's times (#30)", () => {
     expect(timesFit(row({ opts: [[600, 650, 10, 2]] }), rules({ earliest: 540 }))).toBe("special");
     expect(timesFit(row({ nSec: 0, opts: [] }), rules({ earliest: 540 }))).toBeNull();
   });
-  it("the filter needs time rules; lunch alone isn't times", () => {
+  it("the filter needs time rules", () => {
     const f = { ...DEFAULT_FILTERS, fits: true };
     expect(hasTimeRules(null)).toBe(false);
-    expect(hasTimeRules(rules({ lunch: true }))).toBe(false);
     expect(matches(row({}), f, null)).toBe(true);
     expect(matches(row({}), f, rules({ earliest: 630 }))).toBe(false);
     expect(matches(row({}), { ...f, fits: false }, rules({ earliest: 630 }))).toBe(true);

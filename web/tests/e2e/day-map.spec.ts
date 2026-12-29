@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // Map 3 (#95). Building locations and the map style are served by the test: each building RHET 105 or STAT 107 meets
 // in gets its own spot along a line, and the "map" is a plain background, so nothing goes to OpenFreeMap.

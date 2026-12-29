@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 test("two courses that always overlap are named", async ({ page }) => {
   await page.goto("./schedule/?c=GER261,STAT200&t=2027-sp");

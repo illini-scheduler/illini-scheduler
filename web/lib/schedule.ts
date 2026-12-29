@@ -48,42 +48,24 @@ export type Prefs = {
   latest: number | null; // hard: no meeting may end after this (minutes)
   daysOff: number; // hard: weekdays to keep free (bit mask, M=1 ... F=16)
   blocked: { d: number; s: number; e: number }[]; // hard: work, practice
-  lunch: boolean; // hard: a break of lunchMin minutes between lunchFrom and lunchTo on every day with class
-  lunchFrom: number; // the lunch window (minutes), 11am-2pm unless the student changes it (#56)
-  lunchTo: number;
-  lunchMin: number; // the shortest free stretch that counts as lunch
   includeSpecial: boolean; // allow sections flagged as restricted / special-program
   eligibleOnly: boolean; // hard: skip sections whose restriction clearly excludes the student (About you, #81; locked ones are kept)
-  noRushedWalks: boolean; // hard: no class may start before you can walk there from the one before it (#94)
-  softEarly: number; // "too early": a class starting before this counts against `early` (minutes)
-  softLate: number; // "too late": a class ending after this counts against `late` (minutes)
   weights: { gpa: number; rmp: number; early: number; late: number; daysOff: number; compact: number; walking: number; open: number; prof: number };
 };
 
-/** The default lunch window and the shortest break that counts as lunch. */
-export const LUNCH = { from: 660, to: 840, min: 45 };
+/** "Avoid early classes" counts a day that starts before 10am, "avoid late" one that ends after 5pm (minutes). */
+const TOO_EARLY = 600;
+const TOO_LATE = 1020;
 
 export const DEFAULT_PREFS: Prefs = {
   earliest: null,
   latest: null,
   daysOff: 0,
   blocked: [],
-  lunch: false,
-  lunchFrom: LUNCH.from,
-  lunchTo: LUNCH.to,
-  lunchMin: LUNCH.min,
   includeSpecial: false,
   eligibleOnly: true,
-  noRushedWalks: false,
-  softEarly: 600,
-  softLate: 1020,
   weights: { gpa: 2, rmp: 1, early: 1, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 2 },
 };
-
-export type LunchWindow = { from: number; to: number; min: number };
-
-/** The student's lunch window. */
-export const lunchOf = (p: Pick<Prefs, "lunchFrom" | "lunchTo" | "lunchMin">): LunchWindow => ({ from: p.lunchFrom, to: p.lunchTo, min: p.lunchMin });
 
 export type Schedule = { bundles: Bundle[]; score: number; stats: ScheduleStats };
 
@@ -249,8 +231,7 @@ function bundleValue(b: Bundle, prefs: Prefs): number {
   );
 }
 
-/** The first must-have these meetings break, in words ("it starts at 8:00am, before 9:00am"), or null. A course's own
- * meetings that leave no lunch break can't get one back from other courses, so the lunch break is checked here too. */
+/** The first must-have these meetings break, in words ("it starts at 8:00am, before 9:00am"), or null. */
 export function brokenRule(meetings: Pick<Mtg, "d" | "s" | "e" | "part">[], prefs: Prefs): string | null {
   for (const m of meetings) {
     if (m.s === null || m.e === null) continue;
@@ -260,11 +241,10 @@ export function brokenRule(meetings: Pick<Mtg, "d" | "s" | "e" | "part">[], pref
     for (const bl of prefs.blocked)
       if (meetingsConflict(m, { d: bl.d, s: bl.s, e: bl.e, part: "1" })) return `it overlaps your blocked time ${dayLetters(bl.d)} ${hhmm(bl.s)}–${hhmm(bl.e)}`;
   }
-  if (prefs.lunch && !hasLunch(meetings, lunchOf(prefs))) return `it leaves no ${prefs.lunchMin}-minute lunch break between ${hhmm(prefs.lunchFrom)} and ${hhmm(prefs.lunchTo)}`;
   return null;
 }
 
-const hardOk = (meetings: Mtg[], prefs: Prefs) => brokenRule(meetings, prefs) === null && !(prefs.noRushedWalks && rushedPairs(meetings, meetings) > 0);
+const hardOk = (meetings: Mtg[], prefs: Prefs) => brokenRule(meetings, prefs) === null;
 
 /** Rushed walks between two sets of meetings, either way round (#94); the same set twice counts each pair once. */
 function rushedPairs(a: Mtg[], b: Mtg[]): number {
@@ -347,8 +327,8 @@ export function scoreSchedule(st: ScheduleStats, bundles: Bundle[], prefs: Prefs
   let earlyDays = 0;
   let lateDays = 0;
   for (const [bit] of DAY_NAMES) {
-    if (timed.some((m) => m.d & bit && m.s! < prefs.softEarly)) earlyDays++;
-    if (timed.some((m) => m.d & bit && m.e! > prefs.softLate)) lateDays++;
+    if (timed.some((m) => m.d & bit && m.s! < TOO_EARLY)) earlyDays++;
+    if (timed.some((m) => m.d & bit && m.e! > TOO_LATE)) lateDays++;
   }
   const daysOff = st.daysOff.length / 5;
   const compact = 1 - Math.min(st.gapMinutes / 900, 1);
@@ -358,22 +338,6 @@ export function scoreSchedule(st: ScheduleStats, bundles: Bundle[], prefs: Prefs
   return (
     w.gpa * gpa + w.rmp * rmp + w.early * (1 - earlyDays / 5) + w.late * (1 - lateDays / 5) + w.daysOff * daysOff + w.compact * compact + w.walking * walking + w.prof * prof
   );
-}
-
-/** True when every day with a timed class keeps a free stretch of `win.min` minutes inside the lunch window. */
-export function hasLunch(meetings: Pick<Mtg, "d" | "s" | "e">[], win: LunchWindow = LUNCH): boolean {
-  for (const [bit] of DAY_NAMES) {
-    if (!meetings.some((m) => m.s !== null && m.d & bit)) continue;
-    const day = meetings.filter((m) => m.s !== null && m.e !== null && m.d & bit && m.s < win.to && m.e > win.from).sort((a, b) => a.s! - b.s!);
-    let free = win.from;
-    let ok = false;
-    for (const m of day) {
-      if (m.s! - free >= win.min) ok = true;
-      free = Math.max(free, m.e!);
-    }
-    if (!ok && win.to - free < win.min) return false;
-  }
-  return true;
 }
 
 const popcount5 = (x: number) => [1, 2, 4, 8, 16].filter((b) => x & b).length;
@@ -391,7 +355,6 @@ type Node = { b: Bundle; timed: Mtg[]; days: number; early: number; late: number
 export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limit = 50, budgetMs = 1500, firstOnly = false): GenerateResult {
   const t0 = Date.now();
   const w = prefs.weights;
-  const lunch = lunchOf(prefs);
   const prepared = inputs.map((inp) => ({ inp, bundles: prepareBundles(inp, term, prefs) }));
   const emptyCourses = prepared.filter((p) => !p.bundles.length).map((p) => p.inp.key);
   const active = prepared.filter((p) => p.bundles.length).sort((a, b) => a.bundles.length - b.bundles.length);
@@ -403,8 +366,8 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
         let days = 0, early = 0, late = 0;
         for (const m of timed) {
           days |= m.d;
-          if (m.s! < prefs.softEarly) early |= m.d;
-          if (m.e! > prefs.softLate) late |= m.d;
+          if (m.s! < TOO_EARLY) early |= m.d;
+          if (m.e! > TOO_LATE) late |= m.d;
         }
         return { b, timed, days, early, late };
       })
@@ -434,7 +397,6 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
               }
             }
           if (v === 0) v = Math.min(100, rushedPairs(na.timed, nb.timed));
-          if (v > 0 && prefs.noRushedWalks) v = -1;
           arr[a * levels[j].length + b] = v;
         }),
       );
@@ -482,7 +444,6 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
       return;
     }
     if (i === levels.length) {
-      if (prefs.lunch && !hasLunch(chosen.flatMap((c) => c.timed), lunch)) return;
       total++;
       // cheap exact score; build the full stats object only for schedules that make the top list
       const gpa = gW ? Math.max(0, Math.min(1, (gS / gW - 2) / 2)) : 0.5;
@@ -569,9 +530,9 @@ export function explainEmpty(input: CourseInput, term: string, prefs: Prefs): st
     const why = brokenRule(sectionMeetings(s, input.key), prefs);
     if (why) return `your locked ${s.code} ${s.type} (${sectionTimes(s)}) breaks a must-have: ${why}`;
   }
-  if (locked.length) return `every combination with your locked ${lockedCodes(input, block.sections)} breaks one of your must-haves (start or end time, days off, a blocked time or the lunch break)`;
-  if (input.at?.length) return `every section at your ${atLabel(input.at)} lock breaks one of your must-haves (start or end time, days off, a blocked time or the lunch break)`;
-  return "every section breaks one of your must-haves (start or end time, days off, a blocked time or the lunch break)";
+  if (locked.length) return `every combination with your locked ${lockedCodes(input, block.sections)} breaks one of your must-haves (start or end time, days off or a blocked time)`;
+  if (input.at?.length) return `every section at your ${atLabel(input.at)} lock breaks one of your must-haves (start or end time, days off or a blocked time)`;
+  return "every section breaks one of your must-haves (start or end time, days off or a blocked time)";
 }
 
 /** "MWF 11:00am–11:50am" for a section's timed meetings, "no set time" when it has none. */

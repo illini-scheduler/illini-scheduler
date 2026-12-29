@@ -394,11 +394,10 @@ test("level and class standing set in step 1 are the schedule builder's About yo
   await about.getByLabel("Student level").selectOption("undergrad");
   await about.getByLabel("Class standing").selectOption("junior");
   await page.goto("./schedule/?c=CS124&t=2027-sp");
-  await page.getByTestId("more-options-toggle").click(); // About you is under More options (#238)
   const builder = page.getByTestId("about-you");
   await expect(builder.getByLabel("Student level")).toHaveValue("undergrad");
   await expect(builder.getByLabel("Class standing")).toHaveValue("junior");
-  await expect(builder.getByTestId("about-major")).toContainText("Finance, BS");
+  await expect(builder.getByLabel("Major", { exact: true })).toHaveValue(/Finance, BS/);
 });
 
 test("a second major gets its own checklist from the same course list, in the link, and can be removed (#400)", async ({ page }) => {

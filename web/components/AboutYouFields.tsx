@@ -19,7 +19,7 @@ export default function AboutYouFields({
   // a level left unset with "graduate" standing (saved before the level field existed) reads as graduate, as in restrictions.ts
   const undergrad = about.level === "undergrad" || (about.level === "" && about.standing !== "graduate");
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-2 items-end gap-3">
       <label className="block">
         <span className="text-sm font-semibold text-heading">You are</span>
         <select

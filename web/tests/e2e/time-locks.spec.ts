@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { answered } from "./about-you";
+
+test.beforeEach(({ page }) => answered(page)); // Generate asks About you first (#610)
 
 // Time locks (#139): keep a course at a time, in whichever section meets then.
 test("set a time lock: every schedule has the course at that time, and the share link carries it", async ({ page }) => {
