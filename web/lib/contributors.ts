@@ -7,8 +7,8 @@ export type Contributor = { login: string; name: string };
 
 export const CONTRIBUTORS: Contributor[] = [
   { login: "ishaanmanoor", name: "Ishaan M." },
-  { login: "claude", name: "Claude" },
   { login: "ishaanman7898", name: "Ishaan M." },
+  { login: "claude", name: "Claude" },
   { login: "kamransingri", name: "Kamran Singri" },
   { login: "NityaGehlot", name: "Nitya Gehlot" },
   { login: "MeridianAlgo-Developer", name: "MeridianAlgo" },
