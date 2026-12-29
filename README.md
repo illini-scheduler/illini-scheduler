@@ -168,6 +168,7 @@ RMP, OSM, MTD  ──┘   (checks pass first)          (the JSON)       (this r
 | `web/` | The site: `app/` pages, `components/`, `lib/` logic, `tests/unit/` Vitest and `tests/e2e/` Playwright |
 | `mcp/` | The MCP server ([mcp/README.md](mcp/README.md)) |
 | `api/`, `supabase/` | The HTTP API as a Supabase Edge Function, and the review database ([docs/BACKEND.md](docs/BACKEND.md)) |
+| [illini-scheduler/archive](https://github.com/illini-scheduler/archive) | Not here: every term since Summer 2026 as CSV files, with classes, professors and GPAs, updated monthly |
 | `tools/` | Release, quick-test, ruleset checks and `site-data.sh` (the only Python in this repository) |
 | `docs/` | Reference docs ([docs/README.md](docs/README.md)) and the logo files (`docs/brand/`) |
 
@@ -232,6 +233,7 @@ This repository's workflows:
 | `ci.yml` | Every push and pull request | Lint and unit tests (`test`); version files, changelog and branch name (`versions`); on pull requests that touch a page, Playwright against this branch's build with the `site-data` export (`e2e`) |
 | `api.yml` | Pull requests and pushes to `main` that touch `api/`, `supabase/`, `mcp/src/` or `web/lib/`, manual | Tests and bundles the HTTP API; on `main`, deploys it to Supabase once the repository has the Supabase settings ([docs/BACKEND.md](docs/BACKEND.md)) |
 | `database.yml` | Pull requests and pushes to `main` that touch `supabase/migrations/`, `supabase/tests/` or `supabase/config.toml`, manual | Applies every migration to a fresh database and runs the pgTAP tests; on `main`, pushes the migrations to Supabase once the project is set up ([docs/BACKEND.md](docs/BACKEND.md#the-database)) |
+| `backup.yml` | 10:47 UTC, manual | Copies the reviews and saved plans, proves the copy restores, encrypts it and keeps the last 14 days in the private repository illini-scheduler/backups; opens an issue when it fails ([docs/BACKEND.md](docs/BACKEND.md#backups)) |
 | `review-checks.yml` | 02:23 and 14:23 UTC, manual | Calls the Supabase database once so the free project doesn't pause after a week without requests ([docs/BACKEND.md](docs/BACKEND.md#pausing)); counts reported reviews nobody has checked and keeps one issue, "Reviews waiting for a check: N", open while any wait; it holds only the number ([docs/BACKEND.md](docs/BACKEND.md#moderating-reviews)) |
 | `contributors.yml` | Mondays 13:17 UTC, manual | `tools/contributors.py` adds new contributors of both repositories, with their avatars, to the footer's list; when it changed, pushes `chore/contributors-refresh` and keeps one issue, "New contributors for the footer", with the link to open its pull request |
 | `status.yml` | Every 30 minutes, manual | `tools/status.py check` looks at the live site, its data, the API and the last deploy, and opens or resolves incidents in `status/status.json`, committed to `main` with the `status` environment's deploy key; a new incident fails the run once so maintainers get an email. A manual run posts an incident, update, report or banner ([docs/STATUS.md](docs/STATUS.md)) |

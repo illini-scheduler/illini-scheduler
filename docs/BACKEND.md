@@ -143,8 +143,10 @@ environment) and the value pasted at the prompt, never in an issue or a chat.
 
 | Secret | Where | What it is | Read by |
 | --- | --- | --- | --- |
-| `SUPABASE_ACCESS_TOKEN` | Actions secret | A personal access token of the project account | `api.yml`'s `deploy` job, `database.yml` |
-| `SUPABASE_DB_PASSWORD` | Actions secret | The database password of `gdohyixadwipbmeennlt` | `database.yml` |
+| `SUPABASE_ACCESS_TOKEN` | Actions secret | A personal access token of the project account | `api.yml`'s `deploy` job, `database.yml`, `backup.yml` |
+| `SUPABASE_DB_PASSWORD` | Actions secret | The database password of `gdohyixadwipbmeennlt` | `database.yml`, `backup.yml` |
+| `BACKUP_DEPLOY_KEY` | `backup` environment, `main` only | The write deploy key titled `backup.yml` of illini-scheduler/backups, and of nothing else (D182) | `backup.yml`'s `backup` job |
+| Backup private key | Not on GitHub: kept by maintainers, see [Backups](#backups) | Opens the backups. `.github/backup-cert.pem` is its public half, which can only lock them | People, to restore |
 | `STATUS_DEPLOY_KEY` | `status` environment, `main` only | The write deploy key titled `status.yml` (D140) | `status.yml`'s `publish` job |
 | `RELEASE_DEPLOY_KEY` | `release` environment, `main` only | The write deploy key titled `release.yml` (D145) | `release.yml`'s `tag` job |
 | `SITE_DATA_DEPLOY_KEY` | illini-scheduler/data, `site-data` environment, `main` only | That repository's write deploy key titled `nightly.yml` (D147) | Its `nightly.yml`'s `publish` job |
@@ -549,6 +551,40 @@ doesn't answer (GitHub emails a failed scheduled run to whoever last changed the
 If it's paused anyway, the API and the database stop answering until someone in its Supabase organization opens the
 dashboard, picks the project and clicks **Resume project**. Supabase emails the owner a week before it pauses a project,
 and a paused project can be resumed for a year with its data.
+
+## Backups
+
+Supabase's free plan keeps none, so `.github/workflows/backup.yml` makes one every day at 10:47 UTC (#601, D182). It
+copies `private.reviews`, `review_reports`, `review_deletions`, `review_decisions` and `saved_data`, restores the copy
+into an empty database to prove it works, encrypts it, and pushes it to the private repository
+illini-scheduler/backups as `YYYY-MM-DD.sql.gz.cms`. That repository holds one commit with the last 14 days, replaced
+each time. GitHub can keep a replaced commit on its servers for a while longer, still encrypted. A failed run opens an
+issue, "The database backup failed".
+
+**Who can open them.** Whoever has the private key, which is not on GitHub or Supabase. Two maintainers should each keep
+it in a password manager: without it the backups can't be read. The repository alone is not enough, and the copies hold
+keyed hashes, never an address. If the key may have leaked, make a new pair with the command below and replace
+`.github/backup-cert.pem` in a pull request; older copies still open with the old key.
+
+```sh
+openssl req -x509 -newkey rsa:4096 -nodes -days 36500 -subj "/CN=illini-scheduler backups" \
+  -keyout backup-key.pem -out .github/backup-cert.pem
+```
+
+**Restoring one**, into a project that has every migration and none of these rows:
+
+```sh
+openssl cms -decrypt -binary -inform DER -in 2026-12-30.sql.gz.cms -inkey backup-key.pem | gunzip > private.sql
+psql "<connection string>" -v ON_ERROR_STOP=1 --single-transaction -f private.sql
+rm private.sql
+```
+
+A review or plan a student deleted after that copy was made comes back, so ask students in the incident to check Your
+data.
+
+**What a backup can't bring back.** `REVIEWER_HASH_KEY` isn't in it, and nobody can read it back from Supabase. If the
+project itself is lost, restored reviews still show, but students can't see or delete them on Your data and their saved
+plans don't come back to their accounts, as after a rotation ([Deploying](#deploying)).
 
 ## Adding to it
 
