@@ -23,8 +23,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/illini-scheduler/illini-scheduler/releases/download/v0.32.0/illini-scheduler-demo.mp4"><img src="docs/demo-poster.webp" alt="Download the 50-second demo: course search, gen-ed finder, degree checklist and schedule builder" width="800"></a><br>
-  <sub>Download the demo (50 seconds, no sound, 9 MB): course search, gen-eds, the degree checklist and the schedule builder.</sub>
+  <a href="https://illini-scheduler.github.io/illini-scheduler/"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/intro-still.webp">
+    <img src="docs/intro.webp" alt="Illini Scheduler in 25 seconds: find a course, compare its professors, open one to see sections, grades and ratings, build a week with no conflicts, and see what your degree still needs" width="800">
+  </picture></a>
 </p>
 
 > **Disclaimer.** Illini Scheduler is not affiliated with the University of Illinois. Its data comes from public
