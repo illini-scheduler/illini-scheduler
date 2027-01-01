@@ -41,7 +41,7 @@ jobs:
       # The deploy job gets this bundle and runs no npm install, so no dependency's install script runs beside the
       # account token (#476, D151.5)
       - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: api-bundle
           path: supabase/functions/api/bundle.js
@@ -59,7 +59,7 @@ jobs:
       REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: api-bundle, path: supabase/functions/api }
       - uses: actions/setup-node@v7
         with: { node-version: "22" }

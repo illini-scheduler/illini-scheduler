@@ -64,7 +64,7 @@ jobs:
       - name: Pack the site for the browser tests
         if: ${{ !inputs.skip_checks }}
         run: tar -czf site.tgz -C web out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !inputs.skip_checks }}
         with: { name: site, path: site.tgz, retention-days: 1 }
       - uses: actions/upload-pages-artifact@v5
@@ -94,7 +94,7 @@ jobs:
       - run: cd mcp && npm ci --prefer-offline
       - name: The data, from illini-scheduler/data's site-data branch
         run: tools/site-data.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: site }
       - run: tar -xzf site.tgz -C web
       - name: Playwright's version
