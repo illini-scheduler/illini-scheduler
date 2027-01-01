@@ -74,7 +74,7 @@ jobs:
           npm pkg set name=@illini-scheduler/illini-scheduler-mcp
           npm pack --silent --pack-destination "$RUNNER_TEMP/out"
           ls "$RUNNER_TEMP/out"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mcp-package
           path: ${{ runner.temp }}/out/*.tgz
@@ -91,7 +91,7 @@ jobs:
     env:
       V: ${{ needs.pack.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: mcp-package, path: out }
       - uses: actions/setup-node@v7
         with: { node-version: "22" }
@@ -131,7 +131,7 @@ jobs:
     env:
       V: ${{ needs.pack.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: mcp-package, path: out }
       # Node 24's own npm is 11, which trusted publishing needs (11.5.1 or later), so nothing is installed
       - uses: actions/setup-node@v7

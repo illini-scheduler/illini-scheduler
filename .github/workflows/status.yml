@@ -104,7 +104,7 @@ jobs:
           git diff -- status/status.json > out/status.diff
           echo "changed=true" >> "$GITHUB_OUTPUT"
       - if: steps.diff.outputs.changed == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: status
           path: out/
@@ -128,7 +128,7 @@ jobs:
     env:
       HAS_KEY: ${{ secrets.STATUS_DEPLOY_KEY != '' }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: status
           path: ${{ runner.temp }}/status
