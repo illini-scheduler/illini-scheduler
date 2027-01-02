@@ -12,7 +12,7 @@ test("the footer links to the AI app page, which sets up the MCP server by addre
   const code = page.locator("pre");
   await expect(code.first()).toHaveText(/^https:\/\/\S+\/functions\/v1\/api\/mcp$/);
   for (const app of ["Claude", "ChatGPT", "Gemini", "Perplexity", "Grok", "Mistral Vibe (Le Chat)", "VS Code"])
-    await expect(page.getByTestId("ai-by-url").getByRole("link", { name: app, exact: true })).toHaveAttribute("href", /^https:/);
+    await expect(page.getByTestId("ai-by-url").getByRole("link", { name: app, exact: true })).toHaveAttribute("href", /\/blob\/main\/docs\/AI-APPS\.md#[a-z-]+$/);
   await expect(code.filter({ hasText: "claude mcp" })).toHaveText(`claude mcp add illini-scheduler -- npx -y ${PKG}`);
   await expect(code.filter({ hasText: "codex mcp" })).toHaveText(`codex mcp add illini-scheduler -- npx -y ${PKG}`);
   await expect(code.filter({ hasText: "gemini mcp" })).toHaveText(`gemini mcp add --scope user illini-scheduler npx -- -y ${PKG}`);
