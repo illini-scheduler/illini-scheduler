@@ -788,7 +788,7 @@ student asked about: the site doesn't track seats, and Course Explorer's owners 
 | `term`, `course` | string | `2027-sp`, `CS 124` |
 | `read_at` | string | When Course Explorer was read (ISO 8601, UTC). The same course is answered from one read for 2 minutes |
 | `course_explorer` | string | The course's Course Explorer page |
-| `sections[]` | object | `crn`, `code` (the section code from the data, or null when the data doesn't have the CRN) and `availability`, as Course Explorer prints it: `Open`, `Closed`, `Open (Restricted)`, `CrossListOpen`... |
+| `sections[]` | object | `crn`, `code` and `type` (the section code and type, such as `Lecture`, from the data, or null when the data doesn't have the CRN) and `availability`, as Course Explorer prints it: `Open`, `Closed`, `Open (Restricted)`, `CrossListOpen`... |
 | `note` | string | That it was read when asked, and that seat counts are only in Self-Service |
 
 404 when the data has no sections of the course in that term (Course Explorer isn't asked). 503 with `Retry-After: 60`

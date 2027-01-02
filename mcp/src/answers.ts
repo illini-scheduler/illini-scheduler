@@ -132,13 +132,17 @@ export function seats(a: Asker, args: { course: string; term?: string }): Promis
       return fail(404, `${course.subject} ${course.number} has no sections in ${term} in the data, so there's nothing to check. Give a term it's offered in (get_course lists them).`);
     const r = await a.seats(term, course.subject, course.number);
     if (!r.ok) return fail(r.reason === "busy" ? 503 : 404, r.reason === "busy" ? `${BUSY_MESSAGE} Or see it in Course Explorer: ${r.url}` : r.message);
-    const codes = new Map(block.sections.map((s) => [s.crn, s.code]));
+    const known = new Map(block.sections.map((s) => [s.crn, s]));
     const value: SeatAnswer = {
       term,
       course: `${course.subject} ${course.number}`,
       read_at: r.read_at,
       course_explorer: r.url,
-      sections: r.sections.map((s) => ({ crn: s.crn, code: codes.get(s.crn) ?? null, availability: s.availability })),
+      // the type, as get_course gives it, so an app doesn't call an open lab an open lecture
+      sections: r.sections.map(({ crn, availability }) => {
+        const s = known.get(crn);
+        return { crn, code: s?.code ?? null, type: s ? s.type_name || s.type : null, availability };
+      }),
       note: "Read from Course Explorer when asked; the same course is answered from this read for 2 minutes. Exact seats and waitlists are only in Self-Service.",
     };
     return ok(value);

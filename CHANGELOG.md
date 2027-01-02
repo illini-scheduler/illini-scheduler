@@ -37,6 +37,7 @@ history).
 
 ### Fixed
 
+- AI apps: checking a course's seats now says which sections are lectures, labs or discussions, so your app won't call an open lab an open lecture.
 - Degree checklist: where a program's catalog page names the courses that fulfill a gen-ed, those courses count for both instead of showing "rules unclear".
 - Add what you've taken: the four tabs fit on one row again. Paste your transcript is now called Transcript.
 

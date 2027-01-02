@@ -78,7 +78,7 @@ export function openApi(version: string, origin: string) {
           operationId: "checkSeats",
           summary: "One course's seats, read from its Course Explorer page now; the same course is answered from a 2-minute cache",
           description:
-            "Only for a course a student asked about: Illini Scheduler doesn't track seats, and Course Explorer's owners asked apps not to check many courses (#408). Each section's CRN, code and availability as Course Explorer prints it. 503 with Retry-After when Course Explorer is busy.",
+            "Only for a course a student asked about: Illini Scheduler doesn't track seats, and Course Explorer's owners asked apps not to check many courses (#408). Each section's CRN, code, type and availability as Course Explorer prints it. 503 with Retry-After when Course Explorer is busy.",
           parameters: [
             { name: "term", in: "path", required: true, schema: { type: "string" }, example: "2027-sp" },
             { name: "subject", in: "path", required: true, schema: { type: "string" }, example: "MATH" },
