@@ -6,7 +6,7 @@ works with Claude, ChatGPT, Gemini, Perplexity, Grok, Codex, Cursor, VS Code and
 
 - "Find me a 3-credit Humanities gen-ed that's also Non-Western, with a high GPA, offered next term."
 - "Which CS 124 lectures are open for Spring 2027, and who teaches them?"
-- "Compare the professors for STAT 100 by GPA and Rate My Professors."
+- "Compare the professors for STAT 100 by GPA and teaching awards."
 - "Build me a Spring 2027 schedule with CS 124, MATH 231 and RHET 105: nothing before 10am, Fridays off, and noon to 1pm free."
 
 It's read-only. It reads the site's public JSON ([docs/API.md](../docs/API.md)) from GitHub Pages, the same files the
@@ -19,7 +19,7 @@ out of date, so check sections, seats and restrictions in Course Explorer and Se
 | --- | --- |
 | `term_info` | The current and next term, first and last day of classes, breaks, and when the data was built |
 | `search_courses` | Courses by code, nickname or title words, subject, gen-ed, credit hours, average GPA and term; professors by name |
-| `get_course` | One course: description, prerequisites, gen-eds, GPA, when it's offered, and every section of a term (CRN, times, room, instructors, restrictions, finals; seats aren't tracked) with each professor's GPA and Rate My Professors ratings |
+| `get_course` | One course: description, prerequisites, gen-eds, GPA, when it's offered, and every section of a term (CRN, times, room, instructors, restrictions, finals; seats aren't tracked) with each professor's GPA and teaching awards |
 | `find_geneds` | The site's gen-ed finder: courses that count for the gen-eds you name, ranked by the site's best-pick score |
 | `build_schedules` | The site's schedule builder: the top conflict-free schedules for a list of courses, with locked CRNs, must-haves (earliest start, latest end, days off, blocked times) and one of the site's five presets for what matters to you. Each schedule has its CRNs, sections, warnings and a link that opens it in the builder; when nothing fits, it says why |
 | `check_seats` | One course's seats now: reads its Course Explorer page and returns each section's CRN, code, type and availability (Open, Closed, Open (Restricted)...), with when it was read. Only when you ask about a course; the same course is answered from a 2-minute cache, and a busy Course Explorer says to try again in a minute (#410) |

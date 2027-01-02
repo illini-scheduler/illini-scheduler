@@ -27,11 +27,14 @@ history).
 - Privacy and Terms of use: a short version, a list of what's on the page and numbered sections. New: a table of what's kept, where and for how long, the services the site uses, fair use, prices, and who owns what.
 - Degree checklist: the source in a requirement's (i) is a link to its official page.
 - Course pages: the (i) buttons at the top are gone. Tap the underlined line under a number to see where it comes from.
+- Course pages: open a professor to read the student reviews that name them. Quality and Difficulty in the professor list and Compare now come from this site's reviews, with a dash until someone writes one.
+- Each professor has a link to look them up on Rate My Professors.
 - Degree checklist and four-year plan: AP, IB, ACT and SAT credit is one short list, the fine print is under About this
   credit, and Copy share link is at the top of My courses.
 
 ### Removed
 
+- Rate My Professors ratings, reviews and tags, everywhere on the site, in the API and in AI apps. We asked to show them and Rate My Professors said no. The gen-ed finder's rating column, filter and sort are gone too. Best pick scores don't change, since they never used them; the schedule builder no longer ranks by them.
 - Schedule builder: the lunch break and No rushed walks rules, the Customize sliders, Compare the top schedules and Ask your AI. Old links still open. To keep lunch free, block the time under More options. Rushed walks are still listed on each schedule.
 - Getting there: live bus times (Buses right now). Leave-by times, the best bus line, routes and maps stay, from MTD's published timetable.
 

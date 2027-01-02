@@ -34,7 +34,7 @@ follow the same shapes by hand.
   "Summer 2: summer filter in course search and the gen-ed finder".
 - **Parent:** the outcome in plain words: "Summer courses everywhere, not a separate tab", "Four-year plan: drag
   courses into terms".
-- **Bug:** where and what's wrong: "RMP: "Anderson, J" (MATH 221) matched to the wrong professor's profile".
+- **Bug:** where and what's wrong: "Course page: "Anderson, J" (MATH 221) shows another professor's grades".
 - **Data:** the source and what to do with it: "SAT/ACT 1: copy CITL's ACT and SAT rows into data/test-credit",
   "Data check: November 2026".
 
