@@ -21,3 +21,10 @@ test("every app the AI page links to has its steps in docs/AI-APPS.md", () => {
   expect(anchors).toHaveLength(7);
   for (const a of anchors) expect(headings).toContain(a);
 });
+
+test("the icon students download fits ChatGPT's limits: a PNG of at least 256 by 256, up to 10 KB", () => {
+  const png = readFileSync(resolve(__dirname, "../../public/illini-scheduler-icon.png"));
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([512, 512]);
+  expect(png.length).toBeLessThanOrEqual(10_000);
+});

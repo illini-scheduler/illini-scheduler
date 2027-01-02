@@ -13,7 +13,7 @@ history).
 ### Added
 
 - Schedule builder: each schedule shows its estimated materials cost next to its GPA and hours. The (i) lists what it adds up, what has no price, and the courses with nothing listed.
-- Use it from your AI app: a guide with numbered steps for Claude, ChatGPT, Gemini, Perplexity, Grok, Mistral and VS Code, with nothing to install, and setup for Codex, Gemini CLI and Cursor. ChatGPT, Gemini, Perplexity, Grok and Mistral were set up on free accounts.
+- Use it from your AI app: a guide with numbered steps for Claude, ChatGPT, Gemini, Perplexity, Grok, Mistral and VS Code, with nothing to install, and setup for Codex, Gemini CLI and Cursor. ChatGPT, Gemini, Perplexity, Grok and Mistral were set up on free accounts. You can download our icon for apps that ask for one.
 - Degree checklist: Civil Engineering asks for your primary and secondary field, or the General Option, and shows only their requirements.
 - Past terms: a public archive of every class since Summer 2026, who taught it and its average GPA, as files for Excel or Google Sheets: https://github.com/illini-scheduler/archive.
 - Privacy: reviews and saved plans are now backed up every day, encrypted. What you delete is gone from the backups after 14 days.

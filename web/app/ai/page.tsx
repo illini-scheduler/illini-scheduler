@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CopyButton from "@/components/CopyButton";
 import { API_URL } from "@/lib/backend";
 import { getMeta } from "@/lib/data";
+import { basePath } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Use it from your AI app",
@@ -100,6 +101,13 @@ export default function AiPage() {
           </li>
         ))}
       </ul>
+      <p className="mt-3">
+        If your app asks for an icon,{" "}
+        <a className={LINK} href={`${basePath()}/illini-scheduler-icon.png`} download>
+          download ours
+        </a>{" "}
+        (PNG, 512 by 512, 4 KB).
+      </p>
       <p className="mt-3 text-sm text-muted">
         Your app sends its lookups (a course code, your must-haves) to Illini Scheduler&apos;s server, which doesn&apos;t keep them. Students using the
         same app can share one limit, so if it says &ldquo;too many requests&rdquo;, wait a minute or run it on your computer.

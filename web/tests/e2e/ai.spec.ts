@@ -20,6 +20,9 @@ test("the footer links to the AI app page, which sets up the MCP server by addre
   expect(config.mcpServers["illini-scheduler"]).toEqual({ command: "npx", args: ["-y", PKG] });
   await expect(page.getByRole("link", { name: "full setup guide" })).toHaveAttribute("href", /\/blob\/main\/mcp\/README\.md$/);
   await expect(page.getByRole("button", { name: "Copy address" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "download ours" }).click();
+  expect((await download).suggestedFilename()).toBe("illini-scheduler-icon.png");
   await expect(page.locator("body")).not.toContainText(/undefined|NaN/);
 });
 
