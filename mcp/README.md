@@ -32,8 +32,8 @@ only checked once the student opens the link.
 
 **With nothing to install:** the same server runs at `https://gdohyixadwipbmeennlt.supabase.co/functions/v1/api/mcp` ([docs/BACKEND.md](../docs/BACKEND.md)). AI
 apps that add connectors by URL (Claude, ChatGPT, Gemini, Perplexity, Grok, Mistral, VS Code) can use that address;
-it needs no key. Apps that start a local server take the steps below. The site's
-[Use it from your AI app](https://illini-scheduler.github.io/illini-scheduler/ai/) page has the steps for each app, with copy buttons.
+it needs no key. [docs/AI-APPS.md](../docs/AI-APPS.md) has the steps for each app. Apps that start a local server take the
+steps below.
 
 You need [Node.js](https://nodejs.org) 20 or newer. Every release of the site publishes the server to npm as
 [`illini-scheduler-mcp`](https://www.npmjs.com/package/illini-scheduler-mcp), with provenance, and `npx` (part of

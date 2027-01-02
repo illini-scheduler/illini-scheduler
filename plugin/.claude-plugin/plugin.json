@@ -1,0 +1,6 @@
+{
+  "name": "illini-scheduler",
+  "description": "UIUC course data from Illini Scheduler, an unofficial planner: search courses, compare professors, find gen-eds, check seats and build schedules.",
+  "homepage": "https://illini-scheduler.github.io/illini-scheduler/ai/",
+  "repository": "https://github.com/illini-scheduler/illini-scheduler"
+}

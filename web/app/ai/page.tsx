@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CopyButton from "@/components/CopyButton";
 import { API_URL } from "@/lib/backend";
 import { getMeta } from "@/lib/data";
+import { basePath } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Use it from your AI app",
@@ -28,46 +29,15 @@ const TOOLS: [string, string][] = [
 const MCP_URL = `${API_URL}/mcp`;
 const PKG = "illini-scheduler-mcp";
 
-/** Apps that take the server's web address (each app's own help page, read 2026-12-28). */
-const BY_URL: { name: string; href: string; steps: string; note?: string }[] = [
-  {
-    name: "Claude",
-    href: "https://claude.ai/customize/connectors",
-    steps: "Open Connectors, press Add, then Add custom connector. Paste the address and press Continue, then Add.",
-    note: "It then works on the web, on your phone and in Claude Desktop. A free account can have one custom connector.",
-  },
-  {
-    name: "ChatGPT",
-    href: "https://chatgpt.com/plugins",
-    steps: "On the web, open Plugins, press the plus, then Add custom MCP server. Paste the address, choose No authentication and press Create as a plugin. Install it, then type @ in a chat to pick it.",
-    note: "OpenAI lists this for Business, Enterprise and Edu workspaces, where an admin may have to add it. In the ChatGPT desktop app, use Settings, MCP servers, Add server, Streamable HTTP instead.",
-  },
-  {
-    name: "Gemini",
-    href: "https://gemini.google.com/apps",
-    steps: "On a computer, open Settings, then Connected Apps. Under Custom apps, paste the address and press Next. Type @ in a chat to pick it.",
-    note: "Google asks for a personal Google account (not your @illinois.edu one), age 18 or over, in the US, with History on.",
-  },
-  {
-    name: "Perplexity",
-    href: "https://www.perplexity.ai/computer/plugins",
-    steps: "Open Plugins, then Add custom, Add MCP connector, Remote. Paste the address, set Authentication to None under Advanced, and press Add as plugin.",
-  },
-  {
-    name: "Grok",
-    href: "https://grok.com/connectors",
-    steps: "Open Connectors, press New Connector, then Custom, and paste the address.",
-  },
-  {
-    name: "Mistral Vibe (Le Chat)",
-    href: "https://docs.mistral.ai/vibe/work/web/connectors/mcp-connectors",
-    steps: "Open Connectors, press Add Connector, then the Custom MCP Connector tab. Name it illini-scheduler, paste the address and press Connect.",
-  },
-  {
-    name: "VS Code",
-    href: "https://code.visualstudio.com/docs/agent-customization/mcp-servers",
-    steps: "With GitHub Copilot on, run MCP: Add Server from the Command Palette, choose HTTP and paste the address.",
-  },
+/** Apps set up without installing anything, and where their steps are in docs/AI-APPS.md. */
+const APPS: [string, string][] = [
+  ["Claude", "claude"],
+  ["ChatGPT", "chatgpt"],
+  ["Gemini", "gemini"],
+  ["Perplexity", "perplexity"],
+  ["Grok", "grok"],
+  ["Mistral Vibe (Le Chat)", "mistral-vibe-le-chat"],
+  ["VS Code", "vs-code"],
 ];
 
 /** Coding tools set up with one command, which starts the npm package on your computer. */
@@ -122,17 +92,22 @@ export default function AiPage() {
       <h2 className="mt-8 font-display text-xl font-bold text-heading">Add it with a web address</h2>
       <p className="mt-2">Nothing to install and no key. Copy this address, then follow the steps for your app:</p>
       <Command text={MCP_URL} label="address" />
-      <ul className="mt-4 space-y-3" data-testid="ai-by-url">
-        {BY_URL.map((a) => (
-          <li key={a.name}>
-            <a target="_blank" rel="noopener noreferrer" className={`font-semibold ${LINK}`} href={a.href}>
-              {a.name}
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2" data-testid="ai-by-url">
+        {APPS.map(([name, anchor]) => (
+          <li key={name}>
+            <a target="_blank" rel="noopener noreferrer" className={`font-semibold ${LINK}`} href={`${repo}/blob/main/docs/AI-APPS.md#${anchor}`}>
+              {name}
             </a>
-            : {a.steps}
-            {a.note && <span className="block text-sm text-muted">{a.note}</span>}
           </li>
         ))}
       </ul>
+      <p className="mt-3">
+        If your app asks for an icon,{" "}
+        <a className={LINK} href={`${basePath()}/illini-scheduler-icon.png`} download>
+          download ours
+        </a>{" "}
+        (PNG, 512 by 512, 4 KB).
+      </p>
       <p className="mt-3 text-sm text-muted">
         Your app sends its lookups (a course code, your must-haves) to Illini Scheduler&apos;s server, which doesn&apos;t keep them. Students using the
         same app can share one limit, so if it says &ldquo;too many requests&rdquo;, wait a minute or run it on your computer.

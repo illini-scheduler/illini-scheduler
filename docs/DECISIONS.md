@@ -3672,3 +3672,19 @@ Removed on 2026-12-29 (D180). Kept here as the record of what was built.
   kept in `review_decisions` as `reject_facts`. The review stays. An older set is removed from the SQL editor.
 - **D185.3 The switch isn't retroactive.** It decides only for facts posted after it: those waiting stay in the queue,
   and those showing stay up.
+
+## Numbered steps for AI apps (2027-01-02, #101)
+
+- **D186 Steps come from doing them, where we can.** This amends D177.4, whose steps came from help pages alone. On
+  2027-01-02 a person signed in to ChatGPT, Gemini, Perplexity, Grok and Mistral on free accounts, and the server was
+  added and asked a question in each. Where an app and its help page differed, the steps follow the app: OpenAI's page
+  leaves out free accounts, which can add a server, and xAI's names a New Connector button that wasn't there. Claude's
+  and VS Code's clicks are still from their help pages, and the guide says so.
+- **D186.1 The steps are in `docs/AI-APPS.md`, not on the page.** Seven apps with 5 to 8 steps each is too long for the AI
+  page, and a doc can be fixed without a release when an app moves a button. The page keeps the address and a link to
+  each app's steps.
+- **D186.2 A plugin for Perplexity.** Its free plan has no "Add MCP connector", but it imports plugins from a public
+  GitHub folder. `plugin/` holds only a manifest and the server's address, in Claude Code's format, which Perplexity
+  reads. `ai-apps.test.ts` checks that the address matches the site's. It has no version, so releases don't touch it.
+- **D186.3 Gemini's link fills in the address.** `?mcp_url=` isn't in Google's help, so the step also says what to do if the
+  address isn't there.

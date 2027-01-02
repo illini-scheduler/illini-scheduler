@@ -13,6 +13,7 @@ is unofficial; [docs/DESIGN.md](../DESIGN.md), Part 4).
 | `mark-white.svg`, `.png` | The mark alone, for dark backgrounds |
 | `mark-navy.svg`, `.png` | The mark alone, for light backgrounds |
 | `icon.svg`, `.png` | The app icon: the mark on a rounded navy tile (512 and 1024 px) |
+| [`web/public/illini-scheduler-icon.png`](../../web/public/illini-scheduler-icon.png) | The same icon at 512 px and 4 KB, for AI apps: ChatGPT takes PNGs up to 10 KB. The AI page links to it |
 
 The SVGs scale to any size. The wordmark is Source Sans 3 ("Illini" bold, "Scheduler" regular), the site's font,
 converted to outlines so it looks the same without the font installed. The PNGs are rendered at twice the SVG size.
