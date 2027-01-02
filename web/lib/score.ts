@@ -136,8 +136,6 @@ export type ScorePriors = {
   /** subject -> share of its instructors on a teaching award list in a term, 0 to 1 (docs/API.md) */
   award_share?: Record<string, number>;
   campus_award_share?: number | null;
-  /** still exported; only the schedule builder's own RMP weight reads it, never this score */
-  rmp?: { quality: number | null; difficulty: number | null; would_take_again: number | null; n_instructors?: number };
 };
 
 /** What the score needs about a course and one professor. Anything unknown is null. */
@@ -190,7 +188,7 @@ export type ScoreResult = {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 // With no prior (no data to average), the measured value is used as is.
-export const shrink = (x: number, n: number, prior: number | null, k: number) => (prior === null ? x : (n * x + k * prior) / (n + k));
+const shrink = (x: number, n: number, prior: number | null, k: number) => (prior === null ? x : (n * x + k * prior) / (n + k));
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const signed = (x: number, f: (v: number) => string) => `${x >= 0 ? "+" : "−"}${f(Math.abs(x))}`;
 

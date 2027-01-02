@@ -9,7 +9,9 @@ import { DEFAULT_PREFS, type Prefs } from "./schedule";
 
 /** The active plan's must-haves and priorities (lib/plans.ts keeps the other plans). */
 export const PREFS_KEY = "illini-scheduler:prefs:v1";
-const W_ORDER: (keyof Prefs["weights"])[] = ["gpa", "rmp", "early", "daysOff", "compact", "walking", "late", "open", "prof"];
+/** The digits of "w" in order. null was the Rate My Professors weight (#281): still written, as 0, so the digits after it
+ * keep their places, and ignored in old links. */
+const W_ORDER: (keyof Prefs["weights"] | null)[] = ["gpa", null, "early", "daysOff", "compact", "walking", "late", "open", "prof"];
 const PARAMS = ["e", "l", "do", "nf", "lu", "lf", "lt", "lm", "oo", "sp", "eo", "nw", "b", "w", "se", "sl"];
 
 const minutes = (v: string | null, lo = 0, hi = 1440): number | null => {
@@ -26,8 +28,8 @@ export function prefsToParams(p: Prefs, params: URLSearchParams): void {
   if (p.includeSpecial) params.set("sp", "1");
   if (!p.eligibleOnly) params.set("eo", "0");
   if (p.blocked.length) params.set("b", p.blocked.map((b) => `${b.d}-${b.s}-${b.e}`).join("."));
-  const w = W_ORDER.map((k) => p.weights[k]).join("");
-  if (w !== W_ORDER.map((k) => DEFAULT_PREFS.weights[k]).join("")) params.set("w", w);
+  const digits = (w: Prefs["weights"]) => W_ORDER.map((k) => (k ? w[k] : 0)).join("");
+  if (digits(p.weights) !== digits(DEFAULT_PREFS.weights)) params.set("w", digits(p.weights));
 }
 
 /** Saved or linked rules in one canonical form ("" for the defaults), to tell whether two plans have the same rules. */
@@ -55,7 +57,7 @@ export function prefsFromParams(params: URLSearchParams): Prefs {
   const w = params.get("w");
   if (w && /^[0-3]{6}([0-3]{2}[0-3]?)?$/.test(w)) {
     const linked = { ...DEFAULT_PREFS.weights };
-    W_ORDER.forEach((k, i) => i < w.length && (linked[k] = Number(w[i])));
+    W_ORDER.forEach((k, i) => k && i < w.length && (linked[k] = Number(w[i])));
     p.weights = { ...(presetOf(linked) ?? PRESETS[0]).weights };
   }
   return p;
@@ -109,11 +111,11 @@ export function loadPrefs(): Prefs | null {
 /** The choices under "What matters to you". */
 export const PRESETS: { id: string; label: string; weights: Prefs["weights"] }[] = [
   { id: "balanced", label: "Balanced", weights: DEFAULT_PREFS.weights },
-  { id: "gpa", label: "Best grades", weights: { gpa: 3, rmp: 2, early: 0, late: 0, daysOff: 0, compact: 0, walking: 1, open: 1, prof: 2 } },
-  { id: "prof", label: "Best professors", weights: { gpa: 1, rmp: 1, early: 0, late: 0, daysOff: 0, compact: 0, walking: 1, open: 1, prof: 3 } },
-  { id: "sleep", label: "Sleep in", weights: { gpa: 1, rmp: 1, early: 3, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 1 } },
-  { id: "compact", label: "Fewer days on campus", weights: { gpa: 1, rmp: 1, early: 0, late: 0, daysOff: 3, compact: 2, walking: 1, open: 1, prof: 1 } },
+  { id: "gpa", label: "Best grades", weights: { gpa: 3, early: 0, late: 0, daysOff: 0, compact: 0, walking: 1, open: 1, prof: 2 } },
+  { id: "prof", label: "Best professors", weights: { gpa: 1, early: 0, late: 0, daysOff: 0, compact: 0, walking: 1, open: 1, prof: 3 } },
+  { id: "sleep", label: "Sleep in", weights: { gpa: 1, early: 3, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 1 } },
+  { id: "compact", label: "Fewer days on campus", weights: { gpa: 1, early: 0, late: 0, daysOff: 3, compact: 2, walking: 1, open: 1, prof: 1 } },
 ];
 
 /** The preset these weights are, if any. */
-export const presetOf = (w: Prefs["weights"]) => PRESETS.find((p) => W_ORDER.every((k) => p.weights[k] === w[k]));
+export const presetOf = (w: Prefs["weights"]) => PRESETS.find((p) => W_ORDER.every((k) => !k || p.weights[k] === w[k]));

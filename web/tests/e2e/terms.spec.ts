@@ -45,7 +45,7 @@ test("375px: the privacy, terms and data sources pages give the contact address,
   }
   await page.goto("./terms/#corrections");
   const corrections = page.getByTestId("corrections");
-  await expect(corrections).toContainText("A wrong Rate My Professors match");
+  await expect(corrections).toContainText("A wrong name match");
   await expect(corrections).toContainText("is fixed within a week");
   await expect(corrections).toContainText("Anything not from a public source is removed or hidden");
   await page.goto("./data-sources/");

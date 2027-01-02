@@ -13,13 +13,26 @@ import { GradeSummary, ReviewFilterBar, TagChips, useReviewFilter } from "../Rev
  * got once 5 give one, and a sort and filter bar (#426).
  * The Reviews page shows it too, as a class's All professors view (#437): there `onWrite` opens its form in place, and
  * there's no By professor link, since the professors are listed beside it.
+ * On a course page, `inRows` has the professors whose rows above show their own reviews (#281): the summary still covers
+ * every review, and only the others are listed: of past professors, teaching assistants, or no one.
  */
-export default function StudentReviews({ course, onWrite, className = "mt-6 max-w-3xl" }: { course: Course; onWrite?: () => void; className?: string }) {
+export default function StudentReviews({
+  course,
+  onWrite,
+  inRows,
+  className = "mt-6 max-w-3xl",
+}: {
+  course: Course;
+  onWrite?: () => void;
+  inRows?: ReadonlySet<string>;
+  className?: string;
+}) {
   const list = usePublicReviews(course.subject, course.number);
   const [all, setAll] = useState(false);
   const [filter, setFilter] = useReviewFilter();
   const code = `${course.subject}${course.number}`;
-  const kept = useMemo(() => sortFilterReviews(list ?? [], filter), [list, filter]);
+  const listed = useMemo(() => (list ?? []).filter((r) => !r.professor || !inRows?.has(r.professor)), [list, inRows]);
+  const kept = useMemo(() => sortFilterReviews(listed, filter), [listed, filter]);
   const shown = all ? kept : kept.slice(0, 4);
   const quality = list ? meanQuality(list) : null;
   const tags = list ? topCourseTags(list) : [];
@@ -80,7 +93,12 @@ export default function StudentReviews({ course, onWrite, className = "mt-6 max-
             </p>
           )}
           <GradeSummary subject={course.subject} number={course.number} />
-          {list.length > 1 && <ReviewFilterBar list={list} shown={kept.length} value={filter} onChange={setFilter} profName={profName} />}
+          {listed.length < list.length && (
+            <p className="mt-1 text-sm text-muted" data-testid="reviews-in-rows">
+              {listed.length ? "Open a professor above for their reviews. The others:" : "Open a professor above to read their reviews."}
+            </p>
+          )}
+          {listed.length > 1 && <ReviewFilterBar list={listed} shown={kept.length} value={filter} onChange={setFilter} profName={profName} />}
           {kept.length ? (
             <ul className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
               {shown.map((r) => (
@@ -88,7 +106,7 @@ export default function StudentReviews({ course, onWrite, className = "mt-6 max-
               ))}
             </ul>
           ) : (
-            <p className="mt-2 text-sm text-muted">No reviews match these filters.</p>
+            listed.length > 0 && <p className="mt-2 text-sm text-muted">No reviews match these filters.</p>
           )}
           {kept.length > 4 && (
             <button type="button" className="mt-2 font-semibold text-action hover:underline" aria-expanded={all} onClick={() => setAll((v) => !v)}>

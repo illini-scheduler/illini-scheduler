@@ -10,12 +10,12 @@ import { courseHref } from "@/lib/format";
  * columns, and table roles for screen readers. Its cells are padded, so it turns into a table at a wider container
  * (@4xl) than the plain list (@3xl); narrower, each row stacks like the plain list.
  */
-export type CourseCols = { score?: boolean; gpa?: boolean; best?: boolean; rmp?: boolean; next?: boolean; action?: boolean };
+export type CourseCols = { score?: boolean; gpa?: boolean; best?: boolean; next?: boolean; action?: boolean };
 
-const WIDTH: Record<keyof CourseCols, string> = { score: "4rem", gpa: "6.5rem", best: "10.5rem", rmp: "3.5rem", next: "6rem", action: "9rem" };
+const WIDTH: Record<keyof CourseCols, string> = { score: "4rem", gpa: "6.5rem", best: "10.5rem", next: "6rem", action: "9rem" };
 // the table's cells carry their own padding (px-2), so its columns are that much wider
-const TABLE_WIDTH: Record<keyof CourseCols, string> = { score: "5rem", gpa: "7.5rem", best: "11.5rem", rmp: "4.5rem", next: "7rem", action: "10rem" };
-const ORDER: (keyof CourseCols)[] = ["score", "gpa", "best", "rmp", "next", "action"];
+const TABLE_WIDTH: Record<keyof CourseCols, string> = { score: "5rem", gpa: "7.5rem", best: "11.5rem", next: "7rem", action: "10rem" };
+const ORDER: (keyof CourseCols)[] = ["score", "gpa", "best", "next", "action"];
 
 function gridTemplate(cols: CourseCols, table = false): string {
   const w = table ? TABLE_WIDTH : WIDTH;

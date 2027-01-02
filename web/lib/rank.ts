@@ -58,7 +58,6 @@ export type DegreeProf = {
   w?: number | null;
   t?: number;
   aw?: string[];
-  rmp: [number | null, number | null, number | null, number] | null;
   open: [number, number] | null;
 };
 

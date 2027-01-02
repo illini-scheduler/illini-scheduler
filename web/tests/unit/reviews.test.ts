@@ -34,7 +34,6 @@ import {
   reportReview,
   signInUrl,
   takeSignIn,
-  rmpReviewsFor,
   saveDraft,
   sortTags,
   TAGS,
@@ -63,7 +62,7 @@ import {
   type ReviewDraft,
   type PublicReview,
 } from "@/lib/reviews";
-import type { Course, Instructor, Rmp, SearchCourse, SearchIndex } from "@/lib/types";
+import type { Course, Instructor, SearchCourse, SearchIndex } from "@/lib/types";
 
 const draft = (p: Partial<ReviewDraft> = {}): ReviewDraft => ({ s: "CS", n: "124", term: "2026-sp", prof: null, profName: null, hours: 8, major: true, attendance: "optional", difficulty: 3, again: true, quality: 4, grade: null, courseTags: [], finalFormat: null, platforms: [], textbook: null, tags: [], comment: "", saved: "2026-11-29", ...p });
 
@@ -228,19 +227,8 @@ describe("courseOptions", () => {
   });
 });
 
-const rmp = (reviews: [string, string][]): Rmp => ({
-  id: "1",
-  url: "https://www.ratemyprofessors.com/professor/1",
-  rating: 4.2,
-  difficulty: 3,
-  would_take_again: 80,
-  num_ratings: 12,
-  tags: [],
-  reviews: reviews.map(([course, text]) => ({ course, text, date: "2026-05-01" })),
-  fetched_at: "2026-11-01",
-});
-const ins = (name: string, teaching: string[], last: string | null, r: Rmp | null = null): Instructor =>
-  ({ name, teaching, gpa: last ? { last_term: last } : null, rmp: r, exam: null, tre: [], in_gpa_dataset: !!last }) as Instructor;
+const ins = (name: string, teaching: string[], last: string | null): Instructor =>
+  ({ name, teaching, gpa: last ? { last_term: last } : null, exam: null, tre: [], in_gpa_dataset: !!last }) as Instructor;
 const course = (instructors: Record<string, Instructor>, formerly?: Course["formerly"]) => ({ subject: "CS", number: "124", formerly, instructors }) as Course;
 
 describe("courseProfs", () => {
@@ -310,20 +298,6 @@ describe("matchProfs", () => {
   it("keeps everyone for an empty query and no one for a name that isn't there", () => {
     expect(matchProfs(profs, " ")).toHaveLength(4);
     expect(matchProfs(profs, "smith")).toEqual([]);
-  });
-});
-
-describe("rmpReviewsFor", () => {
-  it("keeps this course's reviews, counting its old numbers", () => {
-    const r = rmp([["CS124", "great"], ["CS 225", "other"], ["CS 125", "old number"]]);
-    const got = rmpReviewsFor(r, course({}, [{ code: "CS 125", until: "2022-sp", source: "" }]));
-    expect(got.others).toBe(false);
-    expect(got.reviews.map((x) => x.text)).toEqual(["great", "old number"]);
-  });
-  it("falls back to their other courses' reviews, marked, and handles no profile", () => {
-    const got = rmpReviewsFor(rmp([["CS 225", "other"]]), course({}));
-    expect(got).toMatchObject({ others: true, reviews: [{ text: "other", code: "CS 225", mine: false }] });
-    expect(rmpReviewsFor(null, course({}))).toEqual({ reviews: [], others: false });
   });
 });
 

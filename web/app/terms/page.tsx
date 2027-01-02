@@ -166,9 +166,7 @@ export default function TermsPage() {
               </p>
               <ul>
                 <li>
-                  Credit the sources the API docs list: Course Explorer, Wade Fagen-Ulmschneider&apos;s datasets, the Academic Catalog, CITL and Rate
-                  My Professors. Rate My Professors ratings belong to Rate My Professors and its reviewers, so link to the professor&apos;s page when
-                  you show them.
+                  Credit the sources the API docs list: Course Explorer, Wade Fagen-Ulmschneider&apos;s datasets, the Academic Catalog and CITL.
                 </li>
                 <li>
                   Go easy on the servers. The files change once a night (seat changes about every 10 minutes), so cache them instead of fetching them
@@ -211,7 +209,8 @@ export default function TermsPage() {
           body: (
             <p>
               Pages link to Course Explorer, the bookstore, Rate My Professors, AI apps and other sites the project doesn&apos;t run. Their content,
-              prices and policies are their own, and a link isn&apos;t an endorsement.
+              prices and policies are their own, and a link isn&apos;t an endorsement. Rate My Professors isn&apos;t
+              affiliated with this site and doesn&apos;t endorse it: the site only links to a search for each professor there, and shows none of its ratings or reviews.
             </p>
           ),
         },
@@ -246,11 +245,11 @@ export default function TermsPage() {
               </p>
               <ul>
                 <li>
-                  <strong>A wrong Rate My Professors match</strong> (an instructor shown with someone else&apos;s ratings) is fixed within a week, with a dated
+                  <strong>A wrong name match</strong> (an instructor shown with someone else&apos;s grades or awards) is fixed within a week, with a dated
                   row in the list of name matches so the next update keeps it fixed.
                 </li>
                 <li>
-                  <strong>Anything not from a public source</strong> is removed or hidden. Grades, schedules, badges and ratings are copied from the public
+                  <strong>Anything not from a public source</strong> is removed or hidden. Grades, schedules and badges are copied from the public
                   sources on the{" "}
                   <Link className={LINK} href="/data-sources/">
                     data sources page

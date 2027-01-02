@@ -9,8 +9,7 @@ import { basePath, termLabel } from "./format";
 import { loadData } from "./load";
 import { search } from "./search";
 import { parseRestrictions } from "./restrictions";
-import { normCourse } from "./sections";
-import type { Course, Rmp, SearchCourse, SearchIndex } from "./types";
+import type { Course, SearchCourse, SearchIndex } from "./types";
 import type { ReviewStats } from "./score";
 import type { CourseReviews } from "./rank";
 import { cleanFacts, syllabusProblems, type SyllabusFacts } from "./syllabus";
@@ -523,7 +522,7 @@ export function deleteDraft(drafts: ReviewDraft[], key: string): ReviewDraft[] {
  * "Restricted to ..." and "Not intended for ..." sentences, word for word (#371). */
 export type RestrictedTerm = { term: string; codes: string[]; notes: string[] };
 
-export type CourseProf = { key: string; name: string; teaching: string[]; lastTerm: string | null; rmp: Rmp | null; restricted: RestrictedTerm[] };
+export type CourseProf = { key: string; name: string; teaching: string[]; lastTerm: string | null; restricted: RestrictedTerm[] };
 
 /**
  * The terms in which a professor teaches only restricted sections while the class has open ones (#371): every primary
@@ -577,7 +576,6 @@ export function courseProfs(course: Course, current: string, keep = ""): CourseP
     name: i.name,
     teaching: [...i.teaching].sort((x, y) => (termRank(x) ?? 0) - (termRank(y) ?? 0)),
     lastTerm: i.gpa?.last_term ?? null,
-    rmp: i.rmp,
     restricted: restrictedTerms(course, key),
   }));
   const latest = (p: CourseProf) => termRank(p.teaching[p.teaching.length - 1] ?? p.lastTerm ?? "") ?? -1;
@@ -602,20 +600,6 @@ function plainName(s: string): string {
 export function matchProfs<P extends { name: string }>(profs: P[], query: string): P[] {
   const q = plainName(query);
   return q ? profs.filter((p) => plainName(p.name).includes(q)) : profs;
-}
-
-export type RmpReview = Rmp["reviews"][number] & { code: string; mine: boolean };
-
-/**
- * A professor's Rate My Professors reviews for one course (its old numbers count too). When there are none, their
- * reviews for other courses, marked `others`, so students still get an idea of the professor (DECISIONS D73). Shared
- * by the course page and the Reviews page.
- */
-export function rmpReviewsFor(rmp: Rmp | null, course: Pick<Course, "subject" | "number" | "formerly">): { reviews: RmpReview[]; others: boolean } {
-  const codes = new Set([`${course.subject} ${course.number}`, ...(course.formerly ?? []).map((f) => f.code)]);
-  const list = (rmp?.reviews ?? []).map((r) => ({ ...r, code: normCourse(r.course), mine: codes.has(normCourse(r.course)) }));
-  const mine = list.filter((r) => r.mine);
-  return mine.length ? { reviews: mine, others: false } : { reviews: list, others: list.length > 0 };
 }
 
 /** A course's file (data/course/CS/124.json), fetched once per page; null when it can't be read. */

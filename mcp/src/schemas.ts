@@ -39,9 +39,8 @@ export const GENED_ARGS = {
   credits: z.number().optional().describe("Courses that can give this many credit hours"),
   open_only: z.boolean().optional().describe("Only courses with a lecture next term (default true). Seat status isn't tracked, so every listed lecture counts"),
   min_gpa_students: z.number().int().min(0).optional().describe("Fewest graded students behind the GPA (default 200; 0 to turn off)"),
-  min_rmp: z.number().min(1).max(5).optional().describe("Lowest Rate My Professors quality of the best lecturer"),
   two_or_more_categories: z.boolean().optional().describe("Only courses that count for two or more gen-ed categories"),
-  sort: z.enum(["score", "gpa", "pctA", "rmp", "open"]).optional().describe("Default 'score' (best pick)"),
+  sort: z.enum(["score", "gpa", "pctA", "open"]).optional().describe("Default 'score' (best pick)"),
   limit: z.number().int().min(1).max(100).optional().describe("Default 20"),
 };
 

@@ -24,7 +24,6 @@ import { usePublicReviews } from "../ReviewsHome";
 export type CourseMeta = {
   next_term: string;
   current_term: string;
-  rmp_status: string;
   repo_url: string;
   score_priors?: ScorePriors | null;
   /** terms Course Explorer has published (meta.json `terms`); others are greyed out (#140) */
@@ -94,6 +93,9 @@ export default function CourseView({ subject, number, meta }: { subject: string;
       past: rankProfs(course, groups.past, meta.score_priors, weights, stats),
     };
   }, [course, groups, meta.score_priors, weights, stats]);
+
+  // The professors in the table show their own reviews; the rest are listed under it.
+  const inRows = useMemo(() => new Set(scored?.profs.map((p) => p.key)), [scored]);
 
   // Open a professor's row and bring it into view (from a section row or the compare table).
   const pickProf = useCallback(
@@ -180,7 +182,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
       : x.state === "none"
         ? `Not offered in ${termLabel(x.term)}`
         : null;
-  const ctx = { course, term, rmpStatus: meta.rmp_status };
+  const ctx = { course, term, reviews: ours };
   const toggle = (k: string) => setOpenKey((o) => (o === k ? null : k));
   const g = course.gpa;
   // The term switch sits in the sticky bar on wider screens and in the Professors heading on phones.
@@ -294,7 +296,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
                   {scored.profs.some((p) => p.score.score !== null) ? " Professors are sorted by best pick score, highest first." : ""}
                 </span>
               ) : (
-                "No grade data for this course, so professors are compared on ratings only."
+                "No grade data for this course, so professors are compared on student reviews only."
               )
             }
           />
@@ -306,7 +308,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
           {!scored.profs.length ? (
             <p className="text-muted">No professors listed{term ? ` for ${termLabel(term)}` : ""} yet.</p>
           ) : view === "compare" ? (
-            <CompareTable rows={scored.profs} onPick={pickProf} />
+            <CompareTable rows={scored.profs} reviews={ours} onPick={pickProf} />
           ) : (
             <ProfessorTable label="Professors" term={ctx.term} testId="professors">
               {scored.profs.map((p, i) => (
@@ -338,7 +340,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
               </Expandable>
             )}
           </div>
-          <StudentReviews course={course} />
+          <StudentReviews course={course} inRows={inRows} />
           <CourseNotes course={course} />
           {course.exam_course && (
             <div className="mt-6 max-w-3xl">
@@ -368,7 +370,7 @@ export default function CourseView({ subject, number, meta }: { subject: string;
   );
 }
 
-/** Professors' notes on the course, under Professors. Rating a professor is in their row (Rate them on RMP). */
+/** Professors' notes on the course, under Professors. Students' reviews of a professor are in their row. */
 function CourseNotes({ course }: { course: Course }) {
   if (!course.notes.length) return null;
   return (

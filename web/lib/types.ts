@@ -80,18 +80,6 @@ type InstructorGpa = {
   by_term?: { term: string; gpa: number | null; students: number }[];
 };
 
-export type Rmp = {
-  id: string;
-  url: string;
-  rating: number | null;
-  difficulty: number | null;
-  would_take_again: number | null;
-  num_ratings: number;
-  tags: string[];
-  reviews: { text: string; course: string; date: string }[];
-  fetched_at: string;
-};
-
 type ExamField = {
   value: string | number | string[];
   agree: number;
@@ -104,7 +92,6 @@ export type Instructor = {
   name: string;
   teaching: string[];
   gpa: InstructorGpa | null;
-  rmp: Rmp | null;
   exam: ExamProfile | null;
   tre: string[];
   in_gpa_dataset: boolean;
@@ -160,7 +147,6 @@ export type GenedRow = {
   nOpen: number | null;
   statusKnown: boolean;
   best: { key: string; name: string; gpa: number; students: number } | null;
-  rmp: number | null;
   /** 1 when next term has an online section; missing otherwise and in older builds (docs/API.md) */
   onl?: 1;
   /** each way to take the course: [earliest start, latest end, day mask, flags] (pipeline/export.py bundle_opts) */
@@ -179,7 +165,6 @@ export type Meta = {
   terms: Record<string, { label: string; source: string; checked_at: string }>;
   gpa: { window: string[]; recent: string[]; snapshot: string };
   geneds_snapshot: string;
-  rmp_status: string;
   match_report: Record<string, unknown>;
   repo_url: string;
   n_courses: number;

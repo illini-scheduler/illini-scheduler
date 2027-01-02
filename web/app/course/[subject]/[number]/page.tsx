@@ -223,7 +223,6 @@ export default async function CoursePage({ params }: Props) {
         meta={{
           next_term: meta.next_term,
           current_term: meta.current_term,
-          rmp_status: meta.rmp_status,
           repo_url: meta.repo_url,
           score_priors: meta.score_priors,
           iclicker_notes: meta.iclicker_notes,

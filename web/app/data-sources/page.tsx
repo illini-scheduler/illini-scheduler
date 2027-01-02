@@ -4,7 +4,7 @@ import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Data sources",
-  description: "Where Illini Scheduler's course, grade and rating data comes from, and why small sections have no grades.",
+  description: "Where Illini Scheduler's course and grade data comes from, and why small sections have no grades.",
 };
 
 const LINK = "text-action underline hover:text-action-dark";
@@ -101,14 +101,10 @@ export default function DataSourcesPage() {
         </p>
       </Source>
 
-      <Source id="rmp" title="Rate My Professors">
+      <Source id="names" title="Matching names">
         <p>
-          Professor ratings, tags and review snippets come from{" "}
-          <a href="https://www.ratemyprofessors.com/" className={LINK} target="_blank" rel="noopener noreferrer">
-            Rate My Professors
-          </a>
-          , written by students and not checked by the University. The site keeps them for up to 7 days before reading them again, and works without them. Its matches between
-          Course Explorer names and Rate My Professors profiles can be wrong: an instructor shown with someone else&apos;s ratings can email{" "}
+          Each source writes professors&apos; names its own way, and the site matches them by name, so a match can be wrong. An instructor shown with
+          someone else&apos;s grades or awards can email{" "}
           <a className={LINK} href={`mailto:${CONTACT_EMAIL}`} data-testid="contact-email">
             {CONTACT_EMAIL}
           </a>

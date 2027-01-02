@@ -11,8 +11,7 @@ import SyllabusFacts from "./course/SyllabusFacts";
 import { syllabusSummary } from "@/lib/syllabus";
 import { GradeSummary, ReviewFilterBar, useReviewFilter } from "./ReviewFilters";
 import Icon from "./ui/Icon";
-import { courseHref, fmtDate, RMP_HOSTS, termLabel } from "@/lib/format";
-import DataLink from "./ui/DataLink";
+import { courseHref, rmpSearchUrl, termLabel } from "@/lib/format";
 import {
   courseProfs,
   deleteDraft,
@@ -25,7 +24,6 @@ import {
   recentSince,
   reportReview,
   takeSignIn,
-  rmpReviewsFor,
   sortFilterReviews,
   type CourseProf,
   type PublicReview,
@@ -71,7 +69,7 @@ const taught = (p: CourseProf) =>
 /**
  * The Reviews page (#128): first, both options, finding reviews and writing one. Finding goes course, then every review
  * of it (All professors, first and picked to start, #437), then a professor's reviews: students' approved reviews
- * posted here (#132) and Rate My Professors' written ones in one list, then your own.
+ * posted here (#132), then your own.
  */
 export default function ReviewsHome({ currentTerm }: { currentTerm: string }) {
   const id = useId();
@@ -358,7 +356,6 @@ export function usePublicReviews(s: string, n: string): PublicReview[] | null | 
   return list;
 }
 
-/** One professor's reviews for a course, by source: students' reviews here, your own, then Rate My Professors. */
 /** Every professor's syllabus facts for the class (#529), one short block each, for the All professors view. */
 function CourseSyllabi({ profs, course, onPick }: { profs: CourseProf[]; course: Course; onPick: (key: string) => void }) {
   const ours = usePublicReviews(course.subject, course.number);
@@ -381,6 +378,7 @@ function CourseSyllabi({ profs, course, onPick }: { profs: CourseProf[]; course:
   );
 }
 
+/** One professor's reviews for a course: students' reviews posted here, then your own. */
 function ProfReviews({
   course,
   prof,
@@ -397,9 +395,6 @@ function ProfReviews({
   onSyllabus: () => void;
 }) {
   const here = `${course.subject} ${course.number}`;
-  const { reviews, others } = useMemo(() => rmpReviewsFor(prof.rmp, course), [prof.rmp, course]);
-  const [all, setAll] = useState(false);
-  const shown = all ? reviews : reviews.slice(0, 4);
   const ours = usePublicReviews(course.subject, course.number);
   const [filter, setFilter] = useReviewFilter();
   const forProfAll = (ours ?? []).filter((r) => r.professor === prof.key);
@@ -464,44 +459,22 @@ function ProfReviews({
             </>
           )
         )}
-        {others && reviews.length > 0 && <p className="mt-2 text-sm text-muted">Rate My Professors has no written reviews of {prof.name} for {here} yet, so theirs for other courses follow.</p>}
-        {forProf.length || reviews.length ? (
+        {forProf.length > 0 && (
           <ul className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-2" data-testid="prof-review-list">
             {forProf.map((r) => (
               <PublicCard key={r.id} r={r} />
             ))}
-            {shown.map((r, i) => (
-              <li key={`rmp-${i}`} className="space-y-1 rounded border border-line bg-white p-3" data-testid="rmp-review">
-                <p className="text-sm text-muted">
-                  Rate My Professors, {r.mine ? r.code : <span className="font-semibold text-ink">written for {r.code || "another course"}</span>}
-                  {r.date ? `, ${fmtDate(r.date)}` : ""}
-                </p>
-                <blockquote>{r.text}</blockquote>
-                {/* the data keeps the first 200 characters of each review (D3.5): the rest is on Rate My Professors */}
-                {prof.rmp && r.text.endsWith("…") && (
-                  <DataLink href={prof.rmp.url} hosts={RMP_HOSTS} className="text-sm font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-read-all">
-                    Read all of it on Rate My Professors
-                  </DataLink>
-                )}
-              </li>
-            ))}
           </ul>
-        ) : (
-          ours !== undefined && <p className="text-sm text-muted">No reviews of {prof.name} for {here} yet.</p>
         )}
-        {reviews.length > 4 && (
-          <button type="button" className="mt-2 font-semibold text-action hover:underline" onClick={() => setAll((v) => !v)} aria-expanded={all}>
-            {all ? "Show fewer Rate My Professors reviews" : `Show ${reviews.length - 4} more from Rate My Professors`}
-          </button>
+        {ours && !forProfAll.length && (
+          <p className="text-sm text-muted">
+            No reviews of {prof.name} for {here} yet.
+          </p>
         )}
         <p className="mt-2 text-sm" data-testid="prof-rmp">
-          {prof.rmp ? (
-            <DataLink href={prof.rmp.url} hosts={RMP_HOSTS} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
-              Their Rate My Professors page
-            </DataLink>
-          ) : (
-            <span className="text-muted">No Rate My Professors profile matched to {prof.name}.</span>
-          )}
+          <a href={rmpSearchUrl(prof.name)} className="font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
+            Look up {prof.name} on Rate My Professors
+          </a>
         </p>
         {rest.length > 0 && (
           <div className="mt-2">

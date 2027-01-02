@@ -207,11 +207,11 @@ describe("options and marks", () => {
   });
 
   it("ranks a course by its best next-term professor", () => {
-    const priors = { rmp: { quality: 3.6, difficulty: 2.9, would_take_again: 65 }, subject_gpa: {}, campus_gpa: 3.5 };
+    const priors = { subject_gpa: {}, campus_gpa: 3.5 };
     const course = c("X", 3, [], {
       gpa: 3.4, gn: 2000, profs: [
-        { k: "a", name: "A", d: -0.2, dn: 800, rmp: null, open: [1, 1] },
-        { k: "b", name: "B", d: 0.2, dn: 800, rmp: null, open: [1, 1] },
+        { k: "a", name: "A", d: -0.2, dn: 800, open: [1, 1] },
+        { k: "b", name: "B", d: 0.2, dn: 800, open: [1, 1] },
       ],
     });
     expect(rankCourse("ABC 100", course, priors, DEFAULT_WEIGHTS).best!.name).toBe("B");

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-type Prof = { name: string; teaching?: string[]; rmp?: unknown; tre?: unknown[]; in_gpa_dataset?: boolean };
+type Prof = { name: string; teaching?: string[]; tre?: unknown[]; in_gpa_dataset?: boolean };
 type CS124 = { instructors: Record<string, Prof>; terms?: Record<string, { sections: { instructors: string[] }[] }> };
 
 /**
@@ -13,7 +13,7 @@ export function pinned<T>(course: T): T {
   const challen = c.instructors["challen|geoffrey"];
   if (challen) challen.teaching = ["2026-fa"];
   if (!Object.keys(c.instructors).some((k) => k.startsWith("lewis|"))) {
-    c.instructors["lewis|colleen"] = { ...challen, name: "Colleen Lewis", rmp: null, tre: [], in_gpa_dataset: false };
+    c.instructors["lewis|colleen"] = { ...challen, name: "Colleen Lewis", tre: [], in_gpa_dataset: false };
   }
   const lewis = Object.keys(c.instructors).find((k) => k.startsWith("lewis|"))!;
   c.instructors[lewis].teaching = ["2027-sp"];

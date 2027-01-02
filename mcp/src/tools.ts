@@ -78,7 +78,6 @@ export function termInfo(meta: Meta, site: string) {
     registering_for: termLabel(meta.next_term),
     open_terms: openTerms(meta).map(term),
     gpa_data: { terms: termRange(meta.gpa.window[0], meta.gpa.window[1]), recent: termRange(meta.gpa.recent[0], meta.gpa.recent[meta.gpa.recent.length - 1]) },
-    rate_my_professors: meta.rmp_status,
     courses: meta.n_courses,
     site,
     data: data(meta),
@@ -227,9 +226,6 @@ export function getCourse(course: Course, meta: Meta, site: string, a: CourseArg
       gpa_in_this_course: p.gpa
         ? { recent: gpa(p.gpa.recent), all_time: gpa(p.gpa.avg), students: p.gpa.students, vs_course_average: gpa(p.gpa.delta), terms_taught: p.gpa.n_terms, ...(p.gpa.limited ? { few_grades: true } : {}) }
         : null,
-      rate_my_professors: p.rmp
-        ? { quality: p.rmp.rating, difficulty: p.rmp.difficulty, would_take_again_percent: p.rmp.would_take_again !== null && p.rmp.would_take_again >= 0 ? Math.round(p.rmp.would_take_again) : null, ratings: p.rmp.num_ratings, url: p.rmp.url }
-        : null,
       ...(p.tre.length ? { teachers_ranked_excellent: p.tre.map(treLabel) } : {}),
     })),
     ...(known.length ? { exam_hints: Object.fromEntries(known.map(([k, f]) => [k, f.value])) } : {}),
@@ -246,7 +242,6 @@ export type GenedArgs = {
   credits?: number;
   open_only?: boolean;
   min_gpa_students?: number;
-  min_rmp?: number;
   two_or_more_categories?: boolean;
   sort?: SortKey;
   limit?: number;
@@ -261,7 +256,6 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
     codes,
     credits: a.credits ?? null,
     openNext: a.open_only ?? DEFAULT_FILTERS.openNext,
-    minRmp: a.min_rmp ?? null,
     doubleDip: a.two_or_more_categories ?? false,
     minStudents: a.min_gpa_students ?? DEFAULT_FILTERS.minStudents,
   };
@@ -276,8 +270,8 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
     term: termLabel(meta.next_term),
     ranked_by:
       sort === "score"
-        ? "best-pick score (0-100) with the best next-term professor: easiness (course GPA, % A and withdrawals, and the professor against the course), likeability (teaching awards), experience (terms taught) and consistency, less points for a significant fall in the professor's grades, with small samples pulled toward the average; no Rate My Professors data"
-        : { gpa: "recent average GPA", pctA: "share of A grades", rmp: "best Rate My Professors quality among next term's lecturers", open: "open lectures next term" }[sort],
+        ? "best-pick score (0-100) with the best next-term professor: easiness (course GPA, % A and withdrawals, and the professor against the course), likeability (teaching awards), experience (terms taught) and consistency, less points for a significant fall in the professor's grades, with small samples pulled toward the average"
+        : { gpa: "recent average GPA", pctA: "share of A grades", open: "open lectures next term" }[sort],
     seat_status: statusKnown ? "open_lectures is from the last seat check" : "Illini Scheduler doesn't track seats, so open_lectures counts every lecture; Course Explorer shows them",
     matches: out.length,
     shown: Math.min(limit, out.length),
@@ -296,7 +290,6 @@ export function findGeneds(rows: GenedRow[], meta: Meta, site: string, a: GenedA
         open_lectures: r.statusKnown ? r.nOpen : null,
         ...(rk?.score?.score !== null && rk?.score?.score !== undefined ? { best_pick_score: rk.score.score } : {}),
         ...(rk?.best ? { best_professor: rk.best.name } : r.best ? { best_professor: r.best.name } : {}),
-        best_rmp_quality: r.rmp,
         url: courseUrl(site, r.s, r.n),
       };
     }),
@@ -461,7 +454,7 @@ export function buildSchedules(found: Loaded[], missing: string[], meta: Meta, s
     else if (!items[i].locked.includes(crn)) items[i].locked.push(crn);
   }
   // a student who just opened the site: the default best-pick weights and About you not filled in
-  const ctx: InputContext = { rmpPrior: meta.score_priors?.rmp?.quality ?? null, priors: meta.score_priors ?? null, weights: DEFAULT_WEIGHTS, me: NOBODY, termDates: meta.term_dates };
+  const ctx: InputContext = { priors: meta.score_priors ?? null, weights: DEFAULT_WEIGHTS, me: NOBODY, termDates: meta.term_dates };
   const inputs = found.map((f, i) => courseInput(`${items[i].s} ${items[i].n}`, f.course, items[i].locked, term, ctx));
   const res = generate(inputs, term, prefs, 50, BUILD_BUDGET_MS);
   if (res.truncated)

@@ -293,9 +293,8 @@ test("a review deleted on Your data is gone from the course page opened next, wi
   await page.getByTestId("notice-agree").click();
   await page.getByTestId("sign-in").getByRole("button", { name: "Sign in with Google" }).click();
   await expect(page).toHaveURL(/\/course\/CS\/124\/$/);
-  const reviews = page.getByTestId("student-reviews").getByTestId("public-review");
-  await expect(reviews).toHaveCount(1);
-  await expect(reviews.first()).toContainText("Start the MPs early.");
+  const reviews = page.getByTestId("student-reviews");
+  await expect(reviews.getByRole("heading", { name: "Student reviews (1)" })).toBeVisible();
   // to Your data inside the same page (no reload), and delete it
   await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Your data" }).click();
   const review = page.getByTestId("my-review");
@@ -306,9 +305,8 @@ test("a review deleted on Your data is gone from the course page opened next, wi
   // back to the course page the way a student goes, by history and not a reload: the review must not come back
   await page.goBack();
   await expect(page).toHaveURL(/\/course\/CS\/124\/$/);
-  await expect(page.getByTestId("student-reviews")).toBeVisible();
-  await expect(page.getByTestId("student-reviews").getByTestId("public-review")).toHaveCount(0);
-  await expect(page.getByTestId("student-reviews")).not.toContainText("Start the MPs early.");
+  await expect(reviews).toContainText("No reviews of CS 124 yet.");
+  await expect(page.getByText("Start the MPs early.")).toHaveCount(0);
 });
 
 test("two devices signed in to one account see each other's plans after a reload, then Delete everything (#153, #154)", async ({ browser, baseURL }) => {

@@ -86,12 +86,6 @@ export function professorsFor(course: Course, term: string | null): { profs: Pro
   };
 }
 
-/** "CS124" / "cs 124" / "CS-124" -> "CS 124" (RMP stores the class as the student typed it). */
-export function normCourse(code: string): string {
-  const m = /^([A-Za-z]{2,5})\s*-?\s*(\d{3})/.exec(code.trim());
-  return m ? `${m[1].toUpperCase()} ${m[2]}` : code.trim().toUpperCase();
-}
-
 /** A stable, CSS-safe element id for a professor row ("challen|geoffrey" -> "prof-challen-geoffrey"). */
 export function profDomId(key: string): string {
   return `prof-${key.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase()}`;

@@ -1,11 +1,7 @@
 // Schedule builder engine: section bundles, conflicts, backtracking generator, ranking. Pure functions.
 import type { Course, Section } from "./types";
 import { rushedWalk } from "./walk";
-import { shrink } from "./score";
 import { examConflicts } from "./finals";
-
-/** RMP ratings it takes to count half as measured, half as the UIUC mean (the schedule builder's own RMP weight). */
-const K_RMP_RATINGS = 10;
 
 /** `span`: the part of term's first and last day, when the term lists them (summer and winter, term_dates.<term>.parts). */
 export type Mtg = { d: number; s: number | null; e: number | null; part: string; span?: [string, string]; b: string; crn: string; course: string };
@@ -17,8 +13,6 @@ export type Bundle = {
   crns: string[];
   /** expected GPA for this bundle (instructor GPA for the course, else course GPA), null if unknown */
   gpa: number | null;
-  /** best RMP quality among the bundle's instructors, null if unknown */
-  rmp: number | null;
   /** the lecture's professor with the highest best-pick score (0-100, as on the course page), null if none is scored */
   prof: { key: string; score: number } | null;
   /** how many equivalent alternatives (same times + areas) this bundle represents */
@@ -32,8 +26,6 @@ export type CourseInput = {
   locked: string[];
   /** time locks (#139): one of the course's sections must meet on these days at this start minute */
   at?: { d: number; s: number }[];
-  /** UIUC-wide mean RMP quality; when set, ratings from few students are pulled toward it, as in the best-pick score */
-  rmpPrior?: number | null;
   /** each professor's best-pick score for this course and term (lib/rank.ts rankProfs), by instructor key */
   profScores?: Record<string, number | null>;
   /** CRNs whose restriction clearly excludes the student (lib/restrictions.ts), skipped when `eligibleOnly` is on */
@@ -50,7 +42,7 @@ export type Prefs = {
   blocked: { d: number; s: number; e: number }[]; // hard: work, practice
   includeSpecial: boolean; // allow sections flagged as restricted / special-program
   eligibleOnly: boolean; // hard: skip sections whose restriction clearly excludes the student (About you, #81; locked ones are kept)
-  weights: { gpa: number; rmp: number; early: number; late: number; daysOff: number; compact: number; walking: number; open: number; prof: number };
+  weights: { gpa: number; early: number; late: number; daysOff: number; compact: number; walking: number; open: number; prof: number };
 };
 
 /** "Avoid early classes" counts a day that starts before 10am, "avoid late" one that ends after 5pm (minutes). */
@@ -64,7 +56,7 @@ export const DEFAULT_PREFS: Prefs = {
   blocked: [],
   includeSpecial: false,
   eligibleOnly: true,
-  weights: { gpa: 2, rmp: 1, early: 1, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 2 },
+  weights: { gpa: 2, early: 1, late: 0, daysOff: 1, compact: 1, walking: 1, open: 1, prof: 2 },
 };
 
 export type Schedule = { bundles: Bundle[]; score: number; stats: ScheduleStats };
@@ -159,22 +151,18 @@ export function isValidBundle(bundle: Section[], sections: Section[]): boolean {
   return needed.size === comps.size;
 }
 
-export function instructorStats(course: Course, secs: Section[], rmpPrior: number | null = null): { gpa: number | null; rmp: number | null } {
+/** The best recent GPA in this course among a bundle's lecturers, or the course's when none has enough grades. */
+export function instructorGpa(course: Course, secs: Section[]): number | null {
   let gpa: number | null = null;
-  let rmp: number | null = null;
   for (const s of secs) {
     if (s.component !== "primary") continue;
     for (const k of s.instructors) {
       const ins = course.instructors[k];
       const g = ins?.gpa && !ins.gpa.limited ? (ins.gpa.recent ?? ins.gpa.avg) : null;
       if (g !== null && (gpa === null || g > gpa)) gpa = g;
-      const rm = ins?.rmp;
-      const r = rm && rm.num_ratings > 0 && rm.rating !== null ? shrink(rm.rating, rm.num_ratings, rmpPrior, K_RMP_RATINGS) : null;
-      if (r !== null && (rmp === null || r > rmp)) rmp = r;
     }
   }
-  if (gpa === null) gpa = course.gpa?.recent ?? course.gpa?.avg ?? null;
-  return { gpa, rmp };
+  return gpa ?? course.gpa?.recent ?? course.gpa?.avg ?? null;
 }
 
 /** The lecture professor with the highest best-pick score among a bundle's primary sections (#49). */
@@ -207,13 +195,13 @@ function prepareBundles(input: CourseInput, term: string, prefs: Prefs): Bundle[
   for (const secs of raw) {
     const meetings = secs.flatMap((s) => sectionMeetings(s, input.key, input.parts));
     if (!hardOk(meetings, prefs)) continue;
-    const { gpa, rmp } = instructorStats(input.course, secs, input.rmpPrior ?? null);
+    const gpa = instructorGpa(input.course, secs);
     const sig = meetings
       .map((m) => `${m.d}:${m.s}:${m.e}:${m.part}:${m.s === null ? "" : m.b}`)
       .sort()
       .join("|");
     const cur = byKey.get(sig);
-    const b: Bundle = { course: input.key, sections: secs, meetings, crns: secs.map((s) => s.crn), gpa, rmp, prof: bundleProf(secs, input.profScores), alternatives: [] };
+    const b: Bundle = { course: input.key, sections: secs, meetings, crns: secs.map((s) => s.crn), gpa, prof: bundleProf(secs, input.profScores), alternatives: [] };
     if (!cur) byKey.set(sig, { ...b, alternatives: [secs] });
     else {
       cur.alternatives.push(secs);
@@ -227,7 +215,7 @@ function prepareBundles(input: CourseInput, term: string, prefs: Prefs): Bundle[
  * (so with Best professor on, the better professor's section is the one shown) and the order the search tries them. */
 function bundleValue(b: Bundle, prefs: Prefs): number {
   return (
-    prefs.weights.gpa * ((b.gpa ?? 3) - 2) / 2 + prefs.weights.rmp * (((b.rmp ?? 3) - 1) / 4) + prefs.weights.prof * profValue(b.prof)
+    prefs.weights.gpa * ((b.gpa ?? 3) - 2) / 2 + prefs.weights.prof * profValue(b.prof)
   );
 }
 
@@ -321,8 +309,6 @@ export function scheduleStats(bundles: Bundle[], credits: number[]): ScheduleSta
 export function scoreSchedule(st: ScheduleStats, bundles: Bundle[], prefs: Prefs): number {
   const w = prefs.weights;
   const gpa = st.expectedGpa === null ? 0.5 : Math.max(0, Math.min(1, (st.expectedGpa - 2) / 2));
-  const rmps = bundles.map((b) => b.rmp).filter((r): r is number => r !== null);
-  const rmp = rmps.length ? (rmps.reduce((a, b) => a + b, 0) / rmps.length - 1) / 4 : 0.5;
   const timed = bundles.flatMap((b) => b.meetings).filter((m) => m.s !== null && m.e !== null);
   let earlyDays = 0;
   let lateDays = 0;
@@ -336,7 +322,7 @@ export function scoreSchedule(st: ScheduleStats, bundles: Bundle[], prefs: Prefs
   const profs = bundles.map((b) => b.prof).filter((p): p is NonNullable<Bundle["prof"]> => p !== null);
   const prof = profs.length ? profs.reduce((a, p) => a + p.score, 0) / profs.length / 100 : 0.5;
   return (
-    w.gpa * gpa + w.rmp * rmp + w.early * (1 - earlyDays / 5) + w.late * (1 - lateDays / 5) + w.daysOff * daysOff + w.compact * compact + w.walking * walking + w.prof * prof
+    w.gpa * gpa + w.early * (1 - earlyDays / 5) + w.late * (1 - lateDays / 5) + w.daysOff * daysOff + w.compact * compact + w.walking * walking + w.prof * prof
   );
 }
 
@@ -347,7 +333,7 @@ type Node = { b: Bundle; timed: Mtg[]; days: number; early: number; late: number
 
 /**
  * Branch and bound over courses (fewest options first, best bundles first). Each score term has an
- * optimistic bound for a partial schedule (days used, early days and rushed walks only grow; GPA/RMP use each
+ * optimistic bound for a partial schedule (days used, early days and rushed walks only grow; GPA uses each
  * remaining course's best bundle; compactness is assumed perfect), so branches that can't beat the current
  * top `limit` are pruned. `budgetMs` is a safety net: if hit, the best schedules found so far are returned.
  * `firstOnly` stops at the first schedule that fits: enough to ask whether any does.
@@ -373,9 +359,8 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
       })
       .sort((x, y) => bundleValue(y.b, prefs) - bundleValue(x.b, prefs) || popcount5(x.days) - popcount5(y.days)),
   );
-  // best possible GPA / RMP per remaining level (suffix sums)
+  // best possible GPA per remaining level (suffix sums)
   const maxG = levels.map((l) => Math.max(...l.map((n) => n.b.gpa ?? -1)));
-  const maxR = levels.map((l) => Math.max(...l.map((n) => n.b.rmp ?? -1)));
   const maxP = levels.map((l) => Math.max(...l.map((n) => n.b.prof?.score ?? -1)));
   // days / early days every bundle of a level uses (so any completion must use them too)
   const mustDays = levels.map((l) => l.reduce((acc, n) => acc & n.days, 31));
@@ -411,7 +396,7 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
   let truncated = false;
   const chosen: Node[] = [];
 
-  const bound = (depth: number, days: number, early: number, late: number, far: number, gW: number, gS: number, rN: number, rS: number, pN: number, pS: number) => {
+  const bound = (depth: number, days: number, early: number, late: number, far: number, gW: number, gS: number, pN: number, pS: number) => {
     for (let i = depth; i < levels.length; i++) {
       days |= mustDays[i];
       early |= mustEarly[i];
@@ -420,24 +405,19 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
         gW += credits[i];
         gS += credits[i] * maxG[i];
       }
-      if (maxR[i] >= 0) {
-        rN++;
-        rS += maxR[i];
-      }
     }
     const gpa = gW ? Math.max(0, Math.min(1, (gS / gW - 2) / 2)) : 0.5;
-    const rmp = rN ? (rS / rN - 1) / 4 : 0.5;
     // The exact professor term is the average score of the chosen scored lectures (0.5 when none is scored). An average
     // is never above the larger of the average so far and the best score still to come, so that is the bound.
     let prof = pN ? pS / pN / 100 : 0.5;
     for (let i = depth; i < levels.length; i++) if (maxP[i] >= 0) prof = Math.max(prof, maxP[i] / 100);
     return (
-      w.gpa * gpa + w.rmp * rmp + w.early * (1 - popcount5(early) / 5) + w.late * (1 - popcount5(late) / 5) + w.daysOff * ((5 - popcount5(days)) / 5) + w.compact +
+      w.gpa * gpa + w.early * (1 - popcount5(early) / 5) + w.late * (1 - popcount5(late) / 5) + w.daysOff * ((5 - popcount5(days)) / 5) + w.compact +
       w.walking * (1 - Math.min(far / 3, 1)) + w.prof * prof
     );
   };
 
-  const rec = (i: number, days: number, early: number, late: number, far: number, gW: number, gS: number, rN: number, rS: number, pN: number, pS: number) => {
+  const rec = (i: number, days: number, early: number, late: number, far: number, gW: number, gS: number, pN: number, pS: number) => {
     if (truncated || (firstOnly && total)) return;
     if (++nodes % 2048 === 0 && Date.now() - t0 > budgetMs) {
       truncated = true;
@@ -447,7 +427,6 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
       total++;
       // cheap exact score; build the full stats object only for schedules that make the top list
       const gpa = gW ? Math.max(0, Math.min(1, (gS / gW - 2) / 2)) : 0.5;
-      const rmp = rN ? (rS / rN - 1) / 4 : 0.5;
       let gap = 0;
       for (const bit of [1, 2, 4, 8, 16]) {
         const day: Mtg[] = [];
@@ -461,7 +440,7 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
       }
       const prof = pN ? pS / pN / 100 : 0.5;
       const score =
-        w.gpa * gpa + w.rmp * rmp + w.early * (1 - popcount5(early) / 5) + w.late * (1 - popcount5(late) / 5) + w.daysOff * ((5 - popcount5(days)) / 5) +
+        w.gpa * gpa + w.early * (1 - popcount5(early) / 5) + w.late * (1 - popcount5(late) / 5) + w.daysOff * ((5 - popcount5(days)) / 5) +
         w.compact * (1 - Math.min(gap / 900, 1)) + w.walking * (1 - Math.min(far / 3, 1)) + w.prof * prof;
       if (best.length < limit || score > worst) {
         const bundles = chosen.map((n) => n.b);
@@ -483,21 +462,20 @@ export function generate(inputs: CourseInput[], term: string, prefs: Prefs, limi
         if (v < 0) continue outer;
         addFar += v;
       }
-      const g = n.b.gpa, r = n.b.rmp;
+      const g = n.b.gpa;
       const ngW = gW + (g !== null ? credits[i] : 0), ngS = gS + (g !== null ? credits[i] * g : 0);
-      const nrN = rN + (r !== null ? 1 : 0), nrS = rS + (r ?? 0);
       const p = n.b.prof;
       const npN = pN + (p ? 1 : 0), npS = pS + (p ? p.score : 0);
-      if (best.length >= limit && bound(i + 1, days | n.days, early | n.early, late | n.late, far + addFar, ngW, ngS, nrN, nrS, npN, npS) <= worst + 1e-9) continue;
+      if (best.length >= limit && bound(i + 1, days | n.days, early | n.early, late | n.late, far + addFar, ngW, ngS, npN, npS) <= worst + 1e-9) continue;
       chosen.push(n);
       idx.push(b);
-      rec(i + 1, days | n.days, early | n.early, late | n.late, far + addFar, ngW, ngS, nrN, nrS, npN, npS);
+      rec(i + 1, days | n.days, early | n.early, late | n.late, far + addFar, ngW, ngS, npN, npS);
       chosen.pop();
       idx.pop();
       if (truncated || (firstOnly && total)) return;
     }
   };
-  if (levels.length) rec(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  if (levels.length) rec(0, 0, 0, 0, 0, 0, 0, 0, 0);
   const order = new Map(inputs.map((x, i) => [x.key, i]));
   for (const s of best) s.bundles.sort((a, b) => (order.get(a.course) ?? 0) - (order.get(b.course) ?? 0));
   return { schedules: best, total, truncated, emptyCourses, ms: Date.now() - t0 };
