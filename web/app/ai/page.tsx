@@ -15,13 +15,13 @@ const REPO = "https://github.com/illini-scheduler/illini-scheduler";
 const ASK = [
   "Find me a 3-credit Humanities gen-ed that's also Non-Western, with a high GPA and open seats next term.",
   "Which CS 124 lectures are open, and who teaches them?",
-  "Compare the professors for STAT 100 by GPA and Rate My Professors.",
+  "Compare the professors for STAT 100 by GPA and teaching awards.",
   "Build me a schedule with CS 124, MATH 231 and RHET 105: nothing before 10am, Fridays off, and noon to 1pm free.",
 ];
 
 const TOOLS: [string, string][] = [
   ["Search courses", "by code, nickname, title words, subject, gen-ed, credit hours or average GPA, and professors by name"],
-  ["Read a course", "its sections with CRNs, times, rooms, seats, restrictions and finals, and each professor's GPA and ratings"],
+  ["Read a course", "its sections with CRNs, times, rooms, seats, restrictions and finals, and each professor's GPA and teaching awards"],
   ["Find gen-eds", "the courses that count for the gen-eds you name, ranked the way the gen-ed finder ranks them"],
   ["Build schedules", "the top conflict-free schedules for your courses and must-haves, each with a link that opens it here"],
 ];

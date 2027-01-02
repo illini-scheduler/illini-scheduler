@@ -123,7 +123,6 @@ export function courseHref(subject: string, number: string): string {
 
 /** Where links from the data may go (#473, D151.3): `.x` allows any subdomain of x. */
 export const ILLINOIS_HOSTS = ["illinois.edu", ".illinois.edu"] as const;
-export const RMP_HOSTS = ["www.ratemyprofessors.com"] as const;
 export const GITHUB_HOSTS = ["github.com"] as const;
 
 /**
@@ -156,9 +155,9 @@ export function sourceLabel(url: string): string {
   return host;
 }
 
-/** RMP's "add a rating" page for a matched professor. It takes RMP's numeric (legacy) id; anything else gets the profile page. */
-export function rmpRateUrl(rmp: { id: string; url: string }): string {
-  return /^\d+$/.test(rmp.id) ? `https://www.ratemyprofessors.com/add/professor-rating/${rmp.id}` : rmp.url;
+/** A search for a professor on Rate My Professors: only a link, since the site shows and reads none of its data (#281, D187). */
+export function rmpSearchUrl(name: string): string {
+  return `https://www.ratemyprofessors.com/search/professors?q=${encodeURIComponent(`${name} University of Illinois`)}`;
 }
 
 export function cisUrl(term: string, subject: string, number: string, crn?: string): string {

@@ -107,15 +107,14 @@ test("a fresh visit shows the term, categories, Double-dips only and sort; the r
 });
 
 test("a link with every filter set opens with them on, and More filters says how many (#244)", async ({ page }) => {
-  await page.goto("./geneds/?codes=HP&dd=1&nx=0&min=0&cr=3&rmp=4");
-  await expect(page.getByTestId("more-filters-toggle")).toContainText("4 on");
+  await page.goto("./geneds/?codes=HP&dd=1&nx=0&min=0&cr=3");
+  await expect(page.getByTestId("more-filters-toggle")).toContainText("3 on");
   await expect(page.getByLabel("Double-dips only (2+ categories)")).toBeChecked();
   await expect(page.getByLabel("Humanities: Hist & Phil")).toBeChecked();
   await page.getByTestId("more-filters-toggle").click();
   await expect(page.getByLabel(/Only courses (with an open section|offered) in/)).not.toBeChecked();
   await expect(page.getByLabel("Only GPA from 200+ students")).not.toBeChecked();
   await expect(page.getByLabel("Credit hours")).toHaveValue("3");
-  await expect(page.getByLabel("Minimum RMP rating")).toHaveValue("4");
   await page.getByRole("button", { name: "Reset filters" }).click();
   await expect(page.getByTestId("more-filters-toggle")).toHaveText("More filters");
   await expect(page).toHaveURL(/\/geneds\/$/);

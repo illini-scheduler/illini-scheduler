@@ -157,7 +157,7 @@ function DataCard({ built }: { built: Meta | null }) {
             <p className="text-sm">Built {when(built.built_at)}</p>
             <Terms meta={built} />
             <p className="mt-1 text-sm">
-              {built.n_courses?.toLocaleString() ?? "?"} courses · Rate My Professors: {built.rmp_status}
+              {built.n_courses?.toLocaleString() ?? "?"} courses
             </p>
           </>
         ) : (

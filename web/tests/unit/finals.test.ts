@@ -11,7 +11,7 @@ const withFinals = (course: string, fx: Section["fx"]): Bundle =>
     meetings: [],
     crns: [],
     gpa: null,
-    rmp: null,
+   
     prof: null,
     alternatives: [],
   }) as Bundle;

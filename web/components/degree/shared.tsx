@@ -8,7 +8,7 @@ import { shortProgramName } from "@/lib/programs";
 import type { CourseCols } from "../ui/CourseRow";
 import Icon, { type IconName } from "../ui/Icon";
 
-export const COLS: CourseCols = { score: true, gpa: true, best: true, rmp: true, next: true, action: true };
+export const COLS: CourseCols = { score: true, gpa: true, best: true, next: true, action: true };
 export const SHOW = 5;
 // the arrows that step through a course's professors
 export const STEP = "inline-flex size-7 items-center justify-center rounded border border-line bg-white text-action hover:border-action";

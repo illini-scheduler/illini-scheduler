@@ -29,15 +29,17 @@ test("gen-ed list unreachable: clear message", async ({ page }) => {
   await expect(page.getByText(/Couldn't load the gen-ed list/)).toBeVisible();
 });
 
-test("every professor row has RMP data or says why not, and its panel links to RMP", async ({ page }) => {
+test("every professor's details link to a Rate My Professors search for them, and show none of its data (#281)", async ({ page }) => {
   needsFullData();
   await page.goto("./course/MATH/221/");
   const rows = page.getByTestId("prof-row");
   await expect(rows.first()).toBeVisible();
   for (const row of await rows.all()) {
-    await expect(row).toContainText(/\d ratings|No RMP match|RMP unavailable in this build|no ratings yet/);
     await openRow(row);
-    await expect(row).toContainText(/Rate My Professors page|RMP unavailable in this build|Search Rate My Professors/);
+    const link = row.getByTestId("rmp-search");
+    await expect(link).toHaveText(/^Look up .+ on Rate My Professors$/);
+    await expect(link).toHaveAttribute("href", /^https:\/\/www\.ratemyprofessors\.com\/search\/professors\?q=.+%20University%20of%20Illinois$/);
+    await expect(row).not.toContainText(/\bRMP\b/);
   }
 });
 

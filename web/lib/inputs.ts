@@ -10,8 +10,6 @@ import { professorsFor } from "./sections";
 import type { Course } from "./types";
 
 export type InputContext = {
-  /** UIUC-wide mean RMP quality (meta.score_priors.rmp.quality) */
-  rmpPrior: number | null;
   priors: ScorePriors | null;
   /** the student's best-pick weights (lib/weights.ts) */
   weights: ScoreWeights;
@@ -43,5 +41,5 @@ export function courseInput(
   scores: Record<string, number | null> | undefined = profScoresFor(course, term, ctx.priors, ctx.weights)?.scores,
 ): CourseInput {
   const parts = ctx.termDates?.[term]?.parts;
-  return { key, course, credits: course.credit_range[1] || 3, locked, rmpPrior: ctx.rmpPrior, profScores: scores, cannot: cannotRegister(course, term, ctx.me), ...(parts ? { parts } : {}) };
+  return { key, course, credits: course.credit_range[1] || 3, locked, profScores: scores, cannot: cannotRegister(course, term, ctx.me), ...(parts ? { parts } : {}) };
 }

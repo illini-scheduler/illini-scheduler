@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupSections, normCourse, professorsFor, profDomId } from "@/lib/sections";
+import { groupSections, professorsFor, profDomId } from "@/lib/sections";
 import type { Course, Instructor, Section } from "@/lib/types";
 
 function sec(crn: string, code: string, component: string, group: string, instructors: string[] = []): Section {
@@ -10,7 +10,7 @@ function sec(crn: string, code: string, component: string, group: string, instru
 }
 
 const ins = (name: string, withGpa = true): Instructor => ({
-  name, teaching: ["2027-sp"], rmp: null, exam: null, tre: [], in_gpa_dataset: withGpa,
+  name, teaching: ["2027-sp"], exam: null, tre: [], in_gpa_dataset: withGpa,
   gpa: withGpa ? { avg: 3.2, recent: 3.3, students: 500, n_terms: 4, first_term: "2022-fa", last_term: "2026-sp", delta: 0.1, limited: false, pct: { A: 0.4, B: 0.3, C: 0.2, DF: 0.1, W: 0.02 } } : null,
 });
 
@@ -46,8 +46,6 @@ describe("professors for a term", () => {
   });
 });
 
-it("normalises RMP course codes and builds safe ids", () => {
-  expect(normCourse("CS124")).toBe("CS 124");
-  expect(normCourse("stat-107")).toBe("STAT 107");
+it("builds safe ids", () => {
   expect(profDomId("challen|geoffrey")).toBe("prof-challen-geoffrey");
 });

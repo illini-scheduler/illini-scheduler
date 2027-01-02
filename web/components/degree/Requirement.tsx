@@ -140,7 +140,7 @@ export function Requirement({
                         Score
                         <Info label="About the score">
                           Best pick score of the course with the {termLabel(meta.next_term)} professor shown (the best one first; the arrows go through the
-                          others): course GPA, that professor&apos;s GPA difference, RMP and open seats, small samples pulled toward an average. Open a
+                          others): grades and withdrawals, that professor&apos;s grades against the course&apos;s, teaching awards and terms taught, small samples pulled toward an average. Open a
                           score&apos;s (i) for its parts.
                         </Info>
                       </span>
@@ -155,7 +155,6 @@ export function Requirement({
                       </span>
                     ),
                     best: "Professor",
-                    rmp: "RMP",
                     next: "Open lectures",
                   }}
                 />
@@ -298,7 +297,6 @@ function OptionRow({
             </>
           ) : undefined,
         },
-        rmp: { label: "RMP", value: prof?.rmp && prof.rmp[0] !== null ? <span className="tnum">{prof.rmp[0].toFixed(1)}</span> : undefined, sub: prof?.rmp ? `${prof.rmp[3]} ratings` : undefined },
         next: {
           label: "Open lectures",
           value: !c.nx ? (

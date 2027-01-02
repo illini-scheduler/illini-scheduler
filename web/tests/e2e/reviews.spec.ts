@@ -100,23 +100,6 @@ const approved = (professor: string | null, comment: string) => ({
   professor,
 });
 
-// No professor in the fixtures has a Rate My Professors profile, so this one gets one
-const RMP = {
-  id: "9",
-  url: "https://www.ratemyprofessors.com/professor/9",
-  rating: 4.4,
-  difficulty: 3.1,
-  would_take_again: 90,
-  num_ratings: 31,
-  tags: ["Clear grading"],
-  reviews: [
-    { course: "CS124", text: "Lectures are great and the MPs teach you a lot.", date: "2026-05-02" },
-    { course: "CS 124", text: "A long review cut at 200 characters by the data, so it ends in an ellipsis and…", date: "2026-05-01" },
-    { course: "CS 225", text: "A review for another course.", date: "2026-05-03" },
-  ],
-  fetched_at: "2026-11-20",
-};
-
 test("the first view offers both: find reviews and write one", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Reviews" }).click(); // its own tab (D127.1)
@@ -127,16 +110,11 @@ test("the first view offers both: find reviews and write one", async ({ page }) 
   await expect(page.getByRole("button", { name: "Write a review" })).toBeInViewport();
 });
 
-test("find reviews: search a class, see all its reviews, pick a professor, see their reviews by source", async ({ page, baseURL }) => {
+test("find reviews: search a class, see all its reviews, pick a professor, see their reviews", async ({ page, baseURL }) => {
   await backend(page, baseURL);
   await page.route("**/data/course/CS/124.json", async (route) => {
     const res = await route.fetch();
     const course = pinned(await res.json());
-    course.instructors["challen|geoffrey"].rmp = RMP;
-    // and Lewis gets none, whatever the data has (the full data matches her to a profile)
-    for (const [key, prof] of Object.entries(course.instructors) as [string, { rmp?: unknown }][]) {
-      if (key.startsWith("lewis|")) delete prof.rmp;
-    }
     await route.fulfill({ response: res, json: course });
   });
   await page.goto("./reviews/");
@@ -151,7 +129,6 @@ test("find reviews: search a class, see all its reviews, pick a professor, see t
   await expect(profs).toHaveCount(2);
   await expect(profs.nth(0)).toContainText(/^(C\.|Colleen) LewisTeaching Spring 2027/);
   await expect(profs.nth(1)).toContainText("Geoffrey ChallenTeaching Fall 2026");
-  await expect(profs.nth(1)).not.toContainText("RMP"); // no Rate My Professors score in the list (D144)
   // All professors comes first and is picked to start: every review of the class (#437)
   const all = page.getByTestId("review-all-profs");
   await expect(all).toHaveAttribute("aria-pressed", "true");
@@ -161,19 +138,16 @@ test("find reviews: search a class, see all its reviews, pick a professor, see t
   await expect(page).toHaveURL(/course=CS124&prof=challen%7Cgeoffrey/);
   const panel = page.getByTestId("prof-reviews");
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
-  // one list: no reviews here yet, so Rate My Professors' written ones, with no meters or scores
-  const ours = page.getByTestId("our-reviews");
-  await expect(ours.getByTestId("rmp-review").first()).toContainText("Lectures are great and the MPs teach you a lot.");
-  await expect(ours).not.toContainText("A review for another course."); // only this course's, when it has some
-  await expect(page.getByTestId("rmp-meters")).toHaveCount(0);
-  // a review the data cut short links to the rest on Rate My Professors; a whole one doesn't
-  await expect(ours.getByTestId("rmp-read-all")).toHaveCount(1);
-  await expect(ours.getByTestId("rmp-review").nth(1).getByRole("link", { name: "Read all of it on Rate My Professors" })).toHaveAttribute("href", RMP.url);
-  await expect(page.getByTestId("prof-rmp").getByRole("link", { name: "Their Rate My Professors page" })).toHaveAttribute("href", RMP.url);
+  // no reviews here yet, and only a link to look them up on Rate My Professors (#281)
+  await expect(page.getByTestId("our-reviews")).toContainText("No reviews of Geoffrey Challen for CS 124 yet.");
+  await expect(page.getByTestId("prof-rmp").getByRole("link", { name: "Look up Geoffrey Challen on Rate My Professors" })).toHaveAttribute(
+    "href",
+    "https://www.ratemyprofessors.com/search/professors?q=Geoffrey%20Challen%20University%20of%20Illinois",
+  );
 
-  // Lewis has no profile; Back returns to the step before
+  // Back returns to the step before
   await profs.filter({ hasText: /(C\.|Colleen) Lewis/ }).click();
-  await expect(page.getByTestId("prof-rmp")).toContainText(/No Rate My Professors profile matched to (C\.|Colleen) Lewis\./);
+  await expect(panel.getByRole("heading", { level: 3 })).toHaveText(/Lewis, CS 124$/);
   await page.goBack();
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Geoffrey Challen, CS 124");
   // and back to every review
@@ -201,8 +175,8 @@ test("a class with many professors has a box to find one by name", async ({ page
   await page.route("**/data/course/CS/124.json", async (route) => {
     const res = await route.fetch();
     const course = pinned(await res.json());
-    for (let i = 1; i <= 10; i++) course.instructors[`extra${i}|p`] = { ...course.instructors["challen|geoffrey"], name: `Pat Extra${i}`, rmp: null };
-    course.instructors["darienzo|a"] = { ...course.instructors["challen|geoffrey"], name: "A. D'Arienzo", rmp: null };
+    for (let i = 1; i <= 10; i++) course.instructors[`extra${i}|p`] = { ...course.instructors["challen|geoffrey"], name: `Pat Extra${i}` };
+    course.instructors["darienzo|a"] = { ...course.instructors["challen|geoffrey"], name: "A. D'Arienzo" };
     await route.fulfill({ response: res, json: course });
   });
   await page.goto("./reviews/?course=CS124");
@@ -239,26 +213,41 @@ test("reviews show under their professor, the course's others behind a button, w
   await expect(ours.getByRole("button", { name: "Report" })).toHaveCount(0);
 });
 
-test("a professor's details on a course page sum up the reviews here that name them, apart from RMP (#155)", async ({ page, baseURL }) => {
+test("a professor's row on a course page has their reviews and averages, and the rest are listed below (#155, #281)", async ({ page, baseURL }) => {
   await backend(page, baseURL, [
-    approved("lewis|colleen", "One"),
-    { ...approved("lewis|colleen", "Two"), again: false, difficulty: 4, hours: 6, tags: ["Clear lectures", "Tough grader"] },
+    { ...approved("lewis|colleen", "One"), quality: 5 },
+    { ...approved("lewis|colleen", "Two"), quality: 4, again: false, difficulty: 4, hours: 6, tags: ["Clear lectures", "Tough grader"] },
+    { ...approved("lewis|colleen", "Three"), quality: 3 },
+    approved("challen|geoffrey", "Taught it before"),
     approved(null, "Names no professor"),
   ]);
+  // Lewis gives every Spring 2027 lecture, whatever the nightly data says
+  await page.route("**/data/course/CS/124.json", async (route) => {
+    const res = await route.fetch();
+    const course = pinned(await res.json());
+    for (const s of course.terms["2027-sp"].sections) s.instructors = s.component === "primary" ? ["lewis|colleen"] : [];
+    await route.fulfill({ response: res, json: course });
+  });
   await page.goto("./course/CS/124/");
-  // the nightly data decides where she sits: with only discussion sections in the term she's under "Discussion and lab
-  // instructors"
-  const lewis = page.getByRole("button", { name: /^(Show|Hide) details for Colleen Lewis$/ });
-  await expect(page.getByTestId("prof-row").first()).toBeVisible();
-  for (const group of [/^Discussion and lab instructors/, /^Show past professors/]) {
-    if (!(await lewis.count())) await page.getByRole("button", { name: group }).click();
-  }
-  if ((await lewis.getAttribute("aria-expanded")) !== "true") await lewis.click();
-  const here = page.getByTestId("prof-here");
-  await expect(here).toContainText("Students on this site");
-  await expect(here).toContainText("50% would take again, difficulty 3.5 of 5, 8.0 hours a week, from 2 reviews of CS 124.");
-  await expect(here.getByRole("listitem")).toHaveText(["Clear lectures", "Tough grader"]);
-  await expect(here.getByRole("link", { name: "Read them" })).toHaveAttribute("href", /\/reviews\/\?course=CS124&prof=lewis%7Ccolleen$/);
+  const row = page.getByTestId("professors").getByTestId("prof-row").filter({ hasText: "Lewis" });
+  await expect(row.getByRole("cell").nth(4)).toHaveText("4.03 reviews"); // quality 4.0, then how many
+  await expect(row.getByRole("cell").nth(5)).toHaveText("3.3"); // difficulty
+  await row.getByRole("button", { name: /^Show details for/ }).click();
+  const here = row.getByTestId("prof-here");
+  await expect(here.getByRole("heading", { name: "Student reviews (3)" })).toBeVisible();
+  await expect(here).toContainText("Quality 4.0 of 5, 67% would take again, difficulty 3.3 of 5, 8.7 hours a week.");
+  await expect(here.getByRole("list", { name: "Tags students picked most" }).getByRole("listitem")).toHaveText(["Clear lectures", "Tough grader"]);
+  await expect(here.getByTestId("public-review")).toHaveCount(2);
+  await here.getByRole("button", { name: "Show 1 more review" }).click();
+  await expect(here.getByTestId("public-review")).toHaveCount(3);
+  await expect(here.getByRole("link", { name: "Write a review" })).toHaveAttribute("href", /\/reviews\/\?write=1&course=CS124&prof=lewis%7Ccolleen$/);
+  // below the table: everyone's numbers, and only the reviews without a row above
+  const below = page.getByTestId("student-reviews");
+  await expect(below.getByRole("heading", { name: "Student reviews (5)" })).toBeVisible();
+  await expect(below.getByTestId("reviews-in-rows")).toHaveText("Open a professor above for their reviews. The others:");
+  await expect(below.getByTestId("public-review")).toHaveCount(2);
+  await expect(below.getByTestId("public-review").filter({ hasText: "Taught it before" })).toContainText("Geoffrey Challen");
+  await expect(below).toContainText("Names no professor");
 });
 
 test("the form says curse words will show starred out (#376)", async ({ page, baseURL }) => {
@@ -731,6 +720,13 @@ const comments = (box: import("@playwright/test").Locator) => box.getByTestId("p
 test("a course page's reviews sort and filter, the choices stay in the link, and grades show only as totals (#426)", async ({ page, baseURL }) => {
   const grades = [{ subject: "CS", number: "124", professor: null, graded: 12, a: 7, b: 3, c: 1, d: 0, f: 0, pass: 0, withdrew: 1 }];
   await backend(page, baseURL, varied(), true, grades);
+  // no section names a professor, so no row above takes any of the reviews (#281)
+  await page.route("**/data/course/CS/124.json", async (route) => {
+    const res = await route.fetch();
+    const course = pinned(await res.json());
+    for (const t of Object.values(course.terms) as { sections: { instructors: string[] }[] }[]) for (const s of t.sections) s.instructors = [];
+    await route.fulfill({ response: res, json: course });
+  });
   await page.goto("./course/CS/124/");
   const box = page.getByTestId("student-reviews");
   await expect(box.getByRole("heading", { name: "Student reviews (5)" })).toBeVisible();

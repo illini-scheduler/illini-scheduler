@@ -150,8 +150,8 @@ export function useBuilder(meta: MetaLite) {
   // Each lecturer's best-pick score for the chosen term, exactly as the course page ranks them (#49).
   const scoreWeights = useWeights();
   const ctx = useMemo<InputContext>(
-    () => ({ rmpPrior: meta.rmpPrior ?? null, priors: meta.scorePriors ?? null, weights: scoreWeights, me, termDates: meta.termDates }),
-    [meta.rmpPrior, meta.scorePriors, scoreWeights, me, meta.termDates],
+    () => ({ priors: meta.scorePriors ?? null, weights: scoreWeights, me, termDates: meta.termDates }),
+    [meta.scorePriors, scoreWeights, me, meta.termDates],
   );
   const profRanks = useMemo(() => {
     const out: Record<string, { scores: Record<string, number | null>; best: string | null }> = {};

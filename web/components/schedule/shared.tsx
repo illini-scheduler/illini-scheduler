@@ -15,8 +15,6 @@ export type MetaLite = {
   next_term: string;
   current_term: string;
   open_terms?: string[];
-  rmpAvailable: boolean;
-  rmpPrior?: number | null;
   scorePriors?: ScorePriors | null;
   termDates?: Record<string, ExportedTermDates> | null;
 };

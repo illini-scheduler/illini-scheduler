@@ -1,12 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { Course, ExamProfile, Section } from "@/lib/types";
-import { cisUrl, daysStr, fmtDate, fmtGpa, fmtInt, fmtPct, fmtTime, RMP_HOSTS, rmpRateUrl, termLabel, termRange, treLabel } from "@/lib/format";
-import DataLink from "../ui/DataLink";
-import { isGoodTag, profSummary, rmpReviewsFor } from "@/lib/reviews";
+import { cisUrl, daysStr, fmtGpa, fmtInt, fmtPct, fmtTime, rmpSearchUrl, termLabel, termRange, treLabel } from "@/lib/format";
+import { NO_FILTER, profSummary, sortFilterReviews, type PublicReview } from "@/lib/reviews";
 import { syllabusSummary } from "@/lib/syllabus";
 import SyllabusFacts from "./SyllabusFacts";
-import { usePublicReviews } from "../ReviewsHome";
+import { TagChips } from "../ReviewFilters";
+import { PublicCard } from "../ReviewsHome";
 import { profDomId, type ProfEntry } from "@/lib/sections";
 import type { Scored } from "@/lib/rank";
 import Link from "next/link";
@@ -15,14 +15,10 @@ import GradeBar from "../GradeBar";
 import { Badge, Delta } from "../ui/Badge";
 import Icon from "../ui/Icon";
 import Info from "../ui/Info";
-import RmpMeters from "./RmpMeters";
 import ScoreBreakdown from "./ScoreBreakdown";
 
-type Ctx = { course: Course; term: string | null; rmpStatus: string };
-
-function rmpSearchUrl(name: string): string {
-  return `https://www.ratemyprofessors.com/search/professors?q=${encodeURIComponent(name + " University of Illinois")}`;
-}
+/** `reviews`: the course's public reviews, read once by the page: undefined while loading, null when they can't be read. */
+type Ctx = { course: Course; term: string | null; reviews: PublicReview[] | null | undefined };
 
 function gpaSource(course: Course, p: ProfEntry): string {
   const g = p.ins.gpa!;
@@ -58,7 +54,12 @@ export function ProfessorTable({ label, term, testId, children }: { label: strin
               Grades
             </th>
             <th scope="col" className={TH}>
-              Quality
+              <span className="inline-flex items-center">
+                Quality
+                <Info label="About quality and difficulty">
+                  Averages of the reviews students posted on this site for this professor in this course, from 1 to 5. A few reviews can be far from typical.
+                </Info>
+              </span>
             </th>
             <th scope="col" className={TH}>
               Difficulty
@@ -94,7 +95,7 @@ function TermLoad({ p, term }: { p: ProfEntry; term: string | null }) {
 export function ProfessorRow({ p, ctx, open, onToggle, rank }: { p: Scored; ctx: Ctx; open: boolean; onToggle: () => void; rank?: number }) {
   const { course } = ctx;
   const g = p.ins.gpa;
-  const r = p.ins.rmp && p.ins.rmp.num_ratings > 0 ? p.ins.rmp : null;
+  const sum = useMemo(() => profSummary(ctx.reviews ?? [], p.key), [ctx.reviews, p.key]);
   const panelId = `${profDomId(p.key)}-panel`;
   const none = <span className="text-muted">–</span>;
   return (
@@ -162,28 +163,19 @@ export function ProfessorRow({ p, ctx, open, onToggle, rank }: { p: Scored; ctx:
           )}
         </td>
         <td className={`${TD} w-32`}>{g ? <GradeBar pct={g.pct} source={gpaSource(course, p)} compact /> : none}</td>
-        {r ? (
-          <>
-            <td className={TD}>
-              <span className="block leading-tight">
-                <span className="tnum text-lg font-semibold text-heading">{r.rating?.toFixed(1) ?? "–"}</span>
-                <span className="block text-sm text-muted tnum">{fmtInt(r.num_ratings)} ratings</span>
+        <td className={TD}>
+          {sum ? (
+            <span className="block leading-tight">
+              <span className="tnum text-lg font-semibold text-heading">{sum.quality?.toFixed(1) ?? "–"}</span>
+              <span className="block text-sm text-muted tnum">
+                {sum.reviews} review{sum.reviews === 1 ? "" : "s"}
               </span>
-            </td>
-            <td className={TD}>
-              <span className="tnum">{r.difficulty?.toFixed(1) ?? "–"}</span>
-            </td>
-          </>
-        ) : (
-          <td className={TD} colSpan={2}>
-            <span className="text-muted">{ctx.rmpStatus.startsWith("unavailable") ? "RMP unavailable in this build" : p.ins.rmp ? "On RMP, no ratings yet" : "No RMP match"}</span>
-            {p.ins.rmp && (
-              <DataLink href={rmpRateUrl(p.ins.rmp)} hosts={RMP_HOSTS} className="block text-sm font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-rate">
-                Be the first to rate
-              </DataLink>
-            )}
-          </td>
-        )}
+            </span>
+          ) : (
+            none
+          )}
+        </td>
+        <td className={TD}>{sum ? <span className="tnum">{sum.difficulty.toFixed(1)}</span> : none}</td>
         <td className={TD}>
           <TermLoad p={p} term={ctx.term} />
         </td>
@@ -243,8 +235,12 @@ const EXAM_LABELS: Record<string, string> = {
   textbook_required: "Textbook required",
 };
 
+/** The known facts, without any quoted from Rate My Professors, which exports built before #281 still hold. */
+const examFacts = (profile: ExamProfile) =>
+  Object.entries(profile).filter(([, v]) => v.value !== "unknown" && !v.evidence.some((e) => e.source.startsWith("RMP ")));
+
 export function ExamList({ profile }: { profile: ExamProfile }) {
-  const known = Object.entries(profile).filter(([, v]) => v.value !== "unknown");
+  const known = examFacts(profile);
   if (!known.length) return null;
   return (
     <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
@@ -268,86 +264,61 @@ export function ExamList({ profile }: { profile: ExamProfile }) {
   );
 }
 
-function Reviews({ p, course }: { p: ProfEntry; course: Course }) {
-  const [all, setAll] = useState(false);
-  const rmp = p.ins.rmp;
-  const here = `${course.subject} ${course.number}`;
-  // Only this course's reviews, or their reviews for other courses when there are none (lib/reviews.ts rmpReviewsFor)
-  const { reviews, others } = useMemo(() => rmpReviewsFor(rmp, course), [rmp, course]);
-  if (!rmp) return null;
-  const shown = all ? reviews : reviews.slice(0, 2);
-  return (
-    <div>
-      {rmp.tags.length > 0 && (
-        <ul className="mb-3 flex flex-wrap gap-1.5" aria-label="Most common Rate My Professors tags">
-          {rmp.tags.map((t) => (
-            <li key={t}>
-              <Badge>{t}</Badge>
-            </li>
-          ))}
-        </ul>
-      )}
-      {others && (
-        <p className="mb-2 text-sm text-muted" data-testid="other-course-reviews">
-          No written reviews for {here} yet. Their reviews for other courses:
-        </p>
-      )}
-      {reviews.length ? (
-        <ul className="space-y-3">
-          {shown.map((r, i) => (
-            <li key={i} className="max-w-prose">
-              <p className="text-sm text-muted">
-                {r.mine ? r.code : <span className="font-semibold text-ink">Written for {r.code || "another course"}</span>}
-                {r.date ? `, ${fmtDate(r.date)}` : ""}
-              </p>
-              <blockquote className="mt-0.5 border-l-2 border-line pl-3">{r.text}</blockquote>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted">No written reviews.</p>
-      )}
-      {reviews.length > 2 && (
-        <button type="button" className="mt-2 font-semibold text-action hover:underline" onClick={() => setAll((v) => !v)} aria-expanded={all}>
-          {all ? "Show fewer reviews" : `Show ${reviews.length - 2} more review${reviews.length - 2 === 1 ? "" : "s"}`}
-        </button>
-      )}
-    </div>
-  );
-}
+/** How many of a professor's reviews their row shows before "Show more". */
+const REVIEWS_SHOWN = 2;
 
-/** Students' reviews posted on this site that name this professor for this course (#155), kept apart from RMP. */
-function HereSummary({ p, course }: { p: ProfEntry; course: Course }) {
-  const list = usePublicReviews(course.subject, course.number);
-  const sum = useMemo(() => (list ? profSummary(list, p.key) : null), [list, p.key]);
-  const facts = useMemo(() => (list ? syllabusSummary(list, p.key) : null), [list, p.key]);
-  if (!sum) return null;
-  const href = `/reviews/?course=${course.subject}${course.number}&prof=${encodeURIComponent(p.key)}`;
+/** Students' reviews posted on this site that name this professor for this course (#155): the averages, then each review (#281). */
+function ProfessorReviews({ p, ctx }: { p: ProfEntry; ctx: Ctx }) {
+  const { course, reviews } = ctx;
+  const [all, setAll] = useState(false);
+  const here = `${course.subject} ${course.number}`;
+  const query = `course=${course.subject}${course.number}&prof=${encodeURIComponent(p.key)}`;
+  const mine = useMemo(() => sortFilterReviews((reviews ?? []).filter((r) => r.professor === p.key), NO_FILTER), [reviews, p.key]);
+  const sum = useMemo(() => profSummary(mine, p.key), [mine, p.key]);
+  const facts = useMemo(() => syllabusSummary(mine, p.key), [mine, p.key]);
+  const more = mine.length - REVIEWS_SHOWN;
   return (
-    <div className="mb-5" data-testid="prof-here">
-      <h4 className="font-semibold text-heading">Students on this site</h4>
-      <p className="tnum">
-        {sum.quality !== null && <>Quality {sum.quality.toFixed(1)} of 5, </>}
-        {sum.againPercent}% would take again, difficulty {sum.difficulty.toFixed(1)} of 5, {sum.hours.toFixed(1)} hours a week, from {sum.reviews} review
-        {sum.reviews === 1 ? "" : "s"} of {course.subject} {course.number}.
-      </p>
-      {sum.tags.length > 0 && (
-        <ul className="mt-1 flex flex-wrap gap-1.5" aria-label="Tags students picked most">
-          {sum.tags.map((t) => (
-            <li key={t} className={`rounded-full border px-2 text-sm font-semibold ${isGoodTag(t) ? "border-up/40 bg-up/10 text-up" : "border-down/40 bg-down/10 text-down"}`}>
-              {t}
-            </li>
-          ))}
-        </ul>
-      )}
-      <Link href={href} className="mt-1 inline-block text-sm font-semibold text-action underline">
-        Read them
-      </Link>
-      {facts && (
-        <div className="mt-3">
-          <h4 className="font-semibold text-heading">From the syllabus</h4>
-          <SyllabusFacts sum={facts} />
-        </div>
+    <div data-testid="prof-here">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h4 className="font-semibold text-heading">Student reviews{mine.length ? ` (${mine.length})` : ""}</h4>
+        <Link href={`/reviews/?write=1&${query}`} className="text-sm font-semibold text-action underline">
+          Write a review
+        </Link>
+      </div>
+      {reviews === undefined ? (
+        <p className="text-sm text-muted">Loading reviews...</p>
+      ) : reviews === null ? (
+        <p className="text-sm text-muted">Reviews couldn&apos;t be loaded right now.</p>
+      ) : !sum ? (
+        <p className="text-muted">
+          No reviews of {p.ins.name} for {here} yet.
+        </p>
+      ) : (
+        <>
+          <p className="tnum">
+            {sum.quality !== null && <>Quality {sum.quality.toFixed(1)} of 5, </>}
+            {sum.againPercent}% would take again, difficulty {sum.difficulty.toFixed(1)} of 5, {sum.hours.toFixed(1)} hours a week.
+          </p>
+          <div className="mt-1">
+            <TagChips tags={sum.tags} label="Tags students picked most" />
+          </div>
+          <ul className="mt-2 space-y-2">
+            {(all ? mine : mine.slice(0, REVIEWS_SHOWN)).map((r) => (
+              <PublicCard key={r.id} r={r} />
+            ))}
+          </ul>
+          {more > 0 && (
+            <button type="button" className="mt-2 font-semibold text-action hover:underline" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+              {all ? "Show fewer reviews" : `Show ${more} more review${more === 1 ? "" : "s"}`}
+            </button>
+          )}
+          {facts && (
+            <div className="mt-3">
+              <h4 className="font-semibold text-heading">From the syllabus</h4>
+              <SyllabusFacts sum={facts} />
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -359,12 +330,11 @@ const SECTIONS_SHOWN = 4;
 function ProfessorPanel({ p, ctx }: { p: ProfEntry; ctx: Ctx }) {
   const { course, term } = ctx;
   const g = p.ins.gpa;
-  const rmp = p.ins.rmp;
   const [allSections, setAllSections] = useState(false);
   const ordered = useMemo(() => [...p.sections.filter((s) => s.component === "primary"), ...p.sections.filter((s) => s.component !== "primary")], [p.sections]);
   const more = ordered.length - SECTIONS_SHOWN;
   return (
-    <div className="grid gap-x-8 gap-y-6 pt-2 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-8 gap-y-6 pt-2 lg:grid-cols-2">
       <section aria-label={`${p.ins.name}: sections`}>
         <h4 className="font-semibold text-heading">{term ? `Sections in ${termLabel(term)}` : "Sections"}</h4>
         {term && p.sections.length ? (
@@ -402,37 +372,14 @@ function ProfessorPanel({ p, ctx }: { p: ProfEntry; ctx: Ctx }) {
         )}
       </section>
       <section aria-label={`${p.ins.name}: reviews and format`}>
-        <HereSummary p={p} course={course} />
-        <h4 className="font-semibold text-heading">Rate My Professors</h4>
-        {rmp && rmp.num_ratings > 0 ? (
-          <RmpMeters rmp={rmp} />
-        ) : null}
-        <div className="mt-2">
-          <Reviews p={p} course={course} />
-        </div>
+        <ProfessorReviews p={p} ctx={ctx} />
         <p className="mt-3">
-          {rmp ? (
-            <span className="flex flex-wrap gap-x-5 gap-y-1">
-              <DataLink href={rmp.url} hosts={RMP_HOSTS} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-page">
-                Rate My Professors page
-                <Icon name="external" />
-              </DataLink>
-              <DataLink href={rmpRateUrl(rmp)} hosts={RMP_HOSTS} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-rate">
-                Took {course.subject} {course.number} with them? Rate them on RMP
-                <Icon name="external" />
-              </DataLink>
-            </span>
-          ) : (
-            <>
-              <span className="text-muted">{ctx.rmpStatus.startsWith("unavailable") ? "RMP unavailable in this build. " : "No confident RMP match. "}</span>
-              <a href={rmpSearchUrl(p.ins.name)} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer">
-                Search Rate My Professors
-                <Icon name="external" />
-              </a>
-            </>
-          )}
+          <a href={rmpSearchUrl(p.ins.name)} className="inline-flex items-center gap-1 font-semibold text-action underline" target="_blank" rel="noopener noreferrer" data-testid="rmp-search">
+            Look up {p.ins.name} on Rate My Professors
+            <Icon name="external" />
+          </a>
         </p>
-        {p.ins.exam && (
+        {p.ins.exam && examFacts(p.ins.exam).length > 0 && (
           <div className="mt-5">
             <h4 className="font-semibold text-heading">Exam and grading format</h4>
             <ExamList profile={p.ins.exam} />

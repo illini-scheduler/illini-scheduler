@@ -133,7 +133,7 @@ export function MyCourseList({ st, update, deg, index, exams }: MineProps & { ex
                   </ul>
                   {s === "done" && (
                     <p className="mt-1 text-sm text-muted" data-testid="rate-hint">
-                      Open a finished course to rate your professor on Rate My Professors.
+                      Open a finished course to review it and its professor.
                     </p>
                   )}
                 </div>

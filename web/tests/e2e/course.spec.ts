@@ -128,9 +128,9 @@ test("the Sections tab is one table, with no Check seats now", async ({ page }) 
   await expect(page.getByRole("button", { name: /Check seats now|Check again/ })).toHaveCount(0);
 });
 
-test("the course page shows students' reviews, with each one's professor", async ({ page }) => {
+test("the course page lists students' reviews that name no professor", async ({ page }) => {
   const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey" };
-  const r = (i: number) => ({ id: `id-${i}`, subject: "CS", number: "124", term: "2026-fa", hours: 9, major: true, attendance: "required", difficulty: 2, again: true, tags: ["Engaging"], comment: `Review ${i}`, professor: i === 1 ? "challen|geoffrey" : null });
+  const r = (i: number) => ({ id: `id-${i}`, subject: "CS", number: "124", term: "2026-fa", hours: 9, major: true, attendance: "required", difficulty: 2, again: true, tags: ["Engaging"], comment: `Review ${i}`, professor: null });
   await page.route("**/rest/v1/course_reviews*", (route) =>
     route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ json: [1, 2, 3, 4, 5].map(r), headers: CORS }),
   );
@@ -138,7 +138,6 @@ test("the course page shows students' reviews, with each one's professor", async
   const box = page.getByTestId("student-reviews");
   await expect(box.getByRole("heading", { name: "Student reviews (5)" })).toBeVisible();
   await expect(box.getByTestId("public-review")).toHaveCount(4);
-  await expect(box.getByTestId("public-review").first()).toContainText("Geoffrey Challen");
   await box.getByRole("button", { name: "Show all 5 reviews" }).click();
   await expect(box.getByTestId("public-review")).toHaveCount(5);
   await expect(box.getByRole("link", { name: "Write a review" })).toHaveAttribute("href", /\/reviews\/\?write=1&course=CS124$/);

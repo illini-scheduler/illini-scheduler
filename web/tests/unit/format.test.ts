@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import DataLink from "@/components/ui/DataLink";
-import { cisUrl, dataUrl, daysStr, fmtDate, fmtGpa, fmtTime, gpaRelease, ILLINOIS_HOSTS, RMP_HOSTS, rmpRateUrl, safeHref, sourceLabel, termLabel, termOrder, treLabel, trimTrailingSlashes } from "@/lib/format";
+import { cisUrl, dataUrl, daysStr, fmtDate, fmtGpa, fmtTime, GITHUB_HOSTS, gpaRelease, ILLINOIS_HOSTS, rmpSearchUrl, safeHref, sourceLabel, termLabel, termOrder, treLabel, trimTrailingSlashes } from "@/lib/format";
 
 describe("trimTrailingSlashes", () => {
   it("drops the slashes at the end, keeping as many characters as asked", () => {
@@ -31,11 +31,8 @@ describe("format", () => {
     expect(dataUrl("meta.json")).toBe("/illini-scheduler/data/meta.json");
     vi.unstubAllEnvs();
   });
-  it("RMP rating link: RMP's add-a-rating page for a numeric id, else the profile", () => {
-    const url = "https://www.ratemyprofessors.com/professor/209729";
-    expect(rmpRateUrl({ id: "209729", url })).toBe("https://www.ratemyprofessors.com/add/professor-rating/209729");
-    expect(rmpRateUrl({ id: "VGVhY2hlci0yMDk3Mjk=", url })).toBe(url);
-    expect(rmpRateUrl({ id: "", url })).toBe(url);
+  it("Rate My Professors link: a search for the name, safe in a URL", () => {
+    expect(rmpSearchUrl("A. D'Arienzo & Co")).toBe("https://www.ratemyprofessors.com/search/professors?q=A.%20D'Arienzo%20%26%20Co%20University%20of%20Illinois");
   });
   it("terms", () => {
     expect(termLabel("2027-sp")).toBe("Spring 2027");
@@ -108,6 +105,9 @@ describe("prefs in the URL", () => {
       expect(presetOf(prefsFromParams(params).weights)?.id).toBe(id);
     }
   });
+  it("a preset in a link from before the Rate My Professors weight was removed still opens (#281)", () => {
+    expect(presetOf(prefsFromParams(new URLSearchParams("w=113111011")).weights)?.id).toBe("sleep");
+  });
   it("defaults add nothing", () => {
     const params = new URLSearchParams();
     prefsToParams(DEFAULT_PREFS, params);
@@ -135,22 +135,22 @@ it("gpaRelease names FOIA before Spring 2025 and EP.25.072 from then (#193)", ()
 
 describe("safeHref (#473)", () => {
   it("allows https addresses on the listed hosts only", () => {
-    expect(safeHref("https://www.ratemyprofessors.com/professor/123", RMP_HOSTS)).toBe("https://www.ratemyprofessors.com/professor/123");
+    expect(safeHref("https://github.com/illini-scheduler", GITHUB_HOSTS)).toBe("https://github.com/illini-scheduler");
     expect(safeHref("https://catalog.illinois.edu/undergraduate/", ILLINOIS_HOSTS)).toBe("https://catalog.illinois.edu/undergraduate/");
     expect(safeHref("https://illinois.edu/", ILLINOIS_HOSTS)).toBe("https://illinois.edu/");
   });
   it.each([
-    ["javascript:alert(1)", RMP_HOSTS],
-    ["JavaScript:alert(1)//https://www.ratemyprofessors.com", RMP_HOSTS],
+    ["javascript:alert(1)", GITHUB_HOSTS],
+    ["JavaScript:alert(1)//https://github.com", GITHUB_HOSTS],
     ["data:text/html,<script>alert(1)</script>", ILLINOIS_HOSTS],
     ["http://catalog.illinois.edu/", ILLINOIS_HOSTS],
     ["https://catalog.illinois.edu.evil.test/", ILLINOIS_HOSTS],
     ["https://evilillinois.edu/", ILLINOIS_HOSTS],
-    ["https://www.ratemyprofessors.com@evil.test/", RMP_HOSTS],
-    ["https://user:pw@www.ratemyprofessors.com/", RMP_HOSTS],
-    ["//www.ratemyprofessors.com/professor/1", RMP_HOSTS],
+    ["https://github.com@evil.test/", GITHUB_HOSTS],
+    ["https://user:pw@github.com/", GITHUB_HOSTS],
+    ["//github.com/illini-scheduler", GITHUB_HOSTS],
     ["wade-course-catalog", ILLINOIS_HOSTS],
-    [null, RMP_HOSTS],
+    [null, GITHUB_HOSTS],
   ])("refuses %s", (url, hosts) => {
     expect(safeHref(url, hosts)).toBeNull();
   });
@@ -158,10 +158,10 @@ describe("safeHref (#473)", () => {
 
 describe("DataLink (#473)", () => {
   it("shows a bad address from the data as plain text, without a link", () => {
-    const bad = renderToStaticMarkup(createElement(DataLink, { href: "javascript:alert(1)", hosts: RMP_HOSTS, "data-testid": "rmp-page" }, "Rate My Professors page"));
-    expect(bad).toBe('<span data-testid="rmp-page">Rate My Professors page</span>');
-    const good = renderToStaticMarkup(createElement(DataLink, { href: "https://www.ratemyprofessors.com/professor/1", hosts: RMP_HOSTS }, "Rate My Professors page"));
-    expect(good).toBe('<a href="https://www.ratemyprofessors.com/professor/1">Rate My Professors page</a>');
+    const bad = renderToStaticMarkup(createElement(DataLink, { href: "javascript:alert(1)", hosts: GITHUB_HOSTS, "data-testid": "source" }, "Its page"));
+    expect(bad).toBe('<span data-testid="source">Its page</span>');
+    const good = renderToStaticMarkup(createElement(DataLink, { href: "https://github.com/illini-scheduler", hosts: GITHUB_HOSTS }, "Its page"));
+    expect(good).toBe('<a href="https://github.com/illini-scheduler">Its page</a>');
   });
 });
 

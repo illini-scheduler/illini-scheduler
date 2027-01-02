@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for reporting a problem. Search [existing issues](https://github.com/illini-scheduler/illini-scheduler/issues?q=is%3Aissue) first; if yours is there, comment on it instead.
 
-        An instructor's own grades or ratings, a wrong Rate My Professors match, or anything you'd rather not post in public: email **illinischeduler@gmail.com** instead ([terms](https://illini-scheduler.github.io/illini-scheduler/terms/#corrections)).
+        An instructor's own grades or reviews, a wrong name match, or anything you'd rather not post in public: email **illinischeduler@gmail.com** instead ([terms](https://illini-scheduler.github.io/illini-scheduler/terms/#corrections)).
   - type: textarea
     id: what-happened
     attributes:

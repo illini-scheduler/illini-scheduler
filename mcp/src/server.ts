@@ -40,7 +40,7 @@ export function createServer(src: DataSource, version = "0.0.0", seats?: SeatChe
       title: "Terms and data freshness",
       description:
         "The current term, the next term (the one students register for) and open_terms (every term students can plan now, summer and winter included), each with first and last day of instruction, the half-term or summer session dates and breaks, and when its sections were last read. " +
-        "Also: when the data was built, which terms the GPA data covers (`gpa_data.recent` is the window behind every 'recent GPA'), and whether Rate My Professors data is available.",
+        "Also: when the data was built, and which terms the GPA data covers (`gpa_data.recent` is the window behind every 'recent GPA').",
       inputSchema: {},
       annotations: READ_ONLY,
     },
@@ -69,7 +69,7 @@ export function createServer(src: DataSource, version = "0.0.0", seats?: SeatChe
         "Everything about one course: description, prerequisites, gen-eds, average GPA and grade shares, when it's usually offered, and for one term (next term by default) every section. " +
         "Each section has its CRN (what students register with), type, meeting days (M T W R F, R = Thursday) and times, building and room, instructors, seats ('not tracked': Illini Scheduler doesn't follow seat status, so send the student to Course Explorer for it), restriction sentences in Course Explorer's words, and final exams. " +
         "Sections with taken_with_a_lecture are discussions or labs: a student takes one with a lecture of the same link_group ('any' pairs with every group). " +
-        "`instructors` lists professors (this term's first) with their GPA in this course (vs_course_average: their GPA minus the course's) and Rate My Professors quality and difficulty (1 to 5) with the rating count.",
+        "`instructors` lists professors (this term's first) with their GPA in this course (vs_course_average: their GPA minus the course's) and the teaching awards they won.",
       inputSchema: COURSE_ARGS,
       annotations: READ_ONLY,
     },
@@ -82,7 +82,7 @@ export function createServer(src: DataSource, version = "0.0.0", seats?: SeatChe
       title: "Find gen-ed courses",
       description:
         "The site's gen-ed finder for next term: courses that count for every gen-ed asked for, ranked like the site (by default the best-pick score, 0-100). " +
-        "Each result has the gen-eds it counts for, credit hours, average_gpa with gpa_students (how many grades it rests on), percent_A, lectures and open lectures next term, the best professor, and the best Rate My Professors quality. " +
+        "Each result has the gen-eds it counts for, credit hours, average_gpa with gpa_students (how many grades it rests on), percent_A, lectures and open lectures next term, and the best professor. " +
         "By default only courses with a lecture next term and at least 200 graded students are shown, like the site.",
       inputSchema: GENED_ARGS,
       annotations: READ_ONLY,

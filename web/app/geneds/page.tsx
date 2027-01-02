@@ -30,7 +30,7 @@ export default function GenedsPage() {
           mirror for the two winters before it.
         </Info>
       </p>
-      <GenedFinder nextTerm={meta.next_term} openTerms={openTerms(meta)} summerTerm={summer?.term ?? null} winterTerm={showWinter?.term ?? null} rmpAvailable={!meta.rmp_status.startsWith("unavailable")} priors={meta.score_priors ?? null} />
+      <GenedFinder nextTerm={meta.next_term} openTerms={openTerms(meta)} summerTerm={summer?.term ?? null} winterTerm={showWinter?.term ?? null} priors={meta.score_priors ?? null} />
     </div>
   );
 }

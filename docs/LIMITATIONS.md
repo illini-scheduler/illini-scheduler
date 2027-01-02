@@ -68,9 +68,8 @@ update this page in the same pull request.
   you entered after `#` in the address, which browsers never send to a server. A link from before, with it after `?`,
   opens the same page and moves it behind `#`; that first load still sent it to GitHub Pages, as every load did before.
   After 2027-12-01 `?` links may stop being read.
-- **Links from the data go only to known sites.** A catalog, sample-sequence, course-map, credit-table or Rate My
-  Professors link shows as plain text unless it's an `https` address on `illinois.edu` (or a subdomain) or
-  `www.ratemyprofessors.com` (#473).
+- **Links from the data go only to known sites.** A catalog, sample-sequence, course-map, or credit-table
+  link shows as plain text unless it's an `https` address on `illinois.edu` or a subdomain (#473).
 - **Rebuilt once a day.** The site rebuilds nightly at 09:00 UTC from the data read in the same run.
 
 ## Seats
@@ -149,20 +148,11 @@ update this page in the same pull request.
 
 ## Rate My Professors
 
-- **No official API.** The pipeline uses the same queries the RMP website uses, rate limited and cached (asked again
-  once a semester, used for up to 240 days, D120). If RMP changes them, ratings stop updating until the pipeline is fixed.
-- **Coverage.** Every professor a course page shows is looked up, next term's first. New lookups are capped at 20
-  minutes per nightly run, so coverage keeps growing over several nights (DECISIONS D18.6). Instructors without a
-  match show a search link.
-- **Matching is by name, department and reviews.** Nicknames, middle names and one-letter spelling slips match only
-  when the department or the reviews back them up, so some professors will still be missed, and a profile shows only
-  on courses whose subject it fits. A two-part surname that RMP lists under one part ("Fagen-Ulmschneider" as "Wade
-  Fagen") is searched part by part when the whole name finds no one.
-- **Reviews.** Only a professor's 20 newest RMP ratings are read. A course page shows only that course's (and its old
-  numbers'), or, when there are none, the professor's reviews for other courses, marked as such. A professor with many
-  newer reviews for other courses may show none for this one.
-- **RMP ratings are self-selected.** The people who rate are not a random sample. The best pick score no longer
-  uses them (D119).
+- **Only a link.** Rate My Professors doesn't allow its ratings or reviews on other sites, so none are shown, read or
+  used in a score (#281, D187). Each professor has a link that searches Rate My Professors for their name and the
+  University. It can find no one, or someone else with the same name.
+- **Few ratings at first.** Quality and Difficulty come from reviews posted on this site, so most professors show a dash
+  until someone reviews them. A handful of reviews isn't a random sample.
 
 ## Best pick score
 

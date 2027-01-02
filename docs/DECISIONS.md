@@ -3688,3 +3688,24 @@ Removed on 2026-12-29 (D180). Kept here as the record of what was built.
   reads. `ai-apps.test.ts` checks that the address matches the site's. It has no version, so releases don't touch it.
 - **D186.3 Gemini's link fills in the address.** `?mcp_url=` isn't in Google's help, so the step also says what to do if the
   address isn't there.
+
+## Rate My Professors data comes off the site (2027-01-02, #281)
+
+- **D187 No Rate My Professors data, only links.** On 2026-12-07 we asked Rate My Professors by email whether we could
+  show its ratings with credit. It said no: "Our support team isn't able to grant written permission or custom content
+  licenses to republish or display Rate My Professors ratings on third-party tools, even for free, non-commercial
+  student projects. Under our Terms of Use, automated scraping, crawling, or copying site data without prior written
+  authorization isn't permitted." It has no public API or data feed. So its ratings, tags, review text and the exam
+  facts quoted from its reviews are off every page, `/v1/` and the MCP server, the schedule builder no longer ranks by
+  them, and the pipeline stops reading the site. This replaces every earlier decision about showing or matching them.
+- **D187.1 Links stay, as a search.** The same email says: "You're welcome to link users directly to an instructor's
+  public Rate My Professors profile page". It asks for the full name and nothing that suggests it's affiliated with us,
+  so the link reads "Look up (name) on Rate My Professors" and never "RMP". A profile's address came from the data we
+  have to drop, so the link searches for the name and "University of Illinois" instead. It works for new professors too,
+  and costs the student one more click.
+- **D187.2 Student reviews take its place on the course page.** A professor's row holds the reviews posted here that
+  name them, and the Quality and Difficulty columns are those reviews' averages. This replaces D111's "not in the
+  collapsed row", which kept the columns for Rate My Professors. Reviews of past professors, teaching assistants or no
+  one stay in the list under the table, whose totals still count every review.
+- **D187.3 Old links still open.** A schedule link's `w` has a digit per weight, by position. The Rate My Professors
+  digit is written as 0 and ignored, so the others keep their places. The gen-ed finder ignores `rmp` in an old link.

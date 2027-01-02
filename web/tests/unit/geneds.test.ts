@@ -19,7 +19,6 @@ const row = (o: Partial<GenedRow>): GenedRow => ({
   nOpen: null,
   statusKnown: false,
   best: null,
-  rmp: null,
   opts: [[600, 650, 10, 6]], // TR 10:00-10:50, made by the builder with or without special sections
   ...o,
 });
@@ -61,9 +60,8 @@ describe("gen-ed filters", () => {
     expect(matches(row({ gpaN: 150 }), { ...DEFAULT_FILTERS, minStudents: 200 })).toBe(false);
     expect(matches(row({ gpaN: 250 }), { ...DEFAULT_FILTERS, minStudents: 200 })).toBe(true);
   });
-  it("min RMP excludes unknown ratings", () => {
-    expect(matches(row({ rmp: null }), { ...DEFAULT_FILTERS, minRmp: 3 })).toBe(false);
-    expect(matches(row({ rmp: 4.1 }), { ...DEFAULT_FILTERS, minRmp: 3 })).toBe(true);
+  it("an old link with the Rate My Professors filter or sort opens without them (#281)", () => {
+    expect(filtersFromQuery("codes=HP&rmp=4&sort=rmp")).toEqual({ f: { ...DF, codes: ["HP"] }, sort: "score" });
   });
 });
 

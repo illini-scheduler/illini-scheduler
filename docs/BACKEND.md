@@ -344,8 +344,8 @@ course_reviews where id = '<id>'`), or by course, term and what it said, and dec
 `public.decide_review`, as for a report. Never say who wrote a review (the database can't tell you either), and never
 copy a request or the sender's address into a public issue.
 
-**Corrections** (#283). The privacy, terms and data sources pages give the same address. A wrong Rate My Professors
-match is fixed within a week: add a dated row to `data/name_overrides.csv` in illini-scheduler/data so the next
+**Corrections** (#283). The privacy, terms and data sources pages give the same address. A wrong name
+match (someone else's grades or awards) is fixed within a week: add a dated row to `data/name_overrides.csv` in illini-scheduler/data so the next
 build keeps it fixed (D3.3). Anything shown that isn't from a public source is removed or hidden; a mistake in a
 public source is corrected at the source first (terms page, Corrections and removals).
 
@@ -501,7 +501,7 @@ What else the review of 2026-12-08 (#462) fixed, and the test that keeps each fi
 | A bad `%`-escape answers 400 and a route that throws answers 500 JSON, logging only the route (#465) | `api/test/api.test.ts`, "bad addresses and crashes" |
 | Three reports of spam or off-topic only queue a review; 10 reports a day (#468, D149.4) | `supabase/tests/database/security_review.test.sql` |
 | 6 schedule builds a minute per address, 1 second each (#472, D151.2) | `api/test/api.test.ts` |
-| Links from the data go only to `https` on `illinois.edu` or `www.ratemyprofessors.com` (#473, D151.3) | `safeHref` in `web/tests/unit/format.test.ts` |
+| Links from the data go only to `https` on `illinois.edu` (#473, D151.3) | `safeHref` in `web/tests/unit/format.test.ts` |
 | The site deploys only the data files it reads (#470, D151.4) | `tools/site_data_check.py`, run by `tools/site-data.sh`; `tools/test_site_data_check.py` |
 | No job with a deploy or publish secret installs packages (#476, D151.5) | `tools/test_rulesets.py` |
 

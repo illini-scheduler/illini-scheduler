@@ -12,7 +12,7 @@ export const GENED_GROUPS: { cat: string; label: string; codes: string[] }[] = [
   { cat: "SBS", label: "Social & Behavioral Sciences", codes: ["SS", "BSC"] },
 ];
 
-export type SortKey = "score" | "gpa" | "pctA" | "rmp" | "open";
+export type SortKey = "score" | "gpa" | "pctA" | "open";
 export const DEFAULT_SORT: SortKey = "score";
 
 export type Filters = {
@@ -20,7 +20,6 @@ export type Filters = {
   credits: number | null; // course must be able to award this many hours
   openNext: boolean; // has an open section next term (on by default; status unknown = any section)
   term: string; // another term openNext is about, such as "2027-wi" (#566); "" is next term
-  minRmp: number | null;
   doubleDip: boolean; // satisfies 2+ categories
   online: boolean; // has an online section next term (GenedRow.onl)
   minStudents: number; // GPA sample size floor (0 = off)
@@ -33,7 +32,6 @@ export const DEFAULT_FILTERS: Filters = {
   credits: null,
   openNext: true,
   term: "",
-  minRmp: null,
   doubleDip: false,
   online: false,
   minStudents: 200,
@@ -79,7 +77,6 @@ export function filtersToQuery(f: Filters, sort: SortKey): string {
   if (f.credits !== null) p.set("cr", String(f.credits));
   if (!f.openNext) p.set("nx", "0");
   if (f.term) p.set("of", f.term);
-  if (f.minRmp !== null) p.set("rmp", String(f.minRmp));
   if (f.doubleDip) p.set("dd", "1");
   if (f.online) p.set("onl", "1");
   if (f.minStudents !== DEFAULT_FILTERS.minStudents) p.set("min", String(f.minStudents));
@@ -91,7 +88,7 @@ export function filtersToQuery(f: Filters, sort: SortKey): string {
 export function filtersFromQuery(q: string): { f: Filters; sort: SortKey } {
   const p = new URLSearchParams(q);
   const num = (k: string) => (p.has(k) && !Number.isNaN(Number(p.get(k))) ? Number(p.get(k)) : null);
-  const sort = (["score", "gpa", "pctA", "rmp", "open"] as SortKey[]).find((k) => k === p.get("sort")) ?? DEFAULT_SORT;
+  const sort = (["score", "gpa", "pctA", "open"] as SortKey[]).find((k) => k === p.get("sort")) ?? DEFAULT_SORT;
   return {
     sort,
     f: {
@@ -99,7 +96,6 @@ export function filtersFromQuery(q: string): { f: Filters; sort: SortKey } {
       credits: num("cr"),
       openNext: p.get("nx") !== "0",
       term: /^\d{4}-(sp|su|fa|wi)$/.test(p.get("of") ?? "") ? p.get("of")! : "",
-      minRmp: num("rmp"),
       doubleDip: p.get("dd") === "1",
       online: p.get("onl") === "1",
       minStudents: num("min") ?? DEFAULT_FILTERS.minStudents,
@@ -125,7 +121,6 @@ export function matches(r: GenedRow, f: Filters, rules: TimeRules | null = null,
   if (f.minStudents && r.gpaN < f.minStudents) return false;
   if (f.credits !== null && !(r.cr[0] <= f.credits && f.credits <= r.cr[1])) return false;
   if (f.openNext && (f.term ? offered !== null && !offered.has(`${r.s} ${r.n}`) : openCount(r) === 0)) return false;
-  if (f.minRmp !== null && (r.rmp === null || r.rmp < f.minRmp)) return false;
   if (f.fits && hasTimeRules(rules) && !fitsTimes(r, rules)) return false;
   return true;
 }
@@ -140,7 +135,6 @@ export function sortRows(rows: GenedRow[], key: SortKey, scoreOf?: (r: GenedRow)
     if (key === "score") d = scoreOf ? nullsLast(scoreOf(a), scoreOf(b)) : 0;
     else if (key === "gpa") d = nullsLast(a.gpa, b.gpa);
     else if (key === "pctA") d = nullsLast(a.pctA, b.pctA);
-    else if (key === "rmp") d = nullsLast(a.rmp, b.rmp);
     else d = openCount(b) - openCount(a);
     return d || nullsLast(a.gpa, b.gpa) || `${a.s}${a.n}`.localeCompare(`${b.s}${b.n}`);
   });

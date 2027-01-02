@@ -50,14 +50,12 @@ export default function GenedFinder({
   openTerms = [],
   summerTerm,
   winterTerm = null,
-  rmpAvailable,
   priors,
 }: {
   nextTerm: string;
   openTerms?: string[]; // terms students can plan now (meta.json open_terms): their Summer and Winter views link to the builder
   summerTerm: string | null; // the summer the Summer view shows (summer.json), null when there's none
   winterTerm?: string | null; // the coming winter the Winter view shows (winter.json, #270), null when there's none
-  rmpAvailable: boolean;
   priors: ScorePriors | null;
 }) {
   const dragTable = useDragScroll<HTMLDivElement>(); // the table scrolls by dragging; its scrollbar is hidden
@@ -178,7 +176,7 @@ export default function GenedFinder({
   };
   // what's on under More filters, counted against a fresh visit so a folded "More filters" still says so (#244)
   const customWeights = (Object.keys(DEFAULT_WEIGHTS) as (keyof typeof DEFAULT_WEIGHTS)[]).some((k) => weights[k] !== DEFAULT_WEIGHTS[k]);
-  const moreOn = [f.openNext !== DEFAULT_FILTERS.openNext || !!picked, f.minStudents !== DEFAULT_FILTERS.minStudents, f.fits && timed !== null, f.credits !== null, f.minRmp !== null, customWeights].filter(Boolean).length;
+  const moreOn = [f.openNext !== DEFAULT_FILTERS.openNext || !!picked, f.minStudents !== DEFAULT_FILTERS.minStudents, f.fits && timed !== null, f.credits !== null, customWeights].filter(Boolean).length;
   const allOn = f.codes.length + (f.doubleDip ? 1 : 0) + (f.online ? 1 : 0) + moreOn;
   const toggleCode = (code: string) => set("codes", f.codes.includes(code) ? f.codes.filter((c) => c !== code) : [...f.codes, code]);
   const check = (label: React.ReactNode, checked: boolean, onChange: (v: boolean) => void) => (
@@ -371,23 +369,6 @@ export default function GenedFinder({
                 ))}
               </select>
             </label>
-            <label className="block">
-              <span className="font-semibold text-heading">Minimum RMP rating</span>
-              <select
-                className="mt-1 block w-full rounded border border-line bg-white px-2 py-1.5 disabled:opacity-50"
-                value={f.minRmp ?? ""}
-                disabled={!rmpAvailable}
-                onChange={(e) => set("minRmp", e.target.value ? Number(e.target.value) : null)}
-              >
-                <option value="">Any</option>
-                {[3, 3.5, 4, 4.5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}+
-                  </option>
-                ))}
-              </select>
-              {!rmpAvailable && <span className="mt-1 block text-sm text-muted">RMP unavailable in this build.</span>}
-            </label>
             <WeightsControl />
             </div>
             {allOn > 0 && (
@@ -410,9 +391,6 @@ export default function GenedFinder({
                   </option>
                   <option value="gpa">Recent GPA</option>
                   <option value="pctA">% A</option>
-                  <option value="rmp" disabled={!rmpAvailable}>
-                    RMP rating
-                  </option>
                   <option value="open">{statusKnown ? "Open sections" : "Sections"}</option>
                 </select>
               </label>
@@ -459,8 +437,8 @@ export default function GenedFinder({
                         <span className="inline-flex items-center">
                           Score
                           <Info label="About the score">
-                            Best pick score of the course with its best {termLabel(nextTerm)} professor: course GPA, that professor&apos;s GPA difference, RMP and
-                            open seats, with small samples pulled toward an average. Open a score&apos;s (i) for its parts.
+                            Best pick score of the course with its best {termLabel(nextTerm)} professor: grades and withdrawals, that professor&apos;s grades
+                            against the course&apos;s, teaching awards and terms taught, with small samples pulled toward an average. Open a score&apos;s (i) for its parts.
                           </Info>
                         </span>
                       </th>
@@ -473,9 +451,6 @@ export default function GenedFinder({
                       <th scope="col" className={TH}>
                         Best professor
                         <span className="block font-normal text-muted">{termLabel(nextTerm)}</span>
-                      </th>
-                      <th scope="col" className={`${TH} text-right`}>
-                        RMP
                       </th>
                       <th scope="col" className={TH}>
                         <span className="inline-flex items-center">
@@ -586,7 +561,6 @@ export default function GenedFinder({
                               <span className="text-muted">–</span>
                             )}
                           </td>
-                          <td className={`${TD} text-right tnum`}>{r.rmp !== null ? r.rmp.toFixed(1) : <span className="text-muted">–</span>}</td>
                           <td className={`${TD} min-w-[8.5rem]`} data-testid="gened-reviews">
                             <StudentSays sum={reviews?.get(`${r.s} ${r.n}`)} />
                           </td>

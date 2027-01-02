@@ -5,7 +5,7 @@ import {
   brokenRule,
   buildBundles,
   bundleProf,
-  instructorStats,
+  instructorGpa,
   meetingsConflict,
   scheduleStats,
   scoreSchedule,
@@ -51,8 +51,8 @@ const profs = (secs: Section[]) =>
 
 function makeBundle(input: CourseInput, secs: Section[]): Bundle {
   const meetings = secs.flatMap((s) => sectionMeetings(s, input.key, input.parts));
-  const { gpa, rmp } = instructorStats(input.course, secs, input.rmpPrior ?? null);
-  return { course: input.key, sections: secs, meetings, crns: secs.map((s) => s.crn), gpa, rmp, prof: bundleProf(secs, input.profScores), alternatives: [secs] };
+  const gpa = instructorGpa(input.course, secs);
+  return { course: input.key, sections: secs, meetings, crns: secs.map((s) => s.crn), gpa, prof: bundleProf(secs, input.profScores), alternatives: [secs] };
 }
 
 const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
