@@ -110,7 +110,7 @@ export function createServer(src: DataSource, version = "0.0.0", seats?: SeatChe
     {
       title: "Check one course's seats now",
       description:
-        "Reads one course's public Course Explorer page now and returns each section's CRN, section code and availability as Course Explorer prints it ('Open', 'Closed', 'Open (Restricted)', 'CrossListOpen', ...), with when it was read. " +
+        "Reads one course's public Course Explorer page now and returns each section's CRN, section code, type ('Lecture', 'Laboratory-Discussion', ...) and availability as Course Explorer prints it ('Open', 'Closed', 'Open (Restricted)', 'CrossListOpen', ...), with when it was read. " +
         "Use it only when the student asks whether a specific course has open seats: Illini Scheduler doesn't track seats otherwise, and Course Explorer's owners asked that apps not check many courses. Call it once per course, never in a loop; the same course is answered from a 2-minute cache. " +
         "If Course Explorer is busy, say so and give the student the course_explorer link. Exact seats left and waitlists are only in Self-Service; Course Explorer can also email the student when a closed section opens.",
       inputSchema: SEATS_ARGS,

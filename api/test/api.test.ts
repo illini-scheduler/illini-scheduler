@@ -207,8 +207,9 @@ describe("GET /v1/seats and check_seats (#410)", () => {
     const body = await res.json();
     expect(body).toMatchObject({ term: "2026-fa", course: "CS 124", read_at: "2026-12-04T15:00:00.000Z", course_explorer: "https://courses.illinois.edu/schedule/2026/fall/CS/124" });
     expect(body.sections).toHaveLength(17);
-    expect(body.sections).toContainEqual({ crn: "74481", code: "QBA", availability: "Open" });
-    expect(body.sections).toContainEqual({ crn: "76898", code: "WWC", availability: "Closed" });
+    expect(body.sections).toContainEqual({ crn: "74481", code: "QBA", type: "Laboratory-Discussion", availability: "Open" });
+    expect(body.sections).toContainEqual(expect.objectContaining({ crn: "76898", code: "WWC", availability: "Closed" }));
+    expect(body.sections.filter((s: { type: string }) => /lecture/i.test(s.type)).map((s: { code: string }) => s.code)).toEqual(expect.arrayContaining(["AL1", "AL2"]));
     await withSeats.fetch(new Request("https://api.test/v1/seats/2026-fa/CS/124"));
     expect(urls).toHaveLength(1);
   });

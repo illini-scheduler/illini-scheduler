@@ -101,6 +101,6 @@ export type SeatAnswer = {
   course: string;
   read_at: string;
   course_explorer: string;
-  sections: { crn: string; code: string | null; availability: string }[];
+  sections: { crn: string; code: string | null; type: string | null; availability: string }[];
   note: string;
 };
