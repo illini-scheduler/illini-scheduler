@@ -15,7 +15,7 @@ end of this page.
   `seat_events` and `data/seat-events.json`. The `.xml` seat feeds are still written, with no items.
 - **Format version:** `meta.json` `format_version`. It goes up when a field is renamed or removed, or changes meaning
   or units, and the change goes in [CHANGELOG.md](../CHANGELOG.md). New fields don't change it, so ignore fields you
-  don't know.
+  don't know. Version 3 removes every `rmp` field (#281, D187).
 - **Read-only, best effort.** This is a student project, not the University's system of record. Check anything that
   matters in [Course Explorer](https://courses.illinois.edu/) and Self-Service before you register.
   [LIMITATIONS.md](LIMITATIONS.md) lists what the data gets wrong.
